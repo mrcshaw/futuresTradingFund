@@ -1,0 +1,49 @@
+{
+  "rows": [
+    {
+      "table": "untested",
+      "deleted_at": "2026-11-08 13:27",
+      "row": {
+        "id": "hull_ma_cross-a0bddcef5db7",
+        "title": "Hull MA Cross \u2014 regLen 200 to 60",
+        "script": "Hull MA Cross",
+        "file": "hull_ma_cross.pine",
+        "contract": "GC1!",
+        "contract_label": "Gold",
+        "timeframe": "15m",
+        "net_profit": 11117.0,
+        "max_drawdown": 8817.5,
+        "trades": 253,
+        "win_rate": 40.32,
+        "sharpe": 0.723,
+        "profit_factor": 1.109,
+        "profit_ratio": 1.642,
+        "biggest_winner": 1479.0,
+        "biggest_loser": -781.0,
+        "days": 260,
+        "trades_per_day": 0.97,
+        "params": {
+          "stop_dollars": 750,
+          "tp_dollars": 1500,
+          "use_session": true,
+          "sess_start_hr": 18,
+          "sess_start_mn": 0,
+          "sess_end_hr": 16,
+          "sess_end_mn": 0,
+          "rsiLen": 28,
+          "rsiLevel": 50.0,
+          "regLen": 60
+        },
+        "source_sha": "a3b3912df673a913",
+        "engine": "pinets",
+        "runner": "pinets",
+        "full_dataset": false,
+        "window": "one year",
+        "profit_to_drawdown": 1.261,
+        "kind": "Not tested on the full dataset",
+        "primary": true,
+        "added_at": "2026-10-31 19:36"
+      }
+    }
+  ]
+}

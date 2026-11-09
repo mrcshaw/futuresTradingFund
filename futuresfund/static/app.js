@@ -1876,7 +1876,7 @@ function provingCell(row, days) {
     return `<td><button type="button" class="proving-pass" data-proving="${escapeHtml(row.id)}" data-days="${days}" title="Open the best passing script">${escapeHtml(money)}</button><small>${escapeHtml(detail)}</small>${spent}</td>`;
   }
   if (row.stage === days && row.status === "testing") return `<td class="proving-now">Testing${spent}</td>`;
-  if (row.stage === days && row.status === "failed") return `<td class="proving-fail">Failed${spent}</td>`;
+  if (row.stage === days && row.status === "failed") return `<td class="proving-fail" title="${escapeHtml(row.reason || "")}">Failed${spent}</td>`;
   if (row.stage === days && row.status === "stopped") return `<td class="proving-stop" title="${escapeHtml(row.reason || "")}">Stopped</td>`;
   return `<td class="proving-wait">—</td>`;
 }
@@ -1898,7 +1898,7 @@ function renderProving() {
       <td>${escapeHtml(row.file || "")}</td>
       <td>${escapeHtml(row.root || "")}</td>
       <td>${escapeHtml(row.timeframe || "")}</td>
-      <td>${escapeHtml(row.label || "")}${row.status === "stopped" && row.reason ? `<small>${escapeHtml(row.reason)}</small>` : ""}</td>
+      <td>${escapeHtml(row.label || "")}${(row.status === "stopped" || row.status === "failed") && row.reason ? `<small>${escapeHtml(row.reason)}</small>` : ""}</td>
       ${[7, 30, 90, 365].map((days) => provingCell(row, days)).join("")}
       <td>${escapeHtml(row.updated || "")}</td>
     </tr>`).join("");

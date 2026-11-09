@@ -1,0 +1,122 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "swingLength"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 62,
+   "net_profit": -136.5,
+   "max_drawdown": 136.5,
+   "trades": 3
+  },
+  "htf_minutes": {
+   "value": 960,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "requireRetracement": {
+   "value": true,
+   "net_profit": -208.0,
+   "max_drawdown": 220.5,
+   "trades": 2
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -101.0,
+   "max_drawdown": 287.5,
+   "trades": 3
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -242.0,
+   "max_drawdown": 269.0,
+   "trades": 3
+  },
+  "sess_end_mn": {
+   "value": 10,
+   "net_profit": -288.0,
+   "max_drawdown": 304.0,
+   "trades": 3
+  }
+ },
+ "flat": [
+  "tp_dollars",
+  "tpslMethod",
+  "tpPercent",
+  "slPercent",
+  "bulkyCandleATRStr",
+  "entryMode",
+  "fvgSensitivityText",
+  "riskAmount",
+  "cooldown_bars",
+  "sess_start_hr",
+  "sess_start_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "pv": 5.0,
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "htf_minutes": 240,
+   "bulkyCandleATRStr": "Big",
+   "entryMode": "FVGs",
+   "requireRetracement": false,
+   "fvgSensitivityText": "High",
+   "swingLength": 10,
+   "tpslMethod": "Dynamic",
+   "riskAmount": "High",
+   "tpPercent": 0.3,
+   "slPercent": 0.4,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -296.0,
+  "max_drawdown": 308.5,
+  "trades": 3,
+  "win_rate": 33.33,
+  "profit_factor": 0.037,
+  "biggest_winner": 11.5,
+  "biggest_loser": -238.0,
+  "held_loser": -238.0,
+  "exits": [
+   {
+    "exit": "Session Close",
+    "trades": 2,
+    "pnl": -58.0,
+    "favorable": 19.25,
+    "adverse": -45.5
+   },
+   {
+    "exit": "CRT Stop",
+    "trades": 1,
+    "pnl": -238.0,
+    "favorable": 8.0,
+    "adverse": -244.0
+   }
+  ]
+ },
+ "reviewed": [
+  "7 M2K 15m"
+ ],
+ "empty_charts": [],
+ "version": 3,
+ "asks": 1,
+ "read": true
+}

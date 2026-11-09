@@ -63,6 +63,10 @@ def unread_inputs(source: str) -> list[str]:
             if name in live and not reads <= live:
                 live |= reads
                 grew = True
+    from futuresfund.contract_size import CONTRACTS_INPUT
+
+    # The Contracts input is read through the strategy() header's default_qty_value, which the desk sets from it.
+    live.add(CONTRACTS_INPUT)
     return [call["name"] for call in input_calls(source) if call["name"] not in live]
 
 

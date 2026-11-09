@@ -840,6 +840,15 @@ class AddedLibraryTests(unittest.TestCase):
                 self.assertEqual({item["id"] for item in library._load_index_rows()}, {"neighbor"})
                 self.assertEqual({item["id"] for item in library._load_untested()}, {"keep-me"})
                 self.assertFalse(library.remove_strategy(row["id"]))
+                # The delete was archived, so it can be put back with its script.
+                self.assertEqual({item["table"] for item in library.deleted_rows()}, {"shelf", "untested"})
+                self.assertTrue((notes / "deleted_scripts" / row["file"]).is_file())
+                self.assertTrue(library.restore_strategy(row["id"], row["contract"]))
+                self.assertTrue((added / row["file"]).is_file())
+                self.assertIn(row["id"], {item["id"] for item in library._load_index_rows()})
+                self.assertEqual({item["id"] for item in library._load_untested()}, {"keep-me", row["id"]})
+                self.assertEqual(library.deleted_rows(), [])
+                self.assertFalse(library.restore_strategy(row["id"]))
             finally:
                 library._NOTES = original_notes
                 library._ADDED_DIR = original_added

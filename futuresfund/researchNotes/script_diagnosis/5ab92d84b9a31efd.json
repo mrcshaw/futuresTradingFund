@@ -1,0 +1,38 @@
+{
+ "reviewed": [
+  "30 M2K 15m"
+ ],
+ "answer": {
+  "because": "use_session=False leaves sess_start_hr and sess_end_hr dead, and the measured flip to False was a large miss while the session-close baseline was profitable, so reconnect the session filter.",
+  "script": null,
+  "params": {
+   "stop_dollars": 50,
+   "tp_dollars": 100,
+   "keyValue": 0.72,
+   "atrPeriod": 5,
+   "volMult": 1.2,
+   "ribFast": 98,
+   "ribSlow": 8,
+   "use_session": true,
+   "sess_start_hr": 2,
+   "sess_end_hr": 3,
+   "sess_end_mn": 1
+  },
+  "settings": {
+   "stop_dollars": 50,
+   "tp_dollars": 100,
+   "keyValue": 0.72,
+   "atrPeriod": 5,
+   "volMult": 1.2,
+   "ribFast": 98,
+   "ribSlow": 8,
+   "use_session": false,
+   "sess_start_hr": 2,
+   "sess_end_hr": 3,
+   "sess_end_mn": 1
+  },
+  "redesign": false
+ },
+ "version": 3,
+ "stalled": true
+}

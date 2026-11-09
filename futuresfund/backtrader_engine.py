@@ -306,7 +306,7 @@ def _protect(bar: Bar, pos: int, stop: float, limit: float, slip: float):
         stop_hit = bar.l <= stop
         limit_hit = bar.h >= limit
         if stop_hit and limit_hit:
-            high_first = abs(bar.o - bar.h) <= abs(bar.o - bar.l)
+            high_first = abs(bar.o - bar.h) < abs(bar.o - bar.l)
             if high_first:
                 return ("tp", limit)
             return ("stop", stop - slip)
@@ -319,7 +319,7 @@ def _protect(bar: Bar, pos: int, stop: float, limit: float, slip: float):
     stop_hit = bar.h >= stop
     limit_hit = bar.l <= limit
     if stop_hit and limit_hit:
-        high_first = abs(bar.o - bar.h) <= abs(bar.o - bar.l)
+        high_first = abs(bar.o - bar.h) < abs(bar.o - bar.l)
         if high_first:
             return ("stop", stop + slip)
         return ("tp", limit)

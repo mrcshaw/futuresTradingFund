@@ -1,0 +1,59 @@
+{
+ "reviewed": [
+  "7 MES 2m"
+ ],
+ "answer": {
+  "because": "The 7-day run misses on profit (-64.75) and profit factor (0.513), and vwma_len is the input that moved profit most; its short end at 6 was worse, so lengthen the VWMA trend filter.",
+  "script": null,
+  "params": {
+   "stop_dollars": 100,
+   "tp_dollars": 150,
+   "profile_lookback": 20,
+   "profile_rows": 9,
+   "min_delta_pct": 10.0,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.5,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "pullback_dollars": 25.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "use_skip": true,
+   "skip_start_hr": 18,
+   "skip_start_mn": 0,
+   "skip_end_hr": 19,
+   "skip_end_mn": 30,
+   "daily_loss_limit": 0.0,
+   "daily_profit_cap": 0.0
+  },
+  "settings": {
+   "stop_dollars": 100,
+   "tp_dollars": 150,
+   "profile_lookback": 20,
+   "profile_rows": 9,
+   "min_delta_pct": 10.0,
+   "vwma_len": 25,
+   "vwma_slope_len": 5,
+   "min_slope": 0.5,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "pullback_dollars": 25.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "use_skip": true,
+   "skip_start_hr": 18,
+   "skip_start_mn": 0,
+   "skip_end_hr": 19,
+   "skip_end_mn": 30,
+   "daily_loss_limit": 0.0,
+   "daily_profit_cap": 0.0
+  },
+  "redesign": false
+ },
+ "version": 3
+}

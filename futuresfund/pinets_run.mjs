@@ -106,8 +106,15 @@ const DESK_PATCHES = [
     from: "l=Iy(o,s,a),c=t.idx;return t.precision(l[c])",
     to: "c=t.idx;return t.precision(__deskPivotAt(o,s,a,c,!1))",
   },
+  {
+    // A heartbeat from the bar loop, so the desk stops a backtest only when it stops moving,
+    // not when a long one is still working through its bars. __deskBeat is set by --serve.
+    name: "bar heartbeat",
+    from: "for(let a=r;a<n;a++){if(e.idx=a,",
+    to: "for(let a=r;a<n;a++){if((a&1023)===0&&globalThis.__deskBeat&&globalThis.__deskBeat(a,n),e.idx=a,",
+  },
 ];
-const DESK_VERSION = 5;
+const DESK_VERSION = 6;
 
 function deskBundle(original) {
   const patched = path.join(path.dirname(original), `pinets.desk${DESK_VERSION}.es.js`);
@@ -242,10 +249,24 @@ if (process.argv.includes("--serve")) {
       answer({ id, need: "candles" });
       return;
     }
+    // Every few seconds the bar loop says how far it got. The write is synchronous, so a long
+    // loop that never yields still gets it out.
+    let last = 0;
+    globalThis.__deskBeat = (bar, bars) => {
+      const now = Date.now();
+      if (now - last < 5000) return;
+      last = now;
+      try {
+        fs.writeSync(1, `@@desk ${JSON.stringify({ id, beat: bar, of: bars })}
+`);
+      } catch {}
+    };
     try {
       answer({ id, trades: await closedTrades(request, candles) });
     } catch (error) {
       answer({ id, error: reason(error) });
+    } finally {
+      globalThis.__deskBeat = undefined;
     }
   };
   const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });

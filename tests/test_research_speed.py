@@ -148,7 +148,9 @@ class SearchTests(unittest.TestCase):
         self.assertLessEqual(dead, 4)
         self.assertGreater(old_dead, 10)
         self.assertGreater(len(trials), len(old_trials))
-        self.assertLess(len(calls), len(old_calls))
+        # Every engine run of a stage is one of its attempts, so both spend exactly the 20 they had.
+        self.assertEqual(len(calls), 20)
+        self.assertEqual(len(old_calls), 20)
 
     def test_repeats_that_found_a_dead_input_do_not_end_the_year_search(self):
         _calls, old_trials, _ = self._search(tracked=False)

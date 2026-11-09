@@ -532,7 +532,10 @@ def _apply_inputs(text: str, params: dict) -> str:
             text,
             count=1,
         )
-    return _legal_defaults(text)
+    from futuresfund.contract_size import sync_contracts
+
+    # The strategy() header trades the number of contracts the Contracts input holds.
+    return sync_contracts(_legal_defaults(text))
 
 
 def _clamp_default(text: str, key: str, value):

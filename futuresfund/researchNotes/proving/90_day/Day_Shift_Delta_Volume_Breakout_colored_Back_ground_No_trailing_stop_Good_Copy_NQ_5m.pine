@@ -6,8 +6,8 @@ strategy("Day Shift Delta Volume Breakout colored Back ground Good Copy", overla
   max_bars_back=5000, max_boxes_count=500)
 // ===== RISK =====
 pv                = input.float(20, "Point Value ($)")
-stop_dollars      = input.int(750, "Stop ($)", minval=250, maxval=1500)
-tp_dollars        = input.int(1500, "Take Profit ($)", minval=250, maxval=2000)
+stop_dollars      = input.int(700, "Stop ($)", minval=50, maxval=700)
+tp_dollars        = input.int(3000, "Take Profit ($)", minval=50)
 use_trail         = input.bool(false, "Enable Trailing Stop")
 trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
 trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
@@ -26,16 +26,16 @@ profile_lookback = input.int(120, "Profile Lookback (bars)", minval=20, maxval=2
 profile_rows     = input.int(10, "Price Levels (rows)", minval=5, maxval=100, step=5, tooltip="More rows = finer resolution but slower.")
 
 // ===== DELTA VOLUME =====
-min_delta_pct = input.float(12, "Min Delta Imbalance (%)", minval=0, maxval=80, step=5, tooltip="Net delta at POC must exceed this % of total POC volume to confirm direction. 0 = disabled.")
+min_delta_pct = input.float(3, "Min Delta Imbalance (%)", minval=0, maxval=80, step=5, tooltip="Net delta at POC must exceed this % of total POC volume to confirm direction. 0 = disabled.")
 
 // ===== TREND FILTER =====
 vwma_len       = input.int(50, "Trend VWMA Length", minval=1)
 vwma_slope_len = input.int(5, "VWMA Slope Lookback (bars)", minval=1)
-min_slope      = input.float(2, "Min VWMA Slope (pts)", minval=0.0, tooltip="0 = disabled.")
+min_slope      = input.float(0.75, "Min VWMA Slope (pts)", minval=0.0, tooltip="0 = disabled.")
 
 // ===== ENTRY =====
-confirm_candles = input.int(2, "Confirmation Candles", minval=1, maxval=10, step=1, tooltip="Number of consecutive bars with rising (long) or falling (short) closes. Candle color ignored.")
-cooldown_bars   = input.int(20, "Cooldown (bars)", minval=0, maxval=100, step=1)
+confirm_candles = input.int(7, "Confirmation Candles", minval=1, maxval=10, step=1, tooltip="Number of consecutive bars with rising (long) or falling (short) closes. Candle color ignored.")
+cooldown_bars   = input.int(10, "Cooldown (bars)", minval=0, maxval=100, step=1)
 pullback_dollars = input.float(100, "Pullback Zone ($)", minval=0, tooltip="Enter when price returns within this distance of the VWMA. 0 = enter immediately after confirmation.")
 
 // ===== SESSION =====
@@ -253,17 +253,18 @@ if vwma_up
 var int last_trade_bar = -9999
 bool cooled_down = bar_index - last_trade_bar >= cooldown_bars
 
-// New Entry Logic: Enter on breakout of POC channel if trend and delta align
-bool long_sig  = above_poc and delta_bull and vwma_up and in_session and cooled_down and not daily_locked and strategy.position_size <= 0
-bool short_sig = below_poc and delta_bear and vwma_dn and in_session and cooled_down and not daily_locked and strategy.position_size >= 0
+bool long_sig  = armed_long_pullback and near_vwma and vwma_up and in_session and cooled_down and not daily_locked and strategy.position_size <= 0
+bool short_sig = armed_short_pullback and near_vwma and vwma_dn and in_session and cooled_down and not daily_locked and strategy.position_size >= 0
 
 // ===== ENTRIES — plain stop loss and take profit =====
 if long_sig
     last_trade_bar      := bar_index
+    armed_long_pullback := false
     strategy.entry("Long", strategy.long)
     strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
 else if short_sig
     last_trade_bar       := bar_index
+    armed_short_pullback := false
     strategy.entry("Short", strategy.short)
     strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
 

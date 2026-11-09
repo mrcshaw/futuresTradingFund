@@ -11,7 +11,8 @@ fills inside the bar the way TradingView fills it in real time.
 
 On paper, a fill is booked at the script's fill price. Live, the order goes
 to CrossTrade on the card's account. TradingView sends the candles only.
-The entry, the stop, the take profit, and the exit are the ones in the script.
+The entry, the stop, the take profit, and the exit are the ones in the copy of
+the script research proved (live_script), with the desk's $700 stop under it.
 A trade the script already closed before Start is not replayed. A position the
 script is still in is taken at the latest incoming price, including a reversal
 the script is still holding.
@@ -45,6 +46,7 @@ _waiting: set[str] = set()
 _wait_lock = threading.Lock()
 _runs: dict[tuple, tuple] = {}
 _RUNS_KEPT = 4
+_copies: dict[tuple, str] = {}
 _charts: dict[tuple, tuple] = {}
 # A trading engine process sets this. The desk and the tests read the download on every run.
 _CHART_SECONDS = 0.0
@@ -252,6 +254,10 @@ def start(board, card_id: str) -> dict:
         if timeframe not in WIDTH:
             raise ValueError("Choose the 1m, 2m, 5m, or 15m chart.")
         root = CONTRACTS[contract]
+        try:
+            compile_pine(live_script(text, root))
+        except PineUnsupported as exc:
+            raise ValueError(f"The engine cannot run research's copy of this script yet: {exc}") from exc
         taken = {slot["trader"] for slot in slots}
         trader = next(name for name in TRADERS if name not in taken)
         feed = FEED_TV
@@ -433,6 +439,38 @@ def _downloaded(root: str, frame: str, research_series, since: int) -> tuple[lis
     return rows, last
 
 
+def _loss_cap() -> float:
+    """The desk stop under every live trade, in dollars a contract: risk_style.STOP_CAP, $700.
+
+    Costs come on top of a stop, so $700 keeps a stopped trade inside the $750 single-trade limit.
+    It is a cap (Broker.cap_loss), not a rewrite of the script's exit: a trade that never reaches it
+    fills exactly as in research. It sets no target and no trail.
+    """
+    from futuresfund.risk_style import STOP_CAP
+
+    return float(STOP_CAP)
+
+
+def live_script(source: str, root: str) -> str:
+    """The script a trader runs: the copy research proved, not the card as pasted.
+
+    Research runs script_as_run's copy: the standard session, an ATR exit converted to the dollar
+    stop, the script's own exit with the open-loss backstop or the desk's risk block, and the desk's
+    risk values where the script sets none. The trader runs that same copy, so a script that declares
+    a $250 stop trades a $250 stop live, as its proving runs did.
+    """
+    key = (hashlib.sha1(source.encode("utf-8", errors="replace")).hexdigest(), root)
+    copy = _copies.get(key)
+    if copy is None:
+        from futuresfund.backtrader_engine import script_as_run
+
+        copy = script_as_run(source, None, root)
+        while len(_copies) >= _RUNS_KEPT:
+            _copies.pop(next(iter(_copies)))
+        _copies[key] = copy
+    return copy
+
+
 def script_run(source: str, root: str, frame: str, since: int, *, feed: str = FEED_TV, instrument: str = "") -> dict:
     """The script on the chart since the trader's start: what it did, and the newest bar it saw.
 
@@ -453,9 +491,7 @@ def script_run(source: str, root: str, frame: str, since: int, *, feed: str = FE
     cached = _runs.get(key)
     if cached is not None and cached[0] == stamp:
         return cached[1]
-    from futuresfund.risk_style import merge_risk
-
-    state = run_pine_live(source, bars, merge_risk({}, root), root=root, timeframe=frame)
+    state = run_pine_live(live_script(source, root), bars, None, root=root, timeframe=frame, loss_cap=_loss_cap())
     broker = state.pop("broker")
     state["pricing"] = {
         "point": broker.point,
@@ -466,6 +502,7 @@ def script_run(source: str, root: str, frame: str, since: int, *, feed: str = FE
         "on_close": broker.on_close,
     }
     state["risk"] = broker._risk
+    state["cap"] = broker._cap
     result = {"count": len(bars), "last": newest, "state": state}
     _runs.pop(key, None)
     while len(_runs) >= _RUNS_KEPT:
@@ -491,6 +528,8 @@ def _priced(state: dict) -> dict:
     broker.slip = float(pricing.get("slip") or 0)
     if state.get("risk"):
         broker.arm_risk(state["risk"])
+    if state.get("cap"):
+        broker.cap_loss(state["cap"])
     return {**state, "broker": broker}
 
 
@@ -621,6 +660,9 @@ def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list
                 "fee": fee(last_price, qty),
                 "reason": "On the newest bars the script holds no trade like this one, so the trader closed it.",
             }
+        if broker is not None and held.get("average_price") is not None:
+            # The desk stop is measured from the desk's own fill, which a late entry takes above the script's.
+            levels = (broker.cap_stop(float(held["average_price"]), side, levels[0]), levels[1])
         if exiting is None and _must_be_flat(held, market_time, on_close, width):
             exiting = {
                 "price": last_price - slip * side,
@@ -726,7 +768,7 @@ def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list
                 "time": when,
                 "signal": engine_open["entry_signal"],
                 "fee": float(engine_open["entry_fee"]),
-                "stop": exit_levels.get("stop"),
+                "stop": broker.cap_stop(price if mode != LIVE else last_price + slip * side, side, exit_levels.get("stop")) if broker is not None else exit_levels.get("stop"),
                 "limit": exit_levels.get("limit"),
                 "caught_up": caught_up,
             })
@@ -751,6 +793,8 @@ def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list
             stop = limit = None
             if order.get("exit") and broker is not None:
                 stop, limit = broker.exit_levels(order["exit"], side, price)
+            if broker is not None:
+                stop = broker.cap_stop(price if mode != LIVE else last_price + slip * side, side, stop)
             actions.append({
                 "do": "enter",
                 "entry_ms": mark,

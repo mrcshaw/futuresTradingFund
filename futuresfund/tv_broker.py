@@ -48,8 +48,11 @@ def round_away(entry: float, price: float, tick: float = TICK) -> float:
 
 
 def bar_path(bar) -> list[float]:
-    """TradingView's path inside a bar: open, the extreme nearer the open, the other extreme, close."""
-    if abs(bar.h - bar.o) <= abs(bar.o - bar.l):
+    """TradingView's path inside a bar: open, the extreme nearer the open, the other extreme, close.
+
+    An open exactly halfway goes to the low first, as TradingView does (pinets_run.mjs, "exit path on a tie").
+    """
+    if abs(bar.h - bar.o) < abs(bar.o - bar.l):
         return [bar.o, bar.h, bar.l, bar.c]
     return [bar.o, bar.l, bar.h, bar.c]
 
@@ -236,6 +239,7 @@ class Broker:
         self._carry_bar: int | None = None
         self._risk: dict | None = None
         self._risk_peak = 0.0
+        self._cap = 0.0
 
     # Orders the script sends while it runs on a bar.
 
@@ -305,6 +309,38 @@ class Broker:
         }
         self._risk_peak = 0.0
 
+    def cap_loss(self, dollars: float | None) -> None:
+        """Close a trade once it is this many dollars a contract against its entry.
+
+        Unlike arm_risk, the script's own orders are left exactly as it sent them: a trade that
+        never reaches the cap fills as it does without one.
+        """
+        self._cap = max(0.0, float(dollars or 0))
+
+    def cap_stop(self, entry: float | None, side: int, stop: float | None) -> float | None:
+        """The tighter of a stop and the loss cap, for a trade filled at entry."""
+        if not self._cap or entry is None or side == 0 or self.point <= 0:
+            return stop
+        level = self._cap_level(float(entry), side)
+        if stop is None or (stop - level) * side < 0:
+            return level
+        return stop
+
+    def _cap_level(self, entry: float, side: int) -> float:
+        """The cap's price, on the tick nearer the entry so it is never wider than its dollars."""
+        raw = entry - (self._cap / self.point) * side
+        tick = self.tick if self.tick > 0 else TICK
+        steps = raw / tick
+        steps = math.ceil(steps - 1e-9) if side > 0 else math.floor(steps + 1e-9)
+        return round(steps * tick, 10)
+
+    def _cap_fill(self, side: int, price: float, bar) -> tuple[float, str] | None:
+        if not self._cap or self._open is None or self._open.get("entry_price") is None or self.point <= 0:
+            return None
+        level = self._cap_level(float(self._open["entry_price"]), side)
+        hit = touch(level, None, side, price, price == bar.o, self.slip)
+        return (hit[0], "Risk") if hit is not None else None
+
     @property
     def entry_id(self) -> str:
         return self._open["entry_signal"] if self._open else ""
@@ -322,10 +358,17 @@ class Broker:
         """What the broker holds after the last bar: the open trade's exit prices and the orders waiting for the next open."""
         levels = None
         if self._open is not None:
+            side = 1 if self.position > 0 else -1
             order = self._exits.get(self._open["entry_signal"]) or self._exits.get("*")
             if order:
-                stop, limit = self._levels(order, 1 if self.position > 0 else -1)
+                stop, limit = self._levels(order, side)
                 levels = {"stop": stop, "limit": limit, "label": order.get("label") or order["id"]}
+            if self._cap:
+                held = levels or {"stop": None, "limit": None, "label": "Risk"}
+                capped = self.cap_stop(self._open["entry_price"], side, held["stop"])
+                if capped != held["stop"]:
+                    held = {**held, "stop": capped, "label": "Risk"}
+                levels = held
         queued = []
         for order in self._queued:
             if order[0] == "entry":
@@ -536,6 +579,11 @@ class Broker:
         side = 1 if self.position > 0 else -1
         for price in self._path(bar):
             fill = self._trigger(order, side, price, bar) if order else None
+            if self._cap:
+                capped = self._cap_fill(side, price, bar)
+                # One point on the path can pass both: price reached the one nearer the entry first.
+                if capped is not None and (fill is None or (capped[0] - fill[0]) * side > 0):
+                    fill = capped
             if fill is not None:
                 level, signal = fill
                 self._close(i, level, signal)

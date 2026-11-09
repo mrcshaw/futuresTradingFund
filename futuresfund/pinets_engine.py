@@ -27,8 +27,11 @@ from futuresfund.contracts import POINT_VALUE, TICK_SIZE
 ET = ZoneInfo("America/New_York")
 ROOT = Path(__file__).resolve().parent.parent
 RUNNER = Path(__file__).resolve().parent / "pinets_run.mjs"
-# A backtest that runs longer than this is stopped.
-RUN_SECONDS = 600
+# A backtest is stopped only when PineTS stops moving: no heartbeat from its bar loop for this long.
+# A long run that keeps working through its bars is not cut, however long it takes.
+STALL_SECONDS = 300
+# The last guard, far past any real run (the slowest year runs take well under an hour).
+RUN_SECONDS = 6 * 3600
 # The Node process is started again after this many backtests, so nothing it holds grows without end.
 SERVER_RUNS = 300
 # Candle windows kept in this process for the trade excursions: the stage being searched and one more.
@@ -39,6 +42,10 @@ _MARK = "@@desk "
 
 class PineTSError(RuntimeError):
     """PineTS could not run the script."""
+
+
+class PineTSStalled(PineTSError):
+    """PineTS stopped moving through the bars. run_pinets tries the run once more on a fresh Node."""
 
 
 class PineTSScriptError(PineTSError):
@@ -227,8 +234,8 @@ def _server_wanted() -> bool:
 class _Server:
     """One Node process that runs backtest after backtest, so Node and PineTS load once.
 
-    It is started on the first backtest and again after it stops, after a backtest runs past
-    RUN_SECONDS, and after SERVER_RUNS backtests. Its stderr is read all the time, so a script
+    It is started on the first backtest and again after it stops, after a backtest stalls (no
+    heartbeat from the bar loop for STALL_SECONDS), and after SERVER_RUNS backtests. Its stderr is read all the time, so a script
     that writes many log lines never fills the pipe.
     """
 
@@ -321,14 +328,18 @@ class _Server:
         except OSError as exc:
             self.close()
             raise PineTSError(self._detail("PineTS stopped.")) from exc
-        deadline = time.monotonic() + RUN_SECONDS
+        began = time.monotonic()
+        heard = began
         while True:
-            left = deadline - time.monotonic()
-            if left <= 0:
+            now = time.monotonic()
+            if now - heard >= STALL_SECONDS:
                 self.close()
-                raise PineTSError("PineTS did not finish within 10 minutes.")
+                raise PineTSStalled(f"PineTS stopped moving: no progress through the bars for {STALL_SECONDS // 60} minutes.")
+            if now - began >= RUN_SECONDS:
+                self.close()
+                raise PineTSStalled(f"PineTS was still running after {RUN_SECONDS // 3600} hours.")
             try:
-                reply = self.replies.get(timeout=min(left, 0.5))
+                reply = self.replies.get(timeout=0.5)
             except queue.Empty:
                 continue
             if reply is None:
@@ -336,8 +347,13 @@ class _Server:
                 self.close()
                 time.sleep(0.05)
                 raise PineTSError(self._detail("PineTS stopped."))
-            if reply.get("id") == message["id"]:
-                return reply
+            if reply.get("id") != message["id"]:
+                continue
+            if "beat" in reply:
+                # The bar loop is still moving through the bars.
+                heard = time.monotonic()
+                continue
+            return reply
 
     def run(self, request: dict, candles: list[dict], key: str | None) -> dict:
         if self.proc is None or self.proc.poll() is not None or self.runs >= SERVER_RUNS:
@@ -376,8 +392,22 @@ def close_server() -> None:
 atexit.register(close_server)
 
 
+def _run_private(request: dict, candles: list[dict]) -> dict:
+    """One backtest on a Node of its own, with the same heartbeat as the shared one, while another thread has that one."""
+    server = _Server()
+    try:
+        reply = server.run(request, candles, None)
+    except OSError as exc:
+        raise PineTSError("Node is not available, so PineTS cannot run.") from exc
+    finally:
+        server.close()
+    if reply.get("error"):
+        raise PineTSScriptError(str(reply["error"])[:500])
+    return reply
+
+
 def _run_once(payload: dict) -> dict:
-    """The old way: one Node process for one backtest."""
+    """The old way, used only when the server is turned off: one Node process for one backtest, with no heartbeat."""
     try:
         completed = subprocess.run(
             ["node", str(RUNNER)],
@@ -389,7 +419,7 @@ def _run_once(payload: dict) -> dict:
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
-        raise PineTSError("PineTS did not finish within 10 minutes.") from exc
+        raise PineTSStalled(f"PineTS was still running after {RUN_SECONDS // 3600} hours.") from exc
     except OSError as exc:
         raise PineTSError("Node is not available, so PineTS cannot run.") from exc
     result = _payload(completed.stdout or "")
@@ -443,9 +473,22 @@ def run_pinets(source: str, bars, timeframe: str = "2m", root: str = "ES", *, ca
         "pointvalue": float(POINT_VALUE.get(symbol, 50)),
         "mintick": float(TICK_SIZE.get(symbol, 0.25)),
     }
-    result = _run_served(request, candles, candles_key) if _server_wanted() else None
-    if result is None:
-        result = _run_once({**request, "candles": candles})
+    result = None
+    for attempt in range(2):
+        try:
+            if not _server_wanted():
+                result = _run_once({**request, "candles": candles})
+            else:
+                result = _run_served(request, candles, candles_key)
+                if result is None:
+                    result = _run_private(request, candles)
+            break
+        except PineTSScriptError:
+            raise
+        except PineTSError:
+            # A stall or a Node that died is run once more on a fresh Node before it counts against the stage.
+            if attempt:
+                raise
     text = source or ""
     on_close = _ON_CLOSE.search(text) is not None
     exit_orders = set(_EXIT_ID.findall(text))

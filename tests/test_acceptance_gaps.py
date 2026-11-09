@@ -41,7 +41,7 @@ class AcceptanceGapTests(unittest.TestCase):
             notes = Path(folder)
             payload = {
                 "trials": [
-                    *[_row(net_profit=100.0, max_drawdown=50.0) for _ in range(6)],
+                    *[_row(net_profit=100.0, max_drawdown=30.0) for _ in range(6)],
                     *[_row(profit_factor=0.5) for _ in range(4)],
                     *[_row(max_drawdown=20000.0) for _ in range(3)],
                     _row(),
@@ -57,7 +57,7 @@ class AcceptanceGapTests(unittest.TestCase):
             [
                 "Profit. The typical miss made $100 versus acceptance above $8,000. That is $7,900 under the line. 6 of 14 backtests miss it.",
                 "Profit factor. The typical miss is 0.5 versus acceptance above 1.05. That is 0.48 times the bar. 4 of 14 backtests miss it.",
-                "Drawdown. The typical miss is $20,000, over the limit of $2,500 until the profit passes $3,000, then $2,500 plus 30 percent of the profit above $3,000. 3 of 14 backtests miss it.",
+                "Drawdown. The typical miss is $20,000, more than a third of its profit; the year needs a profit of at least 3 times the drawdown. 3 of 14 backtests miss it.",
             ],
         )
         self.assertEqual(
@@ -65,7 +65,7 @@ class AcceptanceGapTests(unittest.TestCase):
             [
                 {"reason": "Profit", "typical": "$100", "acceptance": "Above $8,000", "compared": "$7,900 under the line", "misses": "6 of 14"},
                 {"reason": "Profit factor", "typical": "0.5", "acceptance": "Above 1.05", "compared": "0.48 times the bar", "misses": "4 of 14"},
-                {"reason": "Drawdown", "typical": "$20,000", "acceptance": "Inside $2,500 until the profit passes $3,000, then $2,500 plus 30 percent of the profit above $3,000", "compared": "Over the limit at its profit high", "misses": "3 of 14"},
+                {"reason": "Drawdown", "typical": "$20,000", "acceptance": "Profit at least 3 times the drawdown", "compared": "Profit under 3 times the drawdown", "misses": "3 of 14"},
             ],
         )
 
@@ -78,7 +78,7 @@ class AcceptanceGapTests(unittest.TestCase):
         self.assertIn("function renderGaps(report)", js)
         self.assertIn("renderGaps(lab.acceptance_report)", js)
         self.assertIn("Compared with the bar", js)
-        self.assertIn("app.js?v=165", html)
+        self.assertIn("app.js?v=166", html)
 
     def test_asking_the_portfolio_manager_publishes_the_table(self):
         from futuresfund.desk_chat import answer

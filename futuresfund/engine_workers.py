@@ -541,9 +541,16 @@ class EngineDesk:
         worker.inbound.put(payload)
         outbound = worker.outbound
         proc = worker.proc
+        cancel = job.get("cancel")
         while not self._closed.is_set():
-            from futuresfund.backtrader_engine import skipped, skipped_measurement
+            from futuresfund.backtrader_engine import _engine_log, _stopped, skipped, skipped_measurement
 
+            if cancel is not None and cancel.is_set():
+                # Research Stop (or the desk going down) cuts this backtest too, so a long run does not hold the
+                # stop. The worker is ended and starts again on its next job; the stage resumes where it stopped.
+                self._end(worker)
+                _engine_log(slot, f"STOP   PineTS  {job.get('label') or 'script'}  cancelled while running")
+                return {"ok": True, "result": _stopped(job.get("timeframe") or ""), "logs": []}
             if skipped(slot):
                 # Skip cuts this backtest: the worker is ended and starts again on its next job.
                 self._end(worker)

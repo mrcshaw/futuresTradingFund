@@ -138,11 +138,20 @@ def _row(name: str, values: list[float], limits: dict, start: float, misses: int
         compared = f"{typical / bar:.2f} times the bar" if bar and typical > 0 else "At or below the bar"
         return {"reason": f"Profit factor{where}", "typical": _plain(typical), "acceptance": f"Above {_plain(bar)}", "compared": compared, "misses": share}
     if name == "drawdown":
-        same = ", the same as the year" if days else ""
+        if not days:
+            from futuresfund.objective import YEAR_DRAWDOWN_MULTIPLE
+
+            return {
+                "reason": "Drawdown",
+                "typical": _money(typical),
+                "acceptance": f"Profit at least {YEAR_DRAWDOWN_MULTIPLE:g} times the drawdown",
+                "compared": f"Profit under {YEAR_DRAWDOWN_MULTIPLE:g} times the drawdown",
+                "misses": share,
+            }
         return {
             "reason": f"Drawdown{where}",
             "typical": _money(typical),
-            "acceptance": f"Inside {drawdown_share_text()}{same}",
+            "acceptance": f"Inside {drawdown_share_text()}",
             "compared": "Over the limit at its profit high",
             "misses": share,
         }
@@ -208,8 +217,11 @@ def _line(name: str, values: list[float], limits: dict, start: float, misses: in
         times = f" That is {typical / bar:.2f} times the bar." if bar and typical > 0 else ""
         return f"Profit factor{where}. The typical miss is {_plain(typical)} versus acceptance above {_plain(bar)}.{times} {share}"
     if name == "drawdown":
-        same = " The limit is the same as the year's, because a shorter window's drawdown is never larger than the year that holds it." if days else ""
-        return f"Drawdown{where}. The typical miss is {_money(typical)}, over the limit of {drawdown_share_text()}.{same} {share}"
+        if not days:
+            from futuresfund.objective import YEAR_DRAWDOWN_MULTIPLE
+
+            return f"Drawdown. The typical miss is {_money(typical)}, more than a third of its profit; the year needs a profit of at least {YEAR_DRAWDOWN_MULTIPLE:g} times the drawdown. {share}"
+        return f"Drawdown{where}. The typical miss is {_money(typical)}, over the limit of {drawdown_share_text()}. {share}"
     if name == "under_drawdown":
         return f"Profit under the drawdown. The typical miss has a drawdown of {_money(typical)}, at or above its profit. {share}"
     if name == "trade_loss":

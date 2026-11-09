@@ -1,0 +1,61 @@
+{
+ "reviewed": [
+  "30 M2K 2m",
+  "30 MES 2m",
+  "30 MES 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run made $123, below the $485 line, and the measured min_delta_pct=1.25 result gives $666 profit with 19 trades and $1,621 drawdown, so loosen the POC delta filter.",
+  "script": null,
+  "params": {
+   "stop_dollars": 50,
+   "tp_dollars": 100,
+   "profile_lookback": 120,
+   "profile_rows": 20,
+   "min_delta_pct": 1.25,
+   "ema_len": 22,
+   "ema_slope_len": 7,
+   "confirm_candles": 4,
+   "cooldown_bars": 44,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "use_skip": true,
+   "skip_start_hr": 8,
+   "skip_start_mn": 30,
+   "skip_end_hr": 10,
+   "skip_end_mn": 30,
+   "desk_daily_loss": 50,
+   "desk_daily_profit": 75,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "stop_dollars": 50,
+   "tp_dollars": 100,
+   "profile_lookback": 120,
+   "profile_rows": 20,
+   "min_delta_pct": 5.0,
+   "ema_len": 22,
+   "ema_slope_len": 7,
+   "confirm_candles": 4,
+   "cooldown_bars": 44,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "use_skip": true,
+   "skip_start_hr": 8,
+   "skip_start_mn": 30,
+   "skip_end_hr": 10,
+   "skip_end_mn": 30,
+   "desk_daily_loss": 50,
+   "desk_daily_profit": 75,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "version": 3
+}

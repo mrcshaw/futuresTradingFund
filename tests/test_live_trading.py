@@ -17,9 +17,15 @@ START = int(datetime(2026, 9, 29, 10, 0, tzinfo=ET).timestamp())
 
 UP_BAR = '''//@version=5
 strategy("Up Bar", overlay=true, process_orders_on_close=true, slippage=1, commission_type=strategy.commission.cash_per_contract, commission_value=5.5)
+// Its own exit, $100 and $200 on ES (2 and 4 points), in the form research keeps as written.
+pv = input.float(50, "Point Value ($)")
+stop_dollars = input.int(100, "Stop ($)")
+tp_dollars = input.int(200, "Take Profit ($)")
+long_sl = close - stop_dollars / pv
+long_tp = close + tp_dollars / pv
 if close > open and strategy.position_size == 0
     strategy.entry("Long", strategy.long)
-    strategy.exit("Exit", "Long", stop=close - 2, limit=close + 4)
+    strategy.exit("Exit", "Long", stop=long_sl, limit=long_tp)
 '''
 
 FLIP = '''//@version=5
@@ -180,6 +186,189 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(live.front_month("ES", date(2026, 12, 9)), "ES 12-26")
         self.assertEqual(live.front_month("NQ", date(2026, 12, 11)), "NQ 03-27")
         self.assertEqual(live.front_month("QO", date(2026, 10, 3)), "")
+
+
+# Research keeps this exit as written: its stop is a price the script works out from stop_dollars.
+OWN_STOP = '''//@version=5
+strategy("Own Stop", overlay=true, process_orders_on_close=true)
+stop_dollars = input.float(250, "Stop $")
+long_sl = close - stop_dollars / syminfo.pointvalue
+if bar_index == 1
+    strategy.entry("Long", strategy.long)
+    strategy.exit("Exit", "Long", stop=long_sl)
+'''
+
+# Research writes the desk's risk block over this exit, with the block's $250 stop.
+LOSS_TICKS = '''//@version=5
+strategy("Loss Ticks", overlay=true, process_orders_on_close=true)
+stop_dollars = input.float(400, "Stop $")
+if bar_index == 1
+    strategy.entry("Long", strategy.long)
+strategy.exit("Exit", "Long", loss=stop_dollars / syminfo.pointvalue / syminfo.mintick)
+'''
+
+NO_STOP = '''//@version=5
+strategy("No Stop", overlay=true, process_orders_on_close=true)
+if bar_index == 1
+    strategy.entry("Long", strategy.long)
+'''
+
+
+class ScriptRiskTests(unittest.TestCase):
+    """A live run is the copy of the script research proved, with the desk's $700 stop always under it."""
+
+    def setUp(self):
+        live._runs.clear()
+        live._copies.clear()
+        self.addCleanup(live._runs.clear)
+        self.addCleanup(live._copies.clear)
+
+    def _run(self, source, low=60.0):
+        # ES: entry at 100 on bar 1, then a bar that falls 40 points ($2,000) and closes near its low.
+        rows = [
+            {"t": START, "o": 100.0, "h": 100.25, "l": 99.75, "c": 100.0, "v": 10},
+            {"t": START + 300, "o": 100.0, "h": 100.25, "l": 99.75, "c": 100.0, "v": 10},
+            {"t": START + 600, "o": 100.0, "h": 100.25, "l": low, "c": low + 1, "v": 10},
+        ]
+        with mock.patch.object(live, "_execution_series", return_value=rows):
+            return live.script_run(source, "ES", "5m", START)["state"]
+
+    def _research_loss(self, source):
+        from futuresfund.backtrader_engine import script_as_run
+        from futuresfund.pine_runtime import run_pine
+
+        rows = [
+            Bar(START, 100.0, 100.25, 99.75, 100.0, 10),
+            Bar(START + 300, 100.0, 100.25, 99.75, 100.0, 10),
+            Bar(START + 600, 100.0, 100.25, 60.0, 61.0, 10),
+        ]
+        trades = run_pine(script_as_run(source, None, "ES"), rows, None, root="ES", timeframe="5m")
+        self.assertEqual(len(trades), 1)
+        return -trades[0]["pnl"]
+
+    def _loss(self, state):
+        self.assertEqual(len(state["trades"]), 1)
+        return -state["trades"][0]["pnl"]
+
+    def test_the_trader_runs_the_copy_research_runs(self):
+        from futuresfund.backtrader_engine import script_as_run
+
+        self.assertEqual(live.live_script(OWN_STOP, "ES"), script_as_run(OWN_STOP, None, "ES"))
+        self.assertEqual(live.live_script(OWN_STOP, "NQ"), script_as_run(OWN_STOP, None, "NQ"))
+
+    def test_a_script_with_its_own_stop_loses_its_own_amount_live(self):
+        state = self._run(OWN_STOP)
+        self.assertAlmostEqual(self._loss(state), 250.0)
+        self.assertEqual(state["cap"], 700.0)
+
+    def test_a_declared_stop_past_the_cap_is_held_at_700_live(self):
+        for value in ("1500", "736"):
+            with self.subTest(stop=value):
+                source = OWN_STOP.replace("input.float(250,", f"input.float({value},")
+                self.assertIn(f"input.float({value},", live.live_script(source, "ES"))
+                state = self._run(source)
+                # Research loses its own stop, rounded out to the tick; live is held at the cap.
+                self.assertAlmostEqual(self._loss(state), min(self._research_loss(source), 700.0))
+                self.assertEqual(state["cap"], 700.0)
+
+    def test_a_script_whose_exit_research_rewrites_trades_researchs_stop_live(self):
+        self.assertIn("stop_dollars      = input.int(250,", live.live_script(LOSS_TICKS, "ES"))
+        self.assertAlmostEqual(self._loss(self._run(LOSS_TICKS)), 250.0)
+
+    def test_a_declared_stop_the_script_never_uses_still_stops_the_trade(self):
+        unused = NO_STOP.replace("if bar_index == 1", 'stop_dollars = input.float(250, "Stop $")\nif bar_index == 1')
+        for source in (unused, unused.replace("input.float(250,", "input.float(0,"), NO_STOP):
+            with self.subTest(source=source.splitlines()[2]):
+                state = self._run(source)
+                self.assertAlmostEqual(self._loss(state), 700.0)
+                self.assertEqual(state["cap"], 700.0)
+                self.assertIsNone(state["open"])
+
+    def test_the_live_loss_is_the_research_loss_and_never_past_700(self):
+        from futuresfund.backtrader_engine import script_as_run
+        from futuresfund.pine_runtime import run_pine
+
+        rows = [
+            Bar(START, 100.0, 100.25, 99.75, 100.0, 10),
+            Bar(START + 300, 100.0, 100.25, 99.75, 100.0, 10),
+            Bar(START + 600, 100.0, 100.25, 60.0, 61.0, 10),
+        ]
+        for source in (OWN_STOP, LOSS_TICKS):
+            with self.subTest(source=source.splitlines()[1]):
+                research = run_pine(script_as_run(source, None, "ES"), rows, None, root="ES", timeframe="5m")
+                self.assertAlmostEqual(self._loss(self._run(source)), -research[0]["pnl"])
+        # Research's copy of a script with no exit closes it only at the bar close: -$1,950 on this bar.
+        # Live is never worse than research and never past the desk's $700 stop.
+        research = run_pine(script_as_run(NO_STOP, None, "ES"), rows, None, root="ES", timeframe="5m")
+        self.assertGreater(-research[0]["pnl"], 700.0)
+        self.assertAlmostEqual(self._loss(self._run(NO_STOP)), 700.0)
+
+
+    def test_the_cap_leaves_the_scripts_exit_alone_when_it_is_not_reached(self):
+        # A break-even stop placed at a bar's close is not tested against that same bar.
+        source = '''//@version=5
+strategy("Break Even", overlay=true, process_orders_on_close=true)
+stop_dollars = input.float(250, "Stop $")
+long_sl = close - stop_dollars / syminfo.pointvalue
+if bar_index == 1
+    strategy.entry("Long", strategy.long)
+    strategy.exit("Exit", "Long", stop=long_sl)
+if strategy.position_size > 0 and close > strategy.position_avg_price + 2
+    strategy.exit("Exit", "Long", stop=strategy.position_avg_price)
+'''
+        rows = [
+            Bar(START, 100.0, 100.25, 99.75, 100.0, 10),
+            Bar(START + 300, 100.0, 100.25, 99.75, 100.0, 10),
+            Bar(START + 600, 100.0, 103.25, 99.5, 103.0, 10),
+            Bar(START + 900, 103.0, 103.25, 98.0, 99.0, 10),
+        ]
+        from futuresfund.backtrader_engine import script_as_run
+        from futuresfund.pine_runtime import run_pine
+
+        copy = script_as_run(source, None, "ES")
+        research = run_pine(copy, rows, None, root="ES", timeframe="5m")
+        capped = run_pine_live(copy, rows, None, root="ES", timeframe="5m", loss_cap=700.0)
+        self.assertEqual(
+            [(t["exit_time"], t["exit_price"], t["pnl"]) for t in capped["trades"]],
+            [(t["exit_time"], t["exit_price"], t["pnl"]) for t in research],
+        )
+
+    def test_a_stopped_trade_with_costs_stays_inside_the_single_trade_limit(self):
+        from futuresfund.objective import account_trade_loss_cap
+
+        costly = NO_STOP.replace(
+            "process_orders_on_close=true)",
+            "process_orders_on_close=true, slippage=1, commission_type=strategy.commission.cash_per_contract, commission_value=5.5)",
+        )
+        rows = [
+            {"t": START, "o": 100.0, "h": 100.25, "l": 99.75, "c": 100.0, "v": 10},
+            {"t": START + 300, "o": 100.0, "h": 100.25, "l": 99.75, "c": 100.0, "v": 10},
+        ]
+        with mock.patch.object(live, "_execution_series", return_value=rows):
+            state = live._priced(live.script_run(costly, "ES", "5m", START)["state"])
+        bars = [Bar(r["t"], r["o"], r["h"], r["l"], r["c"], r["v"]) for r in rows]
+        opened = state["open"]
+        self.assertIsNotNone(opened)
+        entry = float(opened["entry_price"])
+        held = {"contracts": 1, "entry_ms": opened["entry_ms"], "average_price": entry, "stop": None, "take_profit": None}
+        # The next minute falls 20 points ($1,000) and closes near its low.
+        minutes = [(START + 600, 100.0, 100.25, 80.0, 80.5)]
+        slot = {"started_epoch": START - 600, "handled": [], "root": "ES"}
+        actions = live.decide(slot, held, state, bars, minutes, 300)
+        exits = [a for a in actions if a["do"] == "exit"]
+        self.assertEqual(len(exits), 1)
+        loss = (entry - exits[0]["price"]) * 50 + float(opened["entry_fee"]) + exits[0]["fee"]
+        self.assertLessEqual(loss, account_trade_loss_cap())
+        self.assertGreater(loss, 700.0)
+
+
+    def test_an_open_halfway_between_high_and_low_goes_to_the_low_first(self):
+        from futuresfund.tv_broker import bar_path
+
+        tied = Bar(START, 7429.25, 7439.75, 7418.75, 7430.0, 10)
+        self.assertEqual(bar_path(tied), [7429.25, 7418.75, 7439.75, 7430.0])
+        nearer_high = Bar(START, 7429.25, 7430.0, 7418.75, 7430.0, 10)
+        self.assertEqual(bar_path(nearer_high)[1], 7430.0)
 
 
 class DeskTests(unittest.TestCase):
@@ -367,11 +556,13 @@ class DeskTests(unittest.TestCase):
         self.assertEqual(still, {"poc-floor": POC_MOMENTUM, "poc-quant": POC_MOMENTUM})
 
         opened, closed = momentum_bars()
+        # The trader runs research's copy of the script with the desk stop under it.
         engine = run_pine_live(
-            POC_MOMENTUM,
+            live.live_script(POC_MOMENTUM, "QO"),
             [Bar(row["t"], row["o"], row["h"], row["l"], row["c"], row["v"]) for row in closed],
             root="QO",
             timeframe="5m",
+            loss_cap=live._loss_cap(),
         )
         trade = engine["trades"][-1]
         self.assertEqual(trade["entry_signal"], "Long")
@@ -454,8 +645,9 @@ def momentum_bars():
     closes.append(70)
     closes.extend(82 + i for i in range(8))
     closes.extend(90 + i * 3 for i in range(4))
-    # Each bar moves the script's exit, so the last bar reaches the take profit set on the bar before.
-    closes.append(106)
+    # Each bar moves the exit, so the last bar reaches the take profit set on the bar before. The trader
+    # runs research's copy, where the ATR exit is the $500 target: 10 points above the close before it.
+    closes.append(110)
     rows = []
     prev = closes[0]
     for i, close in enumerate(closes):

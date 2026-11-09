@@ -525,7 +525,7 @@ class ReportShapeTests(unittest.TestCase):
         self.assertIn("not used to accept or reject a run", facts)
         self.assertIn("Trades a week: 16.9", facts)
         self.assertIn("strategy library page", facts)
-        self.assertIn("The drawdown is past the limit, $2,500 until the profit passes $3,000", facts)
+        self.assertIn("The profit of $744 is less than 3 times the drawdown of $5,626", facts)
         self.assertNotIn("Meets the profit target", facts)
         self.assertNotIn("Filed in the", facts)
         self.assertNotIn("1. The bet", facts)
@@ -661,8 +661,8 @@ class FirmRatioMailTests(unittest.TestCase):
             _offer_library(board, {"title": "Overnight Drift"}, Path("overnight_drift.pine"), row)
             self.assertEqual(crew.agent, "Portfolio Manager")
             self.assertEqual(sent[0][0], "Futures fund library: Overnight Drift")
-            self.assertIn("Profit 50000.0", sent[0][1])
-            self.assertIn("Drawdown 2000.0", sent[0][1])
+            self.assertIn("Net profit: $50,000.00.", sent[0][1])
+            self.assertIn("Max drawdown: $2,000.00.", sent[0][1])
             self.assertIn("On the strategy library: yes", sent[0][1])
             self.assertEqual(filed[0]["net_profit"], 50000.0)
             posted = [item["text"] for item in board.snapshot()["messages"] if item["author"] == "Portfolio Manager"]
@@ -672,13 +672,13 @@ class FirmRatioMailTests(unittest.TestCase):
             filed.clear()
             _offer_library(board, {"title": "Buffered"}, Path("buffered.pine"), dict(row, net_profit=40000.0))
             self.assertEqual(sent[0][0], "Futures fund library: Buffered")
-            self.assertIn("Profit 40000.0", sent[0][1])
+            self.assertIn("Net profit: $40,000.00.", sent[0][1])
 
             sent.clear()
             filed.clear()
             _offer_library(board, {"title": "Larger"}, Path("larger.pine"), dict(row, net_profit=80000.0))
             self.assertEqual(len(sent), 1)
-            self.assertIn("Profit 80000.0", sent[0][1])
+            self.assertIn("Net profit: $80,000.00.", sent[0][1])
 
             sent.clear()
             filed.clear()
@@ -756,9 +756,12 @@ class RatioLibraryTests(unittest.TestCase):
             self.assertEqual(listed[0]["kind"], "Not tested on the full dataset")
             self.assertEqual(sent[-1][0], "Futures fund library: Delta Volume BOS Day Shift")
             self.assertIn("has not been tested on the full dataset", sent[-1][1])
-            self.assertIn("Profit 53895.0", sent[-1][1])
-            self.assertIn("Drawdown 2000.0", sent[-1][1])
-            self.assertIn("Trades 400", sent[-1][1])
+            body = sent[-1][1]
+            # The backtest results and the script both go in the email, results first.
+            for line in ("Backtest results:", "Net profit: $53,895.00.", "Max drawdown: $2,000.00.", "Trades: 400.", "Win rate:", "Profit factor:", "Biggest loser:"):
+                self.assertIn(line, body)
+            self.assertIn("----- Pine script start -----", body)
+            self.assertLess(body.index("Backtest results:"), body.index("----- Pine script start -----"))
 
             sent.clear()
             _offer_library(board, {"title": "Delta Volume BOS Day Shift"}, Path("delta_volume_bos_day.pine"), measured)

@@ -146,7 +146,7 @@ class StageWordsTests(unittest.TestCase):
         busy = objective.acceptance_reason(_row(300, 14, days=5), 7)
         self.assertIn("allows at most 11 trades in 7 days (600 a year at a steady pace)", busy)
         deep = objective.acceptance_reason(_row(300, 3, drawdown=3000, days=5), 30)
-        self.assertIn("held to the same limit as the year", deep)
+        self.assertIn("The drawdown went past the 30-day test's limit", deep)
         thin = objective.acceptance_reason(_row(900, 9, days=21, profit_factor=1.0), 30)
         self.assertIn("The 30-day test needs a profit factor above 1.1, the same as the year", thin)
 
@@ -167,7 +167,8 @@ class StageWordsTests(unittest.TestCase):
     def test_the_bars_sentence_for_a_post(self):
         text = objective.stage_bars_text(7)
         self.assertIn("The 7-day test needs more than $115 profit, at least 2 and at most 11 trades", text)
-        self.assertIn("the same as the year", text)
+        self.assertIn("The drawdown stays inside $2,500 until the profit passes $3,000", text)
+        self.assertIn("a profit of at least 3 times the drawdown", objective.stage_bars_text(None))
 
 
 class SearchPostTests(unittest.TestCase):

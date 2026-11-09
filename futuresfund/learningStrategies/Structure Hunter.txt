@@ -1,0 +1,662 @@
+// Original indicator "Structure Hunter - Market Structure & Chart Patterns".
+// Strategy version for the research desk: enters on the indicator's Wyckoff BUY / SELL (an SOS after a Spring, an SOW
+// after a UTAD) and on its chart-pattern breaks (a reversal pattern's neckline break or a line pattern's breakout),
+// with a dollar stop and target, the opposite signal as the script's own exit, a session filter that closes everything
+// at the session end, and a cooldown. Swings, BOS / CHoCH, pattern detection and the Wyckoff state machine are kept as
+// written, with waitClose on, so everything is final on the closed candle and nothing repaints. Methods are plain
+// functions. The zigzag, labels, pattern drawings, targets, the success statistics, the Wyckoff measurement, the
+// table and the alert texts only draw or count, so they are left out; a pattern still leaves the last-N list as in
+// the original, which ends its wait for a break.
+//@version=6
+strategy("Structure Hunter", overlay=true,
+  initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, margin_long=0, margin_short=0,
+  max_bars_back=2000)
+
+
+// ═══════════════════════ SETTINGS ═══════════════════════
+G1 = "1 · General"
+waitClose  = input.bool(true, "Wait for bar close", group=G1)
+pivLen     = input.int(5, "Swing length", minval=2, maxval=50, group=G1)
+
+G2 = "2 · Market Structure"
+bosMode    = input.string("Kapanış / Close", "Break confirmation", options=["Kapanış / Close", "Fitil / Wick"], group=G2)
+
+G3 = "3 · Patterns"
+fmOn       = input.bool(true, "Patterns", group=G3)
+fmMax      = input.int(10, "Patterns kept", minval=1, maxval=30, group=G3)
+fmPivIn    = input.int(0, "Pattern swing length (0 = same as structure)", minval=0, maxval=50, group=G3)
+fmHS       = input.bool(true, "H&S", group=G3)
+fmTpl      = input.bool(true, "Triple", group=G3)
+fmDbl      = input.bool(true, "Double", group=G3)
+fmCup      = input.bool(true, "Cup", group=G3)
+fmTri      = input.bool(true, "Triangle", group=G3)
+fmWdg      = input.bool(true, "Wedge", group=G3)
+fmRect     = input.bool(true, "Rectangle", group=G3)
+fmChan     = input.bool(true, "Channel", group=G3)
+fmFlag     = input.bool(true, "Flag-Pennant", group=G3)
+fmBroad    = input.bool(false, "Broadening", group=G3)
+fmTolPct   = input.float(15.0, "Level tolerance (% height)", minval=1.0, maxval=50.0, step=1.0, group=G3)
+fmHeadPct  = input.float(10.0, "Head excess (% height)", minval=0.0, maxval=100.0, step=1.0, group=G3)
+fmMinAtr   = input.float(1.5, "Min pattern height (ATR)", minval=0.1, step=0.1, group=G3)
+fmSym      = input.float(2.5, "Time symmetry (max ratio)", minval=1.0, step=0.1, group=G3)
+fmTrend    = input.bool(true, "Require prior trend", group=G3)
+fmTouch    = input.string("5 nokta / 5 points", "Trendline touches", options=["4 nokta / 4 points", "5 nokta / 5 points"], group=G3)
+fmFlat     = input.float(0.25, "Flat threshold", minval=0.05, maxval=1.0, step=0.05, group=G3)
+fmPole     = input.float(2.0, "Flag pole (height ×)", minval=1.0, step=0.1, group=G3)
+fmWait     = input.int(60, "Max bars for break", minval=5, group=G3)
+
+G5 = "5 · Wyckoff"
+wyOn       = input.bool(true, "Wyckoff schematics", group=G5)
+wyAcc      = input.bool(true, "Accumulation", group=G5)
+wyDist     = input.bool(true, "Distribution", group=G5)
+wyTrendLen = input.int(50, "Climax: new low / high (bars)", minval=10, group=G5)
+wyClxVol   = input.float(2.0, "Climax volume (× avg)", minval=1.0, step=0.1, group=G5)
+wyClxRng   = input.float(1.5, "Bar range (ATR)", minval=0.5, step=0.1, group=G5)
+wyMinH     = input.float(2.0, "Min range height (ATR)", minval=0.5, step=0.1, group=G5)
+wyMaxH     = input.float(8.0, "Max range height (ATR)", minval=1.0, step=0.5, group=G5)
+wyMinB     = input.int(10, "Min Phase B before Spring / UTAD (bars)", minval=0, group=G5)
+wyArMax    = input.int(30, "Max bars for AR", minval=5, group=G5)
+wyMaxBars  = input.int(150, "Range lifetime (bars)", minval=20, group=G5)
+wySprDep   = input.float(0.50, "Spring / UTAD max depth (range ×)", minval=0.05, maxval=1.0, step=0.05, group=G5)
+wySprBars  = input.int(3, "Spring / UTAD reclaim within (bars)", minval=1, maxval=10, group=G5)
+wyNeedSpr  = input.bool(true, "Require Spring / UTAD for BUY / SELL", group=G5)
+
+// ===== ENTRY =====
+cooldown_bars = input.int(5, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter", group="Session")
+sess_start_hr = input.int(8, "Session Start Hour (ET)", group="Session")
+sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
+sess_end_hr   = input.int(16, "Session End Hour (ET)", group="Session")
+sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
+
+// ===== RISK =====
+pv           = input.float(50.0, "Point Value ($)", group="Risk")
+stop_dollars = input.int(250, "Stop ($)", minval=50, maxval=700, step=10, group="Risk")
+tp_dollars   = input.int(500, "Take Profit ($)", minval=50, step=10, group="Risk")
+float stop_pts = stop_dollars / pv
+float tp_pts   = tp_dollars / pv
+
+// ===== SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// ═══════════════════════ HELPERS ═══════════════════════
+atr   = ta.atr(14)
+barOk = not waitClose or barstate.isconfirmed
+ph    = ta.pivothigh(high, pivLen, pivLen)
+pl    = ta.pivotlow(low, pivLen, pivLen)
+
+// ═══════════════════════ MARKET STRUCTURE ═══════════════════════
+var array<float> sZP = array.new<float>()
+var array<int>   sZB = array.new<int>()
+var array<int>   sZT = array.new<int>()
+var float  swHi       = na
+var bool   swHiDone   = true
+var float  swLo       = na
+var bool   swLoDone   = true
+var int    trend      = 0
+
+if barOk
+    for i = 0 to 1
+        int   t  = i == 0 ? 1 : -1
+        float pv0 = i == 0 ? ph : pl
+        if not na(pv0)
+            int pb   = bar_index - pivLen
+            int n    = sZP.size()
+            int ev   = 0
+            // Pine v6 stops at "n == 0"; the desk engine reads both sides, so last() is read only on a filled array.
+            bool newLeg = n == 0
+            if not newLeg
+                newLeg := sZT.last() != t
+            if newLeg
+                sZP.push(pv0)
+                sZB.push(pb)
+                sZT.push(t)
+                ev := 1
+            else if (t == 1 and pv0 > sZP.last()) or (t == -1 and pv0 < sZP.last())
+                sZP.set(n - 1, pv0)
+                sZB.set(n - 1, pb)
+                ev := 2
+            if sZP.size() > 10
+                sZP.shift()
+                sZB.shift()
+                sZT.shift()
+            if ev > 0
+                if t == 1
+                    swHi     := pv0
+                    swHiDone := false
+                else
+                    swLo     := pv0
+                    swLoDone := false
+
+float upS = bosMode == "Kapanış / Close" ? close : high
+float dnS = bosMode == "Kapanış / Close" ? close : low
+
+if barOk and not swHiDone and not na(swHi) and upS > swHi
+    swHiDone := true
+    trend := 1
+
+if barOk and not swLoDone and not na(swLo) and dnS < swLo
+    swLoDone := true
+    trend := -1
+
+// ═══════════════════════ PATTERNS ═══════════════════════
+fmPiv = fmPivIn == 0 ? pivLen : fmPivIn
+float fmPH = ta.pivothigh(high, fmPiv, fmPiv)
+float fmPL = ta.pivotlow(low, fmPiv, fmPiv)
+
+// reversal pattern waiting for its neckline break
+type FmRev
+    bool   act = false
+    int    b1
+    float  p1
+    int    b2
+    float  p2
+    int    st
+    float  hgt
+    float  inv
+    int    id
+
+// line pattern waiting for a break
+type FmLin
+    bool     act = false
+    int      uB1
+    float    uP1
+    int      uB2
+    float    uP2
+    int      dB1
+    float    dP1
+    int      dB2
+    float    dP2
+    int      st
+    int      ptEnd
+    int      apex
+    int      dir
+    float    hgt
+    float    pole
+    int      id
+
+var array<float>  fmZP     = array.new<float>()
+var array<int>    fmZB     = array.new<int>()
+var array<int>    fmZT     = array.new<int>()
+// ids of the last fmMax patterns (the original's drawing history): a pattern that drops off this list stops waiting
+var array<int>    fmHist   = array.new<int>()
+var FmRev         fmRvTop  = FmRev.new()     // bearish break expected
+var FmRev         fmRvBot  = FmRev.new()     // bullish break expected
+var FmLin         fmLn     = FmLin.new()
+var int           fmBlock  = 0
+var int           fmRevEnd = 0
+
+fmP(int k) => fmZP.get(fmZP.size() - 1 - k)
+fmB(int k) => fmZB.get(fmZB.size() - 1 - k)
+fmY(int b1, float p1, int b2, float p2, int x) => p1 + (p2 - p1) * float(x - b1) / float(b2 - b1)
+
+// add to the history, keep the last N
+fmStore(int id) =>
+    fmHist.push(id)
+    while fmHist.size() > fmMax
+        int o = fmHist.shift()
+        if fmRvTop.act and fmRvTop.id == o
+            fmRvTop.act := false
+        if fmRvBot.act and fmRvBot.id == o
+            fmRvBot.act := false
+        if fmLn.act and fmLn.id == o
+            fmLn.act := false
+    id
+
+// remove an updated pattern from the history
+fmDrop(int id) =>
+    int n = fmHist.size()
+    if n > 0
+        for i = n - 1 to 0
+            if fmHist.get(i) == id
+                fmHist.remove(i)
+                break
+    id
+
+bool fmEvUp = false
+bool fmEvDn = false
+
+if fmOn and barOk
+    for i = 0 to 1
+        int   t  = i == 0 ? 1 : -1
+        float pv0 = i == 0 ? fmPH : fmPL
+        if not na(pv0)
+            int  pb    = bar_index - fmPiv
+            int  zn    = fmZP.size()
+            bool fresh = false
+            bool newLeg = zn == 0
+            if not newLeg
+                newLeg := fmZT.last() != t
+            if newLeg
+                fmZP.push(pv0)
+                fmZB.push(pb)
+                fmZT.push(t)
+                fresh := true
+            else if (t == 1 and pv0 > fmZP.last()) or (t == -1 and pv0 < fmZP.last())
+                fmZP.set(zn - 1, pv0)
+                fmZB.set(zn - 1, pb)
+            if fmZP.size() > 60
+                fmZP.shift()
+                fmZB.shift()
+                fmZT.shift()
+
+            if fresh
+                zn := fmZP.size()
+                int   kind = 0      // 4 cup, 3 triple, 2 H&S, 1 double
+                int   km   = 0
+                int   nb1  = 0
+                float np1  = 0.0
+                int   nb2  = 1
+                float np2  = 0.0
+                float cHg  = na
+                float cInv = na
+                float tol  = fmTolPct / 100.0
+                float minH = fmMinAtr * atr
+
+                if zn >= 5 and (fmHS or fmTpl)
+                    // multiplying by t mirrors bottoms into tops
+                    float H3 = t * fmP(0)
+                    float N2 = t * fmP(1)
+                    float H2 = t * fmP(2)
+                    float N1 = t * fmP(3)
+                    float H1 = t * fmP(4)
+                    bool  trOk    = not fmTrend
+                    if not trOk and zn >= 6
+                        trOk := t * fmP(5) < math.min(N1, N2)
+                    int   d1      = fmB(2) - fmB(4)
+                    int   d2      = fmB(0) - fmB(2)
+                    bool  symOk   = math.max(d1, d2) <= fmSym * math.max(math.min(d1, d2), 1)
+                    float nAvg    = (N1 + N2) / 2
+                    float hMin    = math.min(math.min(H1, H2), H3)
+                    float hMax    = math.max(math.max(H1, H2), H3)
+                    bool  aboveOk = hMin > math.max(N1, N2)
+                    float hT      = (H1 + H2 + H3) / 3 - nAvg
+                    if fmTpl and trOk and symOk and aboveOk and hT >= minH and hMax - hMin <= tol * hT and math.abs(N1 - N2) <= 0.5 * hT
+                        kind := 3
+                        km   := H1 >= H2 and H1 >= H3 ? 4 : H2 >= H3 ? 2 : 0
+                    float hH = H2 - nAvg
+                    if kind == 0 and fmHS and trOk and symOk and aboveOk and hH >= minH and H2 - math.max(H1, H3) >= fmHeadPct / 100.0 * hH and math.abs(H1 - H3) <= tol * hH and math.abs(N1 - N2) <= 0.5 * hH
+                        kind := 2
+                        km   := 2
+                    if kind > 0
+                        nb1 := fmB(3)
+                        np1 := fmP(3)
+                        nb2 := fmB(1)
+                        np2 := fmP(1)
+
+                // cup & handle (last point = handle)
+                if kind == 0 and fmCup and zn >= 4
+                    float c    = -t
+                    float hnd  = fmP(0)
+                    float rR   = fmP(1)
+                    float bot  = fmP(2)
+                    float rL   = fmP(3)
+                    float dep  = c * ((rL + rR) / 2 - bot)
+                    float hDep = c * (rR - hnd)
+                    int   cupW = fmB(1) - fmB(3)
+                    int   hW   = fmB(0) - fmB(1)
+                    if dep >= minH and math.abs(rL - rR) <= tol * dep and hDep > 0 and hDep <= 0.5 * dep and cupW >= 4 * fmPiv and hW <= 0.5 * cupW
+                        kind := 4
+                        km   := 2
+                        nb1  := fmB(1)
+                        np1  := rR
+                        nb2  := fmB(1) + 1
+                        np2  := rR
+                        cHg  := dep
+                        cInv := bot + c * dep * 0.5
+
+                // double top / bottom
+                if kind == 0 and fmDbl and zn >= 3
+                    float B2    = t * fmP(0)
+                    float NN    = t * fmP(1)
+                    float B1    = t * fmP(2)
+                    bool  trOk2 = not fmTrend
+                    if not trOk2 and zn >= 4
+                        trOk2 := t * fmP(3) < NN
+                    float hD    = math.max(B1, B2) - NN
+                    if trOk2 and hD >= minH and math.abs(B1 - B2) <= tol * hD
+                        kind := 1
+                        km   := B1 >= B2 ? 2 : 0
+                        nb1  := fmB(1)
+                        np1  := fmP(1)
+                        nb2  := fmB(1) + 1
+                        np2  := fmP(1)
+
+                // a reversal pattern starts waiting for its neckline break
+                if kind > 0
+                    int   pid = bar_index * 2 + i
+                    float hg  = kind == 4 ? cHg : math.abs(fmP(km) - fmY(nb1, np1, nb2, np2, fmB(km)))
+                    float inv = kind == 4 ? cInv : fmP(km)
+                    if t == 1
+                        fmRvTop := FmRev.new(true, nb1, np1, nb2, np2, bar_index, hg, inv, pid)
+                    else
+                        fmRvBot := FmRev.new(true, nb1, np1, nb2, np2, bar_index, hg, inv, pid)
+                    // these points are not reused by line patterns (no double counting)
+                    fmRevEnd := math.max(fmRevEnd, fmB(0))
+                    fmStore(pid)
+
+                // ════════ line patterns ════════
+                int  m        = fmTouch == "5 nokta / 5 points" ? 5 : 4
+                bool poleSkip = false
+                // if the first leg dwarfs the others, its start is a pole base, not a touch
+                if kind == 0 and zn >= m
+                    float leg0   = math.abs(fmP(m - 1) - fmP(m - 2))
+                    float legMax = 0.0
+                    for k = 0 to m - 3
+                        legMax := math.max(legMax, math.abs(fmP(k) - fmP(k + 1)))
+                    if legMax > 0 and leg0 >= fmPole * legMax
+                        if m == 5
+                            m := 4
+                        else
+                            poleSkip := true
+                bool lineOk = kind == 0 and not poleSkip and zn >= m
+                if lineOk
+                    lineOk := fmB(m - 1) >= math.max(fmBlock, fmRevEnd)
+                if lineOk
+                    int   kHn = t == 1 ? 0 : 1
+                    int   kHo = t == 1 ? (m == 5 ? 4 : 2) : 3
+                    int   kLn = t == 1 ? 1 : 0
+                    int   kLo = t == 1 ? 3 : (m == 5 ? 4 : 2)
+                    int   uB1 = fmB(kHo)
+                    float uP1 = fmP(kHo)
+                    int   uB2 = fmB(kHn)
+                    float uP2 = fmP(kHn)
+                    int   dB1 = fmB(kLo)
+                    float dP1 = fmP(kLo)
+                    int   dB2 = fmB(kLn)
+                    float dP2 = fmP(kLn)
+                    int   xs  = fmB(m - 1)
+                    int   xe  = fmB(0)
+                    int   W   = xe - xs
+                    float Hs  = fmY(uB1, uP1, uB2, uP2, xs) - fmY(dB1, dP1, dB2, dP2, xs)
+                    float He  = fmY(uB1, uP1, uB2, uP2, xe) - fmY(dB1, dP1, dB2, dP2, xe)
+
+                    if W > 0 and Hs >= minH and He > 0
+                        float slU = (uP2 - uP1) / float(uB2 - uB1)
+                        float slL = (dP2 - dP1) / float(dB2 - dB1)
+                        float su  = slU * W / Hs
+                        float sd  = slL * W / Hs
+                        float rat = He / Hs
+                        bool midOk = true
+                        if m == 5
+                            float midL = t == 1 ? fmY(uB1, uP1, uB2, uP2, fmB(2)) : fmY(dB1, dP1, dB2, dP2, fmB(2))
+                            midOk := math.abs(fmP(2) - midL) <= tol * Hs
+
+                        if midOk
+                            bool uF  = math.abs(su) < fmFlat
+                            bool lF  = math.abs(sd) < fmFlat
+                            bool uUp = su >= fmFlat
+                            bool uDn = su <= -fmFlat
+                            bool lUp = sd >= fmFlat
+                            bool lDn = sd <= -fmFlat
+                            int    cat = 0     // 1 triangle, 2 wedge, 3 rectangle, 4 channel, 5 broadening, 6 flag-pennant
+                            int    ldr = 0
+                            if uF and lF
+                                cat := 3
+                            else if uF and lUp
+                                cat := 1
+                                ldr := 1
+                            else if uDn and lF
+                                cat := 1
+                                ldr := -1
+                            else if uDn and lUp
+                                cat := 1
+                            else if uUp and lUp
+                                if rat < 0.75
+                                    cat := 2
+                                    ldr := -1
+                                else if rat <= 1.33
+                                    cat := 4
+                                else
+                                    cat := 5
+                            else if uDn and lDn
+                                if rat < 0.75
+                                    cat := 2
+                                    ldr := 1
+                                else if rat <= 1.33
+                                    cat := 4
+                                else
+                                    cat := 5
+                            else
+                                cat := 5
+
+                            // flag / pennant: sharp pole before
+                            float pole = 0.0
+                            if fmFlag and zn >= m + 1 and (cat == 1 or cat == 3 or cat == 4)
+                                float poleLen  = math.abs(fmP(m - 1) - fmP(m))
+                                int   poleBars = fmB(m - 1) - fmB(m)
+                                bool  poleUp   = fmP(m - 1) > fmP(m)
+                                bool  isTriS   = cat == 1 and ldr == 0
+                                bool  isRect   = cat == 3
+                                bool  isChDn   = cat == 4 and su < 0
+                                bool  isChUp   = cat == 4 and su > 0
+                                if poleLen >= fmPole * Hs and poleBars <= W
+                                    if poleUp and (isChDn or isRect)
+                                        cat  := 6
+                                        ldr  := 1
+                                        pole := poleLen
+                                    else if poleUp and isTriS
+                                        cat  := 6
+                                        ldr  := 1
+                                        pole := poleLen
+                                    else if not poleUp and (isChUp or isRect)
+                                        cat  := 6
+                                        ldr  := -1
+                                        pole := poleLen
+                                    else if not poleUp and isTriS
+                                        cat  := 6
+                                        ldr  := -1
+                                        pole := poleLen
+
+                            bool catOn = cat == 1 ? fmTri : cat == 2 ? fmWdg : cat == 3 ? fmRect : cat == 4 ? fmChan : cat == 5 ? fmBroad : cat == 6 ? fmFlag : false
+                            if catOn
+                                // an overlapping active pattern is replaced
+                                if fmLn.act and xs < fmLn.ptEnd
+                                    fmDrop(fmLn.id)
+                                int pid = bar_index * 2 + i
+                                int apx = slL > slU ? xs + int(math.round(Hs / (slL - slU))) : na
+                                fmLn := FmLin.new(true, uB1, uP1, uB2, uP2, dB1, dP1, dB2, dP2, bar_index, xe, apx, ldr, Hs, pole, pid)
+                                fmStore(pid)
+
+    // ── reversal pattern neckline break (top: bearish, bottom: bullish) ──
+    if fmRvTop.act
+        float nk = fmY(fmRvTop.b1, fmRvTop.p1, fmRvTop.b2, fmRvTop.p2, bar_index)
+        if close < nk
+            fmRvTop.act := false
+            fmEvDn := true
+        else if close > fmRvTop.inv or bar_index - fmRvTop.st > fmWait
+            fmRvTop.act := false
+    if fmRvBot.act
+        float nk = fmY(fmRvBot.b1, fmRvBot.p1, fmRvBot.b2, fmRvBot.p2, bar_index)
+        if close > nk
+            fmRvBot.act := false
+            fmEvUp := true
+        else if close < fmRvBot.inv or bar_index - fmRvBot.st > fmWait
+            fmRvBot.act := false
+
+    // ── line pattern break ──
+    if fmLn.act
+        float uN = fmY(fmLn.uB1, fmLn.uP1, fmLn.uB2, fmLn.uP2, bar_index)
+        float dN = fmY(fmLn.dB1, fmLn.dP1, fmLn.dB2, fmLn.dP2, bar_index)
+        int bd = close > uN ? 1 : close < dN ? -1 : 0
+        if bd != 0
+            fmLn.act := false
+            fmBlock  := bar_index
+            if bd == 1
+                fmEvUp := true
+            else
+                fmEvDn := true
+        else if bar_index - fmLn.st > fmWait or (not na(fmLn.apex) and bar_index >= fmLn.apex)
+            fmLn.act := false
+
+// ═══════════════════════ WYCKOFF ═══════════════════════
+// Distribution is evaluated as a mirrored accumulation (m = s × price).
+type WyRng
+    int    s
+    int    st     = 0        // 0 idle · 1 Phase A (climax) · 2 Phase B (range) · 3 Phase C (Spring/UTAD) · 4 Phase D (SOS/SOW)
+    float  scM
+    int    scB
+    float  hiM
+    int    hiB
+    float  arM
+    int    arB
+    bool   stDone = false
+    int    penB
+    float  penM
+    int    penLB
+    int    sosB
+    int    rngB
+    bool   spr    = false
+    bool   sig    = false
+
+var WyRng wyA = WyRng.new(1)
+var WyRng wyD = WyRng.new(-1)
+
+float wyVolMa  = ta.sma(volume, 20)
+bool  wyHasVol = not na(volume) and volume > 0 and not na(wyVolMa)
+float wyBarR   = high - low
+bool  wyClx    = wyBarR >= wyClxRng * atr and (wyHasVol ? volume >= wyClxVol * wyVolMa : wyBarR >= (wyClxRng + 0.5) * atr)
+float wyLoN    = ta.lowest(low, wyTrendLen)
+float wyHiN    = ta.highest(high, wyTrendLen)
+
+wyStep(WyRng w, WyRng o, float pLm, float pHm) =>
+    int    s    = w.s
+    float  mL   = s == 1 ? low : -high
+    float  mH   = s == 1 ? high : -low
+    float  mC   = s * close
+    bool   nExt = s == 1 ? low <= wyLoN : high >= wyHiN
+    int    pb   = bar_index - pivLen
+
+    // ── Phase A: climax (SC / BC); a deeper extreme before the AR moves the climax ──
+    bool oRng = o.st == 2 or o.st == 3   // opposite side has an active range
+    if (w.st == 0 and wyClx and nExt and not oRng) or (w.st == 1 and mL < w.scM)
+        w.st  := 1
+        w.scM := mL
+        w.scB := bar_index
+        w.hiM := mH
+        w.hiB := bar_index
+    else if w.st == 1
+        if mH > w.hiM
+            w.hiM := mH
+            w.hiB := bar_index
+        // AR: first confirmed swing reaction after the climax
+        if not na(pHm) and pb > w.scB and w.hiM - w.scM > wyMaxH * atr
+            // reaction too big for a range: this is the reversal itself
+            w.st := 0
+        else if not na(pHm) and pb > w.scB and w.hiM - w.scM >= wyMinH * atr and not oRng
+            if o.st == 1
+                o.st := 0   // cancel the opposite pending climax
+            w.arM    := w.hiM
+            w.arB    := w.hiB
+            w.rngB   := bar_index
+            w.st     := 2
+            w.stDone := false
+            w.spr    := false
+            w.penB   := na
+        else if bar_index - w.scB > wyArMax
+            w.st := 0
+
+    // ── Phase B / C: inside the range ──
+    else if w.st == 2 or w.st == 3
+        float h = w.arM - w.scM
+        if mC < w.scM - wySprDep * h
+            // broke the wrong way: schematic invalid
+            w.st := 0
+        else if mC > w.arM
+            // Phase D: SOS / SOW
+            bool ok = w.spr or not wyNeedSpr
+            w.sosB := bar_index
+            w.st   := 4
+            if ok
+                w.sig := true
+        else
+            // ST: first confirmed swing near the range floor
+            if w.st == 2 and not w.stDone and not na(pLm) and pb > w.arB and pLm >= w.scM - 0.1 * h and pLm <= w.scM + 0.35 * h
+                w.stDone := true
+            // Phase C: Spring / UTAD = poke below the floor and close back inside within a few bars
+            // Phase B must last wyMinB bars; an earlier floor test is an ST
+            if w.st == 2 and bar_index - w.rngB >= wyMinB
+                if mL < w.scM
+                    if na(w.penB)
+                        w.penB  := bar_index
+                        w.penM  := mL
+                        w.penLB := bar_index
+                    else if mL < w.penM
+                        w.penM  := mL
+                        w.penLB := bar_index
+                if not na(w.penB)
+                    if mC > w.scM and w.penM >= w.scM - wySprDep * h
+                        w.spr   := true
+                        w.st    := 3
+                        w.penB  := na
+                    else if bar_index - w.penB >= wySprBars
+                        w.penB := na
+            if w.st != 0 and bar_index - w.scB > wyMaxBars
+                w.st := 0
+
+    // ── Phase D/E: LPS / LPSY = pullback holding the upper half after the SOS ──
+    else if w.st == 4
+        float h = w.arM - w.scM
+        if not na(pLm) and pb > w.sosB and pLm > w.scM + 0.5 * h
+            w.st := 0
+        else if mC < w.scM or bar_index - w.sosB > wyArMax
+            w.st := 0
+    w.st
+
+wyA.sig := false
+wyD.sig := false
+
+if wyOn and barOk
+    if wyAcc
+        wyStep(wyA, wyD, pl, ph)
+    if wyDist
+        wyStep(wyD, wyA, -ph, -pl)
+
+bool wyBuy  = wyA.sig
+bool wySell = wyD.sig
+
+bool longSignal  = wyBuy or fmEvUp
+bool shortSignal = wySell or fmEvDn
+
+// ------------------------------------------------------------------
+// STRATEGY EXECUTION
+// ------------------------------------------------------------------
+var int last_exit_bar = -1000
+if strategy.closedtrades > 0 and strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1) > last_exit_bar
+    last_exit_bar := strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1)
+bool cooled_down = bar_index - last_exit_bar > cooldown_bars
+
+bool long_sig  = longSignal and in_session and cooled_down and strategy.position_size <= 0
+bool short_sig = shortSignal and in_session and cooled_down and strategy.position_size >= 0
+
+if long_sig
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=close - stop_pts, limit=close + tp_pts)
+if short_sig
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=close + stop_pts, limit=close - tp_pts)
+
+// The indicator's own exit: the opposite signal closes the trade, even when that entry is not taken.
+if shortSignal and strategy.position_size > 0 and not short_sig
+    strategy.close("Long", comment="Close Long Signal")
+if longSignal and strategy.position_size < 0 and not long_sig
+    strategy.close("Short", comment="Close Short Signal")
+
+plotshape(longSignal, title="Buy", style=shape.labelup, location=location.belowbar, color=color.new(#00E676, 0), text="B")
+plotshape(shortSignal, title="Sell", style=shape.labeldown, location=location.abovebar, color=color.new(#FF1744, 0), text="S")

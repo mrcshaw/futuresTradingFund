@@ -385,6 +385,16 @@ def _resumable_roots(path: Path, timeframe: str) -> dict:
         return {}
 
 
+def _resume_stage_of(path: Path, timeframe: str, root: str | None) -> int:
+    """The stage this file resumes at on this chart (any instrument's without a root), or 0 when none resumes."""
+    again = _resumable_roots(path, timeframe)
+    if not again:
+        return 0
+    if root is None:
+        return max(int(stage or 0) for stage in again.values())
+    return int(again.get(str(root).upper()) or 0)
+
+
 def _pending_roots(path: Path, timeframe: str, notes: dict) -> list[str]:
     """pending_for_chart, plus an instrument whose stage on this chart stopped and resumes there.
 
@@ -510,7 +520,11 @@ def hold_script(path: Path | str, timeframe: str = "", root: str = "") -> bool:
 
 
 def park_engine_script(path: Path | str, timeframe: str = "", root: str = "") -> None:
-    """A script PineTS could not finish stays out of that instrument's chart queue for this research run."""
+    """A script PineTS could not finish waits out one round of that instrument's chart queue.
+
+    release_retries puts it back once the chart has tried its other scripts, and the stage resumes where
+    it stopped. A script that stops the engine again and again is ended by the proving ledger's resume cap.
+    """
     key = _hold_key(path, timeframe, root)
     with _held_lock:
         _held_back.add(key)
@@ -770,9 +784,9 @@ def _tell_administrator(board, slot: int, path: Path, reason: str) -> None:
 def release_retries(timeframe: str, failed: dict, root: str | None = None) -> bool:
     """Give a script that failed once another turn after the other scripts have been tried.
 
-    A script PineTS could not finish stays parked. Another engine must not put it back while
-    slower copies are still waiting. failed counts compile failures per file (str(path)); a hold
-    on the whole file (a compile failure) is released by any chart's engine.
+    A script PineTS could not finish is released the same way, so its stopped stage resumes in this
+    research run instead of waiting for the next restart. failed counts compile failures per file
+    (str(path)); a hold on the whole file (a compile failure) is released by any chart's engine.
     """
     wanted = str(root or "").upper()
     with _held_lock:
@@ -780,11 +794,11 @@ def release_retries(timeframe: str, failed: dict, root: str | None = None) -> bo
             key for key in _held_back
             if key[1] in (timeframe, "")
             and (root is None or key[2] in ("", wanted))
-            and key not in _engine_parked
             and failed.get(key[0], 0) < 2
         ]
         for key in keys:
             _held_back.discard(key)
+            _engine_parked.discard(key)
         return bool(keys)
 
 
@@ -1090,7 +1104,9 @@ def jobs_for_chart(timeframe: str, *, skip_volume: bool = False, held: set | Non
         if _needs(path, timeframe, learning_views, root) and not is_held(held, path, timeframe, root)
     ]
     if learning:
-        return learning
+        # A stage that stopped and resumes goes first, the furthest stage (closest to filing) before the rest,
+        # so a restart does not leave a script with three passes waiting behind scripts that have none.
+        return sorted(learning, key=lambda path: -_resume_stage_of(path, timeframe, root))
     created_views = _folder_views(CREATED)
     return [
         path
@@ -2991,6 +3007,118 @@ def _search(base, execute, account_size, limit, board, path, pause, facts=None, 
     return trials
 
 
+PROGRESS_DIR = NOTES / "proving" / "progress"
+# A kept search older than this is from a stage that was dropped or finished another way.
+PROGRESS_KEEP_SECONDS = 14 * 86400
+
+
+class _Progress:
+    """A proving search's attempts so far, kept on disk after every attempt.
+
+    A stage or one-year search cut off by a desk restart, a research Stop, the engine's Restart, or an engine
+    fault resumes from this when the same chart runs that stage again from the same settings: the attempts
+    already run count against its limit, the settings already tried are not run again, and it goes on from
+    the best result it had. The key is the settings the search started from and the script text, so a stage
+    that starts over from the 7-day stage, or a changed script, starts a new search.
+    """
+
+    def __init__(self, file: Path, key: str) -> None:
+        self.file = file
+        self.key = key
+        self.tried: list[str] = []
+        self.best: dict | None = None
+        self.score: tuple | None = None
+
+    @classmethod
+    def open(cls, path, holder, stage_days, year, base, board) -> "_Progress | None":
+        if board is None or path is None or not isinstance(holder, dict) or not (stage_days or year):
+            return None
+        root = str(holder.get("root") or "")
+        timeframe = str(holder.get("timeframe") or "")
+        if not root or not timeframe:
+            return None
+        import hashlib
+
+        window = f"{int(stage_days)}d" if stage_days else "365d"
+        name = re.sub(r"[^A-Za-z0-9_.-]+", "_", f"{path.stem}_{root}_{timeframe}_{window}")[:160]
+        text = str(holder.get("text") or "")
+        key = hashlib.sha1((_key(dict(base or {})) + "\n" + text).encode("utf-8", errors="replace")).hexdigest()
+        return cls(PROGRESS_DIR / f"{name}.json", key)
+
+    def resume(self, limit: int) -> dict | None:
+        """The kept attempts of this same search, or None to start fresh. A kept search of other settings is dropped."""
+        try:
+            data = json.loads(self.file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        fresh = isinstance(data, dict) and time.time() - float(data.get("updated") or 0) < PROGRESS_KEEP_SECONDS
+        if not fresh or data.get("key") != self.key or not isinstance(data.get("best"), dict) or int(data.get("done") or 0) <= 0:
+            self.clear()
+            return None
+        best = dict(data["best"])
+        done = int(data["done"])
+        tried = [str(mark) for mark in data.get("tried") or []]
+        best_mark = _key(best)
+        self.tried = tried
+        self.best = best
+        self.score = tuple(data.get("score") or ()) or None
+        return {
+            "done": done,
+            "left": max(1, int(limit) - done),
+            "best": best,
+            # The best settings run first again, so the resumed search has their full result.
+            "tried": {mark for mark in tried if not mark.endswith(best_mark)},
+        }
+
+    @staticmethod
+    def _score(row: dict, passed: bool) -> tuple | None:
+        if row.get("error") or row.get("over_cap") or not int(row.get("trades") or 0):
+            return None
+        if passed:
+            return (1.0, *[float(part) for part in _pass_score(row)])
+        return (0.0, float(row.get("net_profit") or 0))
+
+    def record(self, mark: str, row: dict, done: int, *, passed: bool = False) -> None:
+        if mark not in self.tried:
+            self.tried.append(mark)
+        score = self._score(row, passed)
+        if score is not None and (self.score is None or score > self.score):
+            self.score = score
+            self.best = dict(row.get("params") or {})
+        if self.best is None:
+            self.best = dict(row.get("params") or {})
+        data = {
+            "key": self.key,
+            "done": int(done),
+            "tried": self.tried,
+            "best": self.best,
+            "score": list(self.score) if self.score is not None else None,
+            "updated": time.time(),
+        }
+        try:
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            temporary = self.file.with_suffix(f".{threading.get_ident()}.tmp")
+            temporary.write_text(json.dumps(data, default=str), encoding="utf-8")
+            for attempt in range(4):
+                try:
+                    temporary.replace(self.file)
+                    break
+                except PermissionError:
+                    if attempt == 3:
+                        raise
+                    time.sleep(0.05 * (attempt + 1))
+        except OSError:
+            traceback.print_exc()
+
+    def clear(self) -> None:
+        try:
+            self.file.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            traceback.print_exc()
+
+
 def _search_inputs(base, execute, account_size, limit, board, path, pause, facts=None, extras: bool = True, developer: str = "2min chart developer", researcher: str = "Chart researcher", until_profitable: bool = False, accept=None, slot: int | None = None, source: str = "", stage_days: int | None = None, year: bool = False):
     """Move one input at a time. `accept` is the result the search stops at; `until_profitable` stops at the first profit.
 
@@ -3008,6 +3136,9 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
     started = time.monotonic()
     from futuresfund.research_rules import is_daily_limit, prepare_research
 
+    # A proving search keeps its attempts on disk, so one cut off by a restart, a Stop, or an engine
+    # fault resumes where it stopped instead of spending its attempts again.
+    progress = _Progress.open(path, getattr(execute, "source", None), stage_days, year, base, board)
     original_daily = {key: value for key, value in base.items() if is_daily_limit(key)}
     # The trade cut on this chart (kept on the executor, so it carries from stage to stage).
     cut = _cut_state(execute)
@@ -3040,9 +3171,24 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
     responsive = {key: value for key, value in base.items() if key not in ignored}
     if any(_searchable(key, value, choices) for key, value in responsive.items()):
         base = responsive
+    resumed = progress.resume(limit) if progress is not None else None
+    if resumed is not None:
+        # The search goes on from the best result it had, with the attempts it has left.
+        base = {**base, **resumed["best"]}
+        limit = resumed["left"]
     origin = {key: value for key, value in base.items() if _searchable(key, value, choices)}
     trials = _Trials()
+    trials.resumed_attempts = resumed["done"] if resumed is not None else 0
     study_name = path.name if path is not None else "the script"
+    if resumed is not None and board is not None and path is not None:
+        board.post(
+            researcher,
+            f"{study_name} resumes its {'one-year search' if not stage_days else f'{stage_days}-day stage'} where it stopped: "
+            f"{resumed['done']} attempts were already run. It goes on from the best result so far with the "
+            f"{resumed['left']} attempts left, and does not run the settings it already tried again.",
+            kind="log",
+            channel=researcher,
+        )
     if slot is not None:
         from futuresfund.backtrader_engine import begin_study
 
@@ -3051,7 +3197,7 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
     # A stage keeps its best pass so far, and counts the runs since that pass that did not beat it.
     best_pass = None
     since_best = 0
-    seen = set()
+    seen = set(resumed["tried"]) if resumed is not None else set()
     seen_results = set()
     blocked = set()
     carried = None
@@ -3082,7 +3228,8 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
     tracker = input_effects.current()
     # Plans in a direction this search found does nothing are skipped. This many in a row ends the search.
     skipped_dead = 0
-    while len(trials) < limit:
+    # A stage spends one attempt per engine run, a repeat included, so it ends only when its attempts are used.
+    while (runs if stage_days else len(trials)) < limit:
         if board is not None and board.cancel.is_set():
             break
         if slot is not None:
@@ -3160,7 +3307,6 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
             cut_attempt = True
         phase = None if cut_attempt else (_exit_phase_plan(trials, seen | blocked, choices, original_daily, account_size) if trials else None)
         reason = ""
-        dead = False
         raw = None
         if cut_attempt:
             raw = cut_plan
@@ -3184,17 +3330,19 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
             if paced_change is not None:
                 raw = paced_change
                 reason = frequency_reason(trials[-1].get("params") if trials else {}, paced_change, script)
-            elif trials and script and all(_no_trades(row) for row in trials):
+            elif not stage_days and trials and script and all(_no_trades(row) for row in trials):
+                # Outside the stages a search that never entered ends here; the zero count across searches parks it.
+                # A stage keeps going: a short window with no trades yet is not a script that cannot enter.
                 raw = None
-                dead = True
             else:
                 raw = next_plan(
                     origin, trials, limit, extras=extras, extra_seen=blocked, choices=choices,
                     seeds=original_daily, account_size=account_size,
                 )
-        if raw is None and not dead:
-            raw = _from_best(trials, bounds, seen | blocked, choices, hold_exits=_opening_is_best(trials))
+        if raw is None and (stage_days or not (trials and script and all(_no_trades(row) for row in trials))):
+            raw = _from_best(trials, bounds, seen | blocked, choices, hold_exits=_opening_is_best(trials) and not trials.resumed_attempts)
         if raw is None:
+            trials.stop_reason = "No new settings were left to try."
             if trials and all(_no_trades(row) for row in trials):
                 reason = _flat_reason(path)
                 trials[-1]["note"] = reason
@@ -3232,6 +3380,7 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
             blocked.add(mark)
             skipped_dead += 1
             if skipped_dead > 40:
+                trials.stop_reason = "Every new setting left moved an input in a direction already shown to change nothing."
                 break
             continue
         elif _past_any_dead_edge(dead_edges, plan, trials):
@@ -3240,6 +3389,7 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
             blocked.add(mark)
             skipped_dead += 1
             if skipped_dead > 40:
+                trials.stop_reason = "Every new setting left moved an input in a direction already shown to change nothing."
                 break
             continue
         skipped_dead = 0
@@ -3322,9 +3472,6 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
         if _no_trades(measured):
             _record_dead_edges(dead_edges, plan, trials)
         learned = tracker.observe(stamp, plan, measured) if tracker is not None else []
-        if stage_days and runs > 2 * limit:
-            # A stage skips the repeat stop below, so its engine runs are capped here instead.
-            break
         if not stage_days and _zero_streak(path, measured, chart_key) >= FLAT_RUNS:
             if any(_traded(row) for row in trials) or (isinstance(holder, dict) and holder.get("stage_runs")):
                 # This script traded in this search or passed a proving stage, so it can run. The
@@ -3360,7 +3507,7 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
                     f"The last {repeats} runs on this script gave the same profit, drawdown, and trade count. "
                     f"These inputs changed with no effect: {moved}. Find out why before more settings are tried.",
                 )
-            elif _no_trades(measured) and repeats >= FLAT_RUNS:
+            elif not stage_days and _no_trades(measured) and repeats >= FLAT_RUNS:
                 if trials and all(_no_trades(row) for row in trials):
                     reason = _flat_reason(path)
                     trials[-1]["note"] = reason
@@ -3469,6 +3616,16 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
         if measured.get("note"):
             row["note"] = measured["note"]
         trials.append(row)
+        if progress is not None and not (row.get("fatal") or row.get("stopped")):
+            # A run the engine cut short is not kept as done: the resumed search runs it again.
+            # A stage's best is its best stage pass (objective.stage_passed), the year's its best passing run.
+            from futuresfund.objective import stage_passed as _stage_ok
+
+            kept_pass = (
+                bool(_stage_ok(row, stage_days, account_size)) and not row.get("over_cap") if stage_days
+                else bool(row.get("passed"))
+            )
+            progress.record(mark, row, trials.resumed_attempts + (runs if stage_days else len(trials)), passed=kept_pass)
         if slot is not None:
             from futuresfund.objective import scale_move, walk_scale
 
@@ -3589,7 +3746,7 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
             break
         if board is not None and path is not None:
             _document(board, facts or {}, path, row, len(trials), developer, researcher, limit=limit)
-        if len(trials) == 1 and _opening_is_best(trials) and developer in _BACKTEST_DEVELOPERS and path is not None:
+        if len(trials) == 1 and not trials.resumed_attempts and _opening_is_best(trials) and developer in _BACKTEST_DEVELOPERS and path is not None:
             _offer_library(board, facts or {}, path, row, developer, opening=True)
         if row.get("blocked") or row.get("fatal"):
             break
@@ -3628,9 +3785,18 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
                 board.post(developer, reason, kind="log", channel=developer)
             break
     trials.engine_runs = runs
-    trials.attempt_budget = int(limit)
+    trials.attempt_budget = int(limit) + int(trials.resumed_attempts or 0)
     if stage_days:
         trials.best_pass = best_pass
+    if progress is not None:
+        cut_off = (
+            (board is not None and board.cancel.is_set())
+            or getattr(trials, "restarted", False)
+            or bool(trials and (trials[-1].get("engine_fault") or trials[-1].get("stopped") or trials[-1].get("fatal")))
+        )
+        if not cut_off:
+            # The search ended on its own (a result, its limit, Skip, or a stop rule), so nothing resumes.
+            progress.clear()
     return trials
 
 
@@ -4561,7 +4727,7 @@ REOPEN_FOR_ANSWERS = True     # a researcher's answer runs the script's finished
 RECHECK_BEFORE_FILING = False  # a year run is filed only when the same settings also pass the last 7, 30, and 90 days
 
 
-def _mark_stage(path, root, timeframe, days, status, row=None, source="", fresh=False, resumed=False):
+def _mark_stage(path, root, timeframe, days, status, row=None, source="", fresh=False, resumed=False, reason=""):
     """Write the stage to the proving ledger. A ledger that cannot be written never stops research.
 
     fresh clears the passes of an earlier study. The 7-day 'testing' mark always does; fresh does it
@@ -4578,7 +4744,7 @@ def _mark_stage(path, root, timeframe, days, status, row=None, source="", fresh=
     if resumed:
         flags["resumed"] = True
     try:
-        mark(path.name, root, timeframe, days, status, row, source, **flags)
+        mark(path.name, root, timeframe, days, status, row, source, reason=reason, **flags)
     except (OSError, ValueError, TypeError):
         pass
 
@@ -5155,7 +5321,8 @@ def _prove_stages(base, execute, board, path, pause, facts, developer, researche
                 settings, execute, ACCOUNT_SIZE, budget, board, path, pause, facts,
                 extras=False, developer=developer, researcher=researcher, slot=slot, stage_days=days,
             )
-            used = len(trials)
+            # A stage's attempts are its engine runs; a resumed stage counts the ones it ran before it was cut off.
+            used = int(getattr(trials, "engine_runs", 0) or len(trials)) + int(getattr(trials, "resumed_attempts", 0) or 0)
             passed = _best_pass(trials)
             if _stage_cut_off(trials, board, passed):
                 # The search was cut off (skipped, restarted, the file was moved, research stopped, or the
@@ -5173,7 +5340,7 @@ def _prove_stages(base, execute, board, path, pause, facts, developer, researche
                         retry, execute, ACCOUNT_SIZE, budget, board, path, pause, facts,
                         extras=False, developer=developer, researcher=researcher, slot=slot, stage_days=days,
                     )
-                    used += len(trials)
+                    used += int(getattr(trials, "engine_runs", 0) or len(trials))
                     # The retry is a second search with its own attempts, so the budget shown counts both.
                     budget += budget
                     passed = _best_pass(trials)
@@ -5192,7 +5359,7 @@ def _prove_stages(base, execute, board, path, pause, facts, developer, researche
             counts = {"attempts_used": used, "attempt_budget": budget}
             if passed is None:
                 trials.stage_failed = days
-                _mark_stage(path, root, timeframe, days, "failed", counts)
+                _mark_stage(path, root, timeframe, days, "failed", counts, reason=_stage_fail_reason(trials, used, budget))
                 if STAGE_REVIEW_ON:
                     try:
                         _review_failed_stage(board, path, trials, days, execute, facts, researcher)
@@ -5222,10 +5389,27 @@ def _prove_stages(base, execute, board, path, pause, facts, developer, researche
     return settings, None
 
 
+def _stage_fail_reason(trials, used: int, budget: int) -> str:
+    """Why a stage ended with no pass, for the proving table."""
+    last = trials[-1] if trials else {}
+    if last.get("compile"):
+        return "The script did not compile, so it went to repair."
+    if last.get("unrunnable"):
+        return str(last["unrunnable"])
+    why = str(getattr(trials, "stop_reason", "") or "")
+    if why:
+        return f"{why} It ran {used} of {budget} attempts and none passed."
+    return f"It used all {budget} attempts and none passed the stage."
+
+
 def _stage_cut_off(trials, board, passed) -> bool:
     """A stage search that was cut off rather than failed. A trade-cut question after a pass does not cut it off:
     the stage keeps that pass and the next stage starts from it."""
     if getattr(trials, "skipped", False) or (board is not None and board.cancel.is_set()):
+        return True
+    if trials and trials[-1].get("engine_fault"):
+        # The engine stopped mid-search (PineTS stalled or died). That is not the script failing, and a
+        # pass found before it is not the stage's result yet: the stage resumes where it stopped.
         return True
     return bool(getattr(trials, "over_trades", "")) and passed is None
 
@@ -5685,7 +5869,10 @@ def _study_chart(board, path: Path, frames: dict, pause, developer: str = "2min 
     if isinstance(getattr(execute, "source", None), dict):
         stages = {int(days): dict(spent) for days, spent in (execute.source.get("stage_attempts") or {}).items()}
     if stopped is None:
-        stages[365] = {"used": len(trials), "budget": int(getattr(trials, "attempt_budget", 0) or year_budget)}
+        stages[365] = {
+            "used": len(trials) + int(getattr(trials, "resumed_attempts", 0) or 0),
+            "budget": int(getattr(trials, "attempt_budget", 0) or year_budget),
+        }
     _save_notes(path, facts, trials, quant, indicator, best, root, timeframe, stages=stages)
     if failed_stage:
         budget = int((stages.get(int(failed_stage)) or {}).get("budget") or stage_attempts(failed_stage))
@@ -6560,6 +6747,9 @@ def _offer_library(board, facts: dict, path: Path, row: dict, developer: str = "
         "stop_dollars": row.get("stop_dollars"),
         "days": row.get("days"),
         "trades_per_day": row.get("trades_per_day"),
+        "spans": row.get("spans") if isinstance(row.get("spans"), dict) else {},
+        "tested_from": row.get("tested_from") or "",
+        "tested_through": row.get("tested_through") or "",
         "params": params,
         "source_sha": row.get("source_sha") or "",
         "engine": engine_name,
@@ -7142,6 +7332,56 @@ def _mail_script(path: Path, row: dict) -> str:
     ])
 
 
+def _mail_results(row: dict) -> str:
+    """The backtest's results for an email, above the script: every number the run measured that the row carries."""
+    def money(name: str) -> str:
+        try:
+            value = float(row.get(name))
+        except (TypeError, ValueError):
+            return "not measured"
+        return f"-${abs(value):,.2f}" if value < 0 else f"${value:,.2f}"
+
+    def number(name: str, suffix: str = "") -> str:
+        value = row.get(name)
+        if value is None or value == "":
+            return "not measured"
+        try:
+            return f"{float(value):,.2f}{suffix}"
+        except (TypeError, ValueError):
+            return str(value)
+
+    lines = ["Backtest results:"]
+    tested = " to ".join(str(row.get(name)) for name in ("tested_from", "tested_through") if row.get(name))
+    if tested:
+        lines.append(f"Tested: {tested}.")
+    if row.get("days"):
+        lines.append(f"Trading days: {row.get('days')}.")
+    lines += [
+        f"Net profit: {money('net_profit')}.",
+        f"Max drawdown: {money('max_drawdown')}.",
+        f"Trades: {row.get('trades')}.",
+        f"Win rate: {number('win_rate', ' percent')}.",
+        f"Profit factor: {number('profit_factor')}.",
+        f"Biggest winner: {money('biggest_winner')}.",
+        f"Biggest loser: {money('biggest_loser')}.",
+        f"Stop: {money('stop_dollars')}.",
+        f"Trades a day: {number('trades_per_day')}.",
+        f"Sharpe: {number('sharpe')}.",
+    ]
+    spans = row.get("spans") if isinstance(row.get("spans"), dict) else {}
+    windows = []
+    for days in ("7", "30", "90", "365"):
+        window = spans.get(days) if isinstance(spans.get(days), dict) else None
+        if window and window.get("net_profit") is not None:
+            windows.append(f"{days} days ${float(window['net_profit']):,.2f} on {window.get('trades')} trades")
+    if windows:
+        lines.append("Profit by window: " + ", ".join(windows) + ".")
+    params = row.get("params") if isinstance(row.get("params"), dict) else {}
+    if params:
+        lines.append("Inputs: " + ", ".join(f"{name}={value}" for name, value in params.items()) + ".")
+    return "\n".join(lines)
+
+
 def _mail_ratio(board, facts: dict, path: Path, row: dict) -> None:
     """The portfolio manager emails a 1.5 profit-to-drawdown run that has not been tested on the full dataset."""
     from futuresfund.objective import acceptance_line, profit_to_drawdown
@@ -7153,7 +7393,9 @@ def _mail_ratio(board, facts: dict, path: Path, row: dict) -> None:
         f"Strategy: {title}.",
         f"File: {path.name}.",
         f"Chart: {row.get('timeframe') or ''} {row.get('contract') or ''}.",
-        f"Profit {row.get('net_profit')}. Drawdown {row.get('max_drawdown')}. Trades {row.get('trades')}.",
+        "",
+        _mail_results(row),
+        "",
         f"Profit ratio {row.get('profit_ratio')}. That is the average winning trade divided by the average losing trade, and it is above 1.12.",
         f"Profit is {shown} times the drawdown. A profitable run at 1.5 or more counts.",
         acceptance_line(),
@@ -7180,7 +7422,9 @@ def _mail_firm_ratio(board, facts: dict, path: Path, row: dict) -> None:
         f"Strategy: {title}.",
         f"File: {path.name}.",
         f"Chart: {row.get('timeframe') or ''} {symbol}.",
-        f"Profit {row.get('net_profit')}. Drawdown {row.get('max_drawdown')}. Trades {row.get('trades')}.",
+        "",
+        _mail_results(row),
+        "",
         f"Profit ratio {row.get('profit_ratio')}. That is the average winning trade divided by the average losing trade, and it is above 1.12.",
         f"On the strategy library: yes, under {shelf_name}.",
         acceptance_line(),

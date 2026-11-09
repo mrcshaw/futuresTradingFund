@@ -1,0 +1,496 @@
+// Original indicator "Candle Range Theory | Flux Charts" (CRT | Flux Charts). © Flux Charts.
+// Strategy version for the research desk: the CRT setup is kept as written. A big higher-timeframe candle, a wick
+// through one of its sides that closes back inside, then a fair value gap (or an order block) in that direction
+// is the entry (the indicator's Buy / Sell), with the desk's dollar stop and target on the trade. The CRT's own
+// take profit and stop (Dynamic: ATR(50) x the risk setting, target at 0.39 R; or Fixed percents) is the script's
+// own exit: when the CRT reaches it, the trade closes. A session filter closes everything at the session end, and
+// a cooldown spaces the entries.
+// Change: the original reads the higher-timeframe candle with request.security(..., higherTF, barInfo), which the
+// desk engine cannot run (its request.security covers hma, rsi and linreg only). The same candle is built from the
+// chart's own bars: bars are bucketed into higher-timeframe candles of "Higher Timeframe (minutes)" anchored at the
+// 6 pm New York open (240 gives 18:00, 22:00, 02:00, 06:00, 10:00 and 14:00 ET), each bucket keeps its high, low
+// and close, and when a bucket closes (the chart bar whose close reaches the next bucket, or the first bar of a new
+// bucket after a gap such as the daily break) that candle's true range and a 10-period ATR of these candles are
+// worked out the way ta.tr and ta.atr do (an SMA of the first 10 true ranges, then Wilder's RMA). A new bulky candle
+// is one whose high differs from the candle before and whose true range is above its ATR x the size setting, as
+// the original's oldHigherTFBar.h != higherTFBar.h test. It only fires once a higher-timeframe candle has closed,
+// so it does not repaint. The ATR needs 10 closed candles before the first signal (about two days on 240).
+// Left out: drawing only (FVG / order block boxes, HTF lines, labels, the backtesting dashboard), the alerts, the
+// debug settings, the breaker-end bookkeeping and the inversion FVG settings (off in the original). The order block
+// "break" that the retest logic reads is kept. Every value the signals read is kept.
+//@version=5
+strategy("Candle Range Theory", overlay=true,
+  initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
+  max_bars_back=1000)
+
+// CONSTANTS (as in the original)
+int showLastXFVGs = 2
+int maxOrderBlocks = 5
+int maxBarsBack = 50
+int atrLen = 10
+float maxATRMult = 3.5
+int deleteUntouchedAfterXBars = 200
+float DynamicRR = 0.39
+
+// INPUTS
+htf_minutes = input.int(240, "Higher Timeframe (minutes)", minval=60, maxval=1440, step=30, group="General Configuration", tooltip="The higher-timeframe candle, in minutes from the 6 pm New York open. M15 -> 240 is the original's recommendation.")
+bulkyCandleATRStr = input.string("Big", "HTF Candle Size", options=["Big", "Normal", "Small"], group="General Configuration", tooltip="The size of the higher timeframe candle. A candle is eligible for CRT when its range obliges to this setting.")
+float bulkyCandleATR = bulkyCandleATRStr == "Big" ? 2.1 : bulkyCandleATRStr == "Normal" ? 1.6 : 1.3
+entryMode = input.string("FVGs", "Entry Mode", options=["FVGs", "Order Blocks"], group="General Configuration")
+requireRetracement = input.bool(false, "Require Retracement", tooltip="A retracement to the FVG or Order Block is required for entry confirmation if enabled.", group="General Configuration")
+fvgSensitivityText = input.string("High", "FVG Detection Sensitivity", options=["All", "Extreme", "High", "Normal", "Low"], group="Fair Value Gaps")
+swingLength = input.int(10, "Swing Length", minval=3, maxval=45, tooltip="Swing length is used when finding order block formations. Smaller values find smaller order blocks.", group="Order Blocks")
+tpslMethod = input.string("Dynamic", "TP / SL Method", options=["Dynamic", "Fixed"], group="TP / SL")
+riskAmount = input.string("High", "Dynamic Risk", options=["Highest", "High", "Normal", "Low", "Lowest"], group="TP / SL", tooltip="The risk amount when the Dynamic TP / SL method is selected.")
+float slATRMult = riskAmount == "Highest" ? 10 : riskAmount == "High" ? 8 : riskAmount == "Normal" ? 6.5 : riskAmount == "Low" ? 5 : 3
+tpPercent = input.float(0.3, "Fixed Take Profit %", step=0.1, group="TP / SL")
+slPercent = input.float(0.4, "Fixed Stop Loss %", step=0.1, group="TP / SL")
+
+// ===== ENTRY =====
+cooldown_bars = input.int(5, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter", group="Session")
+sess_start_hr = input.int(8, "Session Start Hour (ET)", group="Session")
+sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
+sess_end_hr   = input.int(16, "Session End Hour (ET)", group="Session")
+sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
+
+// ===== RISK =====
+pv           = input.float(50.0, "Point Value ($)", group="Risk")
+stop_dollars = input.int(250, "Stop ($)", minval=50, maxval=700, step=10, group="Risk")
+tp_dollars   = input.int(500, "Take Profit ($)", minval=50, step=10, group="Risk")
+float stop_pts = stop_dollars / pv
+float tp_pts   = tp_dollars / pv
+
+// ===== SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// CORE SERIES
+bool conf = barstate.isconfirmed
+float atr = ta.atr(atrLen)
+float atrCRT = ta.atr(50)
+
+// ===== FAIR VALUE GAPS (Same Type bars, Average Range filter, Close invalidation, as the original's fixed settings) =====
+type FVGInfo
+    float max
+    float min
+    bool  isBull
+    int   startTime
+    int   startBarIndex
+    int   lastTouched
+    int   endBarIndex
+    bool  isInverse
+
+var array<FVGInfo> FVGInfoList = array.new<FVGInfo>()
+float fvgSensitivity = fvgSensitivityText == "All" ? 100 : fvgSensitivityText == "Extreme" ? 6 : fvgSensitivityText == "High" ? 2 : fvgSensitivityText == "Normal" ? 1.5 : 1
+
+float firstBarSize = math.max(open, close) - math.min(open, close)
+float secondBarSize = math.max(open[1], close[1]) - math.min(open[1], close[1])
+float thirdBarSize = math.max(open[2], close[2]) - math.min(open[2], close[2])
+float barSizeSum = firstBarSize + secondBarSize + thirdBarSize
+bool fvgBarsCheck = (open > close and open[1] > close[1] and open[2] > close[2]) or (open <= close and open[1] <= close[1] and open[2] <= close[2])
+float maxCODiff = math.max(math.abs(close[2] - open[1]), math.abs(close[1] - open))
+bool fvgCondition = fvgBarsCheck and (barSizeSum * fvgSensitivity > atr / 1.5) and (maxCODiff <= atr)
+bool bearFVG = conf and high < low[2] and close[1] < low[2] and fvgCondition
+bool bullFVG = conf and low > high[2] and close[1] > high[2] and fvgCondition
+float FVGSize = bearFVG ? math.abs(low[2] - high) : bullFVG ? math.abs(low - high[2]) : 0
+bool newFvgNow = (bearFVG or bullFVG) and FVGSize * fvgSensitivity > atr
+float newFvgMax = bearFVG ? low[2] : low
+float newFvgMin = bearFVG ? high : high[2]
+if newFvgNow
+    array.unshift(FVGInfoList, FVGInfo.new(newFvgMax, newFvgMin, bullFVG, time, bar_index, bar_index, na, false))
+    while array.size(FVGInfoList) > showLastXFVGs
+        array.pop(FVGInfoList)
+
+if conf and array.size(FVGInfoList) > 0
+    // Touched and closed FVGs
+    for i = 0 to array.size(FVGInfoList) - 1
+        FVGInfo curFVG = array.get(FVGInfoList, i)
+        if (curFVG.isBull and low <= curFVG.max) or ((not curFVG.isBull) and high >= curFVG.min)
+            curFVG.lastTouched := bar_index
+        if na(curFVG.endBarIndex)
+            if curFVG.isBull and close < curFVG.min
+                curFVG.endBarIndex := bar_index
+                curFVG.isInverse := true
+            if (not curFVG.isBull) and close > curFVG.max
+                curFVG.endBarIndex := bar_index
+                curFVG.isInverse := true
+    // A closed FVG goes at once (inversion zones are off in the original), an untouched one after 200 bars.
+    for i = array.size(FVGInfoList) - 1 to 0
+        FVGInfo oldFVG = array.get(FVGInfoList, i)
+        if oldFVG.isInverse or (na(oldFVG.endBarIndex) and bar_index - oldFVG.lastTouched > deleteUntouchedAfterXBars)
+            array.remove(FVGInfoList, i)
+
+// ===== ORDER BLOCKS (Close invalidation, as the original's fixed settings) =====
+type orderBlockInfo
+    float  top
+    float  bottom
+    string obType
+    int    startTime
+    bool   breaker
+    int    breakTime
+
+var array<orderBlockInfo> orderBlockInfoList = array.new<orderBlockInfo>()
+var int   swingType = 0
+var int   topX = na
+var float topY = na
+var bool  topCrossed = false
+var int   btmX = na
+var float btmY = na
+var bool  btmCrossed = false
+
+float upper = ta.highest(high, swingLength)
+float lower = ta.lowest(low, swingLength)
+float li = low[swingLength]
+float hi = high[swingLength]
+int prevSwingType = swingType
+if conf
+    swingType := hi > upper ? 0 : li < lower ? 1 : swingType
+if conf and swingType == 0 and prevSwingType != 0
+    topX := bar_index - swingLength
+    topY := hi
+    topCrossed := false
+if conf and swingType == 1 and prevSwingType != 1
+    btmX := bar_index - swingLength
+    btmY := li
+    btmCrossed := false
+
+float boxBtmBull = high[1]
+float boxTopBull = low[1]
+int   boxLocBull = time[1]
+int topEnd = na(topX) ? 0 : math.min((bar_index - topX) - 1, maxBarsBack - 2)
+if topEnd >= 1
+    for i = 1 to topEnd
+        boxBtmBull := math.min(low[i], boxBtmBull)
+        boxTopBull := boxBtmBull == low[i] ? high[i] : boxTopBull
+        boxLocBull := boxBtmBull == low[i] ? time[i] : boxLocBull
+
+float boxBtmBear = low[1]
+float boxTopBear = high[1]
+int   boxLocBear = time[1]
+int btmEnd = na(btmX) ? 0 : math.min((bar_index - btmX) - 1, maxBarsBack - 2)
+if btmEnd >= 1
+    for i = 1 to btmEnd
+        boxTopBear := math.max(high[i], boxTopBear)
+        boxBtmBear := boxTopBear == high[i] ? low[i] : boxBtmBear
+        boxLocBear := boxTopBear == high[i] ? time[i] : boxLocBear
+
+// An order block breaks on a close through it. The CRT's retest logic reads this.
+if conf and array.size(orderBlockInfoList) > 0
+    for i = 0 to array.size(orderBlockInfoList) - 1
+        orderBlockInfo currentOB = array.get(orderBlockInfoList, i)
+        if not currentOB.breaker
+            if currentOB.obType == "Bull" and math.min(open, close) < currentOB.bottom
+                currentOB.breaker := true
+                currentOB.breakTime := time_close
+            if currentOB.obType == "Bear" and math.max(open, close) > currentOB.top
+                currentOB.breaker := true
+                currentOB.breakTime := time_close
+
+if conf and close > topY and not topCrossed
+    topCrossed := true
+    if math.abs(boxTopBull - boxBtmBull) <= atr * maxATRMult
+        array.unshift(orderBlockInfoList, orderBlockInfo.new(boxTopBull, boxBtmBull, "Bull", boxLocBull, false, na))
+        if array.size(orderBlockInfoList) > maxOrderBlocks
+            array.pop(orderBlockInfoList)
+if conf and close < btmY and not btmCrossed
+    btmCrossed := true
+    if math.abs(boxTopBear - boxBtmBear) <= atr * maxATRMult
+        array.unshift(orderBlockInfoList, orderBlockInfo.new(boxTopBear, boxBtmBear, "Bear", boxLocBear, false, na))
+        if array.size(orderBlockInfoList) > maxOrderBlocks
+            array.pop(orderBlockInfoList)
+
+// ===== HIGHER-TIMEFRAME CANDLE, built from the chart's bars (see the change note above) =====
+int sinceOpen = (bar_hr * 60 + bar_mn - 1080 + 1440) % 1440
+int bucket = math.floor(sinceOpen / htf_minutes)
+int closeBucket = math.floor((sinceOpen + timeframe.multiplier) / htf_minutes)
+int sessDay = dayofmonth(time + 21600000, "America/New_York")
+int htfKey = sessDay * 10000 + bucket
+bool htfNew = bar_index > 0 and htfKey != htfKey[1]
+bool closesBucket = closeBucket != bucket
+
+var bool  htfOpen = false
+var float hH = na
+var float hL = na
+var float hC = na
+var float prevHtfClose = na
+var float prevHtfHigh = na
+var float htfAtr = na
+var float htfTrSum = 0.0
+var int   htfCount = 0
+var float lastHigh = na
+var float lastLow = na
+bool newBulkyCandle = false
+
+// A bucket still open when a new one starts (the daily break) closes first.
+if htfNew and htfOpen
+    float gTr = na(prevHtfClose) ? na : math.max(hH - hL, math.abs(hH - prevHtfClose), math.abs(hL - prevHtfClose))
+    float gTrAtr = na(prevHtfClose) ? hH - hL : gTr
+    htfCount += 1
+    if htfCount <= atrLen
+        htfTrSum += gTrAtr
+        if htfCount == atrLen
+            htfAtr := htfTrSum / atrLen
+    else
+        htfAtr := (gTrAtr + (atrLen - 1) * htfAtr) / atrLen
+    if not na(prevHtfHigh) and hH != prevHtfHigh and gTr > htfAtr * bulkyCandleATR
+        newBulkyCandle := true
+        lastHigh := hH
+        lastLow := hL
+    prevHtfClose := hC
+    prevHtfHigh := hH
+    htfOpen := false
+
+if not htfOpen
+    hH := high
+    hL := low
+    hC := close
+    htfOpen := true
+else
+    hH := math.max(hH, high)
+    hL := math.min(hL, low)
+    hC := close
+
+// The bar whose close reaches the next bucket closes this candle, as the original's data arrives at the HTF close.
+if closesBucket
+    float cTr = na(prevHtfClose) ? na : math.max(hH - hL, math.abs(hH - prevHtfClose), math.abs(hL - prevHtfClose))
+    float cTrAtr = na(prevHtfClose) ? hH - hL : cTr
+    htfCount += 1
+    if htfCount <= atrLen
+        htfTrSum += cTrAtr
+        if htfCount == atrLen
+            htfAtr := htfTrSum / atrLen
+    else
+        htfAtr := (cTrAtr + (atrLen - 1) * htfAtr) / atrLen
+    if not na(prevHtfHigh) and hH != prevHtfHigh and cTr > htfAtr * bulkyCandleATR
+        newBulkyCandle := true
+        lastHigh := hH
+        lastLow := hL
+    prevHtfClose := hC
+    prevHtfHigh := hH
+    htfOpen := false
+
+// ===== CRT =====
+var string crtState = ""
+var string crtDir = ""
+var float  crtBulkyHigh = na
+var float  crtBulkyLow = na
+var int    crtBreakTime = na
+var bool   crtHasFvg = false
+var float  crtFvgMax = na
+var float  crtFvgMin = na
+var bool   crtFvgBull = false
+var int    crtFvgStart = na
+var int    crtFvgEnd = na
+var bool   crtHasOb = false
+var float  crtObTop = na
+var float  crtObBottom = na
+var string crtObType = ""
+var int    crtObStart = na
+var int    crtObBreak = na
+var float  crtSl = na
+var float  crtTp = na
+var string crtEntryType = ""
+var int    crtEntryTime = na
+var float  crtEntryPrice = na
+var float  crtExitPrice = na
+bool buyTick = false
+bool sellTick = false
+bool tpTick = false
+bool slTick = false
+
+if conf
+    // A new setup starts when none is open: the last one exited or was aborted.
+    bool createNewCRT = crtState == "" or not (na(crtExitPrice) and crtState != "Aborted")
+    if createNewCRT
+        crtState := "Waiting For Bulky Candle"
+        crtDir := ""
+        crtBulkyHigh := na
+        crtBulkyLow := na
+        crtBreakTime := na
+        crtHasFvg := false
+        crtFvgEnd := na
+        crtHasOb := false
+        crtObBreak := na
+        crtSl := na
+        crtTp := na
+        crtEntryType := ""
+        crtEntryTime := na
+        crtEntryPrice := na
+        crtExitPrice := na
+
+    // Waiting For Bulky Candle
+    if crtState == "Waiting For Bulky Candle" and newBulkyCandle
+        crtBulkyHigh := lastHigh
+        crtBulkyLow := lastLow
+        crtState := "Waiting For Side Retest"
+    // Waiting For Side Retest
+    else if crtState == "Waiting For Side Retest"
+        if close > crtBulkyHigh
+            crtState := "Aborted"
+        else if close < crtBulkyLow
+            crtState := "Aborted"
+        if crtState != "Aborted"
+            bool bearOverlap = high > crtBulkyHigh and close <= crtBulkyHigh
+            bool bullOverlap = low < crtBulkyLow and close >= crtBulkyLow
+            if bearOverlap and not bullOverlap
+                crtDir := "Bear"
+                crtBreakTime := time
+                crtState := entryMode == "FVGs" ? "Waiting For FVG" : "Waiting For OB"
+            if bullOverlap and not bearOverlap
+                crtDir := "Bull"
+                crtBreakTime := time
+                crtState := entryMode == "FVGs" ? "Waiting For FVG" : "Waiting For OB"
+
+    // Waiting For OB: the newest order block, formed after the break, in the setup's direction
+    if crtState == "Waiting For OB" and array.size(orderBlockInfoList) > 0
+        orderBlockInfo ob0 = array.get(orderBlockInfoList, 0)
+        if ob0.startTime > crtBreakTime and ob0.obType == crtDir
+            crtHasOb := true
+            crtObTop := ob0.top
+            crtObBottom := ob0.bottom
+            crtObType := ob0.obType
+            crtObStart := ob0.startTime
+            crtObBreak := ob0.breakTime
+            crtState := requireRetracement ? "Waiting For OB Retracement" : "Enter Position"
+
+    // Waiting For FVG: a fair value gap formed on this bar in the setup's direction
+    if crtState == "Waiting For FVG" and newFvgNow and ((crtDir == "Bear" and not bullFVG) or (crtDir == "Bull" and bullFVG))
+        crtHasFvg := true
+        crtFvgMax := newFvgMax
+        crtFvgMin := newFvgMin
+        crtFvgBull := bullFVG
+        crtFvgStart := time
+        crtFvgEnd := na
+        crtState := requireRetracement ? "Waiting For FVG Retracement" : "Enter Position"
+
+    // FVG retest and invalidation
+    if crtHasFvg and na(crtFvgEnd)
+        if crtState == "Waiting For FVG Retracement" and time > crtFvgStart
+            if crtFvgBull and low <= crtFvgMax
+                crtState := "Enter Position"
+            if (not crtFvgBull) and high >= crtFvgMin
+                crtState := "Enter Position"
+        if crtFvgBull and low < crtFvgMin
+            crtFvgEnd := time
+        if (not crtFvgBull) and high > crtFvgMax
+            crtFvgEnd := time
+    // OB retest and invalidation
+    if crtHasOb and na(crtObBreak)
+        if crtState == "Waiting For OB Retracement" and time > crtObStart
+            if crtObType == "Bull" and low <= crtObTop
+                crtState := "Enter Position"
+            if crtObType == "Bear" and high >= crtObBottom
+                crtState := "Enter Position"
+        if crtObType == "Bull" and low < crtObBottom
+            crtObBreak := time
+        if crtObType == "Bear" and high > crtObTop
+            crtObBreak := time
+
+    // Enter Position
+    if crtState == "Enter Position"
+        crtState := "Entry Taken"
+        crtEntryTime := time
+        crtEntryPrice := close
+        if crtDir == "Bull"
+            crtEntryType := "Long"
+            buyTick := true
+            if tpslMethod == "Fixed"
+                crtSl := close * (1 - slPercent / 100.0)
+                crtTp := close * (1 + tpPercent / 100.0)
+            else
+                crtSl := close - atrCRT * slATRMult
+                crtTp := close + math.abs(close - crtSl) * DynamicRR
+        else
+            crtEntryType := "Short"
+            sellTick := true
+            if tpslMethod == "Fixed"
+                crtSl := close * (1 + slPercent / 100.0)
+                crtTp := close * (1 - tpPercent / 100.0)
+            else
+                crtSl := close + atrCRT * slATRMult
+                crtTp := close - math.abs(close - crtSl) * DynamicRR
+
+    // Entry Taken: the CRT's own take profit and stop
+    if crtState == "Entry Taken" and time > crtEntryTime
+        if tpslMethod == "Fixed"
+            if crtEntryType == "Long" and ((high / crtEntryPrice) - 1) * 100 >= tpPercent
+                tpTick := true
+                crtExitPrice := crtEntryPrice * (1 + tpPercent / 100.0)
+                crtState := "Take Profit"
+            if crtEntryType == "Short" and ((low / crtEntryPrice) - 1) * 100 <= -tpPercent
+                tpTick := true
+                crtExitPrice := crtEntryPrice * (1 - tpPercent / 100.0)
+                crtState := "Take Profit"
+            if crtEntryType == "Long" and ((low / crtEntryPrice) - 1) * 100 <= -slPercent
+                slTick := true
+                crtExitPrice := crtEntryPrice * (1 - slPercent / 100.0)
+                crtState := "Stop Loss"
+            if crtEntryType == "Short" and ((high / crtEntryPrice) - 1) * 100 >= slPercent
+                slTick := true
+                crtExitPrice := crtEntryPrice * (1 + slPercent / 100.0)
+                crtState := "Stop Loss"
+        else
+            if crtEntryType == "Long" and high >= crtTp
+                tpTick := true
+                crtExitPrice := crtTp
+                crtState := "Take Profit"
+            if crtEntryType == "Short" and low <= crtTp
+                tpTick := true
+                crtExitPrice := crtTp
+                crtState := "Take Profit"
+            if crtEntryType == "Long" and low <= crtSl
+                slTick := true
+                crtExitPrice := crtSl
+                crtState := "Stop Loss"
+            if crtEntryType == "Short" and high >= crtSl
+                slTick := true
+                crtExitPrice := crtSl
+                crtState := "Stop Loss"
+    if crtState == "Take Profit" or crtState == "Stop Loss"
+        crtState := "Done"
+
+// ------------------------------------------------------------------
+// STRATEGY EXECUTION
+// ------------------------------------------------------------------
+var int last_exit_bar = -1000
+if strategy.closedtrades > 0 and strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1) > last_exit_bar
+    last_exit_bar := strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1)
+bool cooled_down = bar_index - last_exit_bar > cooldown_bars
+
+bool long_sig  = buyTick and in_session and cooled_down and strategy.position_size <= 0
+bool short_sig = sellTick and in_session and cooled_down and strategy.position_size >= 0
+
+if long_sig
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=close - stop_pts, limit=close + tp_pts)
+if short_sig
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=close + stop_pts, limit=close - tp_pts)
+
+// The indicator's own exit: the CRT's take profit or stop closes the trade.
+if (tpTick or slTick) and crtEntryType == "Long" and strategy.position_size > 0
+    strategy.close("Long", comment=slTick ? "CRT Stop" : "CRT Target")
+if (tpTick or slTick) and crtEntryType == "Short" and strategy.position_size < 0
+    strategy.close("Short", comment=slTick ? "CRT Stop" : "CRT Target")
+
+// PLOT
+plotshape(buyTick, title="Buy", style=shape.labelup, location=location.belowbar, color=color.new(#089981, 0), text="Buy", textcolor=color.white, size=size.small)
+plotshape(sellTick, title="Sell", style=shape.labeldown, location=location.abovebar, color=color.new(#f23646, 0), text="Sell", textcolor=color.white, size=size.small)
+plotshape(tpTick, title="TP", style=shape.xcross, location=location.abovebar, color=color.blue, size=size.tiny)
+plotshape(slTick, title="SL", style=shape.circle, location=location.belowbar, color=color.red, size=size.tiny)

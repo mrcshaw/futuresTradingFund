@@ -17,6 +17,7 @@ BOS Momentum Pullback: attempts 1, best profit 0.0, drawdown 0.0, trades 0
 BOS Momentum Pullback v1: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 BOS Momentum Reversal: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 BOS_Momentum_Pullback_v1: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
+Day shift BOS Profitable 17k Delta Volume Breakout Redesign 3: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 Delta BOS Pullback 2min: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 Delta BOS VWMA Breakout: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 Delta Momentum Breakout 15m: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
@@ -25,7 +26,6 @@ Delta POC RSI BOS v1: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 Delta RSI Breakout v1: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 Delta VMA Breakout v1: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 Delta Vol Breakout 15m: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Delta Volume Breakout Night Shift Redesign 2: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 Delta Volume Breakout v1: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 Delta VWMA BOS 2m: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 Delta VWMA BOS Breakout: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
@@ -60,6 +60,7 @@ Engine4_VWMA_RSI_Breakout: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 Engine4_VWMA_RSI_Breakout_v1: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 ES Delta BOS RSI: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 ES Delta Momentum Breakout: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
+ICT Unicorn + POC [Profit] Redesign 2: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
 ict_concepts_strategy: attempts 200, best profit 0.0, drawdown 0.0, trail not cleared
 ict_unicorn_poc_overnight_strategy: attempts 200, best profit 0.0, drawdown 0.0, trail not cleared
 Momentum Pullback v1: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
@@ -139,20 +140,22 @@ EMA RSI Structure Break: attempts 2, best profit 1504.5, drawdown 405.0, trades 
 EMA RSI Momentum Shift 2m: attempts 5, best profit 1514.0, drawdown 1481.0, trades 23.
 POC Momentum Reversal: attempts 2, best profit 1737.5, drawdown 350.0, trades 20. Single changes that beat the original on profit and drawdown: stop_cash 0.0 to 250.0.
 EMA Trend RSI Pullback 15m: attempts 7, best profit 1745.0, drawdown 5098.5, trades 105. Single changes that beat the original on profit and drawdown: several settings.
+Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 5, best profit 1794.25, drawdown 1707.0, trades 127.
 EMA RSI Volume Pullback: attempts 7, best profit 1840.0, drawdown 620.0, trades 14. Single changes that beat the original on profit and drawdown: several settings.
 EMA Trend RSI Pullback 2m: attempts 4, best profit 1844.5, drawdown 617.5, trades 18. Single changes that beat the original on profit and drawdown: several settings.
 ict_unicorn_poc_strategy: attempts 200, best profit 1904.0, drawdown 1764.0, trail not cleared
 VWMA Trend RSI Pullback 15m: attempts 5, best profit 2006.0, drawdown 2260.0, trades 25.
 POC Momentum RSI Reversal: attempts 13, best profit 2012.5, drawdown 875.0, trades 12. Single changes that beat the original on profit and drawdown: len_ema 200 to 500.
+POC RSI Momentum Pullback Redesign 2: attempts 6, best profit 2070.0, drawdown 17255.0, trades 312.
 POC VWMA Momentum: attempts 2, best profit 2137.5, drawdown 2300.0, trades 330. Single changes that beat the original on profit and drawdown: stop_cash 0.0 to 250.0.
-Delta Volume Breakout Redesign 2: attempts 18, best profit 2303.0, drawdown 2578.5, trades 7. Single changes that beat the original on profit and drawdown: several settings.
+POC RSI Momentum Pullback Redesign 1: attempts 20, best profit 2237.5, drawdown 2350.0, trades 12. Single changes that beat the original on profit and drawdown: several settings.
 ICT Unicorn + POC [Profit] Redesign 1: attempts 18, best profit 2420.0, drawdown 2092.5, trades 10. Single changes that beat the original on profit and drawdown: several settings.
 EMA Structure RSI Momentum: attempts 6, best profit 2433.0, drawdown 1912.5, trades 65. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit 2471.0, drawdown 10666.5, trades 49. Single changes that beat the original on profit and drawdown: several settings.
 RSI Pivot Momentum Shift: attempts 7, best profit 2512.0, drawdown 658.5, trades 18. Single changes that beat the original on profit and drawdown: several settings.
 VWMA BOS Night Shift: attempts 4, best profit 2520.0, drawdown 4080.0, trades 27. Single changes that beat the original on profit and drawdown: several settings.
 EMA SMA RSI Night Reversal: attempts 7, best profit 2605.0, drawdown 3765.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
 EMA Slope RSI Pullback 2m: attempts 7, best profit 2725.0, drawdown 1087.5, trades 42.
+ICT Unicorn + POC [Profit] Redesign 3: attempts 7, best profit 2781.0, drawdown 647.0, trades 4. Single changes that beat the original on profit and drawdown: stop_dollars 250 to 500.
 VWMA BOS Breakout 2min: attempts 2, best profit 2840.0, drawdown 155.0, trades 21.
 SuperTrend AI Strategy: attempts 200, best profit 2903.5, drawdown 2251.0, trail not cleared
 Momentum RSI Pullback 15m: attempts 6, best profit 2929.5, drawdown 5.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
@@ -166,7 +169,6 @@ VWMA Trend Slope Breakout: attempts 20, best profit 3525.0, drawdown 2768.5, tra
 EMA Trend RSI Reversal 2m: attempts 5, best profit 3728.0, drawdown 5.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Structure Pullback: attempts 5, best profit 3828.0, drawdown 5.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Volume Reversal 15m: attempts 5, best profit 3828.0, drawdown 5.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 18, best profit 3880.0, drawdown 805.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
 RSI Momentum Reversal EMA Trend: attempts 6, best profit 3953.0, drawdown 5.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Trend Reversal 2m: attempts 6, best profit 3953.0, drawdown 5.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
 DeltaVWMA_Pullback_Night_v1: attempts 100, best profit 4195.0, drawdown 1075.0, trades 7. Single changes that beat the original on profit and drawdown: several settings.
@@ -204,7 +206,7 @@ EMA Crossover: attempts 20, best profit 6845.0, drawdown 4569.5, trades 134. Sin
 VWMA EMA Volume Spike 5m: attempts 8, best profit 6910.0, drawdown 17698.5, trades 290. Single changes that beat the original on profit and drawdown: several settings.
 POC Momentum ATR Filter: attempts 200, best profit 7015.0, drawdown 6470.0, trades 29
 POC RSI Momentum v14: attempts 12, best profit 7015.0, drawdown 15560.0, trades 343
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 7265.0, drawdown 2084.5, trades 40. Single changes that beat the original on profit and drawdown: pivot_len 5 to 2.
+Delta Volume Breakout Night Shift Redesign 2: attempts 20, best profit 7042.0, drawdown 978.5, trades 33. Single changes that beat the original on profit and drawdown: min_delta_pct 5.0 to 10.0.
 VWMA Slope RSI Pullback: attempts 6, best profit 7596.0, drawdown 2136.5, trades 14. Single changes that beat the original on profit and drawdown: several settings.
 ICT Unicorn + ORB: attempts 200, best profit 7609.0, drawdown 311.5, trail cleared
 RSI Volume Momentum Pullback: attempts 5, best profit 7616.0, drawdown 836.0, trades 40. Single changes that beat the original on profit and drawdown: several settings.
@@ -229,6 +231,7 @@ Delta BOS RSI Compression v1: attempts 23, best profit 9170.0, drawdown 7590.0, 
 Delta Volume BOS Night Shift: attempts 50, best profit 9507.0, drawdown 4384.5, trades 153
 Day Shift Delta Volume Breakout v1: attempts 16, best profit 9525.0, drawdown 14150.0, trades 367. Single changes that beat the original on profit and drawdown: stop_cash 0.0 to 900.0.
 EMA Trend RSI Momentum Pullback: attempts 7, best profit 9532.0, drawdown 21377.5, trades 28. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 20, best profit 9752.0, drawdown 6652.5, trades 43. Single changes that beat the original on profit and drawdown: several settings.
 VWMA BOS Breakout: attempts 2, best profit 9920.0, drawdown 3180.0, trades 748.
 POC Momentum Breakout: attempts 16, best profit 10190.0, drawdown 17030.0, trades 553. Single changes that beat the original on profit and drawdown: stop_cash 0.0 to 900.0.
 ICT Unicorn + POC Overnight [Consistent]: attempts 186, best profit 10251.0, drawdown 2540.5, trail not cleared
@@ -237,25 +240,23 @@ POC Color + Pullback: attempts 200, best profit 10528.0, drawdown 1964.0, trail 
 POC Pullback Night [Consistent]: attempts 200, best profit 10528.0, drawdown 1964.0, trail cleared
 Smart Trail + POC Delta Night: attempts 200, best profit 10528.0, drawdown 1964.0, trail cleared
 Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 20, best profit 10560.0, drawdown 6986.0, trades 140
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 10635.0, drawdown 3745.5, trades 40. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback: attempts 20, best profit 10720.0, drawdown 3510.0, trades 47. Single changes that beat the original on profit and drawdown: rsiLen 14 to 6.
-Smart Trail + POC Delta Combined: attempts 24, best profit 10786.0, drawdown 7334.0, trades 124
 ICT Unicorn + POC Overnight [Profit]: attempts 200, best profit 10888.5, drawdown 2540.5, trail not cleared
 EMA RSI Volume Shift: attempts 30, best profit 10915.0, drawdown 6756.0, trades 294. Single changes that beat the original on profit and drawdown: several settings.
 EMA 5/50/200 — SMA-VWMA Crossover: attempts 200, best profit 10959.0, drawdown 1822.0, trail cleared
+Delta Volume Breakout Redesign 2: attempts 20, best profit 10963.0, drawdown 2588.5, trades 7. Single changes that beat the original on profit and drawdown: several settings.
 BOS Breakout Evening ES 2min: attempts 200, best profit 11014.25, drawdown 3647.0, trail not cleared
 ES Trend Breakout: attempts 200, best profit 11440.0, drawdown 1665.0, trail cleared
 Day Shift Delta Volume Breakout Redesign 3: attempts 19, best profit 11544.0, drawdown 2358.5, trades 6. Single changes that beat the original on profit and drawdown: several settings.
 Day Shift 9k Smart Trail + POC Delta Combined dual time Redesign 1: attempts 20, best profit 11643.0, drawdown 8104.5, trades 147. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 200, best profit 11866.0, drawdown 1481.5, trail cleared
 Untitled strategy: attempts 200, best profit 12224.0, drawdown 1692.0, trail cleared
 EMA Trend RSI Reversion: attempts 7, best profit 12493.0, drawdown 24366.5, trades 507. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Night Shift: attempts 30, best profit 12550.0, drawdown 2025.0, trades 18. Single changes that beat the original on profit and drawdown: several settings.
+POC RSI Momentum Pullback: attempts 20, best profit 12580.0, drawdown 3120.0, trades 71. Single changes that beat the original on profit and drawdown: rsiLen 7 to 2.
 VWMA RSI Volume Momentum: attempts 7, best profit 12738.0, drawdown 25141.5, trades 532. Single changes that beat the original on profit and drawdown: several settings.
-Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure: attempts 5, best profit 13036.0, drawdown 1717.5, trades 4.
 MACD EMA Pullback: attempts 200, best profit 13481.0, drawdown 1784.0, trail cleared
 POC Base Color + Pullback: attempts 200, best profit 13552.0, drawdown 1593.0, trail cleared
 POC Pullback Night [Profit]: attempts 200, best profit 13851.0, drawdown 4267.5, trail not cleared
+Delta Volume Breakout Redesign 3: attempts 10, best profit 13901.0, drawdown 11123.5, trades 139. Single changes that beat the original on profit and drawdown: several settings.
 EMA 200 + EMA 55 + SMA 25 Pivot Structure: attempts 200, best profit 13903.0, drawdown 5.5, trail cleared
 VWMA RSI Night Pulse: attempts 1, best profit 13903.0, drawdown 5522.5, trades 252.
 POC RSI Reversal v14: attempts 176, best profit 14012.5, drawdown 2012.5, trades 96
@@ -267,21 +268,25 @@ EMA Pullback: attempts 200, best profit 14576.028, drawdown 7475.191999999997, t
 POC Momentum Pullback 15m: attempts 12, best profit 14580.0, drawdown 6910.0, trades 77. Single changes that beat the original on profit and drawdown: several settings.
 RSI ATR Pivot Momentum v5: attempts 200, best profit 15060.0, drawdown 10415.0, trades 65
 EMA Pivot Volume Filter: attempts 3, best profit 15137.5, drawdown 1300.0, trail cleared
+Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 15222.0, drawdown 4531.5, trades 18. Single changes that beat the original on profit and drawdown: several settings.
 POC RSI Momentum v25: attempts 19, best profit 15262.5, drawdown 14612.5, trades 174
 Overnight VWMA Pullback: attempts 200, best profit 15418.0, drawdown 2161.0, trail cleared
+Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions: attempts 100, best profit 15505.0, drawdown 9829.5, trades 185. Single changes that beat the original on profit and drawdown: several settings.
 Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals: attempts 18, best profit 15606.0, drawdown 9999.5, trades 204. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Pullback Night: attempts 6, best profit 15617.0, drawdown 5618.5, trades 83. Single changes that beat the original on profit and drawdown: several settings.
 EMA SMA Pivot Filter v3: attempts 50, best profit 16090.0, drawdown 390.0, trades 1
 RSI+MACD Reversal v3: attempts 200, best profit 16970.0, drawdown 1951.0, trail cleared
+Day shift BOS Profitable 17k Delta Volume Breakout: attempts 20, best profit 17023.0, drawdown 3324.5, trades 32. Single changes that beat the original on profit and drawdown: several settings.
 2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit 17071.0, drawdown 12903.5, trades 139. Single changes that beat the original on profit and drawdown: several settings.
 VWAP RSI Momentum Breakout: attempts 12, best profit 17075.0, drawdown 5250.0, trades 63. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Momentum Breakout: attempts 100, best profit 17075.0, drawdown 10200.0, trades 436. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 17437.0, drawdown 8561.5, trades 88. Single changes that beat the original on profit and drawdown: several settings.
 Engine4_NewPivotTrend_v32: attempts 3, best profit 17700.0, drawdown 5775.0, trades 184. Single changes that beat the original on profit and drawdown: several settings.
 Night Shift Delta Volume Breakout: attempts 200, best profit 17716.5, drawdown 1908.0, trail cleared
 SMC Order Block: attempts 200, best profit 17758.0, drawdown 5792.5, trades 47
 POC Momentum Reversal 15m: attempts 100, best profit 17950.0, drawdown 17662.5, trades 1682. Single changes that beat the original on profit and drawdown: tp_mult 2.0 to 5.0.
-Delta Volume Breakout with background: attempts 20, best profit 18588.0, drawdown 7941.5, trades 72. Single changes that beat the original on profit and drawdown: several settings.
 Delta Vol BOS 2min v1: attempts 1, best profit 18910.0, drawdown 12220.0, trades 1472.
+Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit 19320.0, drawdown 4862.5, trades 30. Single changes that beat the original on profit and drawdown: several settings.
 Hull MA Cross Redesign 1: attempts 20, best profit 19334.0, drawdown 2813.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
 EMA Slope RSI Pullback: attempts 7, best profit 19387.5, drawdown 18512.5, trades 418. Single changes that beat the original on profit and drawdown: several settings.
 VWMA Volume Breakout 15m: attempts 2, best profit 19690.0, drawdown 50250.0, trades 457. Single changes that beat the original on profit and drawdown: several settings.
@@ -295,6 +300,7 @@ VWAP Pivot Reversal v1: attempts 17, best profit 21150.0, drawdown 6450.0, trade
 Delta VWMA BOS 2min: attempts 2, best profit 21425.0, drawdown 845.0, trades 1232.
 Delta POC Momentum v1: attempts 5, best profit 21465.0, drawdown 17245.0, trades 244. Single changes that beat the original on profit and drawdown: several settings.
 Engine4_DeltaVWMA_BOS_v1: attempts 16, best profit 22350.0, drawdown 5000.0, trades 190. Single changes that beat the original on profit and drawdown: stop_cash 0.0 to 1500.0.
+Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure: attempts 100, best profit 22589.0, drawdown 5690.5, trades 146.
 Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit 22740.5, drawdown 7547.5, trades 127. Single changes that beat the original on profit and drawdown: several settings.
 Volume RSI Momentum Shift: attempts 6, best profit 22856.0, drawdown 7863.5, trades 139. Single changes that beat the original on profit and drawdown: several settings.
 Delta Volume Breakout Redesign 1: attempts 20, best profit 24076.0, drawdown 4457.5, trades 34. Single changes that beat the original on profit and drawdown: several settings.
@@ -305,22 +311,26 @@ POC RSI Momentum v24: attempts 12, best profit 24620.0, drawdown 7025.0, trades 
 Engine4_NewPivotTrend_v20: attempts 25, best profit 24970.0, drawdown 30590.0, trades 590
 Engine4_NewPivotTrend_v28: attempts 200, best profit 25370.0, drawdown 9420.0, trades 114
 EMA BB Mean Reversion: attempts 200, best profit 25516.0, drawdown 8847.0, trail not cleared
+Smart Trail + POC Delta Combined: attempts 20, best profit 26071.0, drawdown 6295.5, trades 14. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Breakout: attempts 18, best profit 26112.5, drawdown 9775.0, trades 413. Single changes that beat the original on profit and drawdown: several settings.
 Vwap Rsi Pullback: attempts 24, best profit 26260.0, drawdown 10610.0, trades 131
 DeltaVWMA_BOS_Trend_v1: attempts 16, best profit 26270.0, drawdown 7960.0, trades 273. Single changes that beat the original on profit and drawdown: stop_cash 0.0 to 1400.0.
+Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 59, best profit 26279.0, drawdown 6212.5, trades 281. Single changes that beat the original on profit and drawdown: several settings.
 Delta BOS RSI Reversal: attempts 14, best profit 26715.0, drawdown 17790.0, trades 580. Single changes that beat the original on profit and drawdown: several settings.
 Engine4_NightShift_BOS_VWMA_v1: attempts 17, best profit 27150.0, drawdown 3912.5, trades 404.
 Delta Momentum BOS v1: attempts 10, best profit 27235.0, drawdown 19960.0, trades 371. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift: attempts 7, best profit 27303.0, drawdown 12712.5, trades 182. Single changes that beat the original on profit and drawdown: several settings.
 Engine4_NewPivotTrend_v22: attempts 18, best profit 27530.0, drawdown 17480.0, trades 206
 VWMA Slope RSI Vol Surge: attempts 7, best profit 27978.0, drawdown 39094.5, trades 402. Single changes that beat the original on profit and drawdown: several settings.
 ES RSI Pullback BOS: attempts 3, best profit 28170.0, drawdown 9810.0, trades 268. Single changes that beat the original on profit and drawdown: stop_mult 1.5 to 3.0.
 VWMA Vol Breakout ES 5m: attempts 12, best profit 28387.5, drawdown 5200.0, trades 288. Single changes that beat the original on profit and drawdown: tp_mult 2.5 to 5.0.
+Delta Volume Breakout Night Shift: attempts 20, best profit 28442.0, drawdown 7263.5, trades 98.
 VWMA Momentum Reversal: attempts 2, best profit 28480.0, drawdown 23170.0, trades 433. Single changes that beat the original on profit and drawdown: several settings.
 POC RSI Momentum v16: attempts 28, best profit 28485.0, drawdown 11235.0, trades 194
 Day Shift Delta Volume Breakout: attempts 20, best profit 28657.0, drawdown 7547.0, trades 68. Single changes that beat the original on profit and drawdown: several settings.
 EMA Structure RSI Shift: attempts 7, best profit 28930.0, drawdown 21200.5, trades 210. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 55, best profit 29017.0, drawdown 5710.5, trades 163. Single changes that beat the original on profit and drawdown: several settings.
 EMA Slope RSI Pullback Vol: attempts 100, best profit 29112.5, drawdown 8762.5, trades 271. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout with background: attempts 28, best profit 29175.0, drawdown 7159.5, trades 115. Single changes that beat the original on profit and drawdown: several settings.
 Night BOS VWMA Momentum: attempts 2, best profit 29210.0, drawdown 26900.0, trades 408. Single changes that beat the original on profit and drawdown: several settings.
 Delta Volume Breakout: attempts 93, best profit 29308.0, drawdown 14159.5, trades 222. Single changes that beat the original on profit and drawdown: several settings.
 EMA Trend RSI Momentum Flip: attempts 7, best profit 29451.0, drawdown 27853.5, trades 579. Single changes that beat the original on profit and drawdown: several settings.
@@ -386,6 +396,7 @@ POC Momentum Pullback: attempts 38, best profit 48750.0, drawdown 11530.0, trade
 RSI ATR Momentum Reversal: attempts 100, best profit 48995.0, drawdown 42060.0, trades 165. Single changes that beat the original on profit and drawdown: several settings.
 Delta VWMA BOS Breakout v1: attempts 22, best profit 49135.0, drawdown 17105.0, trades 574. Single changes that beat the original on profit and drawdown: cooldown_bars 2 to 19.
 NightShift_Momentum_Pullback_v1: attempts 100, best profit 49490.0, drawdown 31620.0, trades 1423. Single changes that beat the original on profit and drawdown: several settings.
+NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure: attempts 100, best profit 49502.0, drawdown 6443.0, trades 143. Single changes that beat the original on profit and drawdown: several settings.
 DeltaBOS_Trend_v1: attempts 49, best profit 50200.0, drawdown 46475.0, trades 737. Single changes that beat the original on profit and drawdown: atr_mult 1.5 to 1.9446.
 EMA Structure RSI Pullback Night: attempts 6, best profit 51030.0, drawdown 11876.5, trades 180. Single changes that beat the original on profit and drawdown: several settings.
 ICT Unicorn + ORB 100k: attempts 23, best profit 51605.0, drawdown 42651.5, trades 455. The change that beat the original: i_tp 500.0 to 5525.8788.
@@ -447,589 +458,275 @@ VWMA Slope Breakout: attempts 100, best profit 135235.0, drawdown 32695.0, trade
 POC Momentum Pullback v3: attempts 100, best profit 140940.0, drawdown 34980.0, trades 1461. Single changes that beat the original on profit and drawdown: tp_mult 3.0 to 1.9531.
 Engine4_NewPivotTrend_v24: attempts 100, best profit 142360.0, drawdown 64740.0, trades 6051. Single changes that beat the original on profit and drawdown: tp_mult 3.0 to 1.887.
 delta_vol_night_strategy: attempts 200, best profit 145876.5, drawdown 1989.0, trail cleared
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 3, best profit 151.0, drawdown 66.0, trades 2.
-Day Shift Delta Volume Breakout Redesign 2: attempts 10, best profit -442.0, drawdown 2248.5, trades 7. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 13, best profit -116.0, drawdown 968.5, trades 6.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -9005.5, drawdown 14861.5, trades 113. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 204.5, drawdown 1581.5, trades 13. Single changes that beat the original on profit and drawdown: pivot_len 5 to 10.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -5162.0, drawdown 9376.5, trades 22. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 20, best profit -73.0, drawdown 18614.5, trades 63. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -8569.0, drawdown 17952.5, trades 189. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 20, best profit -3343.0, drawdown 6509.5, trades 78. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 17, best profit -436.5, drawdown 1013.0, trades 15. Single changes that beat the original on profit and drawdown: delta_min_pct 10.0 to 100.0.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 32, best profit 482.0, drawdown 14250.5, trades 358.
-Day Shift Delta Volume Breakout Redesign 2: attempts 8, best profit -1459.0, drawdown 1459.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 17, best profit 1719.0, drawdown 4212.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit 955.0, drawdown 4428.0, trades 20. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit 794.5, drawdown 2296.5, trades 13. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit 5.0, drawdown 12406.5, trades 55. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 12, best profit 577.0, drawdown 1851.0, trades 6. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 20, best profit -4156.5, drawdown 9664.5, trades 104. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 4, best profit -536.5, drawdown 667.0, trades 7. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -1995.0, drawdown 10514.5, trades 75. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit -1144.0, drawdown 1144.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 17, best profit -741.0, drawdown 2776.0, trades 6. Single changes that beat the original on profit and drawdown: min_delta_pct 10.0 to 70.0.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 20, best profit -1917.0, drawdown 11740.5, trades 47. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 20, best profit -3398.0, drawdown 10605.5, trades 48. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 17, best profit -468.0, drawdown 1427.5, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 20, best profit -3267.0, drawdown 5664.5, trades 57. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -2054.0, drawdown 3557.5, trades 64. Single changes that beat the original on profit and drawdown: min_delta_pct 3.0 to 6.0.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 8, best profit -75.5, drawdown 2258.0, trades 7. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 100, best profit -2629.5, drawdown 8149.5, trades 241. Single changes that beat the original on profit and drawdown: min_delta_pct 3.0 to 3.75.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 3, best profit 108.5, drawdown 124.0, trades 4.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 4, best profit 329.0, drawdown 49.5, trades 3. Single changes that beat the original on profit and drawdown: pivot_left 2 to 10.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -946.0, drawdown 7523.5, trades 86. Single changes that beat the original on profit and drawdown: several settings.
-Smart Trail Signals: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Smart Trail Signals: attempts 3, best profit 213.0, drawdown 271.0, trades 2. Single changes that beat the original on profit and drawdown: ema_len 400 to 1600.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 19, best profit 581.0, drawdown 3104.5, trades 14. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 9, best profit -1862.0, drawdown 3965.5, trades 33. Single changes that beat the original on profit and drawdown: min_delta_pct 10.0 to 80.0.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 8, best profit -1100.0, drawdown 1586.0, trades 22. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 18, best profit 224.5, drawdown 1845.5, trades 15. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 15, best profit -572.0, drawdown 572.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 13, best profit -1839.0, drawdown 2313.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 20, best profit -1500.5, drawdown 2208.0, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit -766.0, drawdown 1072.5, trades 24. Single changes that beat the original on profit and drawdown: several settings.
-Hull MA Cross Redesign 1: attempts 15, best profit 770.0, drawdown 1627.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
-Hull MA Cross Redesign 1: attempts 20, best profit 1034.0, drawdown 888.5, trades 6. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 18, best profit -739.0, drawdown 2193.0, trades 9. Single changes that beat the original on profit and drawdown: several settings.
-Hull MA Cross Redesign 1: attempts 20, best profit 130.0, drawdown 2673.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 100, best profit 2417.0, drawdown 11821.5, trades 228. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 16, best profit 786.0, drawdown 2117.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Hull MA Cross Redesign 1: attempts 2, best profit -3111.5, drawdown 13535.5, trades 350.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 14, best profit 2942.0, drawdown 1407.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-Hull MA Cross Redesign 1: attempts 20, best profit 98.0, drawdown 337.5, trades 13. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 58, best profit -9882.0, drawdown 19632.5, trades 172. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit 3567.0, drawdown 11666.5, trades 138. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 20, best profit -1025.0, drawdown 8036.5, trades 120. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit -418.0, drawdown 2567.0, trades 13. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit 1996.5, drawdown 2143.0, trades 34. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit -1734.5, drawdown 9614.0, trades 52. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 2218.5, drawdown 1626.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 15222.0, drawdown 4531.5, trades 18. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 10571.0, drawdown 3529.5, trades 9. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 414.0, drawdown 3239.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit -2763.0, drawdown 21126.5, trades 348. Single changes that beat the original on profit and drawdown: delta_min_pct 10.0 to 25.0.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit -536.0, drawdown 10320.5, trades 26. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 4, best profit -562.5, drawdown 9515.0, trades 212. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 17, best profit 740.0, drawdown 462.0, trades 34.
-Day Shift Delta Volume Breakout Redesign 2: attempts 2, best profit -5841.0, drawdown 12244.5, trades 219.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 14, best profit -638.0, drawdown 1174.5, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit 1552.0, drawdown 2810.5, trades 33. Single changes that beat the original on profit and drawdown: min_delta_pct 5.0 to 2.5.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 13, best profit -5509.0, drawdown 8892.5, trades 19. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 8, best profit -73.0, drawdown 627.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 837.0, drawdown 3660.5, trades 28. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit -362.5, drawdown 673.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 19, best profit 2085.0, drawdown 3524.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 750.0, drawdown 772.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 20, best profit -3345.0, drawdown 7258.5, trades 45. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 8, best profit 98.5, drawdown 6627.5, trades 189. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 19, best profit 980.5, drawdown 9750.5, trades 37. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 8400.5, drawdown 3211.0, trades 73. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 20, best profit 945.5, drawdown 2144.0, trades 12. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 59, best profit 26279.0, drawdown 6212.5, trades 281. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 5, best profit 195.0, drawdown 67.5, trades 2. Single changes that beat the original on profit and drawdown: pivot_len 5 to 3.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 20, best profit 523.0, drawdown 966.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit 689.0, drawdown 2832.5, trades 21. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit 1253.0, drawdown 1396.5, trades 17. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 8, best profit 470.5, drawdown 596.5, trades 20. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit -11010.5, drawdown 15637.5, trades 118. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 6, best profit -1709.5, drawdown 1817.5, trades 14. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 4, best profit 218.0, drawdown 47.5, trades 2. Single changes that beat the original on profit and drawdown: pivot_left 3 to 4.
-Day Shift Delta Volume Breakout Redesign 2: attempts 17, best profit 1526.0, drawdown 1848.5, trades 9. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit -3268.0, drawdown 5499.5, trades 63. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit -1599.0, drawdown 5655.5, trades 59. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit -11328.0, drawdown 15226.5, trades 173. Single changes that beat the original on profit and drawdown: stop_dollars 250 to 500.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit 2386.0, drawdown 6718.5, trades 104. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 6, best profit -246.0, drawdown 338.0, trades 10.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit 180.0, drawdown 11081.0, trades 145. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit -2273.0, drawdown 6525.5, trades 48. Single changes that beat the original on profit and drawdown: min_delta_pct 10.0 to 60.0.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit 19320.0, drawdown 4862.5, trades 30. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit -453.0, drawdown 3994.0, trades 50. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -1634.0, drawdown 6820.5, trades 19. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -206.0, drawdown 6351.5, trades 46. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit 254.0, drawdown 3706.5, trades 56. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 7, best profit -43.0, drawdown 236.5, trades 4. Single changes that beat the original on profit and drawdown: min_delta_pct 10.0 to 20.0.
-Delta Volume Breakout Night Shift Redesign 1: attempts 12, best profit 87.0, drawdown 348.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit 1758.0, drawdown 10594.5, trades 32. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 9, best profit -4837.0, drawdown 13274.0, trades 316. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 15, best profit 1152.5, drawdown 3003.0, trades 70. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit 39.0, drawdown 2248.5, trades 6. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 20, best profit -3511.0, drawdown 9195.5, trades 176. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 3, best profit 272.0, drawdown 72.0, trades 3. Single changes that beat the original on profit and drawdown: hold_bars 2 to 3.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -5289.0, drawdown 17645.5, trades 44. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 5, best profit -24.5, drawdown 342.5, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 19, best profit -188.0, drawdown 573.5, trades 22. Single changes that beat the original on profit and drawdown: pivot_len 5 to 4.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit 1558.0, drawdown 14189.5, trades 142. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 820.0, drawdown 4155.5, trades 25. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 12, best profit 1940.0, drawdown 1575.5, trades 15.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit 1418.0, drawdown 4240.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
-Hull MA Cross Redesign 1: attempts 8, best profit -3584.0, drawdown 5063.5, trades 9.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 7, best profit -2944.0, drawdown 2944.0, trades 4.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 10, best profit -1144.0, drawdown 1144.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 20, best profit -1002.0, drawdown 14198.5, trades 112. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 5, best profit -73.0, drawdown 567.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -5818.0, drawdown 10758.5, trades 148. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 20, best profit -2938.0, drawdown 9415.5, trades 88. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 10, best profit 3968.0, drawdown 390.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -874.0, drawdown 4525.0, trades 147. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -6085.0, drawdown 13956.5, trades 35. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 9, best profit -2944.0, drawdown 2944.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 4, best profit -255.5, drawdown 289.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit -818.5, drawdown 3904.5, trades 21. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -1682.0, drawdown 8534.0, trades 90. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 10, best profit 1076.5, drawdown 959.0, trades 10. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 14, best profit -348.0, drawdown 775.0, trades 22. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 3, best profit 182.5, drawdown 71.0, trades 2. Single changes that beat the original on profit and drawdown: sess_start_hr 8 to 18.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 6, best profit -1074.0, drawdown 1074.0, trades 4.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -2487.0, drawdown 10486.5, trades 237. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit 1952.0, drawdown 4553.5, trades 78. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -1975.0, drawdown 11812.5, trades 145. Single changes that beat the original on profit and drawdown: arm_expire_bars 40 to 100.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit 1237.0, drawdown 2885.5, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit -658.0, drawdown 1084.0, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 7, best profit -381.5, drawdown 1040.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 20, best profit -10.0, drawdown 4331.0, trades 10. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 20, best profit -1217.0, drawdown 5482.0, trades 27. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit 27482.0, drawdown 7780.5, trades 78. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 20, best profit -4410.0, drawdown 10399.0, trades 105. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 8, best profit 983.0, drawdown 241.5, trades 3.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 20, best profit 921.5, drawdown 4409.0, trades 62. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit -23.5, drawdown 4806.5, trades 116. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 8, best profit -329.0, drawdown 626.5, trades 13. Single changes that beat the original on profit and drawdown: entry_end_hr 14 to 10.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 4, best profit -271.0, drawdown 271.0, trades 1. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 17, best profit 30.0, drawdown 549.0, trades 17. Single changes that beat the original on profit and drawdown: pivot_len 40 to 25.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 4, best profit -262.0, drawdown 262.0, trades 1. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 3, best profit 80.0, drawdown 42.0, trades 1.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 17, best profit 2001.0, drawdown 1031.5, trades 9. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit -966.0, drawdown 4267.0, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit 393.0, drawdown 3625.5, trades 37. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 1: attempts 20, best profit -69.0, drawdown 7730.5, trades 79. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit -5211.0, drawdown 6664.0, trades 51. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit 2413.0, drawdown 4848.5, trades 37. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 6, best profit 226.5, drawdown 367.0, trades 2.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 2, best profit 62.5, drawdown 83.0, trades 2. Single changes that beat the original on profit and drawdown: pivot_left 2 to 3.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit 1289.0, drawdown 6319.5, trades 51. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 10, best profit 213.0, drawdown 491.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit 141.0, drawdown 2091.5, trades 19. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 9, best profit -35.5, drawdown 524.0, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit 1640.5, drawdown 9198.0, trades 127. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 13, best profit -1525.5, drawdown 1525.5, trades 8.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit -683.5, drawdown 4878.0, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit -5384.0, drawdown 11194.5, trades 124. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 16, best profit -2924.0, drawdown 2924.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit -95.0, drawdown 1833.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit -7153.0, drawdown 13601.5, trades 133. Single changes that beat the original on profit and drawdown: min_delta_pct 10.0 to 60.0.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit 192.0, drawdown 1293.0, trades 12. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit -469.5, drawdown 1687.5, trades 10. Single changes that beat the original on profit and drawdown: min_delta_pct 10.0 to 40.0.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 11, best profit -128.0, drawdown 341.0, trades 3. Single changes that beat the original on profit and drawdown: profile_lookback 120 to 360.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit -11362.0, drawdown 12186.5, trades 72. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 12, best profit -275.0, drawdown 542.0, trades 5. Single changes that beat the original on profit and drawdown: min_delta_pct 10.0 to 20.0.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 18, best profit 113.0, drawdown 342.0, trades 11. Single changes that beat the original on profit and drawdown: min_delta_pct 3.125 to 6.25.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit 1768.0, drawdown 7378.5, trades 117. Single changes that beat the original on profit and drawdown: min_delta_pct 10.0 to 5.0.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit -7326.0, drawdown 19753.5, trades 201. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 2: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit -546.5, drawdown 3877.0, trades 50. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit -381.5, drawdown 674.5, trades 42. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 20, best profit -3653.0, drawdown 6793.0, trades 63. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 41, best profit 24321.0, drawdown 4780.5, trades 314. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 3, best profit -896.0, drawdown 7653.0, trades 229. Single changes that beat the original on profit and drawdown: stop_dollars 250 to 500.
-Day Shift Delta Volume Breakout Redesign 1: attempts 12, best profit -226.0, drawdown 376.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 15, best profit -2415.0, drawdown 4739.5, trades 10. Single changes that beat the original on profit and drawdown: delta_min_pct 10.0 to 50.0.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 3, best profit -53.5, drawdown 227.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-Hull MA Cross Redesign 1: attempts 18, best profit -350.5, drawdown 1771.5, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-Hull MA Cross Redesign 1: attempts 20, best profit -297.0, drawdown 3580.5, trades 7. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 5, best profit -1606.5, drawdown 1606.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 5, best profit -850.5, drawdown 1327.0, trades 8.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 16, best profit 1041.0, drawdown 4090.5, trades 9. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 10, best profit -513.0, drawdown 1827.5, trades 13. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 10, best profit -1549.0, drawdown 4268.5, trades 9. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 20, best profit 9752.0, drawdown 6652.5, trades 43. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 15, best profit 127.0, drawdown 8576.0, trades 48. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 3, best profit 556.0, drawdown 192.5, trades 2. Single changes that beat the original on profit and drawdown: pivot_len 2 to 3.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 4, best profit -33.0, drawdown 1857.0, trades 7. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 5, best profit 599.0, drawdown 958.5, trades 6.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 8, best profit 2145.0, drawdown 1537.5, trades 5.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 16, best profit 1440.0, drawdown 10710.5, trades 40. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 9, best profit -1501.0, drawdown 5677.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 260.5, drawdown 6245.5, trades 32. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit -877.0, drawdown 3059.0, trades 7. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 2056.0, drawdown 1663.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 18, best profit 772.0, drawdown 2574.0, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit -5985.0, drawdown 11190.5, trades 45. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 2425.0, drawdown 3930.5, trades 15. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 1135.0, drawdown 2518.5, trades 10. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit -3915.0, drawdown 17624.5, trades 40. Single changes that beat the original on profit and drawdown: delta_min_pct 10.0 to 15.0.
-Day Shift Delta Volume Breakout Redesign 1: attempts 14, best profit 4583.5, drawdown 2487.5, trades 24. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit -691.0, drawdown 4980.5, trades 96. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit -4795.0, drawdown 5558.0, trades 25. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 19, best profit -951.5, drawdown 1278.5, trades 20. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 15, best profit -201.0, drawdown 603.0, trades 22.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 750.0, drawdown 772.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 11, best profit 307.0, drawdown 2172.5, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit 5017.5, drawdown 926.5, trades 38. Single changes that beat the original on profit and drawdown: several settings.
-Smart Trail + POC Delta Combined: attempts 5, best profit 70.5, drawdown 183.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 3: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 316.5, drawdown 607.0, trades 62. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit -413.0, drawdown 816.5, trades 21. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit -835.0, drawdown 6260.5, trades 65. Single changes that beat the original on profit and drawdown: several settings.
-Smart Trail + POC Delta Combined: attempts 20, best profit -13.0, drawdown 2625.5, trades 38. Single changes that beat the original on profit and drawdown: several settings.
-EMA Cross Strategy: attempts 20, best profit 316.5, drawdown 1207.5, trades 61. Single changes that beat the original on profit and drawdown: sess_end_hr 19 to 20.
-EMA Cross Strategy: attempts 20, best profit -897.0, drawdown 6550.5, trades 77.
-Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals: attempts 6, best profit 76.0, drawdown 178.0, trades 4. Single changes that beat the original on profit and drawdown: disarm_only_inside_poc True to False.
-Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals: attempts 11, best profit 1647.0, drawdown 13539.5, trades 193. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit -3381.5, drawdown 7084.5, trades 54. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit -1179.0, drawdown 5145.5, trades 69. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 100, best profit 15762.5, drawdown 3566.5, trades 254. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 55, best profit 29017.0, drawdown 5710.5, trades 163. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 42, best profit 2339.0, drawdown 14889.5, trades 476. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 17, best profit 451.5, drawdown 1313.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 4, best profit -1871.0, drawdown 2760.5, trades 6.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -138.0, drawdown 5797.5, trades 58. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit 18896.0, drawdown 5174.5, trades 34. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -4251.0, drawdown 10623.5, trades 46. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -2140.0, drawdown 5153.5, trades 21. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 5, best profit 360.0, drawdown 1450.0, trades 6. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 7, best profit -1030.0, drawdown 3743.5, trades 10.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 13, best profit 1568.0, drawdown 4153.0, trades 12. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 5, best profit -669.0, drawdown 2445.5, trades 9. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 17, best profit 156.0, drawdown 4413.5, trades 24. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 17, best profit -721.5, drawdown 5933.0, trades 19. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit 1314.0, drawdown 10560.5, trades 31. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit -5198.0, drawdown 8714.5, trades 48. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit 19210.0, drawdown 5657.5, trades 45. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -854.0, drawdown 8465.0, trades 75. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 2: attempts 20, best profit -583.0, drawdown 12875.5, trades 33. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit -1110.0, drawdown 2944.0, trades 10. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 7, best profit -627.5, drawdown 7145.5, trades 285. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit -4423.0, drawdown 13947.5, trades 93. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 2, best profit 26.5, drawdown 207.5, trades 3.
-Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 1122.0, drawdown 9092.5, trades 13. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit 714.0, drawdown 6734.5, trades 26. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit -4002.0, drawdown 11119.5, trades 147. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals: attempts 2, best profit -1249.5, drawdown 1682.5, trades 119. Single changes that beat the original on profit and drawdown: use_session True to False.
-Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals: attempts 8, best profit -1002.0, drawdown 2213.5, trades 22. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit 423.5, drawdown 6132.0, trades 100. Single changes that beat the original on profit and drawdown: arm_expire_bars 40 to 25.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 16, best profit 2029.0, drawdown 1538.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 8, best profit -364.0, drawdown 562.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 15, best profit -1594.0, drawdown 4185.5, trades 19.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 4, best profit 96.5, drawdown 372.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 9, best profit 1416.0, drawdown 1173.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 4, best profit 70.5, drawdown 183.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit 4901.0, drawdown 6109.5, trades 39. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 12, best profit 1024.0, drawdown 1673.5, trades 6. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit -2643.0, drawdown 8039.5, trades 63. Single changes that beat the original on profit and drawdown: confirm_candles 3 to 6.
-Day Shift Delta Volume Breakout: attempts 14, best profit -1417.5, drawdown 1608.0, trades 5.
-Hull MA Cross Redesign 1: attempts 20, best profit -5012.0, drawdown 5012.0, trades 7. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout: attempts 8, best profit -543.0, drawdown 657.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit 2195.0, drawdown 1931.5, trades 35. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout: attempts 12, best profit -329.0, drawdown 542.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit -879.0, drawdown 2438.5, trades 14. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout: attempts 8, best profit -13.0, drawdown 378.0, trades 3.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit 1094.0, drawdown 4869.0, trades 21. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 7, best profit -1491.0, drawdown 1583.0, trades 6. Single changes that beat the original on profit and drawdown: arm_expire_bars 20 to 10.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit -1328.0, drawdown 8538.5, trades 48. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit -2653.0, drawdown 15696.5, trades 93.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit -297.5, drawdown 2894.0, trades 10. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 20, best profit 209.0, drawdown 3106.0, trades 24. Single changes that beat the original on profit and drawdown: arm_expire_bars 20 to 8.
-Day Shift Delta Volume Breakout: attempts 10, best profit 6.5, drawdown 45.0, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 3, best profit -186.0, drawdown 200.0, trades 1. Single changes that beat the original on profit and drawdown: pivot_len 5 to 7.
-Day Shift Delta Volume Breakout: attempts 19, best profit 544.0, drawdown 1713.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 3, best profit 203.5, drawdown 76.5, trades 3. Single changes that beat the original on profit and drawdown: min_slope 2.0 to 1.0.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 6, best profit 73.5, drawdown 215.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 20, best profit 630.0, drawdown 942.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit -1561.0, drawdown 8052.5, trades 96. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 20, best profit 580.0, drawdown 942.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout: attempts 20, best profit -399.0, drawdown 620.5, trades 33. Single changes that beat the original on profit and drawdown: several settings.
-EMA Cross Strategy: attempts 20, best profit -126.5, drawdown 507.5, trades 63. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout: attempts 20, best profit 1116.0, drawdown 1529.5, trades 69. Single changes that beat the original on profit and drawdown: tp_dollars 500 to 1750.
-Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals: attempts 2, best profit -591.0, drawdown 665.0, trades 62. Single changes that beat the original on profit and drawdown: use_session True to False.
-Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals: attempts 9, best profit 1800.0, drawdown 3067.5, trades 55. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout with background: attempts 9, best profit -13.0, drawdown 81.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout with background: attempts 15, best profit 92.0, drawdown 1314.5, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + ORB 100k: attempts 7, best profit -47.5, drawdown 152.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 51, best profit -5511.5, drawdown 11375.0, trades 246. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 8, best profit -30.5, drawdown 306.5, trades 5. Single changes that beat the original on profit and drawdown: confirm_candles 3 to 10.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 16, best profit -5880.0, drawdown 8849.0, trades 30.
-ICT Unicorn + ORB 100k: attempts 20, best profit -453.0, drawdown 681.5, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit]: attempts 3, best profit -53.0, drawdown 263.0, trades 4. Single changes that beat the original on profit and drawdown: eod_hr 15 to 22.
+Smart Trail + POC Delta Combined: attempts 8, best profit -833.0, drawdown 833.0, trades 3. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
+Smart Trail + POC Delta Combined: attempts 20, best profit -119.0, drawdown 1276.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 13, best profit 190.5, drawdown 286.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 14, best profit -1504.0, drawdown 1573.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 10, best profit -84.5, drawdown 223.0, trades 3. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 20, best profit 199.25, drawdown 437.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 3, best profit -27.5, drawdown 27.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 10, best profit 4388.0, drawdown 271.5, trades 2. Single changes that beat the original on profit and drawdown: pivot_right 3 to 2.
+Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions: attempts 19, best profit 53.0, drawdown 148.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 20, best profit -429.5, drawdown 804.0, trades 24. Single changes that beat the original on profit and drawdown: several settings.
+Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions: attempts 19, best profit -323.75, drawdown 579.75, trades 5. Single changes that beat the original on profit and drawdown: several settings.
+Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions: attempts 20, best profit 351.0, drawdown 254.5, trades 21. Single changes that beat the original on profit and drawdown: several settings.
+Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions: attempts 20, best profit 8327.0, drawdown 3383.5, trades 13. Single changes that beat the original on profit and drawdown: tp_dollars 1000 to 750.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 100, best profit 6032.0, drawdown 4875.5, trades 178. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 20, best profit -681.0, drawdown 3886.0, trades 46.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 6, best profit -124.0, drawdown 124.0, trades 2. Single changes that beat the original on profit and drawdown: min_delta_pct 10.0 to 20.0.
+Smart Trail + POC Delta Combined: attempts 20, best profit 300.75, drawdown 1096.25, trades 58. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 20, best profit 316.5, drawdown 360.75, trades 11. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 7, best profit 78.0, drawdown 73.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 9, best profit 263.0, drawdown 521.0, trades 2. Single changes that beat the original on profit and drawdown: pivot_right 3 to 2.
+Smart Trail + POC Delta Combined: attempts 20, best profit -1423.5, drawdown 2012.5, trades 95. Single changes that beat the original on profit and drawdown: several settings.
 ICT Unicorn + POC [Profit]: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Large Move Rejection ES: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Large Move Rejection ES: attempts 17, best profit 452.0, drawdown 872.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-Multi-Distribution Volume Profile 1min: attempts 20, best profit 1320.0, drawdown 629.5, trades 63.
-Multi-Distribution Volume Profile 1min: attempts 20, best profit -3377.0, drawdown 7686.5, trades 42. Single changes that beat the original on profit and drawdown: several settings.
-Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Smart Trail Signals: attempts 5, best profit 1458.0, drawdown 45.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-Smart Trail Signals: attempts 20, best profit -5404.0, drawdown 6716.5, trades 64. Single changes that beat the original on profit and drawdown: several settings.
-Smart Trail Signals: attempts 20, best profit 2482.5, drawdown 2301.5, trades 38. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 13, best profit -365.0, drawdown 2788.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 6, best profit -2137.0, drawdown 2163.0, trades 7. Single changes that beat the original on profit and drawdown: several settings.
-Smart Trail Signals: attempts 64, best profit 2468.0, drawdown 6915.0, trades 167.
-EMA VWMA Cross: attempts 20, best profit 1406.5, drawdown 510.0, trades 60. Single changes that beat the original on profit and drawdown: ema_len 21 to 5.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 4, best profit -105.5, drawdown 970.0, trades 6.
-EMA VWMA Cross: attempts 20, best profit -4625.0, drawdown 12665.0, trades 120. Single changes that beat the original on profit and drawdown: several settings.
-Smart Trail Signals: attempts 20, best profit 589.5, drawdown 544.0, trades 39. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 4, best profit -166.5, drawdown 379.5, trades 6. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 7, best profit -316.0, drawdown 868.5, trades 6.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 37, best profit -12006.0, drawdown 14948.5, trades 256. Single changes that beat the original on profit and drawdown: several settings.
-5min Smart Trend Reversal: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Delta VWMA BOS Night v1: attempts 14, best profit -525.5, drawdown 1246.0, trades 20. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit -1476.0, drawdown 4821.5, trades 41. Single changes that beat the original on profit and drawdown: several settings.
-Smart Trail Signals: attempts 100, best profit -5714.0, drawdown 14951.5, trades 239. Single changes that beat the original on profit and drawdown: several settings.
-Delta VWMA BOS Night v1: attempts 5, best profit -1105.0, drawdown 1105.0, trades 4.
-DeltaVWMA_BOS_Trend_v1: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Engine4_NightVWMA_BOS: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-ES Large Move Rejection v2: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Opening Range Reversal ES 15m: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-POC Momentum Reversal 15m: attempts 7, best profit 5.5, drawdown 14.0, trades 1. Single changes that beat the original on profit and drawdown: several settings.
-POC Momentum Reversal 15m: attempts 2, best profit -250.0, drawdown 250.0, trades 1.
-POC Momentum Reversal: attempts 12, best profit 860.0, drawdown 144.5, trades 9. Single changes that beat the original on profit and drawdown: sess_end_hr 16 to 12.
-POC Momentum Reversal: attempts 6, best profit 575.0, drawdown 465.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-POC Momentum Reversal: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-POC Momentum Reversal v1: attempts 8, best profit -5025.0, drawdown 17437.5, trades 206. Single changes that beat the original on profit and drawdown: several settings.
-POC Momentum Reversal v1: attempts 15, best profit -1000.0, drawdown 1000.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-POC Momentum Reversal v1: attempts 17, best profit -35.0, drawdown 3295.0, trades 22. Single changes that beat the original on profit and drawdown: several settings.
-POC Momentum Shift 15m: attempts 12, best profit 48.0, drawdown 323.5, trades 10.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit 1866.5, drawdown 3543.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 5, best profit -562.0, drawdown 562.0, trades 2.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 5, best profit -271.0, drawdown 271.0, trades 1. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 6, best profit -78.5, drawdown 1214.0, trades 6. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit 2193.5, drawdown 6427.0, trades 104. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 6, best profit 133.5, drawdown 82.0, trades 2. Single changes that beat the original on profit and drawdown: confirm_candles 3 to 1.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 7, best profit 678.0, drawdown 1326.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 18, best profit -2179.0, drawdown 6751.0, trades 29. Single changes that beat the original on profit and drawdown: several settings.
-POC Momentum Reversal v1: attempts 100, best profit 84.0, drawdown 8256.5, trades 197. Single changes that beat the original on profit and drawdown: several settings.
-POC Momentum Reversal v1: attempts 16, best profit -58.0, drawdown 709.0, trades 19. Single changes that beat the original on profit and drawdown: several settings.
-POC Momentum Reversal v1: attempts 20, best profit -1000.0, drawdown 1000.0, trades 4. Single changes that beat the original on profit and drawdown: pivot_len 10 to 12.
-POC Momentum Shift 15m: attempts 3, best profit -250.0, drawdown 250.0, trades 1.
-Day Shift Delta Volume Breakout Redesign 1: attempts 19, best profit 893.0, drawdown 2894.0, trades 12. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit -634.0, drawdown 4645.5, trades 49. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 5, best profit -552.0, drawdown 552.0, trades 2. Single changes that beat the original on profit and drawdown: min_delta_pct 8.0 to 32.0.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 1720.0, drawdown 4170.5, trades 15. Single changes that beat the original on profit and drawdown: stop_dollars 250 to 700.
-Day Shift Delta Volume Breakout Redesign 1: attempts 8, best profit -295.0, drawdown 635.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Hull MA Cross Redesign 1: attempts 3, best profit 501.5, drawdown 68.0, trades 4.
-Day Shift Delta Volume Breakout Redesign 1: attempts 6, best profit 173.5, drawdown 56.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 14, best profit -2094.0, drawdown 2094.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Hull MA Cross Redesign 1: attempts 6, best profit 16.0, drawdown 2398.5, trades 9.
-Day Shift Delta Volume Breakout Redesign 1: attempts 8, best profit 1018.0, drawdown 391.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 1845.0, drawdown 9752.0, trades 80. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 16, best profit 2415.0, drawdown 1761.5, trades 15. Single changes that beat the original on profit and drawdown: min_delta_pct 20.0 to 15.0.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit -13700.0, drawdown 14681.0, trades 40. Single changes that beat the original on profit and drawdown: several settings.
-Engine4_NightBOS_VWMA_v1: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-Day Shift Delta Volume Breakout Redesign 1: attempts 5, best profit -523.0, drawdown 797.5, trades 3. Single changes that beat the original on profit and drawdown: min_delta_pct 8.0 to 32.0.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 4250.0, drawdown 1021.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 11, best profit -453.0, drawdown 1086.0, trades 13. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 6, best profit 135.0, drawdown 74.0, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 7, best profit -201.0, drawdown 1329.5, trades 6. Single changes that beat the original on profit and drawdown: min_slope 0.5 to 2.0.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit 929.0, drawdown 2688.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit -574.0, drawdown 1199.5, trades 9. Single changes that beat the original on profit and drawdown: min_delta_pct 8.0 to 48.0.
-Day Shift Delta Volume Breakout Redesign 1: attempts 29, best profit -7744.5, drawdown 16354.0, trades 187. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 6, best profit -901.5, drawdown 1235.0, trades 6. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 11, best profit -20.5, drawdown 66.0, trades 3. Single changes that beat the original on profit and drawdown: cooldown_bars 10 to 20.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit -4586.0, drawdown 8191.5, trades 46. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 17, best profit -430.5, drawdown 3582.5, trades 13. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 22, best profit -4141.5, drawdown 21223.5, trades 314. Single changes that beat the original on profit and drawdown: stop_dollars 250 to 700.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit -1470.0, drawdown 3271.5, trades 10. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 17, best profit 54.0, drawdown 3356.0, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 10, best profit -8765.5, drawdown 17095.0, trades 173. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 10, best profit -354.0, drawdown 552.0, trades 4. Single changes that beat the original on profit and drawdown: min_delta_pct 3.0 to 6.0.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 178.0, drawdown 3615.5, trades 32. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 3, best profit -21.0, drawdown 330.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 9, best profit -20.5, drawdown 66.0, trades 3. Single changes that beat the original on profit and drawdown: cooldown_bars 10 to 20.
-Day Shift Delta Volume Breakout Redesign 1: attempts 2, best profit 1306.0, drawdown 4465.0, trades 194.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 19, best profit -2539.0, drawdown 5758.5, trades 29. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit -2836.5, drawdown 7484.5, trades 34. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 17, best profit -5243.0, drawdown 9105.5, trades 53. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 16, best profit -430.5, drawdown 3582.5, trades 13. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 28, best profit -6943.0, drawdown 16588.5, trades 213. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 10, best profit 43.0, drawdown 259.5, trades 7. Single changes that beat the original on profit and drawdown: min_slope 0.5 to 0.25.
-Day Shift Delta Volume Breakout Redesign 1: attempts 13, best profit -184.0, drawdown 1208.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 15, best profit -5.0, drawdown 2353.5, trades 15. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 7, best profit -8765.5, drawdown 17095.0, trades 173. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback: attempts 20, best profit 155.0, drawdown 3870.0, trades 33. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback: attempts 14, best profit -807.5, drawdown 1457.5, trades 7. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback: attempts 18, best profit 446.0, drawdown 225.5, trades 41.
-POC RSI Momentum Pullback: attempts 12, best profit 1310.0, drawdown 895.0, trades 5. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 1821.0, drawdown 2158.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-RSI Momentum Reversal EMA Trend: attempts 41, best profit 1905.0, drawdown 7699.0, trades 278. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit -343.0, drawdown 2308.5, trades 13. Single changes that beat the original on profit and drawdown: several settings.
-RSI Momentum Reversal EMA Trend: attempts 6, best profit -123.5, drawdown 365.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-RSI Momentum Reversal EMA Trend: attempts 2, best profit 760.0, drawdown 465.0, trades 1. Single changes that beat the original on profit and drawdown: several settings.
-VWMA BOS Breakout 2min: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-VWMA RSI Pullback 2m: attempts 14, best profit 2500.0, drawdown 500.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Pullback 2m: attempts 20, best profit -420.0, drawdown 5200.0, trades 37. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Pullback 2m: attempts 20, best profit -8915.0, drawdown 12675.0, trades 91. Single changes that beat the original on profit and drawdown: cooldown_bars 12 to 100.
-VWMA RSI Pullback 2m: attempts 5, best profit -857.0, drawdown 1149.5, trades 5.
-VWMA RSI Pullback 2m: attempts 4, best profit 58.5, drawdown 85.0, trades 4. Single changes that beat the original on profit and drawdown: rsi_os 35 to 40.
-POC RSI Momentum Pullback Redesign 1: attempts 20, best profit 262.5, drawdown 1325.0, trades 17. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 1: attempts 10, best profit -1460.0, drawdown 1460.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 1: attempts 20, best profit -3310.0, drawdown 8960.0, trades 48. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 1: attempts 20, best profit 327.5, drawdown 1448.0, trades 15. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 1: attempts 13, best profit 43.5, drawdown 31.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 1: attempts 10, best profit 540.0, drawdown 355.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-POC RSI Momentum Pullback: attempts 20, best profit -3030.0, drawdown 6010.0, trades 37. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback: attempts 7, best profit -247.0, drawdown 250.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback: attempts 2, best profit 45.0, drawdown 56.0, trades 2. Single changes that beat the original on profit and drawdown: pivotRight 5 to 2.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 8, best profit 971.0, drawdown 158.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 13, best profit -209.0, drawdown 402.0, trades 8. Single changes that beat the original on profit and drawdown: confirm_candles 3 to 6.
-POC RSI Momentum Pullback Redesign 1: attempts 100, best profit -11262.5, drawdown 13462.5, trades 313. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 1: attempts 20, best profit 960.0, drawdown 5300.0, trades 140. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 1: attempts 20, best profit -1180.0, drawdown 9605.0, trades 88. Single changes that beat the original on profit and drawdown: several settings.
-RSI Momentum Reversal EMA Trend: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-POC RSI Momentum Pullback Redesign 1: attempts 7, best profit -8027.0, drawdown 13886.5, trades 205. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 1: attempts 18, best profit 84.5, drawdown 168.5, trades 12. Single changes that beat the original on profit and drawdown: pivotRight 5 to 10.
-VWMA RSI Pullback 2m: attempts 3, best profit -262.5, drawdown 262.5, trades 1. Single changes that beat the original on profit and drawdown: rsi_len 14 to 21.
-VWMA RSI Pullback 2m: attempts 8, best profit -1480.0, drawdown 1480.0, trades 3.
-VWMA RSI Pullback 2m: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-POC RSI Momentum Pullback Redesign 1: attempts 20, best profit 195.0, drawdown 5835.0, trades 74. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback: attempts 4, best profit -250.0, drawdown 250.0, trades 1. Single changes that beat the original on profit and drawdown: pivotRight 5 to 10.
-POC RSI Momentum Pullback: attempts 20, best profit 12580.0, drawdown 3120.0, trades 71. Single changes that beat the original on profit and drawdown: rsiLen 7 to 2.
-POC RSI Momentum Pullback: attempts 20, best profit 2090.0, drawdown 7895.0, trades 29. Single changes that beat the original on profit and drawdown: stop_dollars 250 to 700.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 16, best profit 5151.0, drawdown 2185.5, trades 44. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Pullback 2m: attempts 6, best profit -225.0, drawdown 1500.0, trades 6. Single changes that beat the original on profit and drawdown: several settings.
-RSI Momentum Reversal EMA Trend: attempts 3, best profit -500.0, drawdown 500.0, trades 1.
-RSI Momentum Reversal EMA Trend: attempts 3, best profit -501.0, drawdown 501.0, trades 1.
-VWMA RSI Pullback 2m: attempts 6, best profit -620.0, drawdown 730.0, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Pullback 2m: attempts 5, best profit -535.0, drawdown 1385.0, trades 5.
-VWMA RSI Volume Pullback: attempts 16, best profit 175.0, drawdown 337.5, trades 8.
-VWMA RSI Pullback 2m: attempts 5, best profit -1130.0, drawdown 1130.0, trades 3.
-VWMA RSI Volume Pullback: attempts 12, best profit -2040.0, drawdown 7620.0, trades 156. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 1: attempts 100, best profit 2175.0, drawdown 10525.0, trades 220. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Volume Pullback: attempts 20, best profit 1200.0, drawdown 915.0, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 4, best profit -22.0, drawdown 441.5, trades 2. Single changes that beat the original on profit and drawdown: sess_start_hr 8 to 18.
-VWMA RSI Volume Pullback: attempts 15, best profit 173.0, drawdown 299.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Volume Pullback: attempts 3, best profit 7.0, drawdown 5.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Volume Pullback: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-VWMA RSI Volume Reversal 15m: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-VWMA RSI Volume Reversal 15m: attempts 6, best profit -710.0, drawdown 1370.0, trades 3.
-VWMA RSI Volume Reversal 15m: attempts 9, best profit -2265.0, drawdown 2265.0, trades 5.
-VWMA RSI Volume Reversal 15m: attempts 9, best profit -1049.5, drawdown 1049.5, trades 5.
-POC RSI Momentum Pullback Redesign 1: attempts 20, best profit 2237.5, drawdown 2350.0, trades 12. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 1: attempts 19, best profit -362.5, drawdown 475.0, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Volume Reversal 15m: attempts 14, best profit 884.5, drawdown 178.0, trades 11.
-VWMA RSI Volume Reversal 15m: attempts 10, best profit -680.0, drawdown 680.0, trades 3.
-POC RSI Momentum Pullback Redesign 2: attempts 20, best profit 362.5, drawdown 3862.5, trades 70.
-POC RSI Momentum Pullback Redesign 2: attempts 20, best profit -920.0, drawdown 5590.0, trades 42. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 2: attempts 20, best profit -705.0, drawdown 2800.0, trades 14. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 2: attempts 20, best profit 792.5, drawdown 1535.5, trades 44. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 2: attempts 9, best profit -10950.0, drawdown 34425.0, trades 580.
-POC RSI Momentum Pullback Redesign 2: attempts 20, best profit 1050.0, drawdown 8680.0, trades 65. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 2: attempts 20, best profit 992.0, drawdown 273.0, trades 40. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 2: attempts 20, best profit -1850.0, drawdown 3362.5, trades 27. Single changes that beat the original on profit and drawdown: several settings.
-POC RSI Momentum Pullback Redesign 2: attempts 6, best profit 2070.0, drawdown 17255.0, trades 312.
-POC RSI Momentum Pullback Redesign 2: attempts 20, best profit -1145.0, drawdown 18340.0, trades 63. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 100, best profit 605.5, drawdown 2540.5, trades 185. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 11, best profit -220.0, drawdown 599.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit -2.0, drawdown 300.0, trades 23. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Pullback 2m: attempts 20, best profit -360.0, drawdown 1680.0, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Pullback 2m: attempts 7, best profit -857.0, drawdown 1149.5, trades 5.
-VWMA RSI Pullback 2m: attempts 6, best profit -1130.0, drawdown 1130.0, trades 3.
-Delta Volume Breakout: attempts 8, best profit -763.0, drawdown 1144.0, trades 8. Single changes that beat the original on profit and drawdown: confirm_candles 3 to 10.
-VWMA RSI Pullback 2m: attempts 90, best profit -9912.5, drawdown 22987.5, trades 229.
-VWMA RSI Volume Pullback: attempts 3, best profit 375.0, drawdown 50.0, trades 2.
-VWMA RSI Volume Pullback: attempts 2, best profit -12.5, drawdown 17.0, trades 1.
-Day Shift Delta Volume Breakout Redesign 1: attempts 10, best profit 47.0, drawdown 230.5, trades 5. Single changes that beat the original on profit and drawdown: min_slope 0.5 to 2.0.
-VWMA RSI Volume Pullback: attempts 6, best profit 19.5, drawdown 41.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 19, best profit -1501.0, drawdown 1897.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Volume Pullback: attempts 20, best profit 2350.0, drawdown 3220.0, trades 35. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout with background: attempts 20, best profit 110.5, drawdown 804.0, trades 7. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Volume Pullback: attempts 20, best profit -2165.0, drawdown 3800.0, trades 33. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Volume Pullback: attempts 9, best profit 33.5, drawdown 210.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Volume Pullback: attempts 5, best profit 13.5, drawdown 2.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-VWMA RSI Volume Pullback: attempts 3, best profit -170.0, drawdown 190.0, trades 2. Single changes that beat the original on profit and drawdown: rsi_len 14 to 21.
-Delta Volume Breakout with background: attempts 18, best profit -594.5, drawdown 2957.0, trades 62. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout: attempts 12, best profit 2062.0, drawdown 8725.5, trades 158. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout: attempts 27, best profit -6136.5, drawdown 9503.0, trades 59. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout with background: attempts 30, best profit -5904.0, drawdown 16659.5, trades 114. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout: attempts 40, best profit -3305.0, drawdown 15636.5, trades 185. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout with background: attempts 24, best profit -13248.0, drawdown 15506.0, trades 143. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout with background: attempts 28, best profit 29175.0, drawdown 7159.5, trades 115. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout: attempts 55, best profit 28664.0, drawdown 8595.5, trades 186. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout: attempts 3, best profit 2364.5, drawdown 952.5, trades 38. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Redesign 3: attempts 7, best profit -2947.0, drawdown 13014.0, trades 127.
-Delta Volume Breakout Redesign 3: attempts 8, best profit -27889.5, drawdown 36442.0, trades 457.
-Delta Volume Breakout: attempts 41, best profit -1125.0, drawdown 5754.5, trades 85. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Redesign 3: attempts 10, best profit 13901.0, drawdown 11123.5, trades 139. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Redesign 3: attempts 42, best profit -11625.0, drawdown 17391.5, trades 140. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Redesign 3: attempts 2, best profit 1179.0, drawdown 3219.0, trades 126. Single changes that beat the original on profit and drawdown: stop_dollars 500 to 700.
-Delta Volume Breakout Redesign 3: attempts 1, best profit -2368.5, drawdown 2803.5, trades 147.
-Delta Volume Breakout Redesign 3: attempts 7, best profit 1954.0, drawdown 11099.5, trades 131.
-Delta Volume Breakout with background: attempts 3, best profit -740.5, drawdown 1384.0, trades 53.
-Delta Volume Breakout with background: attempts 1, best profit -1366.5, drawdown 1401.0, trades 53.
-Delta Volume Breakout with background: attempts 16, best profit -1876.0, drawdown 17503.5, trades 441. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout with background: attempts 6, best profit -1231.0, drawdown 3149.5, trades 41. Single changes that beat the original on profit and drawdown: confirm_candles 2 to 4.
-ICT Unicorn + ORB 100k: attempts 45, best profit -14069.5, drawdown 14102.5, trades 362. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Redesign 3: attempts 2, best profit -2503.5, drawdown 3338.75, trades 121.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 3, best profit -4380.25, drawdown 5873.0, trades 144. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 1: attempts 3, best profit -3559.75, drawdown 3604.25, trades 96.
-Delta Volume Breakout: attempts 33, best profit -8801.0, drawdown 11777.5, trades 151. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout Redesign 2: attempts 5, best profit 1794.25, drawdown 1707.0, trades 127.
-Delta Volume Breakout Redesign 3: attempts 6, best profit -50024.0, drawdown 50024.0, trades 509. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time Redesign 1: attempts 3, best profit -224.0, drawdown 1591.25, trades 64. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 3, best profit -3412.75, drawdown 7256.75, trades 244. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 3: attempts 3, best profit -1028.0, drawdown 4004.5, trades 218.
-Day Shift Delta Volume Breakout Redesign 2: attempts 3, best profit -2798.5, drawdown 7392.5, trades 246. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 3, best profit -1430.75, drawdown 2346.0, trades 112. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attempts 4, best profit 569.5, drawdown 2018.75, trades 43. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 1: attempts 3, best profit -6444.25, drawdown 7821.75, trades 138. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 1: attempts 3, best profit -412.25, drawdown 662.0, trades 6. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Redesign 1: attempts 4, best profit -16787.0, drawdown 17825.5, trades 392.
-Delta Volume Breakout Redesign 1: attempts 4, best profit -12197.75, drawdown 13480.0, trades 349. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Redesign 2: attempts 3, best profit -5325.25, drawdown 5705.0, trades 114. Single changes that beat the original on profit and drawdown: several settings.
-Hull MA Cross Redesign 1: attempts 3, best profit 307.75, drawdown 3693.5, trades 211. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 3, best profit 16.75, drawdown 130.25, trades 2.
-Day Shift Delta Volume Breakout Redesign 1: attempts 3, best profit -10418.0, drawdown 11335.5, trades 273. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 3, best profit -1164.0, drawdown 1164.0, trades 69. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 3: attempts 3, best profit -8349.0, drawdown 9048.0, trades 259.
-Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals: attempts 4, best profit -10483.25, drawdown 11436.75, trades 582. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 3, best profit -3467.0, drawdown 3467.0, trades 97. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 3, best profit -834.0, drawdown 1376.75, trades 64.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 2, best profit -3919.0, drawdown 3948.5, trades 74.
-Delta Volume Breakout: attempts 2, best profit -282.75, drawdown 1096.25, trades 29.
-Delta Volume Breakout with background: attempts 1, best profit -1311.75, drawdown 1456.0, trades 48.
-Delta Volume Breakout: attempts 1, best profit -979.0, drawdown 1155.5, trades 42.
-Delta Volume Breakout Redesign 2: attempts 3, best profit -2391.25, drawdown 2804.25, trades 195. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + ORB 100k: attempts 32, best profit -7123.0, drawdown 20000.5, trades 368. Single changes that beat the original on profit and drawdown: several settings.
-Hull MA Cross Redesign 1: attempts 3, best profit -4973.25, drawdown 6406.0, trades 267. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 1, best profit 476.5, drawdown 43.0, trades 1.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 7, best profit 115.0, drawdown 843.0, trades 5.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 3, best profit -2137.75, drawdown 3075.25, trades 204.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 7, best profit 2781.0, drawdown 647.0, trades 4. Single changes that beat the original on profit and drawdown: stop_dollars 250 to 500.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 7, best profit -2032.0, drawdown 3491.5, trades 27. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 1, best profit 12.0, drawdown 89.5, trades 1.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 1, best profit -13.5, drawdown 30.5, trades 1.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 1, best profit -90.0, drawdown 96.0, trades 5.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 3, best profit 186.5, drawdown 1959.0, trades 156. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout Redesign 2: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 5, best profit -280.0, drawdown 971.5, trades 10. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout: attempts 83, best profit 3185.0, drawdown 8794.5, trades 140. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + ORB 100k: attempts 23, best profit 2173.0, drawdown 11449.5, trades 137. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 17, best profit -1251.0, drawdown 5274.5, trades 91. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 3, best profit 476.5, drawdown 43.0, trades 1.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 7, best profit 927.0, drawdown 531.0, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 3, best profit -271.0, drawdown 271.0, trades 1.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 8, best profit -95.5, drawdown 541.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 50, best profit 4321.5, drawdown 6741.5, trades 131. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 8, best profit -283.0, drawdown 572.0, trades 3. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit]: attempts 18, best profit -1497.5, drawdown 3356.0, trades 10. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 2, best profit -36.0, drawdown 47.0, trades 1. Single changes that beat the original on profit and drawdown: pivot_len 5 to 7.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 11, best profit 2183.0, drawdown 366.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit]: attempts 12, best profit -136.75, drawdown 239.25, trades 8. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 4, best profit 5.25, drawdown 66.75, trades 1. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals: attempts 20, best profit -646.75, drawdown 936.5, trades 38. Single changes that beat the original on profit and drawdown: skip_end_hr 16 to 13.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 4, best profit 25.0, drawdown 70.5, trades 3. Single changes that beat the original on profit and drawdown: sess_start_hr 8 to 23.
-ICT Unicorn + POC [Profit]: attempts 9, best profit -58.5, drawdown 263.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 5, best profit -31.75, drawdown 58.75, trades 3.
-ICT Unicorn + POC [Profit] Redesign 3: attempts 20, best profit 2448.0, drawdown 1367.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
-ICT Unicorn + POC [Profit]: attempts 20, best profit 1039.0, drawdown 11330.5, trades 121. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 17, best profit -3358.0, drawdown 6881.5, trades 43. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals: attempts 12, best profit 57.25, drawdown 313.75, trades 4. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 3: attempts 20, best profit 1048.0, drawdown 13085.0, trades 72. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 18, best profit -523.5, drawdown 645.25, trades 21. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift Delta Volume Breakout Redesign 3: attempts 20, best profit -877.0, drawdown 6728.5, trades 102. Single changes that beat the original on profit and drawdown: several settings.
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 5, best profit -151.5, drawdown 182.25, trades 4. Single changes that beat the original on profit and drawdown: sess_start_hr 8 to 13.
-Day Shift Delta Volume Breakout Redesign 3: attempts 3, best profit 2461.0, drawdown 5988.5, trades 283. Single changes that beat the original on profit and drawdown: stop_dollars 500 to 700.
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 20, best profit -3621.5, drawdown 4781.0, trades 19. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 3, best profit 208.0, drawdown 2415.5, trades 2. Single changes that beat the original on profit and drawdown: max_attempts 2 to 1.
+ICT Unicorn + POC [Profit]: attempts 13, best profit 26.5, drawdown 109.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 19, best profit 6.0, drawdown 101.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 12, best profit 26.5, drawdown 109.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 66, best profit 1269.5, drawdown 764.0, trades 45. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 47, best profit -1339.0, drawdown 10067.5, trades 39. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 21, best profit 2405.0, drawdown 4695.5, trades 35. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 29, best profit -163.0, drawdown 184.5, trades 6. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 43, best profit -72.5, drawdown 399.0, trades 5. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 51, best profit -3005.0, drawdown 5877.5, trades 175. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 200, best profit 1037.0, drawdown 1493.5, trades 34. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
+ES Trend Breakout: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
+ICT Unicorn + POC [Profit]: attempts 56, best profit -56.5, drawdown 71.0, trades 16.
+ES Trend Breakout safe V2: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
+Smart Trail + POC Delta Combined: attempts 132, best profit 12693.0, drawdown 9968.5, trades 52. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + ORB 100k: attempts 3, best profit 208.0, drawdown 2435.5, trades 2. Single changes that beat the original on profit and drawdown: max_attempts 2 to 1.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 78, best profit -4067.0, drawdown 6877.5, trades 97. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 150, best profit -73.25, drawdown 351.5, trades 32. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail Signals: attempts 1, best profit 0.0, drawdown 0.0, trades 0.
+Day Shift Delta Volume Breakout: attempts 4, best profit 19.0, drawdown 32.5, trades 1. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout Night Shift: attempts 32, best profit -417.5, drawdown 594.5, trades 21.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 16, best profit 20.5, drawdown 61.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 89, best profit -1530.0, drawdown 2318.0, trades 45.
+Day Shift Delta Volume Breakout: attempts 22, best profit -0.75, drawdown 84.25, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 63, best profit 2.0, drawdown 5022.5, trades 33. Single changes that beat the original on profit and drawdown: be_trigger_dollars 600.0 to 960.0.
+Smart Trail + POC Delta Combined: attempts 74, best profit 438.25, drawdown 872.75, trades 53. Single changes that beat the original on profit and drawdown: several settings.
+AI SuperTrend KNN: attempts 143, best profit 296.5, drawdown 119.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 29, best profit -180.0, drawdown 384.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 59, best profit 808.25, drawdown 546.5, trades 38.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 129, best profit 572.75, drawdown 445.0, trades 26. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout: attempts 72, best profit -64.75, drawdown 212.5, trades 6. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 87, best profit 917.0, drawdown 287.0, trades 53. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout Night Shift: attempts 84, best profit 9876.0, drawdown 5765.5, trades 134. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 94, best profit -331.0, drawdown 1079.5, trades 47. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 94, best profit -565.0, drawdown 2394.5, trades 60. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout: attempts 24, best profit -10.0, drawdown 35.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout Night Shift: attempts 238, best profit -482.0, drawdown 10671.0, trades 212. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 97, best profit -391.5, drawdown 1367.75, trades 34. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail Signals: attempts 300, best profit 38656.0, drawdown 8356.5, trades 134. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 131, best profit -23.5, drawdown 467.0, trades 38. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 40, best profit -556.5, drawdown 2967.75, trades 318. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 243, best profit 73.5, drawdown 3049.0, trades 159.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 137, best profit 135.5, drawdown 1826.0, trades 7. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 28, best profit -163.0, drawdown 184.5, trades 6. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout: attempts 12, best profit 726.5, drawdown 43.0, trades 1. Single changes that beat the original on profit and drawdown: several settings.
+AI SuperTrend KNN: attempts 34, best profit -1.0, drawdown 77.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 51, best profit 248.25, drawdown 102.25, trades 18. Single changes that beat the original on profit and drawdown: entry_end_hr 14 to 10.
+Day Shift Delta Volume Breakout: attempts 18, best profit 138.5, drawdown 17.0, trades 1.
+ICT Unicorn + POC [Profit]: attempts 3, best profit 26.5, drawdown 62.0, trades 2. Single changes that beat the original on profit and drawdown: i_or_max 50.0 to 135.0.
+AIO Toolkit: attempts 58, best profit 33.5, drawdown 61.0, trades 11. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 70, best profit 14.0, drawdown 187.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 41, best profit 128.5, drawdown 720.5, trades 24. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 187, best profit -228.5, drawdown 836.5, trades 36. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 36, best profit 1027.0, drawdown 278.5, trades 34. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout: attempts 111, best profit -58.5, drawdown 324.0, trades 11. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 177, best profit 308.0, drawdown 518.0, trades 42. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 145, best profit -84.5, drawdown 1182.5, trades 44. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 178, best profit 583.5, drawdown 295.0, trades 36. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 75, best profit -35.5, drawdown 124.0, trades 3. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 219, best profit -4791.0, drawdown 6002.5, trades 251. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 51, best profit 312.0, drawdown 1111.5, trades 55. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 167, best profit -2168.0, drawdown 6047.5, trades 138. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 94, best profit 773.0, drawdown 510.5, trades 49. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 218, best profit 25501.0, drawdown 8728.5, trades 144.
+Day Shift Delta Volume Breakout: attempts 133, best profit 53.0, drawdown 368.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 196, best profit 7749.0, drawdown 9830.5, trades 131. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 174, best profit -2738.0, drawdown 13991.5, trades 78. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 3, best profit 2039.0, drawdown 7946.5, trades 121.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 1, best profit 1167.5, drawdown 265.5, trades 3.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 53, best profit 5779.0, drawdown 6568.0, trades 36. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 15, best profit -12.0, drawdown 12.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 37, best profit 349.0, drawdown 5732.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 54, best profit 7387.0, drawdown 4013.5, trades 38. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 56, best profit -149.0, drawdown 152.0, trades 15. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout: attempts 35, best profit 375.0, drawdown 1527.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 29, best profit -100.0, drawdown 187.5, trades 16. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout: attempts 84, best profit -156.0, drawdown 176.0, trades 5. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 41, best profit 675.0, drawdown 8571.5, trades 145. Single changes that beat the original on profit and drawdown: tp_dollars 750 to 1250.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 110, best profit -547.25, drawdown 989.0, trades 31. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 37, best profit -379.0, drawdown 556.5, trades 26. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 28, best profit 3167.0, drawdown 11770.5, trades 93. Single changes that beat the original on profit and drawdown: be_trigger_dollars 150.0 to 1050.0.
+Smart Trail + POC Delta Combined: attempts 5, best profit 734.0, drawdown 160.5, trades 1. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout: attempts 5, best profit 1484.0, drawdown 150.5, trades 1. Single changes that beat the original on profit and drawdown: tp_dollars 750 to 1500.
+ICT Unicorn + POC [Profit]: attempts 87, best profit 2078.0, drawdown 10539.5, trades 42. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout Night Shift: attempts 59, best profit 12680.5, drawdown 2761.0, trades 135.
+Day Shift Delta Volume Breakout: attempts 127, best profit 7019.0, drawdown 13632.5, trades 146. Single changes that beat the original on profit and drawdown: confirm_candles 10 to 9.
+AI SuperTrend KNN: attempts 186, best profit -510.5, drawdown 615.0, trades 34. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 131, best profit 224.5, drawdown 254.0, trades 15. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 79, best profit -228.75, drawdown 752.75, trades 35. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 51, best profit 7285.0, drawdown 6326.5, trades 190. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 30, best profit -112.5, drawdown 206.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 57, best profit -4968.0, drawdown 4968.0, trades 13.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 6, best profit 984.0, drawdown 50.5, trades 1. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 35, best profit -181.25, drawdown 775.25, trades 20. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 62, best profit 23655.0, drawdown 7165.5, trades 170. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 60, best profit -1462.0, drawdown 7211.5, trades 72.
+ICT Unicorn + POC [Profit]: attempts 28, best profit 8131.0, drawdown 8211.5, trades 44.
+Smart Trail + POC Delta Combined: attempts 111, best profit 28880.5, drawdown 15649.0, trades 137. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 38, best profit 330.5, drawdown 207.0, trades 17. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout Night Shift: attempts 25, best profit 32350.0, drawdown 3942.5, trades 170. Single changes that beat the original on profit and drawdown: cooldown_bars 5 to 10.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 37, best profit -22.0, drawdown 279.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 65, best profit 161.0, drawdown 2089.5, trades 74. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 56, best profit 2149.5, drawdown 781.0, trades 138.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 40, best profit -2099.0, drawdown 2185.0, trades 134. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 127, best profit 393.75, drawdown 465.5, trades 15. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 5, best profit 479.0, drawdown 205.5, trades 1. Single changes that beat the original on profit and drawdown: profile_lookback 120 to 180.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 111, best profit 135.0, drawdown 286.5, trades 10. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 62, best profit -416.5, drawdown 467.5, trades 45. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 23, best profit -155.5, drawdown 155.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 128, best profit -242.5, drawdown 628.5, trades 19. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 16, best profit -6.5, drawdown 15.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 55, best profit 5665.5, drawdown 7455.5, trades 152. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 139, best profit 975.0, drawdown 5374.5, trades 35. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 15, best profit -32.5, drawdown 57.5, trades 1. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout with background: attempts 73, best profit -3.25, drawdown 214.75, trades 12. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout with background: attempts 68, best profit -40.5, drawdown 210.0, trades 6. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 62, best profit -5355.0, drawdown 11078.0, trades 55. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 9, best profit 388.5, drawdown 16.5, trades 1. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 24, best profit -109.5, drawdown 118.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 10, best profit -15.5, drawdown 85.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Alpha Signal Engine: attempts 137, best profit 299.5, drawdown 323.0, trades 11. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 164, best profit -2871.75, drawdown 3761.75, trades 143. Single changes that beat the original on profit and drawdown: tp_dollars 250 to 400.
+Smart Trail + POC Delta Combined: attempts 182, best profit 1037.0, drawdown 1493.5, trades 34. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 82, best profit 7599.5, drawdown 4853.5, trades 33. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout with background: attempts 17, best profit 279.0, drawdown 82.0, trades 3. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout: attempts 51, best profit 53.0, drawdown 94.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 118, best profit 134.0, drawdown 106.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
+Candle Range Theory: attempts 49, best profit -62.0, drawdown 62.0, trades 1.
+Delta Volume Breakout: attempts 170, best profit 22139.0, drawdown 5118.5, trades 146. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 185, best profit 25128.0, drawdown 8186.5, trades 52. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout with background: attempts 79, best profit -194.5, drawdown 8364.5, trades 37. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 46, best profit 10262.0, drawdown 2078.5, trades 38. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 34, best profit -824.0, drawdown 2310.5, trades 24. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout: attempts 39, best profit 3101.0, drawdown 8264.5, trades 179.
+Delta Volume Breakout: attempts 35, best profit -5215.0, drawdown 6545.5, trades 160. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 146, best profit 15230.0, drawdown 11574.5, trades 150.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 270, best profit 14118.0, drawdown 5819.5, trades 152. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 169, best profit 2600.0, drawdown 1834.5, trades 35. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout with background: attempts 48, best profit -228.0, drawdown 2077.5, trades 8. Single changes that beat the original on profit and drawdown: tp_dollars 1500 to 1750.
+Alpha Signal Engine: attempts 174, best profit 138.5, drawdown 484.5, trades 32. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 27, best profit 387.0, drawdown 1358.5, trades 13. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout with background: attempts 94, best profit 87.0, drawdown 443.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 211, best profit 65170.0, drawdown 10004.5, trades 265. Single changes that beat the original on profit and drawdown: be_trigger_dollars 840.0 to 1680.0.
+Delta Volume Breakout: attempts 61, best profit 3210.0, drawdown 6808.5, trades 170. Single changes that beat the original on profit and drawdown: cooldown_bars 16 to 32.
+Delta Volume Breakout: attempts 183, best profit 453.5, drawdown 751.75, trades 34. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 133, best profit 186.5, drawdown 407.0, trades 16. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 14, best profit 15.0, drawdown 24.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 16, best profit -518.0, drawdown 518.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Alpha Signal Engine: attempts 7, best profit -15.0, drawdown 20.5, trades 1. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 107, best profit 9132.5, drawdown 9655.5, trades 205. Single changes that beat the original on profit and drawdown: several settings.
+AI SuperTrend KNN: attempts 172, best profit 2129.0, drawdown 8558.5, trades 61. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 142, best profit -33309.5, drawdown 41917.0, trades 402. Single changes that beat the original on profit and drawdown: several settings.
+Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions: attempts 188, best profit -189.0, drawdown 902.0, trades 51. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 75, best profit 8919.0, drawdown 3318.0, trades 146.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 15, best profit -2.0, drawdown 82.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
+Deviation Trend Profile: attempts 21, best profit 16.5, drawdown 231.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 21, best profit -0.5, drawdown 39.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
+Alpha Signal Engine: attempts 8, best profit 2.0, drawdown 17.0, trades 1. Single changes that beat the original on profit and drawdown: i_am_cf False to True.
+Delta Volume Breakout: attempts 87, best profit 5960.0, drawdown 2943.5, trades 135. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout with background: attempts 118, best profit 3733.0, drawdown 2968.5, trades 37.
+Delta Volume Breakout with background: attempts 76, best profit 1825.0, drawdown 1637.5, trades 10. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout with background: attempts 34, best profit 18095.0, drawdown 5764.5, trades 45. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 107, best profit 244.75, drawdown 809.0, trades 34. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 35, best profit -66.0, drawdown 211.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+ICT Unicorn + POC [Profit]: attempts 35, best profit -83.0, drawdown 228.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 158, best profit 7826.0, drawdown 12451.5, trades 144. Single changes that beat the original on profit and drawdown: be_trigger_dollars 2400.0 to 1200.0.
+AI SuperTrend KNN: attempts 193, best profit 185.5, drawdown 607.5, trades 45. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout Night Shift: attempts 72, best profit 94.5, drawdown 68.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 3, best profit -273.5, drawdown 273.5, trades 1.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 74, best profit 6668.0, drawdown 1767.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 117, best profit 47.5, drawdown 778.5, trades 35. Single changes that beat the original on profit and drawdown: several settings.
+AI SuperTrend KNN: attempts 133, best profit 71.5, drawdown 151.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
+AI SuperTrend KNN: attempts 188, best profit 56371.0, drawdown 12278.5, trades 74. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 34, best profit -6982.0, drawdown 12329.5, trades 42. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 123, best profit 296.25, drawdown 169.75, trades 15. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout with background: attempts 143, best profit 293.0, drawdown 473.5, trades 32. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 85, best profit 37.0, drawdown 1967.5, trades 45. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout: attempts 154, best profit 6453.0, drawdown 2112.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 122, best profit 29699.5, drawdown 2590.5, trades 58.
+Smart Trail + POC Delta Combined: attempts 96, best profit 12693.0, drawdown 9968.5, trades 52. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 83, best profit -34985.0, drawdown 45518.5, trades 255.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 184, best profit -553.0, drawdown 709.0, trades 38. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 300, best profit -1538.0, drawdown 2170.5, trades 143. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 46, best profit -14.0, drawdown 123.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 11, best profit 1389.0, drawdown 205.5, trades 1. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 129, best profit 114.5, drawdown 306.5, trades 19. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 23, best profit 6638.0, drawdown 3571.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 126, best profit 123.0, drawdown 145.0, trades 12. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 89, best profit 868.0, drawdown 1627.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 36, best profit -3292.5, drawdown 9628.0, trades 55. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 4, best profit 488.5, drawdown 16.5, trades 1. Single changes that beat the original on profit and drawdown: confirm_candles 3 to 6.
+AI SuperTrend KNN: attempts 170, best profit 2129.0, drawdown 8558.5, trades 61. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 6, best profit 734.0, drawdown 160.5, trades 1. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 34, best profit 349.0, drawdown 5732.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 126, best profit 134.0, drawdown 106.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 187, best profit 528.0, drawdown 437.0, trades 37. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 80, best profit 2486.0, drawdown 21389.5, trades 219. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 13, best profit -444.0, drawdown 2583.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+AI SuperTrend KNN: attempts 189, best profit -173.5, drawdown 681.0, trades 33. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 14, best profit -12.0, drawdown 12.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 26, best profit -25.5, drawdown 80.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 26, best profit -1774.0, drawdown 2378.5, trades 14. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 132, best profit 321.0, drawdown 216.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
+Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions: attempts 109, best profit 43.5, drawdown 228.5, trades 11. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 11, best profit -12.0, drawdown 12.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 44, best profit 26512.0, drawdown 5612.5, trades 38. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 13, best profit -59.5, drawdown 68.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 106, best profit -356.0, drawdown 22572.5, trades 331. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 5, best profit -21.5, drawdown 76.5, trades 2. Single changes that beat the original on profit and drawdown: stop_dollars 50 to 100.
+Smart Trail + POC Delta Combined: attempts 169, best profit 1461.0, drawdown 2015.5, trades 38. Single changes that beat the original on profit and drawdown: several settings.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 82, best profit -501.5, drawdown 1087.0, trades 58. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 16, best profit -66.0, drawdown 66.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 77, best profit 4423.0, drawdown 5536.5, trades 37. Single changes that beat the original on profit and drawdown: several settings.
+Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions: attempts 20, best profit -248.0, drawdown 248.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 32, best profit -406.0, drawdown 406.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 76, best profit -1416.0, drawdown 1529.5, trades 16. Single changes that beat the original on profit and drawdown: several settings.
+AI SuperTrend KNN: attempts 15, best profit 348.5, drawdown 5.5, trades 1. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 5, best profit -123.0, drawdown 896.5, trades 3. Single changes that beat the original on profit and drawdown: confirm_candles 3 to 6.
+Smart Trail + POC Delta Combined: attempts 15, best profit 245.5, drawdown 226.5, trades 14. Single changes that beat the original on profit and drawdown: min_delta_pct 7.8125 to 3.9062.
+Delta Volume Breakout: attempts 41, best profit 26680.0, drawdown 4383.5, trades 190. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 54, best profit -3700.0, drawdown 12070.5, trades 150.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 6, best profit 38.0, drawdown 1235.5, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 57, best profit 10365.0, drawdown 4738.5, trades 145. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 73, best profit -1076.0, drawdown 2052.5, trades 11.
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 78, best profit 244.5, drawdown 435.5, trades 26. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 21, best profit 811.0, drawdown 1512.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 140, best profit -7.0, drawdown 132.5, trades 14. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 23, best profit -12.0, drawdown 12.0, trades 2. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 109, best profit -840.5, drawdown 2264.0, trades 132. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 18, best profit 484.0, drawdown 160.5, trades 1. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 106, best profit -189.75, drawdown 695.5, trades 36. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 45, best profit -335.0, drawdown 335.0, trades 3. Single changes that beat the original on profit and drawdown: min_delta_pct 10.0 to 20.0.
+AI SuperTrend KNN: attempts 129, best profit 2959.5, drawdown 9410.5, trades 148. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 140, best profit 975.0, drawdown 5374.5, trades 35. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 198, best profit -1524.75, drawdown 3011.25, trades 131. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 39, best profit -5215.0, drawdown 6545.5, trades 160. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 5, best profit -142.0, drawdown 142.0, trades 2.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 23, best profit 323.0, drawdown 298.5, trades 12. Single changes that beat the original on profit and drawdown: several settings.
+Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions: attempts 36, best profit -1555.0, drawdown 2155.0, trades 26.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 20, best profit 811.0, drawdown 1512.5, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 71, best profit 21676.0, drawdown 5905.5, trades 34.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 26, best profit -332.5, drawdown 426.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 40, best profit -194.5, drawdown 441.5, trades 13. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 47, best profit 51.5, drawdown 149.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions: attempts 41, best profit -257.5, drawdown 460.0, trades 4. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 138, best profit -743.5, drawdown 2435.5, trades 21. Single changes that beat the original on profit and drawdown: several settings.

@@ -342,6 +342,9 @@ def mark(file: str, root: str, timeframe: str, days: int, status: str, row: dict
             entry["updated"] = _now()
             entry.pop("reason", None)
             entry.pop("resume", None)
+            if status == "failed" and reason:
+                # Why the stage ended with no pass, shown in the proving table.
+                entry["reason"] = reason
         if status == "passed":
             measured = row or {}
             params = dict(measured.get("params") or {})

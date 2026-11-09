@@ -1,0 +1,58 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The 90-day run has 32 trades, 53.12% win rate, and 1.313 profit factor, but profit is only $293 versus the $1,477 target, so with the micro stop already at $150 the next search step is to raise the take profit.",
+  "script": null,
+  "params": {
+   "stop_dollars": 150,
+   "tp_dollars": 250,
+   "profile_lookback": 270,
+   "profile_rows": 75,
+   "min_delta_pct": 10.9375,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "min_slope": 0.2,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 12,
+   "sess_end_mn": 0,
+   "use_skip": true,
+   "skip_start_hr": 20,
+   "skip_start_mn": 30,
+   "skip_end_hr": 22,
+   "skip_end_mn": 30,
+   "daily_loss_limit": 0.0,
+   "daily_profit_cap": 0.0
+  },
+  "settings": {
+   "stop_dollars": 150,
+   "tp_dollars": 200,
+   "profile_lookback": 270,
+   "profile_rows": 75,
+   "min_delta_pct": 10.9375,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "min_slope": 0.2,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 12,
+   "sess_end_mn": 0,
+   "use_skip": true,
+   "skip_start_hr": 20,
+   "skip_start_mn": 30,
+   "skip_end_hr": 22,
+   "skip_end_mn": 30,
+   "daily_loss_limit": 0.0,
+   "daily_profit_cap": 0.0
+  },
+  "redesign": false
+ },
+ "version": 3,
+ "reviewed": [
+  "90 M2K 2m"
+ ]
+}

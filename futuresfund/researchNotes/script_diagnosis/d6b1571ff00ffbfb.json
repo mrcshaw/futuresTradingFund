@@ -1,0 +1,165 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "mult1",
+  "mult2",
+  "mult3"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 62,
+   "net_profit": -112.0,
+   "max_drawdown": 255.5,
+   "trades": 15
+  },
+  "tp_dollars": {
+   "value": 125,
+   "net_profit": 207.5,
+   "max_drawdown": 198.0,
+   "trades": 16
+  },
+  "length": {
+   "value": 12,
+   "net_profit": -390.5,
+   "max_drawdown": 557.0,
+   "trades": 22
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -306.0,
+   "max_drawdown": 1105.5,
+   "trades": 31
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -49.0,
+   "max_drawdown": 347.0,
+   "trades": 25
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": 211.0,
+   "max_drawdown": 220.5,
+   "trades": 15
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -25.0,
+   "max_drawdown": 269.5,
+   "trades": 26
+  },
+  "sess_end_mn": {
+   "value": 10,
+   "net_profit": 229.0,
+   "max_drawdown": 220.0,
+   "trades": 16
+  }
+ },
+ "flat": [
+  "cooldown_bars"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "pv": 5.0,
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "length": 50,
+   "mult1": 1,
+   "mult2": 2,
+   "mult3": 3,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": 233.5,
+  "max_drawdown": 220.5,
+  "trades": 16,
+  "win_rate": 56.25,
+  "profit_factor": 1.599,
+  "biggest_winner": 180.5,
+  "biggest_loser": -122.5,
+  "held_loser": -122.5,
+  "exits": [
+   {
+    "exit": "Session Close",
+    "trades": 14,
+    "pnl": 441.5,
+    "favorable": 79.11,
+    "adverse": -50.07
+   },
+   {
+    "exit": "Long",
+    "trades": 2,
+    "pnl": -208.0,
+    "favorable": 5.0,
+    "adverse": -119.75
+   }
+  ]
+ },
+ "reviewed": [
+  "7 M2K 15m"
+ ],
+ "empty_charts": [],
+ "version": 3,
+ "answer": {
+  "because": "The 08:00 start is not the required 18:00-to-16:00 session, and the measured 30-day profit of $233.5 is below the $485 line.",
+  "script": null,
+  "params": {
+   "pv": 5.0,
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "length": 50,
+   "mult1": 1,
+   "mult2": 2,
+   "mult3": 3,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "settings": {
+   "pv": 5.0,
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "length": 50,
+   "mult1": 1,
+   "mult2": 2,
+   "mult3": 3,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "redesign": false
+ },
+ "asks": 1,
+ "read": true
+}

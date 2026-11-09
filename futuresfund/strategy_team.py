@@ -1156,7 +1156,10 @@ def prepare_backtest(source: str, root: str) -> str:
     converted, _note = convert_atr_exit(ensure_session(source), point, root=root)
     prepared = ensure_risk_management(converted, point)
     fixed, _notes = repair_for_pine(prepared)
-    return fixed
+    # The contract count is an input, so the researchers can size the script for this instrument.
+    from futuresfund.contract_size import promote_contracts
+
+    return promote_contracts(fixed, root)
 
 
 # The desk's own trade limits, written only into a script that went over the trade cap.

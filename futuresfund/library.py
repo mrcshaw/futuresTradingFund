@@ -873,6 +873,8 @@ def remove_strategy(strategy_id: str, contract: str | None = None) -> bool:
         kept_untested = [row for row in untested if not matches(row)]
         if not removed and not removed_untested:
             return False
+        # A deleted row is archived first, so a delete made by mistake can be restored.
+        _archive_deleted(removed, removed_untested)
         if removed:
             _write_index(kept)
         if removed_untested:
@@ -883,10 +885,84 @@ def remove_strategy(strategy_id: str, contract: str | None = None) -> bool:
         filename = str(row.get("file") or "")
         if not filename.startswith("added_") or not filename.endswith(".pine"):
             continue
+        # A hand-added script moves to the archive folder instead of being erased.
         try:
-            (_ADDED_DIR / filename).unlink(missing_ok=True)
+            source = _ADDED_DIR / filename
+            if source.is_file():
+                _deleted_scripts_dir().mkdir(parents=True, exist_ok=True)
+                source.replace(_deleted_scripts_dir() / filename)
         except OSError:
             pass
+    return True
+
+
+def _deleted_path() -> Path:
+    return _NOTES / "deleted_library.json"
+
+
+def _deleted_scripts_dir() -> Path:
+    return _NOTES / "deleted_scripts"
+
+
+def deleted_rows() -> list[dict]:
+    """Rows taken off the library page, newest last. Each keeps the table it came from."""
+    path = _deleted_path()
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    rows = data.get("rows") if isinstance(data, dict) else None
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+
+def _archive_deleted(shelf: list[dict], untested: list[dict]) -> None:
+    stamp = _filed_at()
+    archived = deleted_rows()
+    archived += [{"table": "shelf", "deleted_at": stamp, "row": dict(row)} for row in shelf]
+    archived += [{"table": "untested", "deleted_at": stamp, "row": dict(row)} for row in untested]
+    _NOTES.mkdir(parents=True, exist_ok=True)
+    _deleted_path().write_text(json.dumps({"rows": archived}, indent=2, default=str), encoding="utf-8")
+
+
+def restore_strategy(strategy_id: str, contract: str | None = None) -> bool:
+    """Put the most recent deletion of a strategy back on the tables it was taken from."""
+    wanted = str(strategy_id or "").strip()
+    with _INDEX_LOCK:
+        archived = deleted_rows()
+        picked = [
+            item for item in archived
+            if isinstance(item.get("row"), dict) and item["row"].get("id") == wanted
+            and (not contract or item["row"].get("contract") == contract)
+        ]
+        if not picked:
+            return False
+        latest = max(str(item.get("deleted_at") or "") for item in picked)
+        picked = [item for item in picked if str(item.get("deleted_at") or "") == latest]
+        for item in picked:
+            row = item["row"]
+            filename = str(row.get("file") or "")
+            moved = _deleted_scripts_dir() / filename
+            if row.get("kind") == "Added" and filename and moved.is_file():
+                _ADDED_DIR.mkdir(parents=True, exist_ok=True)
+                moved.replace(_ADDED_DIR / filename)
+        shelf = [item["row"] for item in picked if item.get("table") == "shelf"]
+        untested = [item["row"] for item in picked if item.get("table") == "untested"]
+        if shelf:
+            ids = {(row.get("id"), row.get("contract")) for row in shelf}
+            others = [row for row in _load_index_rows() if (row.get("id"), row.get("contract")) not in ids]
+            _write_index(shelf_rows(others + shelf))
+        if untested:
+            current = _load_untested()
+            if current is None:
+                return False
+            ids = {(row.get("id"), row.get("contract")) for row in untested}
+            _write_untested([row for row in current if (row.get("id"), row.get("contract")) not in ids] + untested)
+        _deleted_path().write_text(
+            json.dumps({"rows": [item for item in archived if item not in picked]}, indent=2, default=str), encoding="utf-8"
+        )
+        _CACHE.clear()
     return True
 
 

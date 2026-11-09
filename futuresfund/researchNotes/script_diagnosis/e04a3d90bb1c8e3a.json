@@ -1,0 +1,55 @@
+{
+ "reviewed": [
+  "30 M2K 2m",
+  "30 MES 2m",
+  "365 NQ 15m",
+  "90 M2K 5m"
+ ],
+ "answer": {
+  "because": "The last run's 5 trades closed by Daily Limit with profit -52.5 and profit factor 0.501. The $50 desk daily profit limit is capping the win before tp_dollars can act, so set desk_daily_profit to 0.",
+  "script": null,
+  "params": {
+   "profile_lookback": 150,
+   "profile_rows": 10,
+   "min_delta_pct": 5.0,
+   "min_slope": 0.0,
+   "confirm_candles": 5,
+   "cooldown_bars": 40,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "stop_dollars": 100.0,
+   "tp_dollars": 150.0,
+   "use_trail": false,
+   "be_trigger_dollars": 50.0,
+   "desk_daily_loss": 9,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 5
+  },
+  "settings": {
+   "profile_lookback": 150,
+   "profile_rows": 10,
+   "min_delta_pct": 5.0,
+   "min_slope": 0.0,
+   "confirm_candles": 5,
+   "cooldown_bars": 40,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "stop_dollars": 100.0,
+   "tp_dollars": 150.0,
+   "use_trail": false,
+   "be_trigger_dollars": 50.0,
+   "desk_daily_loss": 9,
+   "desk_daily_profit": 50,
+   "desk_max_trades_day": 5
+  },
+  "redesign": false
+ },
+ "version": 3,
+ "stalled": true
+}

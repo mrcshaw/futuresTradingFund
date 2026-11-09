@@ -1,0 +1,52 @@
+{
+ "reviewed": [
+  "30 MES 2m",
+  "90 M2K 5m"
+ ],
+ "answer": {
+  "because": "The 90-day run misses with -$416.50 and PF 0.373 because the $7 desk daily profit limit closed 42 trades for only $14.50, capping the run below the $1,477 target; set desk_daily_profit to 0.",
+  "script": null,
+  "params": {
+   "profile_lookback": 67,
+   "profile_rows": 100,
+   "min_delta_pct": 2.5,
+   "min_slope": 0.0,
+   "confirm_candles": 4,
+   "cooldown_bars": 60,
+   "use_session": false,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 7,
+   "sess_end_mn": 1,
+   "stop_dollars": 150.0,
+   "tp_dollars": 200.0,
+   "use_trail": false,
+   "be_trigger_dollars": 50.0,
+   "desk_daily_loss": 250,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "profile_lookback": 67,
+   "profile_rows": 100,
+   "min_delta_pct": 2.5,
+   "min_slope": 0.0,
+   "confirm_candles": 4,
+   "cooldown_bars": 60,
+   "use_session": false,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 7,
+   "sess_end_mn": 1,
+   "stop_dollars": 150.0,
+   "tp_dollars": 200.0,
+   "use_trail": false,
+   "be_trigger_dollars": 50.0,
+   "desk_daily_loss": 250,
+   "desk_daily_profit": 7,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "version": 3
+}

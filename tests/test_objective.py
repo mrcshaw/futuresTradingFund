@@ -55,7 +55,8 @@ class LimitTests(unittest.TestCase):
         band = {"net_profit": 53895.0, "max_drawdown": 16000.0, "trades": 400, "days": 260, "profit_factor": 1.5, "win_rate": 50.0, "profit_ratio": 1.3}
         self.assertTrue(research_success(band, 50000))
         self.assertFalse(research_success({**band, "trades": 1335}, 50000))
-        self.assertFalse(research_success({**band, "max_drawdown": 17800.0}, 50000))
+        # The year needs a profit of at least three times the drawdown: $53,895 against $18,000 is 2.99 times.
+        self.assertFalse(research_success({**band, "max_drawdown": 18000.0}, 50000))
         self.assertFalse(research_success({**band, "net_profit": 0}, 50000))
         self.assertFalse(research_success({**band, "net_profit": -40}, 50000))
         self.assertFalse(research_success({"net_profit": 9000.0, "max_drawdown": 100.0, "trades": 2, "days": 20}, 50000))

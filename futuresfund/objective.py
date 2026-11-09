@@ -41,6 +41,7 @@ FIRM_DRAWDOWN = 22_000.0  # the drawdown beside that profit
 FIRM_BUFFER = 10_000.0    # profit may be this much lower and still count
 PROFIT_DRAWDOWN_SHARE = 0.30  # past the profit target, the drawdown limit grows by this share of each dollar above it
 RATIO_FLOOR = 1 / PROFIT_DRAWDOWN_SHARE  # the same rule as profit over drawdown
+YEAR_DRAWDOWN_MULTIPLE = 3.0  # a year result is filed only when its profit is at least this many times its largest drawdown
 
 TIER_NONE = 0             # error, no trades, or nothing measured
 TIER_LOSING = 1           # lost money, crossed the trailing drawdown, or drew down past the limit
@@ -297,7 +298,7 @@ def stage_bars_text(days: int | None = None, limits: dict | None = None) -> str:
         parts.append(f"a win rate above {bars['win_rate']:g} percent")
     text = f"{where} needs " + ", ".join(parts[:-1]) + (", and " if len(parts) > 1 else "") + parts[-1] + "."
     if bars["use_drawdown"]:
-        text += f" The drawdown stays inside {drawdown_share_text()}" + ("." if bars["year"] else ", the same as the year.")
+        text += f" It needs {year_drawdown_text()}." if bars["year"] else f" The drawdown stays inside {drawdown_share_text()}."
     if bars["year"]:
         text += " The profit is larger than the drawdown and grows from the last 7 days to the last 30, 90, and 365 days."
     text += f" No stop above ${bars['trade_loss']:,.0f}."
@@ -873,7 +874,7 @@ def acceptance_line() -> str:
     limits = strategy_acceptance()
     parts = []
     if limits.get("use_drawdown"):
-        parts.append(f"the drawdown stays inside {drawdown_share_text()}")
+        parts.append(f"the year makes {year_drawdown_text()}")
     if limits.get("use_trades"):
         parts.append(f"the run has at least {int(limits['min_trades'])} trades")
     if limits.get("use_profit"):
@@ -993,6 +994,22 @@ def account_survives(row: dict | None, start: float | None = None) -> bool:
     except (TypeError, ValueError):
         return False
     return drawdown <= allowed(profit) + 1e-6
+
+
+def profit_covers_drawdown(row: dict | None) -> bool:
+    """The year's drawdown rule: the profit is at least YEAR_DRAWDOWN_MULTIPLE times the largest drawdown. A missing drawdown is not a breach."""
+    if not isinstance(row, dict) or row.get("max_drawdown") is None:
+        return True
+    try:
+        drawdown = float(row["max_drawdown"])
+        profit = float(row.get("net_profit"))
+    except (TypeError, ValueError):
+        return False
+    return drawdown <= 0 or profit + 1e-6 >= YEAR_DRAWDOWN_MULTIPLE * drawdown
+
+
+def year_drawdown_text() -> str:
+    return f"a profit of at least {YEAR_DRAWDOWN_MULTIPLE:g} times the drawdown"
 
 
 def too_many_to_save(row: dict | None) -> bool:
@@ -1298,7 +1315,8 @@ def acceptance_misses(row: dict | None, *, days: int | None = None, limits: dict
     if not trade_loss_ok(row, loss_cap):
         stop = stop_setting(row)
         missed["trade_loss"] = stop if stop is not None else abs(float(held_loss(row)))
-    if limits.get("use_drawdown") and not account_survives(row, start):
+    # A stage keeps the account cushion. The year, which decides filing, needs the profit to be YEAR_DRAWDOWN_MULTIPLE times the drawdown.
+    if limits.get("use_drawdown") and not (account_survives(row, start) if days else profit_covers_drawdown(row)):
         try:
             missed["drawdown"] = float(row.get("max_drawdown"))
         except (TypeError, ValueError):
@@ -1400,7 +1418,10 @@ def acceptance_reason(row: dict | None, days: int | None = None, *, misses: dict
             return f"The stop is set at ${missed['trade_loss']:,.0f}, more than 1.5 percent of the account (${account_trade_loss_cap():,.0f}), so this strategy was not included."
         return "One trade lost more than 1.5 percent of the account, so this strategy was not included."
     if "drawdown" in missed:
-        return f"The drawdown is past the limit, {drawdown_share_text()}, so this strategy was not included."
+        return (
+            f"The profit of {_dollars(best.get('net_profit'))} is less than {YEAR_DRAWDOWN_MULTIPLE:g} times the drawdown of "
+            f"{_dollars(best.get('max_drawdown'))}, so this strategy was not included."
+        )
     if "under_drawdown" in missed:
         return f"The drawdown of {best.get('max_drawdown')} is not less than the profit of {best.get('net_profit')}, so this strategy was not included."
     if "pace" in missed:
@@ -1466,12 +1487,12 @@ def _stage_lines(missed: dict, best: dict, bars: dict) -> list[str]:
     same = "" if bars["year"] else ", the same as the year"
     if "drawdown" in missed:
         if bars["year"]:
-            lines.append(f"The drawdown went past the limit, {drawdown_share_text()}, so it did not pass the year.")
-        else:
             lines.append(
-                f"The drawdown went past the limit, {drawdown_share_text()}. The {name} is held to the same limit as the year, "
-                f"because the drawdown of {span} can never be larger than the drawdown of the year that holds it."
+                f"The profit of {_dollars(best.get('net_profit'))} is less than {YEAR_DRAWDOWN_MULTIPLE:g} times the drawdown of "
+                f"{_dollars(best.get('max_drawdown'))}, so it did not pass the year."
             )
+        else:
+            lines.append(f"The drawdown went past the {name}'s limit, {drawdown_share_text()}.")
     if "under_drawdown" in missed:
         lines.append(
             f"The year needs more profit than drawdown. This run made {_dollars(best.get('net_profit'))} "

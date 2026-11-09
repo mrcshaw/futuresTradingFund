@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import secrets
 import threading
+import time
 import traceback
 from pathlib import Path
 
@@ -1164,6 +1165,15 @@ def _relay(speaker: str, text: str) -> None:
     board.post(target, reply, kind="chat", channel=speaker)
     if target != speaker:
         board.post(target, reply, kind="chat", channel=target)
+
+
+@app.on_event("shutdown")
+def _shutdown():
+    """The desk is going down (a restart or a deploy). Research is told first, so a stage cut off here is an
+    interruption that resumes, not an engine fault that counts against its resumes. The research-on marker
+    stays, so research starts again on the next boot."""
+    board.cancel.set()
+    time.sleep(3)
 
 
 @app.on_event("startup")
