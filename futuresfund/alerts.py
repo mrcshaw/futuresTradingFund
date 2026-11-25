@@ -69,6 +69,10 @@ def _text_fields(text: str) -> dict:
 def normalize(fields: dict) -> dict:
     lowered = {str(key).strip().lower(): value for key, value in fields.items()}
     account = str(lowered.get("account") or "").strip()
+    if not account and _feed_id(lowered.get("id")) == BAR_FEED_ID:
+        # A price candle places no order, so it needs no account (owner, 2026-11-17: the GC and NQ minute
+        # alerts came with a blank account and their prices were turned away).
+        account = "Paper"
     if not _ACCOUNT.fullmatch(account):
         raise ValueError("Account must be the prop account name, with no semicolon.")
     instrument = crosstrade_name(check_instrument(str(lowered.get("instrument") or lowered.get("ticker") or "")))

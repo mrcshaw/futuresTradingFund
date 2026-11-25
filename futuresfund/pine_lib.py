@@ -600,6 +600,43 @@ def ta_fixnan(st, i, rt, source):
 
 
 
+def ta_dmi(st, i, rt, di_length, adx_smoothing):
+    """[+DI, -DI, ADX] with TradingView's formula: Wilder averages of the directional moves over ta.tr, the DIs
+    filled forward past a zero range, and the ADX a Wilder average of |+DI - -DI| / (+DI + -DI)."""
+    if _begin(st, i):
+        if st.extra is None:
+            st.extra = {"tr": _Average(), "plus": _Average(), "minus": _Average(), "adx": _Average(),
+                        "last_plus": nan, "last_minus": nan}
+        memo = st.extra
+        if i == 0:
+            up = down = nan
+        else:
+            up = rt.H[i] - rt.H[i - 1]
+            down = rt.L[i - 1] - rt.L[i]
+        plus_dm = nan if isna(up) else (up if up > down and up > 0 else 0.0)
+        minus_dm = nan if isna(down) else (down if down > up and down > 0 else 0.0)
+        trur = memo["tr"].update(true_range(rt, i, False), di_length, True)
+        plus_avg = memo["plus"].update(plus_dm, di_length, True)
+        minus_avg = memo["minus"].update(minus_dm, di_length, True)
+        plus = div(100.0 * plus_avg, trur) if not isna(plus_avg) else nan
+        minus = div(100.0 * minus_avg, trur) if not isna(minus_avg) else nan
+        if isna(plus):
+            plus = memo["last_plus"]
+        else:
+            memo["last_plus"] = plus
+        if isna(minus):
+            minus = memo["last_minus"]
+        else:
+            memo["last_minus"] = minus
+        if isna(plus) or isna(minus):
+            adx = memo["adx"].update(nan, adx_smoothing, True)
+        else:
+            total = plus + minus
+            adx = 100.0 * memo["adx"].update(abs(plus - minus) / (total if total != 0 else 1.0), adx_smoothing, True)
+        st.cur = (plus, minus, adx)
+    return st.cur
+
+
 def ta_supertrend(st, i, rt, factor, atr_period):
     """[supertrend, direction] with TradingView's formula: hl2 bands on ta.atr, direction -1 in an up trend."""
     if _begin(st, i):
@@ -682,7 +719,7 @@ TA = {
     "pivothigh": ta_pivothigh, "pivotlow": ta_pivotlow, "valuewhen": ta_valuewhen,
     "barssince": ta_barssince, "cum": ta_cum, "rising": ta_rising, "falling": ta_falling,
     "vwap": ta_vwap, "macd": ta_macd, "bb": ta_bb, "stoch": ta_stoch,
-    "supertrend": ta_supertrend, "linreg": ta_linreg, "hma": ta_hma,
+    "supertrend": ta_supertrend, "dmi": ta_dmi, "linreg": ta_linreg, "hma": ta_hma,
     "percentile_nearest_rank": ta_percentile_nearest_rank,
 }
 BOOL_TA = {"crossover", "crossunder", "cross", "rising", "falling"}

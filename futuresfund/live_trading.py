@@ -35,7 +35,7 @@ TRADERS = ("Floor Trader", "Quantitative Trader")
 FEED_TV = "tradingview"
 FEED_NT = "ninjatrader"
 CONTRACTS = {"ES1!": "ES", "NQ1!": "NQ", "MNQ1!": "MNQ", "GC1!": "GC", "QO1!": "QO"}
-WIDTH = {"1m": 60, "2m": 120, "5m": 300, "15m": 900}
+WIDTH = {"1m": 60, "2m": 120, "5m": 300, "15m": 900, "1h": 3600}
 PAPER = "paper"
 LIVE = "live"
 _QUARTERLY = {"ES", "MES", "NQ", "MNQ", "YM", "MYM", "RTY", "M2K"}
@@ -440,15 +440,17 @@ def _downloaded(root: str, frame: str, research_series, since: int) -> tuple[lis
 
 
 def _loss_cap() -> float:
-    """The desk stop under every live trade, in dollars a contract: risk_style.STOP_CAP, $700.
+    """The desk stop under every live trade, in dollars a contract: risk_style.LIVE_STOP_CAP, $700.
 
-    Costs come on top of a stop, so $700 keeps a stopped trade inside the $750 single-trade limit.
+    It does not follow the research cap on the full-size chart (risk_style.STOP_CAP), because the
+    traders still send full-size orders. Costs come on top of a stop, so $700 keeps a stopped trade
+    inside the $750 single-trade limit.
     It is a cap (Broker.cap_loss), not a rewrite of the script's exit: a trade that never reaches it
     fills exactly as in research. It sets no target and no trail.
     """
-    from futuresfund.risk_style import STOP_CAP
+    from futuresfund.risk_style import LIVE_STOP_CAP
 
-    return float(STOP_CAP)
+    return float(LIVE_STOP_CAP)
 
 
 def live_script(source: str, root: str) -> str:
@@ -463,8 +465,13 @@ def live_script(source: str, root: str) -> str:
     copy = _copies.get(key)
     if copy is None:
         from futuresfund.backtrader_engine import script_as_run
+        from futuresfund.risk_style import live_copy
+        # Loaded before the switch: strategy_team builds RISK_BLOCK, research's template, when it loads.
+        import futuresfund.strategy_team  # noqa: F401
 
-        copy = script_as_run(source, None, root)
+        # The live values, not research's: the traders still send full-size orders (owner, 2026-11-12).
+        with live_copy():
+            copy = script_as_run(source, None, root)
         while len(_copies) >= _RUNS_KEPT:
             _copies.pop(next(iter(_copies)))
         _copies[key] = copy

@@ -1,0 +1,45 @@
+{
+ "reviewed": [
+  "7 YM 5m"
+ ],
+ "answer": {
+  "because": "The take profit is set to $25,000, which is far beyond the typical price movement (max up $164.50), causing trades to expire as losses or small wins that don't cover the $76 loss; reducing the take profit to $1,000 (effective $100 on the micro chart) aligns the target with the observed price action and the requirement that the biggest win exceeds the biggest loss.",
+  "script": null,
+  "params": {
+   "profile_lookback": 1500,
+   "profile_rows": 50,
+   "lvn_pct": 73.4004,
+   "gauss_sigma": 1.0,
+   "cooldown_bars": 1,
+   "ema_len": 200,
+   "ema_slope_len": 2,
+   "min_slope": 1.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 100.0,
+   "tp_dollars": 1000.0
+  },
+  "settings": {
+   "profile_lookback": 1500,
+   "profile_rows": 50,
+   "lvn_pct": 73.4004,
+   "gauss_sigma": 1.0,
+   "cooldown_bars": 1,
+   "ema_len": 200,
+   "ema_slope_len": 2,
+   "min_slope": 1.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 100.0,
+   "tp_dollars": 25000.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

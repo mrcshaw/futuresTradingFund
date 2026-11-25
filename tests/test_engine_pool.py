@@ -1,6 +1,7 @@
 """Three engines per instrument on a bounded pool of worker processes."""
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -244,7 +245,11 @@ class ResearchWindowTests(unittest.TestCase):
                 })
             return trades
 
-        with mock.patch("futuresfund.pinets_engine.run_pinets", fake_pinets):
+        from futuresfund import book
+
+        # A run on ES reads the micro sizing numbers from the book; a fresh book keeps the owner's out of the test.
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(book, "BOOK_PATH", Path(tmp) / "book.json"), \
+                mock.patch("futuresfund.pinets_engine.run_pinets", fake_pinets):
             measured = engine.execute_script(SCRIPT, rows, "15m", {}, "ES", "pool", 0, sessions=sessions)
         measured.pop("logs", None)
         return measured, seen[0]
@@ -320,7 +325,8 @@ class PoolTests(unittest.TestCase):
         from futuresfund.backtrader_engine import engine_status
 
         self.assertEqual(self.desk.pids(), [])
-        slots = (0, 4, 7, 12, 20)
+        # Five of the nine engine slots (eight chart engines and the creation engine).
+        slots = (0, 2, 4, 6, 8)
         results = {}
         notices = set()
 
@@ -347,6 +353,31 @@ class PoolTests(unittest.TestCase):
         # Waiting ends with the notice cleared.
         self.assertFalse(any(engine_status()[slot].get("notice") for slot in slots))
 
+    def test_low_memory_runs_one_backtest_and_ends_finished_workers(self):
+        slots = (0, 4, 7)
+        results = {}
+
+        def hold(slot):
+            results[slot] = self.desk.hold(slot, 0.5)
+
+        with mock.patch.object(self.workers, "memory_low", return_value=True):
+            threads = [threading.Thread(target=hold, args=(slot,)) for slot in slots]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=60)
+        self.assertEqual(sorted(results), list(slots))
+        self.assertEqual(self.desk.peak, 1)
+        self.assertLessEqual(len(self.desk.pids()), 1)
+
+    def test_memory_low_reads_the_free_share(self):
+        with mock.patch("futuresfund.memory_watch.meminfo", return_value={"total": 47.0, "available": 5.0, "swap_used": 0.0}):
+            self.assertTrue(self.workers.memory_low())
+        with mock.patch("futuresfund.memory_watch.meminfo", return_value={"total": 47.0, "available": 20.0, "swap_used": 0.0}):
+            self.assertFalse(self.workers.memory_low())
+        with mock.patch("futuresfund.memory_watch.meminfo", return_value={}):
+            self.assertFalse(self.workers.memory_low())
+
     def test_skip_drops_a_waiting_job_and_restart_cuts_the_running_one(self):
         from futuresfund.backtrader_engine import clear_skip, request_skip
 
@@ -365,15 +396,15 @@ class PoolTests(unittest.TestCase):
         while time.time() < deadline and self.desk.running() < 2:
             time.sleep(0.05)
         self.assertEqual(self.desk.running(), 2)
-        # Engine 10 waits for a worker. Skip drops its queued job without touching the two running ones.
-        waiting = threading.Thread(target=hold, args=(9, 0.1))
+        # Engine 9, the last one, waits for a worker. Skip drops its queued job without touching the two running ones.
+        waiting = threading.Thread(target=hold, args=(8, 0.1))
         waiting.start()
         time.sleep(0.3)
-        request_skip(10)
+        request_skip(9)
         waiting.join(5)
         self.assertFalse(waiting.is_alive())
-        self.assertTrue(outcome[9].get("skipped"))
-        clear_skip(9)
+        self.assertTrue(outcome[8].get("skipped"))
+        clear_skip(8)
         self.assertEqual(self.desk.running(), 2)
         # Restart of engine 1 ends the worker that runs engine 1's job, and only that one.
         running = next(item for item in self.desk.workers() if item["engine"] == 1)
@@ -510,18 +541,22 @@ class PageTests(unittest.TestCase):
         self.assertIn("engines.length || ENGINE_COUNT", flow)
         self.assertNotIn("Six engines", html)
         self.assertNotIn("Engines 2 and 5", html)
-        self.assertIn("workflow.js?v=11", html)
-        self.assertIn("workflow_catalog.json?v=9", flow)
+        self.assertIn("workflow.js?v=17", html)
+        self.assertIn("workflow_catalog.json?v=13", flow)
         self.assertIn("report.charts", app)
 
     @unittest.skipUnless(shutil.which("node"), "the page text runs in Node")
     def test_cards_are_named_by_engine_and_instrument_and_count_their_own_chart(self):
         app = (STATIC / "app.js").read_text(encoding="utf-8")
         flow = (STATIC / "workflow.js").read_text(encoding="utf-8")
-        consts = (
-            'const ENGINE_ROOTS = ["ES", "GC", "NQ", "MNQ", "MES", "M2K", "YM"];\n'
-            'const ENGINE_DEVELOPERS = { "2m": "2min chart developer", "5m": "5 min chart developer", "15m": "15 min chart developer" };\n'
+        # The page's own lists, as it declares them: the four full-size charts, 5m and 15m.
+        consts = "".join(
+            re.search(rf"^const {name} = .+;$", app, re.MULTILINE).group(0) + "\n"
+            for name in ("ENGINE_ROOTS", "ENGINE_ADDED_ROOTS", "ENGINE_TIMEFRAMES", "ENGINE_LATER_TIMEFRAMES", "ENGINE_DEVELOPERS")
         )
+        self.assertIn('const ENGINE_ROOTS = ["ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K"];', consts)
+        self.assertIn('const ENGINE_TIMEFRAMES = ["5m", "15m"];', consts)
+        self.assertIn('const ENGINE_LATER_TIMEFRAMES = ["1h"];', consts)
         report = {
             "ready": True,
             "rows": [{"timeframe": "5m", "learning_done": 9, "learning_total": 10, "created_done": 0, "created_total": 2}],
@@ -530,11 +565,12 @@ class PageTests(unittest.TestCase):
         names = ("isCreationEngine", "engineRoot", "progressRow", "fallbackEngines", "engineHeading")
         script = (
             consts
+            + "let pausedRoots = new Set();\n"
             + "".join(self._function(app, name) for name in names)
             + f"const report = {json.dumps(report)};\n"
             + "const rows = fallbackEngines();\n"
-            + "const nq = {id: 9, root: 'NQ', instrument: 'NQ', timeframe: '5m', creation: false};\n"
-            + "const ym = {id: 21, root: 'YM', instrument: 'YM', timeframe: '5m', creation: false};\n"
+            + "const nq = {id: 6, root: 'NQ', instrument: 'NQ', timeframe: '5m', creation: false};\n"
+            + "const ym = {id: 8, root: 'YM', instrument: 'YM', timeframe: '5m', creation: false};\n"
             + "const make = {id: 4, root: '', instrument: 'GC', timeframe: '15m', creation: true, busy: true};\n"
             + "console.log(JSON.stringify({ids: rows.map((row) => row.id), creation: rows.filter(isCreationEngine).map((row) => row.id), "
             + "named: rows.map((row) => engineHeading(row)), nq: progressRow(report, nq).learning_done, ym: progressRow(report, ym).learning_done, "
@@ -543,43 +579,57 @@ class PageTests(unittest.TestCase):
         done = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
         shown = json.loads(done.stdout)
-        self.assertEqual(shown["ids"], list(range(1, 23)))
+        self.assertEqual(shown["ids"], list(range(1, 35)))
         self.assertEqual(shown["creation"], [4])
-        self.assertEqual(shown["named"][:5], ["Engine 1 · ES 2m", "Engine 2 · ES 5m", "Engine 3 · ES 15m", "Engine 4 · creation", "Engine 5 · GC 2m"])
-        self.assertEqual(shown["named"][-1], "Engine 22 · YM 15m")
+        self.assertEqual(shown["named"][:5], ["Engine 1 · ES 5m", "Engine 2 · ES 15m", "Engine 3 · GC 5m", "Engine 4 · creation", "Engine 5 · GC 15m"])
+        self.assertEqual(shown["named"][14], "Engine 15 · M2K 15m")
+        self.assertEqual(shown["named"][15:22], [f"Engine {16 + i} · {root} 1h" for i, root in enumerate(("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K"))])
+        self.assertEqual(shown["named"][22:25], ["Engine 23 · SI 5m", "Engine 24 · SI 15m", "Engine 25 · SI 1h"])
+        self.assertEqual(shown["named"][30], "Engine 31 · NG 1h")
+        # The cards before the first live read are the roster's own engines.
+        from futuresfund.roster import CREATION_ENGINE_ID, ENGINE_DESKS
+
+        every = {desk["engine"]: f"Engine {desk['engine']} · {desk['root']} {desk['timeframe']}" for desk in ENGINE_DESKS}
+        every[CREATION_ENGINE_ID] = f"Engine {CREATION_ENGINE_ID} · creation"
+        self.assertEqual(shown["named"], [every[number] for number in sorted(every)])
         # NQ 5m counts its own instrument; YM has no row yet and falls back to the chart's.
         self.assertEqual((shown["nq"], shown["ym"]), (3, 9))
         self.assertEqual(shown["make"], "Engine 4 · creation · GC 15m")
         self.assertTrue(shown["old"])
         helpers = "".join(self._function(flow, name) for name in ("engineRows", "engineById", "isCreation", "engineChart"))
         flow_script = (
-            'const ENGINE_ROOTS = ["ES", "GC", "NQ", "MNQ", "MES", "M2K", "YM"];\n'
-            "const ui = {live: {lab: null}};\n"
+            "".join(re.search(rf"^const {name} = .+;$", flow, re.MULTILINE).group(0) + "\n" for name in ("ENGINE_ROOTS", "ENGINE_TIMEFRAMES", "ENGINE_LATER_TIMEFRAMES", "ENGINE_ADDED_ROOTS"))
+            + "const ui = {live: {lab: null}};\n"
             + helpers
-            + "const before = [1, 3, 4, 5, 13, 22].map(engineChart);\n"
-            + "ui.live.lab = {engines: [{id: 8, root: 'NQ', timeframe: '2m', creation: false}, {id: 4, creation: true}]};\n"
-            + "console.log(JSON.stringify({before, live: [engineChart(8), engineChart(4)]}));\n"
+            + "const before = [1, 3, 4, 5, 7, 9, 16, 22, 23, 28, 31, 32, 34, 35].map(engineChart);\n"
+            + "ui.live.lab = {engines: [{id: 6, root: 'NQ', timeframe: '5m', creation: false}, {id: 4, creation: true}]};\n"
+            + "console.log(JSON.stringify({before, live: [engineChart(6), engineChart(4)]}));\n"
         )
         done = subprocess.run(["node", "-e", flow_script], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
         shown = json.loads(done.stdout)
-        self.assertEqual(shown["before"], ["ES 2m", "ES 15m", "creation", "GC 2m", "MNQ 15m", "YM 15m"])
-        self.assertEqual(shown["live"], ["NQ 2m", "creation"])
+        # Engines 16-22 are the 1-hour charts, 23-31 SI, CL and NG, 32-34 MBT; engine 35 does not exist, so it has no name.
+        self.assertEqual(shown["before"], ["ES 5m", "GC 5m", "creation", "GC 15m", "NQ 15m", "YM 15m", "ES 1h", "M2K 1h", "SI 5m", "CL 1h", "NG 1h", "MBT 5m", "MBT 1h", ""])
+        self.assertEqual(shown["live"], ["NQ 5m", "creation"])
 
-    def test_the_catalog_describes_22_engines(self):
+    def test_the_catalog_describes_the_nine_engines(self):
         from futuresfund.roster import ENGINE_DESKS
         from futuresfund.workflow_design import KNOBS
 
         catalog = json.loads((STATIC / "workflow_catalog.json").read_text(encoding="utf-8"))
         nodes = {node["id"]: node for node in catalog["nodes"]}
         every = [f"E{desk['engine']} {desk['root']} {desk['timeframe']}" for desk in ENGINE_DESKS]
-        self.assertEqual(len(nodes["claim"]["engines"]), 22)
+        self.assertEqual(len(nodes["claim"]["engines"]), 34)
         self.assertEqual(nodes["claim"]["engines"][3], "E4 creation")
         self.assertEqual([item for item in nodes["claim"]["engines"] if item != "E4 creation"], every)
         self.assertEqual(nodes["created"]["engines"], every)
         self.assertEqual(nodes["engine4"]["engines"], ["E4 creation"])
         self.assertIn("engines_at_once", nodes["claim"]["knobs"])
-        self.assertIn("E1-E3 ES", nodes["claim"]["summary"])
+        self.assertIn("E1-E2 ES", nodes["claim"]["summary"])
+        # No node lists an engine the roster does not have.
+        known = set(every) | {"E4 creation"}
+        for node in catalog["nodes"]:
+            self.assertFalse(set(node.get("engines") or []) - known, node["id"])
         for node in catalog["nodes"]:
             self.assertFalse({"E5 5m", "E6 15m"} & set(node.get("engines") or []), node["id"])
         self.assertIn("engines_at_once", {knob["key"] for knob in KNOBS})

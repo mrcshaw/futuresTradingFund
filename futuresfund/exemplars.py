@@ -1,11 +1,12 @@
 """What the creation team learns from: every strategy this desk has backtested.
 
 A study is one Pine script and its results on every chart and instrument the developers ran.
-The exemplars are the studies whose best chart hit the headquarters profit target inside the
-headquarters drawdown at 4 or more trades a week, ranked by the research objective in objective.py:
-the lowest drawdown first, then profit. Trade count only breaks a tie. The cautions are the studies that
-lost money or drew down past the trailing limit. Both go to the strategy developer before a new script
-is written.
+A result on a full-size chart is read with its trades counted on the micro (micro_account.view), so
+a study measured before 2026-11-12 and one measured after it are in the same dollars.
+The exemplars are the studies whose best chart clears the acceptance on the strategy library page,
+ranked by the research objective in objective.py: the highest profit / drawdown first. Trade count
+only breaks a tie. The cautions are the studies that lost money or whose drawdown, at the solved
+size, went past the drawdown limit. Both go to the strategy developer before a new script is written.
 """
 
 from __future__ import annotations
@@ -24,6 +25,11 @@ CHART_TRADES = 3        # a chart with fewer trades says little
 
 _cache: dict[str, tuple] = {}
 _cache_lock = threading.Lock()
+# The desk's own notes folder is read again at most this often for the writers' prompts. The notes change on
+# every attempt, so reading each changed one before every prompt held the desk's one Python core for about
+# 10% of its time on 2026-11-22.
+STUDIES_FRESH_SECONDS = 120.0
+_studies_seen: dict[str, tuple] = {}
 
 
 def account_size() -> float:
@@ -75,15 +81,19 @@ def meets_target(row: dict, size: float | None = None) -> bool:
 
 
 def target_text(size: float | None = None) -> str:
-    from futuresfund.objective import pace_text
+    from futuresfund.micro_account import settings
+    from futuresfund.roster import CHART_DESKS, ENGINE_ROOTS
 
+    sizing = settings()
+    roots = ", ".join(ENGINE_ROOTS[:-1]) + f" or {ENGINE_ROOTS[-1]}"
+    charts = " or ".join(desk["label"] for desk in CHART_DESKS)
     return (
-        f"Creation target. Account ${account_size():,.0f}: profit target ${profit_target():,.0f} set on headquarters, "
-        f"one-year drawdown no higher than {drawdown_cap_text()}. "
-        f"A created script is accepted when, on the 5-minute ES chart, it reaches the profit target inside that drawdown "
-        f"while averaging {pace_text()} over the tested range. Fewer than 130 is too quiet and more than 600 is too many trades. Two or three trades is not a strategy. "
-        "It is promoted when the same settings also stay inside that drawdown on the 2-minute "
-        "and 15-minute ES charts. Among acceptable scripts the smaller drawdown wins; a smaller drawdown beats a larger profit. "
+        f"Creation target. A script is written for one full-size chart ({roots}; {charts}), and its trades are counted on that chart's micro. "
+        f"The size is solved: the most micros that keep the risk on one trade at or under ${sizing['risk_cap']:,.0f} and the drawdown "
+        f"at or under ${sizing['max_fall']:,.0f}, never more than {sizing['max_micros']}. "
+        "A created script is accepted when one run on the last year of the chart it was written for clears the acceptance on the strategy library page. "
+        "Two or three trades is not a strategy. "
+        "The chart engines then study it on every instrument. Among acceptable scripts the higher profit / drawdown wins. "
         "Trade count only breaks a tie."
     )
 
@@ -94,6 +104,21 @@ def target_text(size: float | None = None) -> str:
 def studies(notes: Path | None = None) -> list[dict]:
     """One summary per finished or partly finished study, from the research notes."""
     store = notes or NOTES
+    if notes is None:
+        import time
+
+        with _cache_lock:
+            seen = _studies_seen.get(str(store))
+        if seen and time.monotonic() - seen[0] < STUDIES_FRESH_SECONDS:
+            return [dict(row) for row in seen[1]]
+        rows = _studies(store)
+        with _cache_lock:
+            _studies_seen[str(store)] = (time.monotonic(), [dict(row) for row in rows])
+        return rows
+    return _studies(store)
+
+
+def _studies(store: Path) -> list[dict]:
     if not store.is_dir():
         return []
     rows = []
@@ -128,6 +153,16 @@ def _summary(path: Path) -> dict | None:
 
 
 def _summarize(path: Path, data: dict) -> dict | None:
+    from futuresfund.book import held_reads
+
+    # One book read serves the whole study: every chart row is sized and ranked under the saved limits.
+    with held_reads():
+        return _summarize_held(path, data)
+
+
+def _summarize_held(path: Path, data: dict) -> dict | None:
+    from futuresfund.micro_account import settings
+
     charts = []
     trials: list[dict] = []
     instruments = data.get("instruments") if isinstance(data.get("instruments"), dict) else {}
@@ -155,10 +190,11 @@ def _summarize(path: Path, data: dict) -> dict | None:
         trials.extend(item for item in data.get("trials") or [] if isinstance(item, dict))
     if not charts:
         return None
-    limit = trailing_limit()
+    # The drawdown limit a script has to stay inside at its solved size.
+    limit = float(settings()["max_fall"])
     tested = [row for row in charts if row["trades"] >= CHART_TRADES]
     green = [row for row in tested if row["profit"] > 0 and row["profit"] > row["drawdown"]]
-    safe = [row for row in green if row["drawdown"] <= limit]
+    safe = [row for row in green if row["sized_drawdown"] <= limit]
     losing = [row for row in tested if row["profit"] < 0]
     total_profit = sum(row["profit"] for row in tested)
     total_drawdown = sum(row["drawdown"] for row in tested)
@@ -181,7 +217,7 @@ def _summarize(path: Path, data: dict) -> dict | None:
         "safe_green": len(safe),
         "losing": len(losing),
         "worst_drawdown": max((row["drawdown"] for row in tested), default=0.0),
-        "past_the_rule": any(row["drawdown"] > _allowance(row["profit"]) for row in tested),
+        "past_the_rule": any(row["sized_drawdown"] > limit for row in tested),
         "total_profit": round(total_profit, 2),
         "total_drawdown": round(total_drawdown, 2),
         "efficiency": round(total_profit / max(total_drawdown, 1.0), 2),
@@ -196,24 +232,30 @@ def _summarize(path: Path, data: dict) -> dict | None:
 
 
 def chart_rank(row: dict) -> tuple:
-    """A chart row under the research objective: the target at pace, lowest drawdown, then profit."""
-    from futuresfund.objective import rank
+    """A chart row under the research objective: profit / drawdown, highest first (objective.research_rank)."""
+    from futuresfund.objective import research_rank
 
-    return rank(_measured(row))
+    return research_rank(_measured(row))
 
 
 def _chart_row(root: str, timeframe: str, best) -> dict | None:
+    """One chart's best result. On a full-size chart the profit and the drawdown are for one micro a contract;
+    "size" is the solved size ("3 MES") and "sized_drawdown" the drawdown at that size."""
     if not isinstance(best, dict) or best.get("error") or best.get("fatal"):
         return None
     runner = str(best.get("engine") or best.get("runner") or "")
     if runner and runner != "backtrader":
         return None
+    from futuresfund.micro_account import size_text, sized, view
+
+    shown = view(best if best.get("instrument") else {**best, "instrument": root.upper()})
     try:
-        profit = float(best.get("net_profit"))
-        drawdown = float(best.get("max_drawdown") or 0)
-        trades = int(best.get("trades") or 0)
+        profit = float(shown.get("net_profit"))
+        drawdown = float(shown.get("max_drawdown") or 0)
+        trades = int(shown.get("trades") or 0)
     except (TypeError, ValueError):
         return None
+    at = sized(shown)
     return {
         "instrument": root.upper(),
         "timeframe": timeframe,
@@ -222,11 +264,17 @@ def _chart_row(root: str, timeframe: str, best) -> dict | None:
         "trades": trades,
         "days": best.get("days"),
         "params": best.get("params") if isinstance(best.get("params"), dict) else {},
+        "ratio": shown.get("ratio"),
+        "size": size_text(shown),
+        "sized_drawdown": round(float(at["max_drawdown"] or 0), 2),
+        "row": shown,
     }
 
 
 def _measured(row: dict) -> dict:
-    """A chart row as the objective reads it."""
+    """A chart row as the objective reads it: the result itself when the row kept it."""
+    if isinstance(row.get("row"), dict):
+        return row["row"]
     return {
         "net_profit": row.get("profit"),
         "max_drawdown": row.get("drawdown"),
@@ -286,7 +334,8 @@ def _hurt(trials: list[dict]) -> list[str]:
                 before_dd = float(previous.get("max_drawdown") or 0)
             except (TypeError, ValueError):
                 before_dd = drawdown
-            if drawdown > before_dd * 1.5 and drawdown - before_dd > 200:
+            # $200 on the chart's own contract, which is $20 when the trades are counted on one micro.
+            if drawdown > before_dd * 1.5 and drawdown - before_dd > (20 if row.get("trades_on") else 200):
                 found.append((drawdown - before_dd, f"{change} (drawdown {before_dd:,.0f} to {drawdown:,.0f})"))
         previous = row
     found.sort(key=lambda item: -item[0])
@@ -334,20 +383,22 @@ def indicator_names(source: str) -> list[str]:
 
 
 def exemplars(limit: int = 6, notes: Path | None = None) -> list[dict]:
-    """Studies whose best chart hit the profit target inside the trailing drawdown with enough trades, lowest drawdown first."""
-    from futuresfund.objective import counts
+    """Studies whose best chart clears the acceptance on the strategy library page, the highest profit / drawdown first."""
+    from futuresfund.book import held_reads
+    from futuresfund.objective import passes_acceptance
 
     rows = []
-    for row in studies(notes):
-        best = row["best"]
-        if counts(_measured(best)):
-            rows.append(row)
-    rows.sort(key=lambda row: chart_rank(row["best"]), reverse=True)
+    with held_reads():
+        for row in studies(notes):
+            best = row["best"]
+            if passes_acceptance(_measured(best)):
+                rows.append(row)
+        rows.sort(key=lambda row: chart_rank(row["best"]), reverse=True)
     return rows[:limit]
 
 
 def cautions(limit: int = 4, notes: Path | None = None) -> list[dict]:
-    """Studies that lost money or drew down past the trailing limit."""
+    """Studies that lost money or whose drawdown at the solved size went past the drawdown limit."""
     rows = [row for row in studies(notes) if row["losing"] >= 1 or row["past_the_rule"]]
     rows.sort(key=lambda row: (row["worst_drawdown"], row["losing"]), reverse=True)
     return rows[:limit]
@@ -391,17 +442,28 @@ def entry_excerpt(source: str, limit: int = 700) -> str:
     return text
 
 
+def _counted(chart: dict) -> str:
+    """' on one MES (solved size 3 MES), profit / drawdown 4.0' for a chart counted on a micro, else only the ratio."""
+    size = str(chart.get("size") or "")
+    ratio = f", profit / drawdown {chart['ratio']}" if chart.get("ratio") is not None else ""
+    if not size:
+        return ratio
+    return f" on one {size.split()[-1]} (solved size {size}){ratio}"
+
+
 def describe(row: dict, *, with_entry: bool = False, excerpt_limit: int = 600) -> str:
     best = row["best"]
     steady = row.get("steadiest")
     parts = [
         f"{row['title']} ({row['file']}): best chart {best['instrument']} {best['timeframe']} drawdown {best['drawdown']:,.0f}, "
-        f"profit {best['profit']:,.0f}, {best['trades']} trades; green on {row['safe_green']} of {row['tested']} charts inside the drawdown limit; "
-        f"profit {row['total_profit']:,.0f} against drawdown {row['total_drawdown']:,.0f} across those charts ({row['efficiency']:.1f} to 1)."
+        f"profit {best['profit']:,.0f}{_counted(best)}, {best['trades']} trades; "
+        f"green on {row['safe_green']} of {row['tested']} charts inside the drawdown limit at the solved size; "
+        f"profit {row['total_profit']:,.0f} against drawdown {row['total_drawdown']:,.0f} across those charts, each as it was counted ({row['efficiency']:.1f} to 1)."
     ]
     if steady and steady is not best:
         parts.append(
-            f"Steadiest chart {steady['instrument']} {steady['timeframe']}: drawdown {steady['drawdown']:,.0f}, profit {steady['profit']:,.0f}, {steady['trades']} trades."
+            f"Steadiest chart {steady['instrument']} {steady['timeframe']}: drawdown {steady['drawdown']:,.0f}, "
+            f"profit {steady['profit']:,.0f}{_counted(steady)}, {steady['trades']} trades."
         )
     if row.get("indicators"):
         parts.append("Indicators: " + ", ".join(row["indicators"]) + ".")
@@ -421,7 +483,8 @@ def describe(row: dict, *, with_entry: bool = False, excerpt_limit: int = 600) -
 def caution_text(row: dict) -> str:
     worst = max(row["charts"], key=lambda chart: chart["drawdown"])
     losses = [chart for chart in row["charts"] if chart["profit"] < 0 and chart["trades"] >= CHART_TRADES]
-    text = f"{row['title']}: drawdown {worst['drawdown']:,.0f} on {worst['instrument']} {worst['timeframe']} ({worst['trades']} trades)"
+    counted = f", counted on one {str(worst['size']).split()[-1]}" if worst.get("size") else ""
+    text = f"{row['title']}: drawdown {worst['drawdown']:,.0f} on {worst['instrument']} {worst['timeframe']} ({worst['trades']} trades{counted})"
     if losses:
         text += f"; lost money on {len(losses)} of {row['tested']} charts"
     if row.get("hurt"):
@@ -434,25 +497,24 @@ def brief(limit: int = 5200, *, exemplar_count: int = 5, caution_count: int = 3,
     from futuresfund.objective import describe as objective_text
 
     lines = [target_text(), objective_text(), ""]
-    from futuresfund.objective import goal_line, pace_text
 
     top = exemplars(exemplar_count, notes)
     if top:
         lines.append(
-            f"What has worked. These finished studies hit the ${profit_target():,.0f} target inside the ${trailing_limit():,.0f} drawdown "
-            f"at {pace_text()}. {goal_line()} The take profit is larger than the stop. Build from their ideas:"
+            "What has worked. The best chart of each of these finished studies clears the acceptance, the highest profit / drawdown first. "
+            "The take profit is larger than the stop. Build from their ideas:"
         )
         for number, row in enumerate(top, start=1):
             lines.append(f"{number}. " + describe(row, with_entry=number <= excerpts))
     else:
         lines.append(
-            f"No finished study has hit the ${profit_target():,.0f} target inside the ${trailing_limit():,.0f} drawdown at {pace_text()} yet. "
-            "Build from the library, keep the stop tight, and take profits at a size the chart reaches most days, so the script trades every day."
+            "No finished study clears the acceptance yet. "
+            "Build from the library, and take profits at a size the chart reaches most days, so the script trades every day."
         )
     bad = cautions(caution_count, notes)
     if bad:
         lines.append("")
-        lines.append("What has not worked. Do not repeat these without a tighter stop or a filter:")
+        lines.append("What has not worked. Do not repeat these without a filter or a different entry:")
         for row in bad:
             lines.append("- " + caution_text(row))
     text = "\n".join(lines)

@@ -1,0 +1,214 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "stop_dollars": {
+   "value": 125.0,
+   "net_profit": -483.0,
+   "max_drawdown": 483.0,
+   "trades": 3
+  },
+  "tp_dollars": {
+   "value": 200.0,
+   "net_profit": -558.0,
+   "max_drawdown": 558.0,
+   "trades": 3
+  },
+  "sensitivity": {
+   "value": 3,
+   "net_profit": -536.0,
+   "max_drawdown": 536.0,
+   "trades": 1
+  },
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": 970.0,
+   "max_drawdown": 938.5,
+   "trades": 5
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 217.0,
+   "max_drawdown": 952.5,
+   "trades": 3
+  },
+  "min_delta_pct": {
+   "value": 40.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "vwma_len": {
+   "value": 12,
+   "net_profit": -559.5,
+   "max_drawdown": 559.5,
+   "trades": 2
+  },
+  "min_slope": {
+   "value": 10.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "pivot_right": {
+   "value": 2,
+   "net_profit": -914.5,
+   "max_drawdown": 1873.0,
+   "trades": 7
+  },
+  "disarm_only_inside_poc": {
+   "value": false,
+   "net_profit": -47.0,
+   "max_drawdown": 293.0,
+   "trades": 2
+  },
+  "use_price_vwma": {
+   "value": false,
+   "net_profit": -742.5,
+   "max_drawdown": 1374.5,
+   "trades": 5
+  },
+  "vol_ma_len": {
+   "value": 5,
+   "net_profit": -433.0,
+   "max_drawdown": 559.5,
+   "trades": 3
+  },
+  "use_vol_filter": {
+   "value": false,
+   "net_profit": -189.5,
+   "max_drawdown": 998.0,
+   "trades": 7
+  },
+  "require_trail": {
+   "value": false,
+   "net_profit": -742.5,
+   "max_drawdown": 1095.5,
+   "trades": 5
+  },
+  "reduced_start_hr": {
+   "value": 3,
+   "net_profit": 417.0,
+   "max_drawdown": 336.0,
+   "trades": 3
+  },
+  "use_trail_stop": {
+   "value": true,
+   "net_profit": 167.0,
+   "max_drawdown": 536.0,
+   "trades": 3
+  },
+  "reduced_stop_dollars": {
+   "value": 75.0,
+   "net_profit": 793.0,
+   "max_drawdown": 96.0,
+   "trades": 2
+  },
+  "use_reduced_risk": {
+   "value": false,
+   "net_profit": -198.0,
+   "max_drawdown": 542.5,
+   "trades": 3
+  },
+  "reduced_start_mn": {
+   "value": 59,
+   "net_profit": -342.0,
+   "max_drawdown": 342.0,
+   "trades": 2
+  },
+  "reduced_tp_dollars": {
+   "value": 100.0,
+   "net_profit": 268.0,
+   "max_drawdown": 321.0,
+   "trades": 2
+  }
+ },
+ "flat": [
+  "kc_len",
+  "kc_mult",
+  "vwma_slope_len",
+  "pivot_left",
+  "cooldown_bars",
+  "use_external_block",
+  "external_position",
+  "reduced_end_hr",
+  "reduced_end_mn",
+  "trail_pct"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "sensitivity": 13,
+   "kc_len": 20,
+   "kc_mult": 2.0,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.0,
+   "pivot_left": 3,
+   "pivot_right": 3,
+   "disarm_only_inside_poc": true,
+   "cooldown_bars": 5,
+   "use_price_vwma": true,
+   "vol_ma_len": 20,
+   "use_vol_filter": true,
+   "require_trail": true,
+   "use_external_block": false,
+   "external_position": 0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "pv": 5.0,
+   "stop_dollars": 500.0,
+   "tp_dollars": 800.0,
+   "use_reduced_risk": true,
+   "reduced_start_hr": 12,
+   "reduced_start_mn": 0,
+   "reduced_end_hr": 16,
+   "reduced_end_mn": 0,
+   "reduced_stop_dollars": 300.0,
+   "reduced_tp_dollars": 400.0,
+   "use_trail_stop": false,
+   "trail_pct": 75.0,
+   "trail_step_amt": 500.0,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 300.0,
+   "use_breakeven": true,
+   "be_trigger_dollars": 150.0,
+   "use_reversal": true,
+   "rev_on_any_loss": false
+  },
+  "net_profit": 568.0,
+  "max_drawdown": 321.0,
+  "trades": 2,
+  "win_rate": 50.0,
+  "profit_factor": 2.769,
+  "biggest_winner": 889.0,
+  "biggest_loser": -321.0,
+  "held_loser": -321.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 2,
+    "pnl": 568.0,
+    "favorable": 482.0,
+    "adverse": -198.0
+   }
+  ]
+ },
+ "read": true,
+ "version": 5,
+ "reviewed": [
+  "30 ES 15m",
+  "30 MES 5m",
+  "30 NQ 15m",
+  "7 ES 1h",
+  "7 M2K 15m",
+  "7 YM 1h"
+ ]
+}

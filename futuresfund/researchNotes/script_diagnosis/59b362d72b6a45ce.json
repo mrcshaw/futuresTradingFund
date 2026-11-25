@@ -1,0 +1,35 @@
+{
+ "reviewed": [
+  "7 MES 15m"
+ ],
+ "answer": {
+  "because": "The 7-day run misses only the 40% win-rate gate at 36.36% while profit and profit factor pass, so move the target nearer to the stop to raise the win rate.",
+  "script": null,
+  "params": {
+   "stop_dollars": 100,
+   "tp_dollars": 125,
+   "cooldown_bars": 2,
+   "use_session": true,
+   "sess_start_hr": 4,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 3
+  },
+  "settings": {
+   "stop_dollars": 100,
+   "tp_dollars": 150,
+   "cooldown_bars": 2,
+   "use_session": true,
+   "sess_start_hr": 4,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 3
+  },
+  "redesign": false
+ },
+ "version": 5
+}

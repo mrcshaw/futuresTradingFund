@@ -104,7 +104,7 @@ class ReplyTests(unittest.TestCase):
             written = attempt_reason._write_redesign(OLD, "Use an EMA cross.", "The idea loses.")
         self.assertIn("strategy.position_avg_price - stop_dollars / pv", written)
         self.assertIn("strategy.close_all", written)
-        self.assertIn("maxval=700", written)
+        self.assertIn("maxval=5000", written)
 
     def test_a_placeholder_is_sent_back_and_then_dropped(self):
         bad = NEW + "// the rest of the script is omitted\n"
@@ -299,7 +299,7 @@ class ReviewTests(unittest.TestCase):
             "min_profit": 6000.0, "profit_factor": 1.1, "win_rate": 40.0, "min_trades": 60, "drawdown_pct": 2.0,
             "use_drawdown": True, "use_trades": True, "use_profit": True, "use_factor": False, "use_win_rate": False,
         }
-        row = {"params": {"length": 20}, "net_profit": 7000.0, "max_drawdown": 8000.0, "trades": 100, "days": 260, "biggest_loser": -150.0,
+        row = {"params": {"length": 20}, "net_profit": 7000.0, "max_drawdown": 8000.0, "trades": 100, "days": 260, "biggest_loser": -150.0, "biggest_winner": 300.0,
                "spans": {"7": {"net_profit": 500.0}, "30": {"net_profit": 400.0}, "90": {"net_profit": 3000.0}, "365": {"net_profit": 7000.0}}}
         with _Folders(), mock.patch("futuresfund.book.strategy_acceptance", lambda *args, **kwargs: dict(limits)):
             self.assertEqual(set(objective.acceptance_misses(row, days=365, limits=limits)), set(objective.acceptance_misses(row, limits=limits)))
@@ -316,9 +316,14 @@ class ReviewTests(unittest.TestCase):
         why = asked[0]
         self.assertNotIn("the same limit as the year", why)
         self.assertNotIn("the same as the year", why)
-        self.assertIn("The year needs more profit than drawdown. This run made $7,000 with a drawdown of $8,000.", why)
-        self.assertIn("This run's profit did not grow that way.", why)
-        self.assertIn("so it did not pass the year.", why)
+        # The year's own numbers: the year's profit on each kind of chart, the trade count, the monthly rule, and the
+        # drawdown limit. These limits save no micro box, so the micro chart's bar reads $0.
+        self.assertIn("The year needs more than $6,000 profit on a full-size chart ($0 on a micro chart) and at least 60 trades, and a biggest loss no bigger than its biggest win.", why)
+        self.assertIn("On the year, at least 60 percent of the months must make money.", why)
+        self.assertIn("The drawdown is $8,000, more than the $1,000 limit, so it did not pass the year.", why)
+        # Profit over drawdown and growth across the windows are not acceptance rules.
+        self.assertNotIn("more profit than drawdown", why)
+        self.assertNotIn("did not grow", why)
         self.assertIn("This script failed the year search on the ES 5m chart", why)
         self.assertNotIn("365-day stage", why)
 
@@ -395,22 +400,33 @@ class WholeChartTests(unittest.TestCase):
             execute({})
         self.assertEqual(ran, [(bars[-1], None), (bars[-1], 5)])
 
-    def test_the_profit_has_to_grow_from_7_to_30_to_90_to_365_days(self):
-        row = {"net_profit": 9000.0, "max_drawdown": 200.0, "trades": 200, "days": 260, "biggest_loser": -150.0, "win_rate": 50.0, "profit_factor": 1.5}
+    def test_the_year_is_judged_on_its_losing_months_not_on_growth_from_7_to_365_days(self):
+        row = {"net_profit": 9000.0, "max_drawdown": 200.0, "trades": 200, "days": 260, "biggest_loser": -150.0, "biggest_winner": 300.0, "win_rate": 50.0, "profit_factor": 1.5}
         growing = {"7": {"net_profit": 300.0}, "30": {"net_profit": 900.0}, "90": {"net_profit": 2500.0}, "365": {"net_profit": 9000.0}}
         self.assertTrue(objective.passes_acceptance({**row, "spans": growing}))
         self.assertTrue(objective.passes_acceptance(row))
+        # A shorter window that made more than a longer one no longer fails the year.
         for days, profit in (("7", 0.0), ("30", 300.0), ("90", 900.0), ("365", 2500.0)):
             shrunk = {**growing, days: {"net_profit": profit}}
-            self.assertEqual(set(objective.acceptance_misses({**row, "spans": shrunk})), {"growth"})
-        self.assertIn("did not grow", objective.acceptance_reason({**row, "spans": {**growing, "7": {"net_profit": -50.0}}}))
+            self.assertEqual(objective.acceptance_misses({**row, "spans": shrunk}), {})
+        # The consistency rule is the months (owner, 2026-11-13): at least 60 percent of the year's months must make
+        # money, so 8 of 12 up passes and 7 of 12 misses. The share of losing weeks is no longer a rule.
+        months = {f"2026-{month:02d}": 750.0 for month in range(1, 13)}
+        steady = {"weeks": 52, "weeks_up": 24, "weeks_down": 28, "down_share": 53.8, "by_month": months}
+        eight = {**steady, "by_month": {**months, "2026-02": -250.0, "2026-04": -250.0, "2026-06": -250.0, "2026-08": -250.0}}
+        uneven = {**eight, "by_month": {**eight["by_month"], "2026-10": -250.0}}
+        self.assertTrue(objective.passes_acceptance({**row, "weekly": steady}))
+        self.assertTrue(objective.passes_acceptance({**row, "weekly": eight}))
+        self.assertEqual(set(objective.acceptance_misses({**row, "weekly": uneven})), {"months_up"})
+        self.assertIn("lost money in 5 of 12 months (2026-02, 2026-04, 2026-06, 2026-08, 2026-10)", objective.acceptance_reason({**row, "weekly": uneven}))
 
     def test_the_year_needs_the_library_trade_count_and_no_ratio(self):
-        # The default book asks for 100 trades a year. The old 3-a-week floor (156) is off unless it is set.
-        row = {"net_profit": 9000.0, "max_drawdown": 200.0, "trades": 100, "days": 260, "biggest_loser": -150.0, "win_rate": 50.0, "profit_factor": 1.5, "profit_ratio": 0.8}
+        # The default book asks for 50 trades a year. The old 3-a-week floor (156) is off unless it is set.
+        row = {"net_profit": 9000.0, "max_drawdown": 200.0, "trades": 100, "days": 260, "biggest_loser": -150.0, "biggest_winner": 300.0, "win_rate": 50.0, "profit_factor": 1.5, "profit_ratio": 0.8}
         self.assertTrue(objective.passes_acceptance(row))
+        self.assertTrue(objective.passes_acceptance({**row, "trades": 50}))
         self.assertTrue(objective.passes_acceptance({**row, "trades": 150}))
-        self.assertIn("trades", objective.acceptance_misses({**row, "trades": 99}))
+        self.assertIn("trades", objective.acceptance_misses({**row, "trades": 49}))
         with mock.patch.object(objective, "STAGE_TRADES_PER_WEEK", 3):
             self.assertIn("trades", objective.acceptance_misses({**row, "trades": 150}))
             self.assertTrue(objective.passes_acceptance({**row, "trades": 156}))

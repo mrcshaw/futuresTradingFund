@@ -1,8 +1,11 @@
-"""How many contracts a script trades. The researchers search it like any other input.
+"""How many contracts a script trades on each entry.
 
 The prepared copy of a script gets a Contracts input, and the strategy() header's default_qty_value
-follows that input, so every engine, the library script, and the email show the same size. A 50k prop
-account allows up to 10 micro contracts or 5 full-size contracts.
+follows that input, so every engine, the library script, and the email show the same count. On a
+full-size chart whose trades are counted on the micro (ES, NQ, YM, GC) the count is not searched
+(owner, 2026-11-12): the size is solved in micros from the limits (micro_account.py), so the input
+stays at what the script wrote, 1 for most. A script run on a micro chart itself may be searched up to
+10 contracts, and any other full-size chart up to 5.
 """
 
 from __future__ import annotations
@@ -20,9 +23,12 @@ _QTY_TYPE = re.compile(r"default_qty_type[ \t]*=[ \t]*strategy\.(\w+)")
 
 
 def contract_limit(root: str | None) -> int:
-    """The most contracts the search may try on this instrument."""
+    """The most contracts the search may try on this instrument. 1 on a full-size chart counted on its micro."""
+    from futuresfund.micro_account import signal_root
     from futuresfund.research_rules import is_micro
 
+    if root is not None and signal_root(root):
+        return 1
     return MICRO_LIMIT if is_micro(root) else FULL_LIMIT
 
 
@@ -60,7 +66,11 @@ def _fixed_size(declaration: str) -> bool:
 
 
 def promote_contracts(text: str, root: str | None) -> str:
-    """Give the script a Contracts input the search can move. A script sized by cash or percent is left as written."""
+    """Give the script a Contracts input holding the count it wrote. A script sized by cash or percent is left as written.
+
+    The input's maxval is this instrument's limit, never under the script's own count: a script that
+    trades 2 contracts keeps 2 (2 micros an entry) on a chart where the count is not searched.
+    """
     if not text or _INPUT.search(text):
         return sync_contracts(text)
     span = _declaration(text)

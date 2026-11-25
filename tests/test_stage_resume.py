@@ -64,11 +64,14 @@ def _executor(results, text=SCRIPT):
 
 
 def _climbing(sessions, params):
-    """Every run passes; length 20 is the best pass. The year search has no sessions (260 trading days)."""
+    """Every stage run passes; length 20 is the best pass. The year search has no sessions (260 trading days).
+
+    $1,000 and more clears the 90-day share of the $3,000 year, and the profit factor clears the 1.1 box.
+    """
     sessions = sessions or 260
     length = float(params.get("length", 10))
-    profit = 300 + 20 * min(length, 20) - 30 * max(0.0, length - 20)
-    return {"net_profit": profit, "max_drawdown": 100, "trades": 2 * sessions, "days": sessions}
+    profit = 1000 + 20 * min(length, 20) - 30 * max(0.0, length - 20)
+    return {"net_profit": profit, "max_drawdown": 100, "trades": 2 * sessions, "days": sessions, "profit_factor": 2.0}
 
 
 class _Board:
@@ -84,6 +87,8 @@ class _Isolated(unittest.TestCase):
     """learn.NOTES, the folders and the ledger all live in one temporary folder."""
 
     def setUp(self):
+        # The acceptance boxes come from a temporary book, never the desk's live one.
+        _default_book(self)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.home = Path(folder.name)
@@ -232,6 +237,22 @@ class LedgerResumeTests(_Isolated):
         self.assertFalse(proving.resumable(entry))
         self.assertIn(f"already cut off {proving.MAX_INTERRUPTIONS} times at the 90-day stage", entry["reason"])
         self.assertEqual(self._row()["label"], "Stopped at 90 days")
+
+    def test_desk_restarts_never_stop_a_year_search_for_good(self):
+        self._stop_at(365, {7: 20, 30: 16, 90: 15})
+        for _turn in range(proving.MAX_INTERRUPTIONS + 5):
+            proving.mark(self.script.name, "ES", "5m", 365, "testing", resumed=True)
+            proving.stop_testing(RESEARCH_START, resume=True, counted=False)
+        entry = self._entry()
+        self.assertTrue(proving.resumable(entry))
+        self.assertEqual(entry["interruptions"], proving.MAX_INTERRUPTIONS + 6)
+
+    def test_errors_at_the_year_still_have_their_cap(self):
+        self._stop_at(365, {7: 20, 30: 16, 90: 15}, counted=True)
+        for _turn in range(proving.MAX_RESUMES):
+            proving.mark(self.script.name, "ES", "5m", 365, "testing", resumed=True)
+            proving.stop_testing(RESEARCH_START, resume=True, counted=True)
+        self.assertFalse(proving.resumable(self._entry()))
 
     def test_a_pass_a_fail_or_a_new_study_resets_the_resume_count(self):
         self._stop_at(30, {7: 20}, counted=True)
@@ -500,7 +521,8 @@ class StudyOutcomeTests(_Isolated):
 class RestartOutcomeTests(unittest.TestCase):
     """The engine's Restart ends the search as restarted; Skip ends it as skipped."""
 
-    INDEX = 9
+    # Engine 9, the last of the eight chart engines and the creation engine.
+    INDEX = 8
 
     def setUp(self):
         _default_book(self)

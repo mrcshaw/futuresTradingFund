@@ -1,0 +1,44 @@
+{
+ "reviewed": [
+  "7 ES 5m",
+  "90 YM 5m"
+ ],
+ "answer": {
+  "because": "The 90-day run misses only profit, making $16,405 against the $24,615 target while passing profit factor and win rate. The measured i_ce_p1 = 4 result improved the last-21 response from -$2,392 to -$325 and cut drawdown, so lengthen the ATR period to filter noisy trend flips.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 1500,
+   "i_vf_en": false,
+   "i_ce_p1": 4,
+   "i_ce_gam": 2.9536,
+   "i_am_cc": true,
+   "i_am_cd": true,
+   "i_am_cf": true,
+   "cooldown_bars": 90,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "tp_dollars": 1500,
+   "i_vf_en": false,
+   "i_ce_p1": 3,
+   "i_ce_gam": 2.9536,
+   "i_am_cc": true,
+   "i_am_cd": true,
+   "i_am_cf": true,
+   "cooldown_bars": 90,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

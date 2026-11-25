@@ -1,0 +1,216 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -35.5,
+   "max_drawdown": 283.0,
+   "trades": 10
+  },
+  "atrPeriod": {
+   "value": 2,
+   "net_profit": -163.0,
+   "max_drawdown": 217.5,
+   "trades": 10
+  },
+  "factor": {
+   "value": 0.5,
+   "net_profit": -47.5,
+   "max_drawdown": 220.0,
+   "trades": 9
+  },
+  "k_neighbors": {
+   "value": 2,
+   "net_profit": -427.5,
+   "max_drawdown": 562.5,
+   "trades": 21
+  },
+  "sampling_window_size": {
+   "value": 250,
+   "net_profit": 18.5,
+   "max_drawdown": 94.5,
+   "trades": 2
+  },
+  "momentum_window": {
+   "value": 2,
+   "net_profit": -5.5,
+   "max_drawdown": 200.5,
+   "trades": 17
+  },
+  "prob_threshold": {
+   "value": 0.225,
+   "net_profit": -226.0,
+   "max_drawdown": 359.0,
+   "trades": 15
+  },
+  "feat_ma_type": {
+   "value": "EMA",
+   "net_profit": -39.0,
+   "max_drawdown": 355.0,
+   "trades": 11
+  },
+  "rsi_len": {
+   "value": 5,
+   "net_profit": -180.5,
+   "max_drawdown": 387.5,
+   "trades": 13
+  },
+  "ma_len": {
+   "value": 5,
+   "net_profit": -193.0,
+   "max_drawdown": 511.5,
+   "trades": 14
+  },
+  "signal_len": {
+   "value": 2,
+   "net_profit": 19.0,
+   "max_drawdown": 326.5,
+   "trades": 11
+  },
+  "chop_len": {
+   "value": 4,
+   "net_profit": -157.5,
+   "max_drawdown": 377.0,
+   "trades": 12
+  },
+  "window_size": {
+   "value": 250,
+   "net_profit": 201.5,
+   "max_drawdown": 112.0,
+   "trades": 11
+  },
+  "p_param": {
+   "value": 0.5,
+   "net_profit": -182.0,
+   "max_drawdown": 386.5,
+   "trades": 11
+  },
+  "w_param": {
+   "value": 8.0,
+   "net_profit": 112.0,
+   "max_drawdown": 315.5,
+   "trades": 16
+  },
+  "use_pca": {
+   "value": false,
+   "net_profit": 294.0,
+   "max_drawdown": 161.0,
+   "trades": 15
+  },
+  "cooldown_bars": {
+   "value": 20,
+   "net_profit": 52.5,
+   "max_drawdown": 215.0,
+   "trades": 9
+  },
+  "use_st_exit": {
+   "value": false,
+   "net_profit": 125.5,
+   "max_drawdown": 283.0,
+   "trades": 10
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -197.5,
+   "max_drawdown": 439.0,
+   "trades": 21
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -104.5,
+   "max_drawdown": 408.5,
+   "trades": 16
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -105.0,
+   "max_drawdown": 342.0,
+   "trades": 18
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "use_bar_color",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "atrPeriod": 10,
+   "factor": 2.0,
+   "k_neighbors": 10,
+   "sampling_window_size": 1000,
+   "momentum_window": 10,
+   "prob_threshold": 0.9,
+   "feat_ma_type": "SMA",
+   "rsi_len": 20,
+   "ma_len": 20,
+   "signal_len": 10,
+   "chop_len": 14,
+   "window_size": 1000,
+   "p_param": 2.0,
+   "w_param": 2.0,
+   "use_pca": true,
+   "use_bar_color": true,
+   "cooldown_bars": 5,
+   "use_st_exit": true,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -5.0,
+  "max_drawdown": 283.0,
+  "trades": 10,
+  "win_rate": 20.0,
+  "profit_factor": 0.984,
+  "biggest_winner": 207.0,
+  "biggest_loser": -57.5,
+  "held_loser": -57.5,
+  "exits": [
+   {
+    "exit": "ST Flip",
+    "trades": 7,
+    "pnl": -307.5,
+    "favorable": 39.93,
+    "adverse": -48.79
+   },
+   {
+    "exit": "Desk close 16:00",
+    "trades": 3,
+    "pnl": 302.5,
+    "favorable": 143.33,
+    "adverse": -31.83
+   }
+  ]
+ },
+ "reviewed": [
+  "30 M2K 5m",
+  "7 M2K 15m",
+  "7 MES 15m",
+  "90 MNQ 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true,
+ "repairs": 2
+}

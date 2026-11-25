@@ -1,0 +1,44 @@
+{
+ "reviewed": [
+  "30 GC 1h",
+  "365 YM 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run is at $3,812 against the $9,692 profit target, and bb_length is the largest measured profit mover; shortening it from 37 to 8 should make the Bollinger touch signal earlier and add trades while keeping the 250/750 stop/tp pair.",
+  "script": null,
+  "params": {
+   "stop_dollars": 250,
+   "tp_dollars": 750,
+   "ema_slow": 55,
+   "ema_fast": 72,
+   "bb_length": 8,
+   "bb_std": 1.3125,
+   "cooldown_bars": 50,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "be_trigger_dollars": 150.0,
+   "desk_daily_loss": 500,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0
+  },
+  "settings": {
+   "stop_dollars": 250,
+   "tp_dollars": 750,
+   "ema_slow": 55,
+   "ema_fast": 72,
+   "bb_length": 37,
+   "bb_std": 1.3125,
+   "cooldown_bars": 50,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "be_trigger_dollars": 150.0,
+   "desk_daily_loss": 500,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

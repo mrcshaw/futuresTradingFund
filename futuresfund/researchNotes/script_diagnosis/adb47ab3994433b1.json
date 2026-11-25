@@ -1,0 +1,49 @@
+{
+ "reviewed": [
+  "7 ES 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run lost $188 with a 0.929 profit factor and 37.5% wins, and the measured min_score=4 endpoint improved the 21-session result to $491 with lower drawdown, so filter to the strongest signals.",
+  "script": null,
+  "params": {
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "sensitivity": 13,
+   "min_score": 4,
+   "ema_len": 27,
+   "ema_slope_len": 5,
+   "min_slope": 1.0,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 9,
+   "sess_end_mn": 0,
+   "use_skip": true,
+   "skip_start_hr": 20,
+   "skip_start_mn": 30,
+   "skip_end_hr": 22
+  },
+  "settings": {
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "sensitivity": 13,
+   "min_score": 2,
+   "ema_len": 27,
+   "ema_slope_len": 5,
+   "min_slope": 1.0,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 9,
+   "sess_end_mn": 0,
+   "use_skip": true,
+   "skip_start_hr": 20,
+   "skip_start_mn": 30,
+   "skip_end_hr": 22
+  },
+  "redesign": false
+ },
+ "version": 5
+}

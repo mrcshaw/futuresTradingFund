@@ -1,0 +1,61 @@
+{
+ "reviewed": [
+  "30 NG 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run is $167 micro short of the $808 target and its ST Flip exits lost $843, so disabling use_st_exit removes the measured losing exit.",
+  "script": null,
+  "params": {
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "atrPeriod": 4,
+   "factor": 8.0,
+   "k_neighbors": 10,
+   "sampling_window_size": 1000,
+   "momentum_window": 10,
+   "prob_threshold": 0.9,
+   "feat_ma_type": "SMA",
+   "rsi_len": 20,
+   "ma_len": 40,
+   "signal_len": 10,
+   "chop_len": 316,
+   "window_size": 1000,
+   "p_param": 2.0,
+   "w_param": 2.0,
+   "use_pca": true,
+   "cooldown_bars": 2,
+   "use_st_exit": false,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "atrPeriod": 4,
+   "factor": 8.0,
+   "k_neighbors": 10,
+   "sampling_window_size": 1000,
+   "momentum_window": 10,
+   "prob_threshold": 0.9,
+   "feat_ma_type": "SMA",
+   "rsi_len": 20,
+   "ma_len": 40,
+   "signal_len": 10,
+   "chop_len": 316,
+   "window_size": 1000,
+   "p_param": 2.0,
+   "w_param": 2.0,
+   "use_pca": true,
+   "cooldown_bars": 2,
+   "use_st_exit": true,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16
+  },
+  "redesign": false
+ },
+ "version": 5
+}

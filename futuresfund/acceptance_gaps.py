@@ -15,7 +15,7 @@ _SKIP = {
     "risk_suggestions.json",
     "untested_library.json",
 }
-_ORDER = ("profit", "factor", "drawdown", "under_drawdown", "growth", "trade_loss", "trades", "pace", "win_rate", "error")
+_ORDER = ("profit", "factor", "drawdown", "under_drawdown", "growth", "trade_loss", "trades", "pace", "weeks_up", "win_rate", "error")
 _REFRESH_SECONDS = 600
 _LOCK = threading.Lock()
 _CACHE = {"payload": None, "loaded": False, "running": False, "started": 0.0}
@@ -103,8 +103,31 @@ def _fewest(bars: dict) -> int:
     return bars["min_trades"]
 
 
+def _sizing(limits: dict) -> dict:
+    """The risk on one trade and the drawdown a result is held to at its solved size."""
+    from futuresfund.micro_account import settings
+
+    return settings(limits)
+
+
+def _weeks_bar(bars: dict) -> float:
+    """The share of weeks that must make money or be flat: all but the losing weeks the year may have."""
+    return 100.0 - float(bars.get("weeks_down_max") or 45.0)
+
+
+def _label(name: str) -> str:
+    from futuresfund.objective import MISS_NAMES
+
+    return str(MISS_NAMES.get(name, name)).capitalize()
+
+
 def _row(name: str, values: list[float], limits: dict, start: float, misses: int, trials: int, days: int | None = None) -> dict:
-    """One acceptance miss, with the typical result beside the bar that window was held to."""
+    """One acceptance miss, with the typical result beside the bar that window was held to.
+
+    A profit, a drawdown and a risk on one trade are at the result's solved size. The branches for the
+    rules that are no longer checked (profit under the drawdown, growth, trades a year, win rate) stay for
+    a reading made before 2026-11-12.
+    """
     from futuresfund.objective import TRADES_YEAR_MAX
 
     bars = _bars(days, limits)
@@ -128,7 +151,7 @@ def _row(name: str, values: list[float], limits: dict, start: float, misses: int
         steady = f" in {int(days)} days (a {_money(bars['year_profit'])} year)" if days and bars["use_profit"] else ""
         return {
             "reason": f"Profit{where}",
-            "typical": _money(typical),
+            "typical": f"{_money(typical)} at its size",
             "acceptance": f"Above {_money(bar)}{steady}",
             "compared": f"{_money(bar - typical)} under the line",
             "misses": share,
@@ -138,27 +161,25 @@ def _row(name: str, values: list[float], limits: dict, start: float, misses: int
         compared = f"{typical / bar:.2f} times the bar" if bar and typical > 0 else "At or below the bar"
         return {"reason": f"Profit factor{where}", "typical": _plain(typical), "acceptance": f"Above {_plain(bar)}", "compared": compared, "misses": share}
     if name == "drawdown":
-        if not days:
-            from futuresfund.objective import YEAR_DRAWDOWN_MULTIPLE
-
-            return {
-                "reason": "Drawdown",
-                "typical": _money(typical),
-                "acceptance": f"Profit at least {YEAR_DRAWDOWN_MULTIPLE:g} times the drawdown",
-                "compared": f"Profit under {YEAR_DRAWDOWN_MULTIPLE:g} times the drawdown",
-                "misses": share,
-            }
+        bar = float(_sizing(limits)["max_fall"])
         return {
             "reason": f"Drawdown{where}",
-            "typical": _money(typical),
-            "acceptance": f"Inside {drawdown_share_text()}",
-            "compared": "Over the limit at its profit high",
+            "typical": f"{_money(typical)} at its size",
+            "acceptance": f"At most {_money(bar)}",
+            "compared": f"{_money(typical - bar)} over the limit",
             "misses": share,
         }
     if name == "under_drawdown":
         return {"reason": "Profit under the drawdown", "typical": f"{_money(typical)} drawdown", "acceptance": "Profit above the drawdown", "compared": "Drawdown at or above the profit", "misses": share}
     if name == "trade_loss":
-        return {"reason": f"The stop on one trade{where}", "typical": _money(typical), "acceptance": "Stop set at no more than 1.5 percent of the account", "compared": "Over the limit", "misses": share}
+        bar = float(_sizing(limits)["risk_cap"])
+        return {
+            "reason": f"Risk on one trade{where}",
+            "typical": f"{_money(typical)} at its size",
+            "acceptance": f"At most {_money(bar)}",
+            "compared": f"{_money(typical - bar)} over the limit",
+            "misses": share,
+        }
     if name == "trades":
         bar = float(_fewest(bars))
         compared = f"{typical / bar:.2f} times that count" if bar else "Under the count"
@@ -180,15 +201,37 @@ def _row(name: str, values: list[float], limits: dict, start: float, misses: int
             "compared": compared,
             "misses": share,
         }
-    bar = float(bars["win_rate"])
-    compared = f"{typical / bar:.2f} times that rate" if bar and typical > 0 else "At or below the rate"
-    return {
-        "reason": f"Win rate{where}",
-        "typical": f"{_plain(typical)} percent",
-        "acceptance": f"Above {_plain(bar)} percent",
-        "compared": compared,
-        "misses": share,
-    }
+    if name == "weeks_up":
+        bar = _weeks_bar(bars)
+        return {
+            "reason": f"Weeks that made money or were flat{where}",
+            "typical": f"{_plain(typical)} percent",
+            "acceptance": f"At least {_plain(bar)} percent",
+            "compared": f"More than {_plain(100.0 - bar)} percent of the weeks lost money",
+            "misses": share,
+        }
+    if name == "months_up":
+        from futuresfund.objective import MONTHS_UP_MIN
+
+        return {
+            "reason": f"Months that made money{where}",
+            "typical": f"{_plain(typical)} percent",
+            "acceptance": f"At least {_plain(MONTHS_UP_MIN)} percent",
+            "compared": f"{_plain(MONTHS_UP_MIN - typical)} points under the bar",
+            "misses": share,
+        }
+    if name == "win_rate":
+        bar = float(bars["win_rate"])
+        compared = f"{typical / bar:.2f} times that rate" if bar and typical > 0 else "At or below the rate"
+        return {
+            "reason": f"Win rate{where}",
+            "typical": f"{_plain(typical)} percent",
+            "acceptance": f"Above {_plain(bar)} percent",
+            "compared": compared,
+            "misses": share,
+        }
+    # A miss with no sentence of its own is shown under its own name, never under another rule's.
+    return {"reason": f"{_label(name)}{where}", "typical": _plain(typical), "acceptance": "—", "compared": "Missed", "misses": share}
 
 
 def _line(name: str, values: list[float], limits: dict, start: float, misses: int, trials: int, days: int | None = None) -> str:
@@ -209,7 +252,7 @@ def _line(name: str, values: list[float], limits: dict, start: float, misses: in
         bar = float(round(bars["profit"]))
         steady = f" in {int(days)} days (a {_money(bars['year_profit'])} year at a steady pace)" if days and bars["use_profit"] else ""
         return (
-            f"Profit{where}. The typical miss made {_money(typical)} versus acceptance above {_money(bar)}{steady}. "
+            f"Profit{where}. The typical miss made {_money(typical)} at its size versus acceptance above {_money(bar)}{steady}. "
             f"That is {_money(bar - typical)} under the line. {share}"
         )
     if name == "factor":
@@ -217,15 +260,19 @@ def _line(name: str, values: list[float], limits: dict, start: float, misses: in
         times = f" That is {typical / bar:.2f} times the bar." if bar and typical > 0 else ""
         return f"Profit factor{where}. The typical miss is {_plain(typical)} versus acceptance above {_plain(bar)}.{times} {share}"
     if name == "drawdown":
-        if not days:
-            from futuresfund.objective import YEAR_DRAWDOWN_MULTIPLE
-
-            return f"Drawdown. The typical miss is {_money(typical)}, more than a third of its profit; the year needs a profit of at least {YEAR_DRAWDOWN_MULTIPLE:g} times the drawdown. {share}"
-        return f"Drawdown{where}. The typical miss is {_money(typical)}, over the limit of {drawdown_share_text()}. {share}"
+        bar = float(_sizing(limits)["max_fall"])
+        return (
+            f"Drawdown{where}. The typical miss has a drawdown of {_money(typical)} at its size versus the limit of {_money(bar)}. "
+            f"That is {_money(typical - bar)} over the limit. {share}"
+        )
     if name == "under_drawdown":
         return f"Profit under the drawdown. The typical miss has a drawdown of {_money(typical)}, at or above its profit. {share}"
     if name == "trade_loss":
-        return f"The stop on one trade{where}. The typical miss was set to risk {_money(typical)}, more than 1.5 percent of the account. {share}"
+        bar = float(_sizing(limits)["risk_cap"])
+        return (
+            f"Risk on one trade{where}. The typical miss risks {_money(typical)} on one trade at its size versus the limit of {_money(bar)}. "
+            f"That is {_money(typical - bar)} over the limit. {share}"
+        )
     if name == "trades":
         bar = float(_fewest(bars))
         times = f" That is {typical / bar:.2f} times that count." if bar else ""
@@ -241,24 +288,55 @@ def _line(name: str, values: list[float], limits: dict, start: float, misses: in
             f"Trades a year{where}. The typical miss takes {_plain(typical)} trades a year versus acceptance of at most "
             f"{_plain(float(TRADES_YEAR_MAX))}{most}.{times} {share}"
         )
-    bar = float(bars["win_rate"])
-    times = f" That is {typical / bar:.2f} times that rate." if bar and typical > 0 else ""
-    return (
-        f"Win rate{where}. The typical miss wins {_plain(typical)} percent versus acceptance above {_plain(bar)} percent."
-        f"{times} {share}"
-    )
+    if name == "weeks_up":
+        bar = _weeks_bar(bars)
+        return (
+            f"Weeks that made money or were flat{where}. In the typical miss {_plain(typical)} percent of the weeks made money or were flat "
+            f"versus acceptance of at least {_plain(bar)} percent: more than {_plain(100.0 - bar)} percent of its weeks lost money. {share}"
+        )
+    if name == "months_up":
+        from futuresfund.objective import MONTHS_UP_MIN
+
+        return (
+            f"Months that made money{where}. In the typical miss {_plain(typical)} percent of the months made money "
+            f"versus acceptance of at least {_plain(MONTHS_UP_MIN)} percent. {share}"
+        )
+    if name == "win_rate":
+        bar = float(bars["win_rate"])
+        times = f" That is {typical / bar:.2f} times that rate." if bar and typical > 0 else ""
+        return (
+            f"Win rate{where}. The typical miss wins {_plain(typical)} percent versus acceptance above {_plain(bar)} percent."
+            f"{times} {share}"
+        )
+    return f"{_label(name)}{where}. The typical miss is {_plain(typical)}. {share}"
+
+
+SCRIPTS_SHOWN = 5
+
+
+def _scripts(name: str, days: int | None, by_script: dict, limits: dict, start: float, shown: int = SCRIPTS_SHOWN) -> tuple[list[dict], int]:
+    """The scripts whose backtests make up one miss, most misses first, each with its own typical result."""
+    found = by_script.get((name, days)) or {}
+    ranked = sorted(found.items(), key=lambda item: (-item[1]["misses"], item[0].lower()))
+    scripts = []
+    for title, record in ranked[:shown]:
+        typical = _row(name, record["values"], limits, start, record["misses"], record["tried"], days)["typical"]
+        scripts.append({"title": title, "misses": record["misses"], "tried": record["tried"], "typical": typical})
+    return scripts, len(ranked)
 
 
 def measure(notes: Path, limits: dict, start: float, limit: int = 3) -> dict:
-    """The acceptance boxes the finished backtests miss most often."""
-    from futuresfund.objective import account_trade_loss_cap
-
-    loss_cap = account_trade_loss_cap()
+    """The acceptance boxes the finished backtests miss most often, and the scripts that miss them."""
+    # The risk on one trade is held to the saved limit at the solved size, the same number the sentences quote.
+    loss_cap = float(_sizing(limits)["risk_cap"])
     # Each miss is counted per window: a 7-day trial is held to the 7-day bars, a year to the year's,
     # so the typical number in a line sits beside the bar its trials were judged against.
     buckets: dict[tuple, list[float]] = {}
     counts: dict[tuple, int] = {}
     tried: dict[int | None, int] = {}
+    # (miss, window) -> script title -> its misses, its trials on that window, and its missed values.
+    by_script: dict[tuple, dict[str, dict]] = {}
+    script_tried: dict[tuple, int] = {}
     trials = 0
     passed = 0
     if notes.is_dir():
@@ -273,12 +351,14 @@ def measure(notes: Path, limits: dict, start: float, limit: int = 3) -> dict:
                 continue
             if not isinstance(data, dict):
                 continue
+            title = str(data.get("title") or data.get("file") or path.stem)
             for row in _trials_of(data):
                 if not isinstance(row, dict):
                     continue
                 trials += 1
                 days = _stage_of(row)
                 tried[days] = tried.get(days, 0) + 1
+                script_tried[(title, days)] = script_tried.get((title, days), 0) + 1
                 missed = _misses(row, limits, start, loss_cap)
                 if not missed:
                     passed += 1
@@ -286,8 +366,11 @@ def measure(notes: Path, limits: dict, start: float, limit: int = 3) -> dict:
                 for name, value in missed.items():
                     key = (name, days)
                     counts[key] = counts.get(key, 0) + 1
+                    record = by_script.setdefault(key, {}).setdefault(title, {"misses": 0, "tried": 0, "values": []})
+                    record["misses"] += 1
                     if value is not None:
                         buckets.setdefault(key, []).append(float(value))
+                        record["values"].append(float(value))
 
     def order(key: tuple) -> tuple:
         name, days = key
@@ -298,10 +381,14 @@ def measure(notes: Path, limits: dict, start: float, limit: int = 3) -> dict:
         _line(name, buckets.get((name, days)) or [], limits, start, counts[(name, days)], tried.get(days, trials), days)
         for name, days in ranked[:limit]
     ]
-    rows = [
-        _row(name, buckets.get((name, days)) or [], limits, start, counts[(name, days)], tried.get(days, trials), days)
-        for name, days in ranked[:limit]
-    ]
+    for (name, days), found in by_script.items():
+        for title, record in found.items():
+            record["tried"] = script_tried.get((title, days), record["misses"])
+    rows = []
+    for name, days in ranked[:limit]:
+        row = _row(name, buckets.get((name, days)) or [], limits, start, counts[(name, days)], tried.get(days, trials), days)
+        row["scripts"], row["script_count"] = _scripts(name, days, by_script, limits, start)
+        rows.append(row)
     return {"ready": True, "trials": trials, "passed": passed, "lines": lines, "rows": rows}
 
 
@@ -438,4 +525,20 @@ def backtest_report_text() -> str:
             f"{row['reason']}. Typical result {row['typical']}. Acceptance {row['acceptance']}. "
             f"Compared with the bar: {row['compared']}. {row['misses']} miss it."
         )
+        named = scripts_text(row)
+        if named:
+            lines.append(named)
     return "\n".join(lines)
+
+
+def scripts_text(row: dict) -> str:
+    """The scripts behind one miss, in one sentence."""
+    scripts = row.get("scripts") if isinstance(row.get("scripts"), list) else []
+    if not scripts:
+        return ""
+    named = "; ".join(
+        f"{item['title']} ({item['misses']:,} of {item['tried']:,}, typical {item['typical']})" for item in scripts
+    )
+    more = int(row.get("script_count") or len(scripts)) - len(scripts)
+    tail = f", and {more:,} more script{'s' if more != 1 else ''}" if more > 0 else ""
+    return f"Most of these misses come from {named}{tail}."

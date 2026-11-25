@@ -13,8 +13,8 @@ const state = {
   chartData: null,
   libraryRows: [],
   engineId: "1",
-  librarySort: { key: "net_profit", dir: "desc" },
-  untestedSort: { key: "net_profit", dir: "desc" },
+  librarySort: { key: "full_profit", dir: "desc" },
+  untestedSort: { key: "full_profit", dir: "desc" },
   paint: "",
 };
 
@@ -36,6 +36,63 @@ function money(value) {
   if (!Number.isFinite(number)) return "$0.00";
   const sign = number < 0 ? "-" : "";
   return `${sign}$${Math.abs(number).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+// A result's dollars as the account sees them. A row counted on a micro ("trades_on") holds one-micro
+// dollars and, in "sized", its profit and drawdown at the solved size ("3 MES"). Without "sized" its
+// dollars are shown for one micro. A row on its own contract shows its own dollars and no size.
+function atSize(row) {
+  const item = row || {};
+  const micro = Boolean(item.trades_on);
+  const sized = (micro && item.sized) || {};
+  const solved = micro && sized.net_profit != null;
+  return {
+    micro,
+    size: !micro ? "" : solved ? (item.size || [item.micros, item.trades_on].filter((part) => part != null).join(" ")) : `1 ${item.trades_on}`,
+    profit: solved ? sized.net_profit : (item.net_profit ?? null),
+    drawdown: solved ? (sized.max_drawdown ?? null) : (item.max_drawdown ?? null),
+  };
+}
+
+// A result as the TradingView Strategy Tester shows it for the script on the chart it ran on: the filed
+// full-size figures for a row counted on a micro, the row's own dollars for a row on its own contract.
+function fullSize(row) {
+  const item = row || {};
+  const full = item.full_size || {};
+  if (item.trades_on) return { profit: full.net_profit ?? null, drawdown: full.max_drawdown ?? null };
+  return { profit: item.net_profit ?? null, drawdown: item.max_drawdown ?? null };
+}
+
+// Expectancy: what one trade makes on average after costs, the net profit shown over the trades.
+function libraryExpectancy(row) {
+  const profit = Number(fullSize(row).profit);
+  const trades = Number(row?.trades);
+  if (row?.net_profit == null && fullSize(row).profit == null) return null;
+  if (!Number.isFinite(profit) || !Number.isFinite(trades) || trades <= 0) return null;
+  return profit / trades;
+}
+
+// 1R: what one trade risks on its own chart, the dollar stop times the contracts each entry trades. None without a stop.
+function libraryRisk(row) {
+  const item = row || {};
+  const params = item.params || {};
+  const stop = Number(item.stop_dollars ?? params.stop_dollars);
+  if (!Number.isFinite(stop) || stop <= 0) return null;
+  const contracts = Number(item.unit_contracts ?? params.trade_contracts);
+  return stop * (Number.isFinite(contracts) && contracts >= 1 ? contracts : 1);
+}
+
+// The expectancy in R: what one trade makes on average over what it risks.
+function libraryExpectancyR(row) {
+  const expectancy = libraryExpectancy(row);
+  const risk = libraryRisk(row);
+  return expectancy == null || risk == null ? null : expectancy / risk;
+}
+
+function rMultiple(value) {
+  const number = Number(value);
+  if (value == null || !Number.isFinite(number)) return "";
+  return `${number.toFixed(2)}R`;
 }
 
 function escapeHtml(text) {
@@ -90,6 +147,7 @@ window.addEventListener("resize", () => {
     fitChartCanvas();
     drawCandles(state.chartData);
   }
+  if (state.channel === "live") drawTradesChart();
 });
 setInterval(tickClock, 1000);
 const STATUS_LABEL = { idle: "Idle", pending: "Waiting", working: "Working now", done: "Done", error: "Error" };
@@ -144,14 +202,19 @@ function renderChannels() {
   const groups = [{ team: "Floor", agents: [
     { name: "Headquarters", id: "headquarters", role: "Every desk, in one feed.", responsibilities: ["Every desk, in one feed", "Start, stop, and hold research from here"] },
     { name: "Active strategy", id: "active", role: "The strategies the floor trader and the quantitative trader execute.", responsibilities: ["Strategies the floor trader and the quantitative trader execute", "Paper or live is chosen on this page"] },
-    { name: "Strategy library", id: "library", role: "Most profitable runs are filed after a profitable five-year test. One-year runs wait until then.", responsibilities: ["Acceptance numbers live here", "A run is filed after a profitable five-year test", "One-year runs wait until then"] },
+    { name: "Strategy library", id: "library", role: "Runs are ordered by profit / drawdown and filed after a profitable five-year test. One-year runs wait until then.", responsibilities: ["Acceptance numbers and the micro limits live here", "Each run says what to trade: the signal chart and the micros", "A run is filed after a profitable five-year test", "One-year runs wait until then"] },
     { name: "Indicator library", id: "indicators", role: "Indicators every desk can build and test strategies from.", responsibilities: ["Indicators every desk can build from", "Strategies are tested from these indicators"] },
     { name: "Proving stages", id: "proving", role: "Each script's 7, 30, 90 and 365 day backtests.", responsibilities: ["A script moves to the next stage only after it passes this one", "Passed scripts can be opened and copied"] },
     { name: "Golden strategy", id: "golden", role: "How this desk trades.", responsibilities: ["The idea every researcher and strategy developer builds on", "The engine checks the script against its TradingView export"] },
     { name: "Research workflow Design", id: "workflow", role: "Every research step, agent, engine and file, live, with the settings that change how research runs.", responsibilities: ["Every step a script goes through, from the learning folder to the library", "Live engines, agents and proving counts on the map", "What each recent change did to profit, drawdown and trades", "Change the research settings and the queue order"] },
     { name: "Chart", id: "chart", role: "Candles for each futures contract.", responsibilities: ["Candles for each futures contract"] },
+    { name: "Live trades", id: "live", role: "The trades the TradingView scripts place on the prop accounts. Tracking only.", responsibilities: ["Each script trade on its chart with the live profit or loss", "Every account's positions and numbers", "The profit and drawdown of all the strategies combined", "Never sends an order"] },
+    { name: "Weekly blends", id: "blends", role: "The Blend researcher's table: profitable backtested strategies run together, the most consistent blends first, sized for the 100k and 50k accounts.", responsibilities: ["The Blend researcher runs it on its own, every two hours", "Every blend of 2 to 4 instruments, one strategy on each, kept when every 2-week stretch made money", "Near misses tried again at other size mixes", "Consistency first: every week up, then the most weeks up", "Sized from one micro up to full-size contracts inside each account's limits", "Every start day tried against the account's trail"] },
+    { name: "Evaluation blends", id: "evals", role: "The Evaluation researcher's table: blends sized to make +$6,000 within 30 days on a 100k evaluation, on a $3,500 or a $3,000 trail.", responsibilities: ["The Evaluation researcher runs it on its own, every two hours", "Every blend of 1 to 4 instruments, one strategy on each, screened for speed against the trail", "Sized inside the 100k contract limit for each trail", "Every start day tried: +$6,000 within 30 days passes", "The weekly blends stay for the live accounts"] },
+    { name: "Long vs short", id: "sides", role: "The Trend researcher's report: what each strategy's longs and shorts made over the last 2, 4 and 8 weeks and the year, from reruns on the latest bars.", responsibilities: ["Every profitable backtested strategy rerun on its latest bars, each trade with its side", "Longs against shorts over 2, 4 and 8 weeks and the year", "The top weekly and evaluation blends at their sizes, split the same way", "Shows which strategies make their money on the short side lately"] },
+    { name: "Trend blends", id: "trends", role: "The Trend researcher's blends that trade with the market trend: shorts in a down trend, longs in an up trend, both while ranging.", responsibilities: ["Reads each instrument's trend on the 1-hour chart or higher, adjustable", "Scores which trend indicator suits this desk's own trades", "Blends 1 to 4 instruments that trade with the trend, judged on recent weeks and the year", "The Trend column: Short, Long or Mixed"] },
     { name: "R&D", id: "rnd", role: "Research ideas, then the developer runs them.", responsibilities: ["Research ideas", "The developer runs them"] },
-    { name: "Under the hood", id: "engine", role: "Three PineTS engines for every instrument, one per chart, and the creation engine.", responsibilities: ["Every instrument has a 2-minute, 5-minute and 15-minute engine", "Engines 1-3 are ES, engine 4 is the creation engine, then 5-7 GC, 8-10 NQ, 11-13 MNQ, 14-16 MES, 17-19 M2K, 20-22 YM", "The engines share a pool of worker processes", "Restart stops a hung engine", "Skip leaves the current script and takes the next one"] },
+    { name: "Under the hood", id: "engine", role: "Two PineTS engines for every instrument, one per chart, and the creation engine.", responsibilities: ["ES, GC, NQ and YM each have a 5-minute and a 15-minute engine", "Engines 1 and 2 are ES, 3 and 5 GC, engine 4 is the creation engine, then 6 and 7 NQ, 8 and 9 YM", "Signals come from the full-size chart and the trades are counted on the micro", "The engines share a pool of worker processes", "Restart stops a hung engine", "Skip leaves the current script and takes the next one"] },
     { name: "Book", id: "book", role: "Prop positions and the orders the floor trader sent.", responsibilities: ["Prop positions", "Orders the floor trader sent"] },
   ] }];
   for (const agent of state.roster) {
@@ -165,9 +228,9 @@ function renderChannels() {
   channelsEl.innerHTML = groups.map((group) => `
     <div class="team-label">${group.team}</div>
     ${group.agents.map((agent) => {
-      const key = ["headquarters", "book", "rnd", "engine", "active", "library", "indicators", "proving", "golden", "workflow", "chart"].includes(agent.id) ? agent.id : agent.name;
+      const key = ["headquarters", "book", "rnd", "engine", "active", "library", "indicators", "proving", "golden", "workflow", "chart", "live", "blends", "evals", "sides", "trends"].includes(agent.id) ? agent.id : agent.name;
       const active = state.channel === key;
-      const dot = ["headquarters", "book", "rnd", "engine", "active", "library", "indicators", "proving", "golden", "workflow", "chart"].includes(key) ? "" : `<span class="dot ${statusOf(agent.name)}"></span>`;
+      const dot = ["headquarters", "book", "rnd", "engine", "active", "library", "indicators", "proving", "golden", "workflow", "chart", "live", "blends", "evals", "sides", "trends"].includes(key) ? "" : `<span class="dot ${statusOf(agent.name)}"></span>`;
       const lines = state.snapshot.agent_logs?.[agent.name];
       const ownLine = lines && lines.length ? lines[lines.length - 1] : "";
       const taskText = ownLine || state.snapshot.agent_tasks?.[agent.name] || "";
@@ -260,7 +323,8 @@ function renderEngineResults(host, results) {
   table.className = "hood-result-table";
   const head = document.createElement("thead");
   const titles = document.createElement("tr");
-  ["Script", "Time", "Profit", "Drawdown", "Factor", "Ratio", "Trades", "Win"].forEach((label) => {
+  // Profit and drawdown are at the size in the Size column; a result with no size is on its own contract.
+  ["Script", "Time", "Size", "Profit", "Drawdown", "Profit / drawdown", "Factor", "Trades", "Win"].forEach((label) => {
     const cell = document.createElement("th");
     cell.textContent = label;
     titles.append(cell);
@@ -270,7 +334,7 @@ function renderEngineResults(host, results) {
   if (!rows.length) {
     const empty = document.createElement("tr");
     const cell = document.createElement("td");
-    cell.colSpan = 8;
+    cell.colSpan = 9;
     cell.className = "hood-result-empty";
     cell.textContent = "Waiting for a result.";
     empty.append(cell);
@@ -283,21 +347,24 @@ function renderEngineResults(host, results) {
       line.title = "Open the script this run used";
       line.addEventListener("click", () => openScriptAt(`/api/engines/results/${encodeURIComponent(row.run)}/script`));
     }
-    const profit = Number(row.net_profit);
-    const factor = Number(row.profit_factor);
+    const shown = atSize(row);
+    const profit = shown.profit == null ? NaN : Number(shown.profit);
     const profitCell = document.createElement("td");
     profitCell.textContent = Number.isFinite(profit) ? money(profit) : "";
     profitCell.className = Number.isFinite(profit) && profit < 0 ? "hood-loss" : "hood-gain";
-    const factorCell = document.createElement("td");
-    factorCell.textContent = row.profit_factor == null ? "" : String(row.profit_factor);
-    if (Number.isFinite(factor) && factor >= 3) factorCell.className = "hood-goal";
+    // The one-month aim (acceptance_rules.goal_ratio) is shown, never a rule: a result at or above it is marked.
+    const aim = Number(state.book.acceptance_rules?.goal_ratio);
+    const ratioCell = document.createElement("td");
+    ratioCell.textContent = row.ratio == null ? "" : String(row.ratio);
+    if (row.ratio != null && Number.isFinite(aim) && aim > 0 && Number(row.ratio) >= aim) ratioCell.className = "hood-goal";
     const cells = [
       row.script || "",
       row.time || "",
+      shown.size,
       profitCell,
-      Number.isFinite(Number(row.max_drawdown)) ? money(row.max_drawdown) : "",
-      factorCell,
-      row.profit_ratio == null ? "" : String(row.profit_ratio),
+      shown.drawdown != null && Number.isFinite(Number(shown.drawdown)) ? money(shown.drawdown) : "",
+      ratioCell,
+      row.profit_factor == null ? "" : String(row.profit_factor),
       row.trades == null ? "" : String(row.trades),
       row.win_rate == null ? "" : `${row.win_rate}%`,
     ];
@@ -381,34 +448,25 @@ function sourceText(engine) {
   return " · learning and createdStrategies are finished";
 }
 
-function goalLabel(acceptance) {
-  const rules = acceptance || {};
-  const goal = rules.goal || "min_trades";
-  if (goal === "profit_factor") {
-    const factor = Number(rules.profit_factor);
-    return Number.isFinite(factor) && factor > 0 ? `Profit factor ${factor}` : "Profit factor";
-  }
-  if (goal === "min_profit") {
-    const profit = Number(rules.min_profit);
-    return Number.isFinite(profit) && profit >= 0 ? `Profit $${Math.round(profit).toLocaleString("en-US")}` : "Profit";
-  }
-  if (goal === "min_trades") {
-    const trades = Number(rules.min_trades);
-    return Number.isFinite(trades) && trades > 0 ? `Trades ${trades}` : "Trades";
-  }
-  const rate = Number(rules.win_rate);
-  return Number.isFinite(rate) && rate > 0 ? `Win rate ${rate}%` : "Win rate";
+// The goal end of each engine's scale. The search steers by one number, profit / drawdown, whatever the boxes say.
+function goalLabel() {
+  return "Higher profit / drawdown";
 }
 
-// Before the first /api/lab read: three engines per instrument (engines 1-3 ES, 4 creation, then 5-22), as roster.ENGINE_DESKS lays them out.
-const ENGINE_ROOTS = ["ES", "GC", "NQ", "MNQ", "MES", "M2K", "YM"];
-const ENGINE_DEVELOPERS = { "2m": "2min chart developer", "5m": "5 min chart developer", "15m": "15 min chart developer" };
+// Before the first /api/lab read: 5m and 15m engines per instrument (engines 1-2 ES, 3 and 5 GC, 4 creation, 6-7 NQ, 8-9 YM, 10-11 MNQ, 12-13 MES, 14-15 M2K),
+// then the 1h engines in their own block (16-22, in the same instrument order), then SI, CL and NG with their
+// 5m, 15m and 1h engines together (23-31), as roster.ENGINE_DESKS lays them out.
+const ENGINE_ROOTS = ["ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K"];
+const ENGINE_ADDED_ROOTS = ["SI", "CL", "NG", "MBT"];
+const ENGINE_TIMEFRAMES = ["5m", "15m"];
+const ENGINE_LATER_TIMEFRAMES = ["1h"];
+const ENGINE_DEVELOPERS = { "5m": "5 min chart developer", "15m": "15 min chart developer", "1h": "1 hour chart developer" };
 
 function fallbackEngines() {
   const rows = [];
   let id = 1;
   ENGINE_ROOTS.forEach((root) => {
-    ["2m", "5m", "15m"].forEach((timeframe) => {
+    ENGINE_TIMEFRAMES.forEach((timeframe) => {
       if (id === 4) {
         rows.push({ id, developer: "Creation tester", timeframe: "", root: "", instrument: "", creation: true, system: "PineTS", busy: false, successes: 0, goal: 10, studying: false, study: "", logs: [] });
         id += 1;
@@ -417,10 +475,22 @@ function fallbackEngines() {
       id += 1;
     });
   });
+  ENGINE_LATER_TIMEFRAMES.forEach((timeframe) => {
+    ENGINE_ROOTS.forEach((root) => {
+      rows.push({ id, developer: ENGINE_DEVELOPERS[timeframe], timeframe, root, instrument: root, creation: false, system: "PineTS", busy: false, logs: [] });
+      id += 1;
+    });
+  });
+  ENGINE_ADDED_ROOTS.forEach((root) => {
+    ENGINE_TIMEFRAMES.concat(ENGINE_LATER_TIMEFRAMES).forEach((timeframe) => {
+      rows.push({ id, developer: ENGINE_DEVELOPERS[timeframe], timeframe, root, instrument: root, creation: false, system: "PineTS", busy: false, logs: [] });
+      id += 1;
+    });
+  });
   return rows;
 }
 
-// One row per instrument (its 2m, 5m and 15m engines), in engine order, and the creation engine last.
+// One row per instrument (its chart engines), in engine order, and the creation engine last.
 function hoodGroup(grid, engine) {
   // The fixed root only: an older desk's rows have none, and their cards stay in one "Charts" row instead of moving with each run.
   const key = isCreationEngine(engine) ? "creation" : (String(engine.root || "").toUpperCase() || "chart");
@@ -440,16 +510,23 @@ function hoodGroup(grid, engine) {
   return group.querySelector(".hood-row");
 }
 
+// The instruments the owner paused, from /api/research/instruments; their engines help the others.
+let pausedRoots = new Set();
+
 function engineHeading(engine) {
   if (isCreationEngine(engine)) return `Engine ${engine.id} · creation${engine.busy && engine.instrument ? ` · ${engine.instrument} ${engine.timeframe || ""}`.trimEnd() : ""}`;
   const root = engineRoot(engine);
-  return `Engine ${engine.id}${root ? ` · ${root}` : ""}${engine.timeframe ? ` ${engine.timeframe}` : ""}`;
+  const base = `Engine ${engine.id}${root ? ` · ${root}` : ""}${engine.timeframe ? ` ${engine.timeframe}` : ""}`;
+  // A paused instrument's engine studies another instrument's chart: say so, not only its own instrument.
+  if (!root || !pausedRoots.has(root)) return base;
+  const running = String(engine.instrument || "").toUpperCase();
+  return `${base} · ${root} paused${engine.busy && running && running !== root ? `, helping ${running}` : ""}`;
 }
 
 function renderUnderTheHood() {
   const grid = document.querySelector("#hood-grid");
   if (!grid || state.channel !== "engine") return;
-  const charts = { "2m": "2-minute", "5m": "5-minute", "15m": "15-minute" };
+  const charts = { "5m": "5-minute", "15m": "15-minute" };
   const engines = (state.lab && state.lab.engines && state.lab.engines.length) ? state.lab.engines : fallbackEngines();
   const ordered = engines.slice().sort((a, b) => (isCreationEngine(a) - isCreationEngine(b)) || (Number(a.id) - Number(b.id)));
   const seen = new Set();
@@ -478,7 +555,7 @@ function renderUnderTheHood() {
       opposite.textContent = "Opposite of the goal";
       const goalEnd = document.createElement("span");
       goalEnd.className = "hood-scale-goal";
-      goalEnd.textContent = goalLabel((state.book && state.book.strategy_acceptance) || {});
+      goalEnd.textContent = goalLabel();
       scaleLabels.append(opposite, goalEnd);
       const track = document.createElement("div");
       track.className = "hood-scale-track";
@@ -537,7 +614,7 @@ function renderUnderTheHood() {
     else if (running) stateLabel.textContent = `Studying · ${successes} successful`;
     if (engine.thinking && !engine.busy) stateLabel.textContent = "Researching";
     const goalEnd = card.querySelector(".hood-scale-goal");
-    if (goalEnd) goalEnd.textContent = goalLabel((state.book && state.book.strategy_acceptance) || {});
+    if (goalEnd) goalEnd.textContent = goalLabel();
     const position = Math.max(0, Math.min(1, Number(engine.scale || 0)));
     const mark = card.querySelector(".hood-scale-mark");
     mark.style.left = `${position * 100}%`;
@@ -570,17 +647,22 @@ function renderFeed() {
   const pages = {
     headquarters: { name: "headquarters", team: "Floor", role: "Every desk, in one feed." },
     book: { name: "book", team: "Core Trading", role: "Prop positions and the orders the floor trader sent." },
-    engine: { name: "under the hood", team: "Technology & Operations", role: "Three PineTS engines for every instrument, one per chart, and the creation engine. They share a pool of worker processes." },
+    engine: { name: "under the hood", team: "Technology & Operations", role: "Two PineTS engines for every instrument, one per chart, and the creation engine. They share a pool of worker processes." },
     rnd: { name: "rnd", team: "Research", role: "Research ideas, then the developer runs them." },
     active: { name: "active", team: "Floor", role: "The strategies the floor trader and the quantitative trader execute." },
-    library: { name: "strategy library", team: "Research", role: "A strategy is filed when the checked boxes are met. The pro account drawdown rule and the trade count start on." },
+    library: { name: "strategy library", team: "Research", role: "A strategy is filed when the boxes are met at its solved size: signals on the full-size chart, orders on the micro. The lists are ordered by profit / drawdown." },
     indicators: { name: "indicator library", team: "Research", role: "Indicators every desk can build and test strategies from." },
     proving: { name: "proving stages", team: "Research", role: "Each script's 7, 30, 90 and 365 day backtests." },
     workflow: { name: "research workflow design", team: "Research", role: "Every research step, agent, engine and file, live. Click a step to see what really happens and change its settings." },
     chart: { name: "chart", team: "Floor", role: "Candles for each futures contract." },
+    blends: { name: "weekly blends", team: "Floor", role: "The Blend researcher's blends of profitable backtested strategies: every 2-week stretch up, the most consistent first, sized for the 100k and 50k accounts. Apart from research." },
+    evals: { name: "evaluation blends", team: "Floor", role: "The Evaluation researcher's blends for a 100k evaluation: +$6,000 within 30 days without touching the trail. The weekly blends stay for the live accounts." },
+    sides: { name: "long vs short", team: "Floor", role: "The Trend researcher's report: longs against shorts for every strategy and the top blends over the last 2, 4 and 8 weeks and the year." },
+    trends: { name: "trend blends", team: "Floor", role: "The Trend researcher's blends that trade with each instrument's trend on the 1-hour chart or higher: shorts while it trends down, longs while it trends up, both while it ranges." },
+    live: { name: "live trades", team: "Floor", role: "The trades the TradingView scripts place on the prop accounts. Tracking only: no order is sent from here." },
   };
   const current = pages[state.channel] || state.roster.find((agent) => agent.name === state.channel);
-  const deskPage = ["book", "engine", "rnd", "active", "library", "indicators", "proving", "golden", "workflow", "chart"].includes(state.channel);
+  const deskPage = ["book", "engine", "rnd", "active", "library", "indicators", "proving", "golden", "workflow", "chart", "live", "blends", "evals", "sides", "trends"].includes(state.channel);
   document.querySelector("#feed").hidden = deskPage;
   const callMeeting = document.querySelector("#call-meeting");
   if (callMeeting) callMeeting.hidden = state.channel !== "headquarters";
@@ -608,6 +690,15 @@ function renderFeed() {
   else window.workflowDesign?.hide();
   document.querySelector("#chart").hidden = state.channel !== "chart";
   if (state.channel === "chart") ensureChart();
+  document.querySelector("#live-trades").hidden = state.channel !== "live";
+  if (state.channel === "live") ensureTrades();
+  document.querySelector("#blends").hidden = state.channel !== "blends";
+  if (state.channel === "blends") ensureBlends();
+  document.querySelector("#evals").hidden = state.channel !== "evals";
+  if (state.channel === "evals") ensureEvals();
+  document.querySelector("#sides").hidden = state.channel !== "sides";
+  document.querySelector("#trends").hidden = state.channel !== "trends";
+  if (state.channel === "sides" || state.channel === "trends") ensureTrends();
   if (state.channel === "library") ensureLibrary().then(() => renderLibrary());
   renderActive();
   titleEl.textContent = `# ${(current && current.name) || state.channel.toLowerCase()}`;
@@ -673,6 +764,7 @@ function renderFeed() {
     pillEl.textContent = "Idle";
     nowText.textContent = "Press Start to run the Pine scripts.";
   }
+  nowText.title = nowText.textContent;
 
   renderLiveAgents();
   renderUnderTheHood();
@@ -959,7 +1051,7 @@ function paintKey() {
     mode: state.book.trading_mode,
     executing: (state.book.executing || []).map((slot) => `${slot.id}:${slot.trader}:${slot.feed}:${slot.last_bar}:${slot.note}:${slot.trades}:${slot.position?.pnl ?? ""}:${slot.position?.stop ?? ""}:${slot.engine?.runs ?? ""}:${slot.engine?.pid ?? ""}`).join("|"),
     cards: (state.book.active_strategies || []).map((row) => `${row.id}:${row.locked}:${row.title}:${(row.text || "").length}`).join(","),
-    acceptance: `${state.book.strategy_acceptance?.goal || ""}:${state.book.strategy_acceptance?.min_profit ?? ""}:${state.book.strategy_acceptance?.profit_factor ?? ""}:${state.book.strategy_acceptance?.win_rate ?? ""}:${state.book.strategy_acceptance?.min_trades ?? ""}:${state.book.strategy_acceptance?.drawdown_pct ?? ""}:${state.book.strategy_acceptance?.use_drawdown}:${state.book.strategy_acceptance?.use_trades}:${state.book.strategy_acceptance?.use_profit}:${state.book.strategy_acceptance?.use_factor}:${state.book.strategy_acceptance?.use_win_rate}:${state.book.acceptance_rules?.trades_per_week_floor ?? ""}:${state.book.acceptance_rules?.drawdown_target ?? ""}`,
+    acceptance: `${acceptanceStamp(state.book.strategy_acceptance || {})}:${state.book.acceptance_rules?.trades_per_week_floor ?? ""}:${state.book.acceptance_rules?.weeks_down_max ?? ""}:${state.book.acceptance_rules?.goal_ratio ?? ""}:${(state.book.acceptance_stages || []).map((bar) => `${bar.profit ?? ""}/${bar.min_trades ?? ""}`).join(",")}`,
   });
 }
 
@@ -999,6 +1091,10 @@ async function refreshOnce() {
   state.book = book;
   state.lab = lab;
   if (state.channel === "chart") ensureChart();
+  if (state.channel === "live") ensureTrades();
+  if (state.channel === "blends") ensureBlends();
+  if (state.channel === "evals") ensureEvals();
+  if (state.channel === "sides" || state.channel === "trends") ensureTrends();
   if (state.channel === "engine") loadChecks();
   if (state.channel === "indicators") ensureIndicators();
   if (state.channel === "proving") ensureProving();
@@ -1384,11 +1480,13 @@ function drawGap(context, index, slot, pad, box, minutes) {
   context.fillText(gapLabel(minutes), x + 3, box.top + 14);
 }
 
-function drawPrice(context, candles, orders, box, slot, pad, width) {
+// extra: prices that must fit on the scale too (the entry of an open trade). Returns the price-to-y function.
+function drawPrice(context, candles, orders, box, slot, pad, width, extra = []) {
   const priced = candles.filter((item) => item.kind === "candle").map((item) => item.candle);
-  if (!priced.length) return;
-  const min = Math.min(...priced.map((candle) => candle.l));
-  const max = Math.max(...priced.map((candle) => candle.h));
+  if (!priced.length) return null;
+  const fits = extra.filter((price) => Number.isFinite(price));
+  const min = Math.min(...priced.map((candle) => candle.l), ...fits);
+  const max = Math.max(...priced.map((candle) => candle.h), ...fits);
   const span = max - min || 1;
   const y = (price) => box.top + ((max - price) / span) * box.height;
   for (let step = 0; step <= 4; step += 1) {
@@ -1439,6 +1537,7 @@ function drawPrice(context, candles, orders, box, slot, pad, width) {
   context.fillRect(width - pad.right + 2, y(last.c) - 8, 70, 16);
   context.fillStyle = "#fff";
   context.fillText(Number(last.c).toFixed(2), width - pad.right + 6, y(last.c) + 4);
+  return y;
 }
 
 function drawHistogram(context, candles, box, slot, pad, width, key, label) {
@@ -1527,12 +1626,22 @@ function renderAccountRules() {
   form.max_contracts.value = rules.max_contracts ?? "";
 }
 
+// The numbers and the boxes of the acceptance form, in the names book.strategy_acceptance saves them under.
+const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros"];
+const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate"];
+
 function acceptanceStamp(rules) {
-  return [
-    rules.min_profit, rules.profit_factor, rules.win_rate, rules.min_trades,
-    rules.drawdown_pct, rules.goal || "min_trades",
-    rules.use_drawdown, rules.use_trades, rules.use_profit, rules.use_factor, rules.use_win_rate,
-  ].join("|");
+  return [...ACCEPTANCE_NUMBERS, ...ACCEPTANCE_BOXES].map((name) => rules[name]).join("|");
+}
+
+// Puts the saved acceptance into the form. A value the desk did not send (an older desk) leaves the box as it is.
+function fillAcceptance(form, rules) {
+  ACCEPTANCE_NUMBERS.forEach((name) => {
+    if (form[name] && rules[name] != null) form[name].value = rules[name];
+  });
+  ACCEPTANCE_BOXES.forEach((name) => {
+    if (form[name] && rules[name] != null) form[name].checked = rules[name] === true;
+  });
 }
 
 function renderAcceptance() {
@@ -1543,17 +1652,7 @@ function renderAcceptance() {
     const stamp = acceptanceStamp(rules);
     if (form.dataset.stamp !== stamp) {
       form.dataset.stamp = stamp;
-      form.min_profit.value = rules.min_profit ?? 20000;
-      form.profit_factor.value = rules.profit_factor ?? 1.1;
-      form.win_rate.value = rules.win_rate ?? 53;
-      form.min_trades.value = rules.min_trades ?? 100;
-      form.drawdown_pct.value = rules.drawdown_pct ?? 1.5;
-      form.goal.value = rules.goal || "min_trades";
-      form.use_drawdown.checked = rules.use_drawdown !== false;
-      form.use_trades.checked = rules.use_trades !== false;
-      form.use_profit.checked = rules.use_profit === true;
-      form.use_factor.checked = rules.use_factor === true;
-      form.use_win_rate.checked = rules.use_win_rate === true;
+      fillAcceptance(form, rules);
     }
   }
   // The pace line and the table read the form, so they follow the owner's typing even while editing.
@@ -1574,12 +1673,11 @@ function oneDecimal(value) {
   return shown.endsWith(".0") ? shown.slice(0, -2) : shown;
 }
 
-// The same formula as objective.stage_bars, on the values in the form: each test needs the library
-// numbers times its sessions out of a 260-session year. The constants come from /api/book (acceptance_rules).
+// The same formula as objective.stage_bars, on the values in the form: each test needs the profit and
+// trade boxes times its sessions out of a 260-session year. The constants come from /api/book (acceptance_rules).
 function acceptanceBars(form, constants = {}) {
   const sessions = constants.stage_sessions || { 7: 5, 30: 21, 90: 64, 365: 260 };
   const yearSessions = Number(constants.research_sessions) || 260;
-  const most = Number(constants.trades_year_max) || 600;
   const least = Number(constants.min_trades_floor) || 4;
   const floorWeek = Math.max(0, Number(constants.trades_per_week_floor) || 0);
   const minProfit = Math.max(0, Number(form.min_profit.value) || 0);
@@ -1597,7 +1695,6 @@ function acceptanceBars(form, constants = {}) {
       use_profit: useProfit,
       profit: useProfit ? minProfit * share : 0,
       min_trades: Math.max(library, Math.ceil(least * share - 1e-9), floorTrades),
-      max_trades: Math.floor(most * share + 1e-9),
     };
   });
 }
@@ -1606,13 +1703,20 @@ function renderAcceptancePace(form) {
   if (!form) return;
   const constants = state.book.acceptance_rules || {};
   const weeks = Number(constants.weeks_per_year) || 52;
-  const bars = acceptanceBars(form, constants);
+  // The saved boxes show the desk's own numbers (acceptance_stages, objective.stage_bars). While the
+  // owner types, the same formula runs on the form.
+  const sent = form.dataset.editing !== "1" && Array.isArray(state.book.acceptance_stages) ? state.book.acceptance_stages : [];
+  const bars = acceptanceBars(form, constants).map((bar, index) => {
+    const own = sent[index];
+    if (!own || Number(own.days) !== bar.days) return bar;
+    return { ...bar, use_profit: own.use_profit ?? bar.use_profit, profit: own.profit ?? bar.profit, min_trades: own.min_trades ?? bar.min_trades };
+  });
   const [stage7, stage30, stage90, year] = bars;
   const minProfit = Math.max(0, Number(form.min_profit.value) || 0);
   const minTrades = Math.max(0, Math.trunc(Number(form.min_trades.value) || 0));
   const profitLine = form.querySelector('[data-pace="min_profit"]');
   if (profitLine) {
-    const steady = `${wholeDollars(minProfit)} a year is ${wholeDollars(minProfit / weeks)} a week at a steady pace · 7-day test ${wholeDollars(minProfit * stage7.share)} · 30-day ${wholeDollars(minProfit * stage30.share)} · 90-day ${wholeDollars(minProfit * stage90.share)}`;
+    const steady = `${wholeDollars(minProfit)} a year is ${wholeDollars(minProfit / 12)} a month at the solved size · 7-day test ${wholeDollars(minProfit * stage7.share)} · 30-day ${wholeDollars(minProfit * stage30.share)} · 90-day ${wholeDollars(minProfit * stage90.share)}`;
     profitLine.textContent = form.use_profit.checked ? steady : `Box off: every test needs a profit above $0. Checked, ${steady}`;
     profitLine.classList.toggle("is-off", !form.use_profit.checked);
   }
@@ -1624,23 +1728,40 @@ function renderAcceptancePace(form) {
   }
   const body = document.querySelector("#acceptance-stages tbody");
   if (!body) return;
-  const start = Number(constants.drawdown_start) || 2500;
-  const target = Number(constants.drawdown_target) || 3000;
-  const sharePct = Math.round((Number(constants.drawdown_share) || 0.3) * 100);
-  const stop = Number(constants.trade_loss) || 750;
+  // The limits are the boxes; the weekly rule and the one-month aim come from the desk (acceptance_rules).
+  const box = (name) => {
+    const value = Number(form[name]?.value);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  };
+  const risk = box("risk_cap");
+  const fall = box("max_fall");
+  const micros = box("max_micros");
+  const fee = Number(form.micro_commission?.value);
+  const weeksDown = Number(constants.weeks_down_max);
+  // The aim is sent for the saved drawdown box and moves with the one being typed.
+  const aim = fall ? Number(constants.goal_ratio) * Number(constants.max_fall) / fall : NaN;
   const cells = (pick) => bars.map((bar) => `<td>${escapeHtml(pick(bar))}</td>`).join("");
   const same = (text) => `<td colspan="4" class="acceptance-same">${escapeHtml(text)}</td>`;
   const factor = Number(form.profit_factor.value);
-  const rate = Number(form.win_rate.value);
+  const winRate = Number(form.win_rate?.value);
   const rows = [
     ["Profit", cells((bar) => (bar.use_profit ? `above ${wholeDollars(bar.profit)}` : "above $0"))],
     ["Fewest trades", cells((bar) => String(bar.min_trades))],
-    ["Most trades", cells((bar) => String(bar.max_trades))],
-    ["Drawdown", same(form.use_drawdown.checked ? `${wholeDollars(start)} until the profit passes ${wholeDollars(target)}, then ${wholeDollars(start)} plus ${sharePct}% of the profit above it. The same on every test: a short window's drawdown is never larger than the year that holds it.` : "Box off: no drawdown limit.")],
-    ["One trade's loss", same(`The stop is set at no more than ${wholeDollars(stop)} on every test. A fill past it on a gap or thin volume still counts.`)],
+    ["Risk on one trade", same(risk ? `At most ${wholeDollars(risk)} at the solved size, on every test: the stop and both commissions of one losing trade. Only a result whose one micro already risks more misses it.` : "Type a risk above $0.")],
+    ["Drawdown", same(!form.use_drawdown.checked ? "Box off: no drawdown limit." : fall ? `At most ${wholeDollars(fall)} at the solved size, on every test. Only a result whose one micro already falls further misses it.` : "Type a drawdown above $0.")],
+    ["Profit over drawdown", same(Number(form.drawdown_times?.value) > 0 ? `On the year, the profit at least ${form.drawdown_times.value} times the drawdown. Research ranks runs by the profit less ${form.drawdown_times.value} drawdowns.` : "0: off")],
     ["Profit factor", same(form.use_factor.checked ? `above ${Number.isFinite(factor) ? factor : "—"} on every test` : "Box off")],
-    ["Win rate", same(form.use_win_rate.checked ? `above ${Number.isFinite(rate) ? rate : "—"}% on every test` : "Box off")],
+    ["Win rate", same(form.use_win_rate?.checked ? `at least ${Number.isFinite(winRate) ? winRate : "—"}% of the trades winning, on every test` : "Box off")],
   ];
+  if (Number.isFinite(weeksDown) && weeksDown > 0) {
+    rows.push(["Losing weeks", cells((bar) => (bar.days >= 365 ? `at most ${oneDecimal(weeksDown)}% of the weeks` : "not checked"))]);
+  }
+  if (risk && fall && micros) {
+    rows.push(["Size", same(`Solved for each result, not searched: the most micros that keep the risk on one trade at or under ${wholeDollars(risk)} and the drawdown at or under ${wholeDollars(fall)}, never more than ${Math.trunc(micros)}.${Number.isFinite(fee) && fee >= 0 ? ` Each micro pays ${money(fee)} a side.` : ""}`)]);
+  }
+  if (Number.isFinite(aim) && aim > 0) {
+    rows.push(["One-month aim", same(`A profit / drawdown of ${oneDecimal(aim)} or more on the year, from each of four scripts, passes the evaluation in one month. It is shown, and it is not a rule.`)]);
+  }
   const html = rows.map(([name, row]) => `<tr><th scope="row">${escapeHtml(name)}</th>${row}</tr>`).join("");
   if (body.innerHTML !== html) body.innerHTML = html;
 }
@@ -1870,9 +1991,12 @@ function provingCell(row, days) {
   const attempts = provingAttempts(row, days);
   const spent = attempts ? `<small>${escapeHtml(attempts)}</small>` : "";
   if (passed) {
-    const profit = Number(passed.net_profit);
+    // A pass counted on a micro shows its dollars at the solved size, and names that size.
+    const shown = atSize(passed);
+    const profit = shown.profit == null ? NaN : Number(shown.profit);
     const money = Number.isFinite(profit) ? `$${Math.round(profit).toLocaleString()}` : "Passed";
-    const detail = `${passed.trades ?? "?"} trades · drawdown ${passed.max_drawdown ?? "?"}`;
+    const fall = shown.drawdown == null || !Number.isFinite(Number(shown.drawdown)) ? "?" : wholeDollars(shown.drawdown);
+    const detail = `${shown.size ? `${shown.size} · ` : ""}${passed.trades ?? "?"} trades · drawdown ${fall}${shown.size ? " at that size" : ""}${passed.ratio == null ? "" : ` · profit / drawdown ${passed.ratio}`}`;
     return `<td><button type="button" class="proving-pass" data-proving="${escapeHtml(row.id)}" data-days="${days}" title="Open the best passing script">${escapeHtml(money)}</button><small>${escapeHtml(detail)}</small>${spent}</td>`;
   }
   if (row.stage === days && row.status === "testing") return `<td class="proving-now">Testing${spent}</td>`;
@@ -1904,6 +2028,19 @@ function renderProving() {
     </tr>`).join("");
   if (empty) empty.textContent = rows.length ? "" : provingRows.length ? "No script matches." : "No script has started a stage yet. Rows appear as the charts start the 7-day stage.";
 }
+
+// Any strategy in the blend tables opens in the script modal to view or copy (owner, 2026-11-16).
+// A trend blend member opens on its trend's side only (owner, 2026-11-21).
+function openBlendScript(key, side) {
+  return openScriptAt(`/api/weekly-blends/script?key=${encodeURIComponent(key)}${side ? `&side=${encodeURIComponent(side)}` : ""}`);
+}
+
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("[data-blend-script]");
+  if (!link) return;
+  event.preventDefault();
+  openBlendScript(link.dataset.blendScript, link.dataset.blendSide || "");
+});
 
 function openProving(id, days) {
   return openScriptAt(`/api/proving/script?id=${encodeURIComponent(id)}&days=${encodeURIComponent(days)}`);
@@ -2135,16 +2272,7 @@ function renderLibrary() {
   if (query) {
     rows = rows.filter((row) => row.title.toLowerCase().includes(query) || String(row.timeframe || "").toLowerCase().includes(query));
   }
-  const { key, dir } = state.librarySort;
-  const textKeys = new Set(["title", "timeframe", "contract_label", "kind", "added_at"]);
-  rows.sort((left, right) => {
-    const a = left[key];
-    const b = right[key];
-    const cmp = textKeys.has(key)
-      ? String(a ?? "").localeCompare(String(b ?? ""))
-      : Number(a ?? 0) - Number(b ?? 0);
-    return dir === "asc" ? cmp : -cmp;
-  });
+  sortLibraryRows(rows, state.librarySort);
   body.innerHTML = rows.map(libraryRow).join("");
   if (empty) {
     const label = document.querySelector("#library-contract")?.selectedOptions?.[0]?.textContent || "this contract";
@@ -2163,20 +2291,11 @@ function renderUntested() {
   if (query) {
     rows = rows.filter((row) => row.title.toLowerCase().includes(query) || String(row.timeframe || "").toLowerCase().includes(query));
   }
-  const { key, dir } = state.untestedSort;
-  const textKeys = new Set(["title", "timeframe", "contract_label", "kind", "added_at"]);
   const counts = document.querySelector("#untested-counts");
   if (counts) {
     counts.textContent = (state.libraryContracts || []).map((item) => `${item.label} ${item.untested || 0}`).join(" · ");
   }
-  rows.sort((left, right) => {
-    const a = left[key];
-    const b = right[key];
-    const cmp = textKeys.has(key)
-      ? String(a ?? "").localeCompare(String(b ?? ""))
-      : Number(a ?? 0) - Number(b ?? 0);
-    return dir === "asc" ? cmp : -cmp;
-  });
+  sortLibraryRows(rows, state.untestedSort);
   body.innerHTML = rows.map(libraryRow).join("");
   if (empty) {
     const label = document.querySelector("#library-contract")?.selectedOptions?.[0]?.textContent || "this contract";
@@ -2184,21 +2303,74 @@ function renderUntested() {
   }
 }
 
+// What a library column sorts by. The size sorts by its micros; the profit and drawdown by the dollars shown.
+function librarySortValue(row, key) {
+  if (key === "size") return row.trades_on ? row.micros : null;
+  if (key === "full_profit") return fullSize(row).profit;
+  if (key === "full_drawdown") return fullSize(row).drawdown;
+  if (key === "expectancy") return libraryExpectancy(row);
+  if (key === "expectancy_r") return libraryExpectancyR(row);
+  if (key === "sized_profit") return atSize(row).profit;
+  if (key === "sized_drawdown") return atSize(row).drawdown;
+  return row[key];
+}
+
+// Sorts the rows of a library table in place. A row with no value for the column goes last either way.
+function sortLibraryRows(rows, { key, dir }) {
+  const textKeys = new Set(["title", "timeframe", "contract_label", "kind", "added_at"]);
+  rows.sort((left, right) => {
+    const a = librarySortValue(left, key);
+    const b = librarySortValue(right, key);
+    if (textKeys.has(key)) {
+      const cmp = String(a ?? "").localeCompare(String(b ?? ""));
+      return dir === "asc" ? cmp : -cmp;
+    }
+    const missingA = a == null || !Number.isFinite(Number(a));
+    const missingB = b == null || !Number.isFinite(Number(b));
+    if (missingA || missingB) return missingA - missingB;
+    return dir === "asc" ? Number(a) - Number(b) : Number(b) - Number(a);
+  });
+}
+
+// "One MES: $1,200.00 profit, $300.00 drawdown. The TradingView Strategy Tester on the ES chart at one
+// contract shows ...": what the dollars at the solved size come from, for the hover on a library row.
+function libraryRowTip(row) {
+  if (!row.trades_on) return "";
+  const parts = [];
+  // A script that trades N contracts is recorded at N micros, and the tester shows it at N contracts.
+  const count = Number(row.unit_contracts) > 1 ? Number(row.unit_contracts) : 1;
+  const unit = count > 1 ? `${count} ${row.trades_on}` : `One ${row.trades_on}`;
+  if (row.net_profit != null) parts.push(`${unit}: ${money(row.net_profit)} profit${row.max_drawdown == null ? "" : `, ${money(row.max_drawdown)} drawdown`}.`);
+  const full = row.full_size || {};
+  if (full.net_profit != null) parts.push(`The TradingView Strategy Tester on the ${row.signals_on || row.contract_label || "signal"} chart at ${count > 1 ? `${count} contracts` : "one contract"} shows ${money(full.net_profit)} profit${full.max_drawdown == null ? "" : ` and ${money(full.max_drawdown)} drawdown`}.`);
+  return parts.join(" ");
+}
+
 function libraryRow(row) {
+  const shown = atSize(row);
+  const full = fullSize(row);
+  const tip = escapeHtml(libraryRowTip(row));
+  const measured = row.net_profit != null;
+  // What to trade: the micros, with the chart the signals come from. A row on its own contract says so.
+  const trade = shown.micro
+    ? `${escapeHtml(shown.size)}<small>signals on the ${escapeHtml(row.signals_on || row.contract_label || "")} chart</small>`
+    : (measured ? "<small>its own contract</small>" : "");
+  const repriced = row.repriced ? `<small title="Measured in full-size dollars before the trades were counted on the micro. The dollars are a tenth of each move at the micro commission; the profit factor, win rate and weeks are as first measured.">Re-priced from the full-size result</small>` : "";
   return `<tr data-library="${escapeHtml(row.id)}" data-contract="${escapeHtml(row.contract)}">
     <td>${escapeHtml(row.title)}</td>
-    <td>${escapeHtml(row.fails ? `Fails: ${row.fails}` : (row.kind || (row.target_met ? "Target met" : "Under the target")))}</td>
+    <td>${escapeHtml(row.fails ? `Fails: ${row.fails}` : (row.kind || (row.target_met ? "Target met" : "Under the target")))}${repriced}</td>
     <td>${escapeHtml(row.contract_label)}</td>
     <td>${escapeHtml(row.timeframe || "")}</td>
-    <td>${row.net_profit == null ? "" : money(row.net_profit)}</td>
-    <td>${row.max_drawdown == null ? "" : money(row.max_drawdown)}</td>
+    <td title="${tip}">${full.profit == null ? "" : money(full.profit)}</td>
+    <td title="${tip}">${full.drawdown == null ? "" : money(full.drawdown)}</td>
     <td>${row.trades ?? ""}</td>
-    <td>${row.trades_per_day == null ? "" : row.trades_per_day}</td>
     <td>${row.win_rate == null ? "" : `${row.win_rate}%`}</td>
-    <td>${row.sharpe == null ? "" : row.sharpe}</td>
-    <td>${row.profit_ratio == null ? "" : row.profit_ratio}</td>
-    <td>${row.biggest_loser == null ? "" : money(row.biggest_loser)}</td>
+    <td>${escapeHtml(row.profit_factor)}</td>
+    <td>${libraryExpectancy(row) == null ? "" : money(libraryExpectancy(row))}</td>
+    <td title="${libraryRisk(row) == null ? "No dollar stop is recorded" : `1R is ${escapeHtml(money(libraryRisk(row)))}: the stop times the contracts`}">${rMultiple(libraryExpectancyR(row))}</td>
     <td>${row.biggest_winner == null ? "" : money(row.biggest_winner)}</td>
+    <td>${row.biggest_loser == null ? "" : money(row.biggest_loser)}</td>
+    <td>${escapeHtml(row.months)}</td>
     <td>${escapeHtml(row.added_at || "")}</td>
     <td><button type="button" class="row-delete" data-delete="${escapeHtml(row.id)}" data-contract="${escapeHtml(row.contract)}">Delete</button></td>
   </tr>`;
@@ -2555,12 +2727,22 @@ function renderGaps(report) {
     <td>${escapeHtml(item.acceptance)}</td>
     <td>${escapeHtml(item.compared)}</td>
     <td>${escapeHtml(item.misses)}</td>
+    <td>${gapScripts(item)}</td>
   </tr>`).join("");
   el.innerHTML = `<h3>Portfolio Manager</h3><p>${escapeHtml(head)} Asked ${escapeHtml(row.at)}.</p>
     <table>
-      <thead><tr><th>Miss</th><th>Typical result</th><th>Acceptance</th><th>Compared with the bar</th><th>Backtests</th></tr></thead>
+      <thead><tr><th>Miss</th><th>Typical result</th><th>Acceptance</th><th>Compared with the bar</th><th>Backtests</th><th>Scripts behind it</th></tr></thead>
       <tbody>${body}</tbody>
     </table>`;
+}
+
+// The scripts whose backtests make up one miss, most misses first, each with its own typical result.
+function gapScripts(item) {
+  const scripts = Array.isArray(item.scripts) ? item.scripts : [];
+  if (!scripts.length) return "Ask again to name the scripts.";
+  const list = scripts.map((script) => `<li>${escapeHtml(script.title)}: ${Number(script.misses).toLocaleString("en-US")} of ${Number(script.tried).toLocaleString("en-US")}, typical ${escapeHtml(script.typical)}</li>`).join("");
+  const more = (Number(item.script_count) || scripts.length) - scripts.length;
+  return `<ul class="gap-scripts">${list}</ul>${more > 0 ? `<span class="hint">and ${more.toLocaleString("en-US")} more script${more === 1 ? "" : "s"}</span>` : ""}`;
 }
 
 async function askBacktestReport() {
@@ -2603,17 +2785,21 @@ function renderLab() {
   const acceptedEl = document.querySelector("#engine-accepted");
   if (acceptedEl) {
     acceptedEl.innerHTML = accepted.map((item) => {
-      const backtest = item.backtest || {};
-      const frames = (item.frames || []).map((frame) => `${frame.timeframe} profit ${frame.net_profit} drawdown ${frame.max_drawdown}`).join("; ");
-      return `<p>${item.title}: profit ${backtest.net_profit}, drawdown ${backtest.max_drawdown}, trades ${backtest.trades}. Eligible for the vote. You turn the winner live.</p>${frames ? `<p>${frames}</p>` : ""}`;
+      // A result counted on a micro is shown at its solved size, with the size named.
+      const figures = (row, comma) => {
+        const at = atSize(row);
+        return `profit ${at.profit ?? ""}${comma} drawdown ${at.drawdown ?? ""}${at.size ? ` at ${at.size}` : ""}`;
+      };
+      const frames = (item.frames || []).map((frame) => `${frame.timeframe} ${figures(frame, "")}`).join("; ");
+      return `<p>${item.title}: ${figures(item.backtest, ",")}, trades ${(item.backtest || {}).trades ?? ""}. Eligible for the vote. You turn the winner live.</p>${frames ? `<p>${frames}</p>` : ""}`;
     }).join("") || "<p>Nothing has cleared the trailing floor yet.</p>";
   }
   const playbook = lab.playbook || [];
   const playbookEl = document.querySelector("#engine-playbook");
   if (playbookEl) {
     playbookEl.innerHTML = playbook.map((item) => {
-      const backtest = item.backtest || {};
-      return `<p>${item.title}: profit ${backtest.net_profit}, drawdown ${backtest.max_drawdown}. ${item.why || ""}</p>`;
+      const shown = atSize(item.backtest);
+      return `<p>${item.title}: profit ${shown.profit ?? ""}, drawdown ${shown.drawdown ?? ""}${shown.size ? ` at ${shown.size}` : ""}. ${item.why || ""}</p>`;
     }).join("") || "<p>No rule has reached the profit target inside the trailing floor yet.</p>";
   }
   const scrapped = lab.scrapped || [];
@@ -2965,19 +3151,22 @@ acceptanceForm.addEventListener("focusin", () => {
 // renderAcceptance returns early while the owner edits, so the pace line and the table listen here.
 acceptanceForm.addEventListener("input", () => renderAcceptancePace(acceptanceForm));
 acceptanceForm.addEventListener("change", () => renderAcceptancePace(acceptanceForm));
+// The sentence under the form after a save, from what the desk answered. A number the desk did not send back is left out.
 function acceptanceSaved(rules) {
   const on = [];
-  if (rules.use_drawdown !== false) on.push("drawdown inside $2,500 plus 30% of the profit above $3,000");
-  if (rules.use_trades !== false) on.push(`at least ${rules.min_trades} trades`);
-  if (rules.use_profit) on.push(`profit above $${Number(rules.min_profit).toLocaleString("en-US")}`);
-  if (rules.use_factor) on.push(`profit factor ${rules.profit_factor}`);
-  if (rules.use_win_rate) on.push(`win rate ${rules.win_rate}%`);
-  const goal = goalLabel(rules);
-  const week = [];
-  if (rules.use_profit) week.push(`${wholeDollars(Number(rules.min_profit) / 52)} a week`);
-  if (rules.use_trades !== false) week.push(`about ${oneDecimal(Number(rules.min_trades) / 52)} trades a week`);
-  const pace = week.length ? ` That is ${week.join(" and ")} at a steady pace, and each test needs its share, as the table shows.` : "";
-  return `Saved. A strategy is filed when ${on.join(", ") || "no number box is turned on"}.${pace} The scale goal is ${goal}.`;
+  if (rules.use_profit) on.push(`it makes more than ${wholeDollars(rules.min_profit)} a year (${wholeDollars(Number(rules.min_profit) / 12)} a month)`);
+  if (rules.risk_cap != null) on.push(`it risks no more than ${wholeDollars(rules.risk_cap)} on one trade`);
+  if (rules.use_drawdown !== false && rules.max_fall != null) on.push(`its drawdown stays inside ${wholeDollars(rules.max_fall)}`);
+  if (rules.use_factor) on.push(`its profit factor is above ${rules.profit_factor}`);
+  if (rules.use_win_rate) on.push(`at least ${rules.win_rate}% of its trades win`);
+  if (rules.use_trades !== false) on.push(`it takes at least ${rules.min_trades} trades a year`);
+  const size = rules.max_micros != null
+    ? ` The dollars are at the solved size, at most ${rules.max_micros} micros${rules.micro_commission == null ? "" : ` at ${money(rules.micro_commission)} a side`}.`
+    : "";
+  const kept = ["risk_cap", "max_fall", "micro_commission", "max_micros"].every((name) => rules[name] != null)
+    ? ""
+    : " The desk that answered does not keep the risk, drawdown, commission and micro boxes yet. They take effect after it restarts.";
+  return `Saved. A strategy is filed when ${on.join(", ") || "it makes a profit"}.${size} Each test needs its share of the profit and the trades, as the table shows. The search steers by profit / drawdown.${kept}`;
 }
 
 acceptanceForm.addEventListener("invalid", (event) => {
@@ -2985,26 +3174,21 @@ acceptanceForm.addEventListener("invalid", (event) => {
   const note = document.querySelector("#acceptance-note");
   if (!note) return;
   note.classList.remove("saved");
-  note.textContent = "Those numbers were not saved. Use a profit of 0 or more, a profit factor above 0, a win rate from 0 to 100, and at least 1 trade.";
+  note.textContent = "Those numbers were not saved. Use a profit of 0 or more, a profit factor above 0, a win rate from 0 to 100, at least 1 trade, a risk on one trade and a drawdown above 0, a commission of 0 or more, and 1 to 100 micros.";
 }, true);
 acceptanceForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
   const note = document.querySelector("#acceptance-note");
   if (!form.reportValidity()) return;
-  const body = {
-    min_profit: Number(form.min_profit.value),
-    profit_factor: Number(form.profit_factor.value),
-    win_rate: Number(form.win_rate.value),
-    min_trades: Number(form.min_trades.value),
-    drawdown_pct: Number(form.drawdown_pct.value),
-    goal: form.goal.value,
-    use_drawdown: form.use_drawdown.checked,
-    use_trades: form.use_trades.checked,
-    use_profit: form.use_profit.checked,
-    use_factor: form.use_factor.checked,
-    use_win_rate: form.use_win_rate.checked,
-  };
+  // The eight numbers and the five boxes, under the names book.save_strategy_acceptance reads.
+  const body = {};
+  ACCEPTANCE_NUMBERS.forEach((name) => {
+    body[name] = Number(form[name].value);
+  });
+  ACCEPTANCE_BOXES.forEach((name) => {
+    body[name] = form[name].checked;
+  });
   let response;
   let payload = {};
   try {
@@ -3025,27 +3209,19 @@ acceptanceForm.addEventListener("submit", async (event) => {
   if (response.ok && saved) {
     state.book.strategy_acceptance = saved;
     form.dataset.stamp = acceptanceStamp(saved);
-    form.min_profit.value = saved.min_profit;
-    form.profit_factor.value = saved.profit_factor;
-    form.win_rate.value = saved.win_rate;
-    form.min_trades.value = saved.min_trades;
-    form.drawdown_pct.value = saved.drawdown_pct ?? 1.5;
-    form.goal.value = saved.goal || "min_trades";
-    form.use_drawdown.checked = saved.use_drawdown !== false;
-    form.use_trades.checked = saved.use_trades !== false;
-    form.use_profit.checked = saved.use_profit === true;
-    form.use_factor.checked = saved.use_factor === true;
-    form.use_win_rate.checked = saved.use_win_rate === true;
+    fillAcceptance(form, saved);
     renderAcceptancePace(form);
     if (note) {
       note.classList.add("saved");
       note.textContent = acceptanceSaved(saved);
     }
+    // Only a save ends the edit: after a refusal the table keeps following what is typed.
+    delete form.dataset.editing;
   } else if (note) {
     note.classList.remove("saved");
-    note.textContent = payload.detail || "The acceptance numbers were not saved.";
+    // A refused field list (HTTP 422) is not a sentence, so only the desk's own sentence is shown.
+    note.textContent = typeof payload.detail === "string" && payload.detail ? payload.detail : "The acceptance numbers were not saved.";
   }
-  delete form.dataset.editing;
   state.paint = "";
   refresh();
 });
@@ -3429,3 +3605,1369 @@ document.querySelector("#gauge-read")?.addEventListener("click", () => {
 
 loadGauge();
 setInterval(loadGauge, 60000);
+
+// ===== LIVE TRADES =====
+// The trades the TradingView scripts place on the prop accounts, read from their alerts (owner, 2026-11-14).
+// This page only shows them. Nothing here sends an order.
+// Weekly blends (owner, 2026-11-16): its own workflow. The page reads the saved table; the desk measures and blends in the background.
+const blendsState = { data: null, at: 0, busy: false, account: "50k" };
+// What a strategy is checked on by itself. The account's limits are the blend's, judged as one account.
+const BLEND_CHECKS = {
+  makes_money: "makes money", goal_week: "$250 a week", weeks_up: "60% of weeks up", recent: "last 6 weeks up",
+  profit_factor: "profit factor 1.3", trades: "50 trades a year", loss_not_over_win: "loss no bigger than win",
+};
+
+async function ensureBlends(force = false) {
+  if (!blendsState.busy && (force || Date.now() - blendsState.at >= 15000)) {
+    blendsState.busy = true;
+    try {
+      const response = await fetch("/api/weekly-blends");
+      if (response.ok) {
+        blendsState.data = await response.json();
+        blendsState.at = Date.now();
+      }
+    } catch (error) {
+      // The next refresh tries again.
+    } finally {
+      blendsState.busy = false;
+    }
+  }
+  renderBlends();
+}
+
+function blendMembers(row) {
+  return (row.members || []).map((member) => `<div><strong>${escapeHtml(member.size || "")}</strong> <a href="#" class="script-link" data-blend-script="${escapeHtml(member.key)}" title="View or copy the script">${escapeHtml(member.title)}</a>${member.role ? ` <em class="blend-role">${escapeHtml(member.role)}</em>` : ""} <small>${escapeHtml(member.root)} ${escapeHtml(member.timeframe)} · ${escapeHtml(member.source || "")}</small></div>`).join("")
+    + (row.mixed ? `<small>A size mix: the sizes above make every stretch money where one micro of each did not.</small>` : "");
+}
+
+function renderBlends() {
+  const data = blendsState.data || {};
+  const account = blendsState.account;
+  const status = data.status || {};
+  const select = document.querySelector("#blends-account");
+  if (select && select.value !== account) select.value = account;
+  let statusText = data.computed_at
+    ? `The Blend researcher computed this ${data.computed_at} from ${data.measured || 0} of ${data.candidates || 0} candidates: ${(data.blends_tried || 0).toLocaleString("en-US")} blends tried, ${(data.kept_count || 0).toLocaleString("en-US")} made money in every ${data.period_weeks || 2}-week stretch at one micro each and ${(data.mixed_count || 0).toLocaleString("en-US")} more with another size mix (of ${(data.near_count || 0).toLocaleString("en-US")} near misses tried); the ${data.sized || 0} most consistent were sized for the accounts. It looks again every two hours.`
+    : "The first run has not finished yet.";
+  if (status.running) {
+    statusText += status.step === "measuring"
+      ? ` Measuring ${status.done || 0} of ${status.total || 0}${status.current ? `: ${status.current}` : ""}. The table fills in as it goes.`
+      : " Blending now.";
+  }
+  if (data.unmeasured) statusText += ` ${data.unmeasured} candidates are not measured yet.`;
+  if (data.deleted) statusText += ` ${data.deleted} deleted blends are hidden.`;
+  document.querySelector("#blends-status").textContent = statusText;
+  document.querySelector("#blends-refresh").disabled = Boolean(status.running);
+  const summary = (data.summary || {})[account] || {};
+  const rule = (data.rules || {})[account] || {};
+  const rows = (data.accounts || {})[account] || [];
+  const limits = rule.trail ? ` Limits on this account: drawdown ${wholeDollars(rule.drawdown)}, worst day ${wholeDollars(rule.worst_day)}, ${rule.max_contracts ? `at most ${rule.max_contracts} contracts (a micro counts a tenth)` : "contracts within the account maximum"}.` : "";
+  document.querySelector("#blends-summary").textContent = rows.length
+    ? `${summary.blends || rows.length} blends made money in every ${data.period_weeks || 2}-week stretch at this account's sizes, ${summary.every_week || 0} of them every single week; ${summary.without_breach || 0} never breached on any start day. The most consistent come first. Each strategy averages ${wholeDollars(summary.lowest_average_per_strategy)} to ${wholeDollars(summary.highest_average_per_strategy)} a week; ${summary.goal_half_the_weeks || 0} reach $250 a week for each strategy in at least half the weeks.${summary.did_not_fit ? ` ${summary.did_not_fit} kept blends did not fit this account even at their smallest sizes.` : ""}${limits}`
+    : `No blend that made money every week fits this account yet.${limits}`;
+  document.querySelector("#blends-table tbody").innerHTML = rows.map((row, index) => `
+    <tr class="${row.breaches ? "blend-breached" : ""}">
+      <td>${index + 1}</td>
+      <td>${blendMembers(row)}<small>${row.contracts} ${Number(row.contracts) === 1 ? "contract" : "contracts"} (a micro counts a tenth) · ${escapeHtml(row.from || "")} to ${escapeHtml(row.through || "")}</small></td>
+      <td>${row.weeks_up ?? row.weeks} of ${row.weeks} up${row.every_week ? " <small>every week</small>" : row.periods ? ` <small>all ${row.periods} ${data.period_weeks || 2}-week stretches up</small>` : ""}${row.quiet_weeks ? ` <small>${row.quiet_weeks} quiet</small>` : ""}</td>
+      <td>${row.weeks_at_goal} <small>${row.goal_share}% at ${wholeDollars(row.goal_week)}+</small></td>
+      <td><strong>${wholeDollars(row.average_per_strategy)}</strong> <small>${wholeDollars(row.average_week)} together</small></td>
+      <td><strong>${wholeDollars(row.profit)}</strong> <small>${escapeHtml(row.from || "")} to ${escapeHtml(row.through || "")}</small></td>
+      <td>${row.expectancy == null ? "—" : money(row.expectancy)} <small>${row.trades == null ? "" : `a trade over ${row.trades}`}</small></td>
+      <td>${row.expectancy_r == null ? "—" : rMultiple(row.expectancy_r)}</td>
+      <td>${wholeDollars(row.smallest_week)} · ${wholeDollars(row.typical_week)} · ${wholeDollars(row.largest_week)}${row.smallest_period == null ? "" : ` <small>smallest ${data.period_weeks || 2} weeks ${wholeDollars(row.smallest_period)}</small>`}</td>
+      <td>${wholeDollars(row.worst_day)}</td>
+      <td>${wholeDollars(row.drawdown)}</td>
+      <td>${row.breaches} of ${row.starts}${row.first_breach ? ` <small>first ${escapeHtml(row.first_breach)}</small>` : ""}</td>
+      <td>${row.days_to_target == null ? "—" : `${row.days_to_target} days <small>${row.target_starts} of ${row.starts} starts</small>`}</td>
+      <td>${row.correlation == null ? "—" : row.correlation}</td>
+      <td><button type="button" class="ghost" data-blend-delete="${escapeHtml(row.key)}">Delete</button></td>
+    </tr>`).join("");
+  const hind = data.hindsight;
+  const closest = data.closest || [];
+  document.querySelector("#blends-hindsight").textContent = hind && hind.after
+    ? `Hindsight test at one micro each: picked on the first half of its weeks, ${(hind.members || []).map((m) => `${m.title} ${m.root} ${m.timeframe}`).join(" + ")} averaged ${wholeDollars(hind.first_average_per_strategy)} a week for each strategy. On the second half it was up ${hind.after.weeks_up} of ${hind.after.weeks} weeks and averaged ${wholeDollars(hind.after.average_per_strategy)}, worst week ${wholeDollars(hind.after.worst_week)}. Expect running it to look more like the second half.`
+    : closest.length
+      ? `No blend made money in every ${data.period_weeks || 2}-week stretch yet. Nearest: ${closest.slice(0, 3).map((item) => `${item.members.map((m) => `${m.title} ${m.root}`).join(" + ")} (${item.losing_periods ?? item.losing_weeks} losing stretches)`).join("; ")}.`
+      : "";
+  document.querySelector("#blends-guidelines").innerHTML = (data.guidelines || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+  document.querySelector("#blends-strategies tbody").innerHTML = (data.strategies || []).map((row) => {
+    // Only the checks on a strategy by itself, from this table or one saved before the account limits moved to the blend.
+    const checks = row.checks || ((row.accounts || {})[account] || {}).checks || {};
+    const judged = Object.keys(BLEND_CHECKS).filter((name) => name in checks);
+    const passed = judged.filter((name) => checks[name] === true).length;
+    const inBlends = (row.in_blends || {})[account];
+    const missed = judged.filter((name) => checks[name] === false).map((name) => BLEND_CHECKS[name]);
+    return `<tr>
+      <td><a href="#" class="script-link" data-blend-script="${escapeHtml(row.key)}" title="View or copy the script">${escapeHtml(row.title)}</a></td>
+      <td>${escapeHtml(row.root)} ${escapeHtml(row.timeframe)}</td>
+      <td><small>${escapeHtml(row.source || "")}</small></td>
+      <td>${wholeDollars(row.profit)}</td>
+      <td>${row.expectancy == null ? "—" : money(row.expectancy)}${row.win_rate == null ? "" : ` <small>${row.win_rate}% won · ${money(row.average_win)} / ${money(row.average_loss)}</small>`}</td>
+      <td>${row.expectancy_r == null ? "—" : rMultiple(row.expectancy_r)}${row.risk == null ? "" : ` <small>1R ${money(row.risk)}</small>`}</td>
+      <td>${wholeDollars(row.average_week)}</td>
+      <td>${row.weeks_up_share}%</td>
+      <td>${wholeDollars(row.worst_week)}</td>
+      <td>${wholeDollars(row.worst_day)}</td>
+      <td>${wholeDollars(row.drawdown)}</td>
+      <td>${wholeDollars(row.recent)}</td>
+      <td>${row.trades_a_year}</td>
+      <td>${row.profit_factor == null ? "—" : row.profit_factor}</td>
+      <td>${inBlends == null ? "—" : inBlends}</td>
+      <td>${judged.length ? `${passed} of ${judged.length}` : "—"}${missed.length ? ` <small>missed: ${escapeHtml(missed.join(", "))}</small>` : ""}</td>
+    </tr>`;
+  }).join("");
+  const left = [];
+  if ((data.losing || []).length) left.push(`${data.losing.length} lost money at their smallest size and are left out`);
+  if ((data.failed || []).length) left.push(`${data.failed.length} could not be rerun (tried again after a day)`);
+  document.querySelector("#blends-left-out").textContent = left.length ? `${left.join("; ")}.` : "";
+}
+
+document.querySelector("#blends-account").addEventListener("change", (event) => {
+  blendsState.account = event.target.value;
+  renderBlends();
+});
+
+document.querySelector("#blends-refresh").addEventListener("click", async () => {
+  await fetch("/api/weekly-blends/refresh", { method: "POST" });
+  ensureBlends(true);
+});
+
+document.querySelector("#blends-table").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-blend-delete]");
+  if (!button) return;
+  if (!window.confirm("Delete this blend from the table? Its strategies stay in contention.")) return;
+  const response = await fetch("/api/weekly-blends/delete", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: button.dataset.blendDelete }),
+  });
+  if (response.ok) {
+    blendsState.data = await response.json();
+    blendsState.at = Date.now();
+    renderBlends();
+  }
+});
+
+// Evaluation blends (owner, 2026-11-16): +$6,000 within 30 days on a 100k evaluation. The Evaluation researcher saves the table.
+const evalsState = { data: null, at: 0, busy: false, trail: "3500", sort: { key: "rank", dir: "asc" } };
+
+// Columns where a smaller number is better sort smallest first on the first click.
+const EVALS_LOW_FIRST = new Set(["rank", "blend", "days_typical", "breach_share", "out_of_time", "drawdown"]);
+
+function evalsSortValue(row, key) {
+  if (key === "rank") return row._rank;
+  if (key === "blend") return (row.members || []).map((member) => `${member.title} ${member.root} ${member.timeframe}`).join(" + ");
+  return row[key];
+}
+
+// Sorts in place. A blank cell goes last either way; equal cells keep the researcher's order.
+function sortEvalRows(rows, { key, dir }) {
+  rows.sort((left, right) => {
+    const a = evalsSortValue(left, key);
+    const b = evalsSortValue(right, key);
+    let cmp;
+    if (key === "blend") {
+      cmp = String(a ?? "").localeCompare(String(b ?? ""));
+    } else {
+      const missingA = a == null || !Number.isFinite(Number(a));
+      const missingB = b == null || !Number.isFinite(Number(b));
+      if (missingA || missingB) return (missingA - missingB) || left._rank - right._rank;
+      cmp = Number(a) - Number(b);
+    }
+    return (dir === "asc" ? cmp : -cmp) || left._rank - right._rank;
+  });
+}
+
+async function ensureEvals(force = false) {
+  if (!evalsState.busy && (force || Date.now() - evalsState.at >= 15000)) {
+    evalsState.busy = true;
+    try {
+      const response = await fetch("/api/eval-blends");
+      if (response.ok) {
+        evalsState.data = await response.json();
+        evalsState.at = Date.now();
+      }
+    } catch (error) {
+      // The next refresh tries again.
+    } finally {
+      evalsState.busy = false;
+    }
+  }
+  renderEvals();
+}
+
+function renderEvals() {
+  const data = evalsState.data || {};
+  const trail = evalsState.trail;
+  const status = data.status || {};
+  const target = wholeDollars(data.target || 6000);
+  const days = data.days || 30;
+  let statusText = data.computed_at
+    ? `The Evaluation researcher computed this ${data.computed_at}: ${(data.tried || 0).toLocaleString("en-US")} blends of 1 to 4 instruments screened from ${data.measured || 0} profitable backtested strategies, the best ${data.sized || 0} sized for each trail, at most ${data.max_contracts || 6} contracts (a micro counts a tenth). It looks again every two hours.`
+    : "The first run has not finished yet. It starts ten minutes after the desk does.";
+  if (status.running) statusText += " Screening and sizing now.";
+  document.querySelector("#evals-status").textContent = statusText;
+  document.querySelector("#evals-refresh").disabled = Boolean(status.running);
+  const rows = ((data.trails || {})[trail] || []).map((row, index) => ({ ...row, _rank: index + 1 }));
+  sortEvalRows(rows, evalsState.sort);
+  document.querySelectorAll("#evals-table th[data-sort]").forEach((th) => {
+    const on = th.dataset.sort === evalsState.sort.key;
+    th.classList.toggle("sorted", on);
+    th.dataset.dir = on ? evalsState.sort.dir : "";
+    th.setAttribute("aria-sort", on ? (evalsState.sort.dir === "asc" ? "ascending" : "descending") : "none");
+  });
+  const summary = (data.summary || {})[trail] || {};
+  document.querySelector("#evals-summary").textContent = rows.length
+    ? `On a ${wholeDollars(Number(trail))} trail: ${summary.any_pass || 0} blends reached ${target} within ${days} days from at least one start day, ${summary.half_pass || 0} from half the start days or more. ${evalsState.sort.key === "rank" ? "The most start days passed come first, then the fewest breached, then the fewest days." : "Sorted by the column you chose; # is still the researcher's rank. Click # to put it back."}`
+    : "No blend sized for this trail yet.";
+  document.querySelector("#evals-table tbody").innerHTML = rows.map((row) => `
+    <tr class="${row.pass_share < 50 ? "blend-breached" : ""}">
+      <td>${row._rank}</td>
+      <td>${blendMembers(row)}<small>${row.contracts} ${Number(row.contracts) === 1 ? "contract" : "contracts"} (a micro counts a tenth) · ${escapeHtml(row.from || "")} to ${escapeHtml(row.through || "")}</small></td>
+      <td><strong>${row.pass_share}%</strong> <small>${row.passed} of ${row.starts}</small></td>
+      <td>${row.days_typical == null ? "—" : `${row.days_typical} days <small>typical · fastest ${row.days_fastest === 0 ? "the same day" : `${row.days_fastest} days`}</small>`}</td>
+      <td>${row.breach_share}% <small>${row.breached}</small></td>
+      <td>${row.out_of_time}</td>
+      <td><strong>${wholeDollars(row.profit)}</strong></td>
+      <td>${wholeDollars(row.average_month)}</td>
+      <td>${wholeDollars(row.drawdown)}</td>
+      <td>${wholeDollars(row.worst_day)}</td>
+      <td>${row.expectancy == null ? "—" : money(row.expectancy)} <small>${row.trades ? `a trade over ${row.trades}` : ""}</small></td>
+    </tr>`).join("");
+  document.querySelector("#evals-guidelines").innerHTML = (data.guidelines || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+}
+
+document.querySelector("#evals-table thead").addEventListener("click", (event) => {
+  const th = event.target.closest("th[data-sort]");
+  if (!th) return;
+  const key = th.dataset.sort;
+  if (evalsState.sort.key === key) evalsState.sort.dir = evalsState.sort.dir === "asc" ? "desc" : "asc";
+  else evalsState.sort = { key, dir: EVALS_LOW_FIRST.has(key) ? "asc" : "desc" };
+  renderEvals();
+});
+
+document.querySelector("#evals-trail").addEventListener("change", (event) => {
+  evalsState.trail = event.target.value;
+  renderEvals();
+});
+
+document.querySelector("#evals-refresh").addEventListener("click", async () => {
+  await fetch("/api/eval-blends/refresh", { method: "POST" });
+  ensureEvals(true);
+});
+
+// Long vs short and Trend blends (owner, 2026-11-19): one table from the Trend researcher, two pages.
+const trendState = {
+  data: null, at: 0, busy: false, saving: false,
+  sort: { key: "rank", dir: "asc" },
+  sidesSort: { key: "4.short", dir: "desc" },
+  blendSort: { key: "4.short", dir: "desc" },
+};
+const TREND_LOW_FIRST = new Set(["rank", "blend", "trend", "drawdown", "title", "names", "lately"]);
+const SIDE_WINDOWS = [["2", "2 weeks"], ["4", "4 weeks"], ["8", "8 weeks"], ["year", "Year"]];
+
+async function ensureTrends(force = false) {
+  if (!trendState.busy && (force || Date.now() - trendState.at >= 15000)) {
+    trendState.busy = true;
+    try {
+      const response = await fetch("/api/trend-blends");
+      if (response.ok) {
+        trendState.data = await response.json();
+        trendState.at = Date.now();
+      }
+    } catch (error) {
+      // The next refresh tries again.
+    } finally {
+      trendState.busy = false;
+    }
+  }
+  if (state.channel === "sides") renderSides();
+  if (state.channel === "trends") renderTrends();
+}
+
+function trendStatusText(data) {
+  const status = data.status || {};
+  let text = data.computed_at
+    ? `The Trend researcher computed this ${data.computed_at} from ${data.measured || 0} of ${data.candidates || 0} profitable backtested strategies rerun on their latest bars (newest bar ${data.newest || "—"}).`
+    : "The first run has not finished yet. It starts fifteen minutes after the desk does, and the first reruns take a few hours.";
+  if (data.unmeasured) text += ` ${data.unmeasured} still to rerun.`;
+  if (status.running) {
+    text += status.step === "rerunning"
+      ? ` Rerunning now: ${status.done || 0} of ${status.total || 0}${status.current ? ` (${status.current})` : ""}.`
+      : " Reading the trend and blending now.";
+  }
+  return text;
+}
+
+// The value a column sorts by: "4.short" is the short side's profit over 4 weeks.
+function sideValue(row, key) {
+  if (key === "title") return `${row.title} ${row.root} ${row.timeframe}`;
+  if (key === "names" || key === "lately") return row[key];
+  const [weeks, side] = key.split(".");
+  return row.windows?.[weeks]?.[side]?.[0];
+}
+
+function sortBy(rows, { key, dir }, valueOf) {
+  rows.sort((left, right) => {
+    const a = valueOf(left, key);
+    const b = valueOf(right, key);
+    let cmp;
+    if (typeof a === "string" || typeof b === "string") {
+      cmp = String(a ?? "").localeCompare(String(b ?? ""));
+    } else {
+      const missingA = a == null || !Number.isFinite(Number(a));
+      const missingB = b == null || !Number.isFinite(Number(b));
+      if (missingA || missingB) return missingA - missingB;
+      cmp = Number(a) - Number(b);
+    }
+    return dir === "asc" ? cmp : -cmp;
+  });
+}
+
+function markSorted(table, sort) {
+  document.querySelectorAll(`${table} th[data-sort]`).forEach((th) => {
+    const on = th.dataset.sort === sort.key;
+    th.classList.toggle("sorted", on);
+    th.dataset.dir = on ? sort.dir : "";
+    th.setAttribute("aria-sort", on ? (sort.dir === "asc" ? "ascending" : "descending") : "none");
+  });
+}
+
+function sideCells(windows) {
+  return SIDE_WINDOWS.map(([weeks]) => ["long", "short"].map((side) => {
+    const [profit, count] = windows?.[weeks]?.[side] || [0, 0];
+    return `<td class="${count ? pnlClass(profit) : ""}">${count ? wholeDollars(profit) : "—"} <small>${count} ${count === 1 ? "trade" : "trades"}</small></td>`;
+  }).join("")).join("");
+}
+
+function renderSides() {
+  const data = trendState.data || {};
+  document.querySelector("#sides-status").textContent = trendStatusText(data);
+  document.querySelector("#sides-refresh").disabled = Boolean(data.status?.running);
+  const rootSelect = document.querySelector("#sides-root");
+  const roots = [...new Set((data.strategies || []).map((row) => row.root))].sort();
+  const chosenRoot = rootSelect.value;
+  const options = `<option value="">All</option>${roots.map((root) => `<option value="${escapeHtml(root)}">${escapeHtml(root)}</option>`).join("")}`;
+  if (rootSelect.dataset.options !== options) {
+    rootSelect.innerHTML = options;
+    rootSelect.dataset.options = options;
+    rootSelect.value = roots.includes(chosenRoot) ? chosenRoot : "";
+  }
+  const lately = document.querySelector("#sides-lately").value;
+  const query = document.querySelector("#sides-search").value.trim().toLowerCase();
+  const rows = (data.strategies || []).filter((row) => (!rootSelect.value || row.root === rootSelect.value)
+    && (!lately || row.lately === lately) && (!query || row.title.toLowerCase().includes(query)));
+  sortBy(rows, trendState.sidesSort, sideValue);
+  markSorted("#sides-table", trendState.sidesSort);
+  document.querySelector("#sides-table tbody").innerHTML = rows.length ? rows.map((row) => `
+    <tr>
+      <td><a href="#" class="script-link" data-blend-script="${escapeHtml(row.key)}" title="View or copy the script">${escapeHtml(row.title)}</a><small>${escapeHtml(row.root)} ${escapeHtml(row.timeframe)} · ${escapeHtml(row.source || "")} · through ${escapeHtml(row.through || "")}</small></td>
+      <td>${escapeHtml(row.lately || "")}</td>
+      ${sideCells(row.windows)}
+    </tr>`).join("") : `<tr><td colspan="10">No strategy has been rerun with its sides yet.</td></tr>`;
+  const blends = (data.blend_splits || []).map((row) => ({ ...row, lately: sidesLately(row.windows) }));
+  sortBy(blends, trendState.blendSort, sideValue);
+  markSorted("#sides-blends", trendState.blendSort);
+  document.querySelector("#sides-blends tbody").innerHTML = blends.length ? blends.map((row) => `
+    <tr>
+      <td>${blendMembers(row)}<small>${escapeHtml(row.source)} #${row.rank}${row.missing?.length ? ` · not rerun yet: ${escapeHtml(row.missing.join(", "))}` : ""}</small></td>
+      <td>${escapeHtml(row.lately)}</td>
+      ${sideCells(row.windows)}
+    </tr>`).join("") : `<tr><td colspan="10">No blend's members have been rerun with their sides yet.</td></tr>`;
+}
+
+function sidesLately(windows) {
+  const four = windows?.["4"] || {};
+  const [longProfit, longCount] = four.long || [0, 0];
+  const [shortProfit, shortCount] = four.short || [0, 0];
+  if (!longCount && !shortCount) return "No trades";
+  if (shortProfit > 0 && longProfit <= 0) return "Shorts carry it";
+  if (longProfit > 0 && shortProfit <= 0) return "Longs carry it";
+  if (longProfit > 0 && shortProfit > 0) return "Both made money";
+  return "Both lost";
+}
+
+function trendWord(state) {
+  if (state === 1) return `<span class="trend-up">▲ Up</span>`;
+  if (state === -1) return `<span class="trend-down">▼ Down</span>`;
+  if (state === 0) return `<span class="trend-range">◆ Ranging</span>`;
+  return "—";
+}
+
+function trendValue(row, key) {
+  if (key === "rank") return row._rank;
+  if (key === "blend") return (row.members || []).map((m) => `${m.title} ${m.root} ${m.timeframe}`).join(" + ");
+  return row[key];
+}
+
+function fillTrendControls(data) {
+  const choices = data.choices || {};
+  const saved = data.saved_settings || {};
+  const indicator = document.querySelector("#trends-indicator");
+  const options = `<option value="best">Best for this desk</option>${Object.entries(choices.indicators || {}).map(([key, label]) => `<option value="${escapeHtml(key)}">${escapeHtml(label)}</option>`).join("")}`;
+  if (indicator.dataset.options !== options) {
+    indicator.innerHTML = options;
+    indicator.dataset.options = options;
+  }
+  if (trendState.saving || document.activeElement?.closest?.("#trends .library-tools")) return;
+  indicator.value = saved.indicator || "best";
+  document.querySelector("#trends-timeframe").value = saved.timeframe || "best";
+  document.querySelector("#trends-length").value = saved.length || "";
+  const used = data.used || {};
+  document.querySelector("#trends-length").placeholder = used.indicator ? `${choices.default_lengths?.[used.indicator] ?? "default"} (default)` : "default";
+}
+
+function paceText(pace) {
+  if (!pace) return "—";
+  return ["8", "4", "2"].map((weeks) => {
+    const value = pace[weeks];
+    return value == null ? "—" : `<span class="${pnlClass(value)}">${wholeDollars(value)}</span>`;
+  }).join(" → ");
+}
+
+const OVERRIDE_WORDS = { auto: "Auto (the indicator)", down: "Down: shorts only", up: "Up: longs only", range: "Ranging: both" };
+
+// What one strategy in a blend risks and did over the 8 weeks (owner, 2026-11-19).
+function memberStats(m) {
+  if (m.trades == null) return "";
+  const now = m.risk_now ?? m.risk;
+  const risk = now == null ? "no dollar stop" : `risks ${wholeDollars(now)} a trade at ${m.pick === "full" ? "full size" : "the micro"}`;
+  const other = m.pick === "full" ? m.risk : m.full_risk;
+  const fullRisk = other != null && other !== now ? ` (${wholeDollars(other)} at ${m.pick === "full" ? "the micro" : "full size"})` : "";
+  return `<small class="member-stats">${risk}${fullRisk} · worst trade ${wholeDollars(m.worst_trade)} · worst open ${wholeDollars(m.worst_open)} · 8 weeks ${wholeDollars(m.profit)}, drawdown ${wholeDollars(m.drawdown)}, worst day ${wholeDollars(m.worst_day)}, won ${m.win == null ? "—" : `${m.win}%`} of ${m.trades}${m.full_profit !== m.profit ? ` · full size ${wholeDollars(m.full_profit)}, drawdown ${wholeDollars(m.full_drawdown)}, worst trade ${wholeDollars(m.full_worst_trade)}` : ""}</small>`;
+}
+
+function accountLine(row) {
+  const check = row.accounts || {};
+  const parts = Object.entries(check).map(([name, c]) => `${name} ($${Number(c.trail).toLocaleString("en-US")} trail): ${c.fits ? "fits" : "would breach"}, uses ${c.share}%`);
+  const worth = row.r != null ? ` ${row.r}R a trade over the 8 weeks.` : "";
+  return parts.length ? `<small class="account-line"><strong>At these sizes:</strong> drawdown ${wholeDollars(row.dd8)} plus worst moment open together ${wholeDollars(row.worst_open_together)}. ${parts.join(" · ")}.${worth}</small>` : "";
+}
+
+function windowCell(row, weeks) {
+  const sides = row.sides?.[weeks] || {};
+  const [longProfit, longCount] = sides.long || [0, 0];
+  const [shortProfit, shortCount] = sides.short || [0, 0];
+  const [won, count] = row.wins?.[weeks] || [0, 0];
+  const rate = row[`win${weeks}`];
+  const sideText = longCount && shortCount
+    ? `long ${wholeDollars(longProfit)} (${longCount}) · short ${wholeDollars(shortProfit)} (${shortCount})`
+    : shortCount ? `shorts only (${shortCount})` : longCount ? `longs only (${longCount})` : "no trades";
+  return `<td class="${pnlClass(row[`p${weeks}`])}"><strong>${wholeDollars(row[`p${weeks}`])}</strong><small>won ${rate == null ? "—" : `${rate}%`} (${won} of ${count})</small><small>drawdown ${row[`dd${weeks}`] == null ? "—" : wholeDollars(row[`dd${weeks}`])}</small><small>all micro ${wholeDollars(row[`micro${weeks}`])} · all full size ${wholeDollars(row[`full${weeks}`])}</small><small>${sideText}</small></td>`;
+}
+
+function renderTrends() {
+  const data = trendState.data || {};
+  document.querySelector("#trends-status").textContent = trendStatusText(data);
+  document.querySelector("#trends-refresh").disabled = Boolean(data.status?.running);
+  fillTrendControls(data);
+  const used = data.used || {};
+  const score = used.score;
+  document.querySelector("#trends-used").textContent = used.indicator
+    ? `The indicator in use: ${used.label} ${used.length} on the ${used.timeframe} chart${used.auto ? " (Best: chosen from the scores below)" : ""}.${score ? ` Over the year it would have skipped ${score.skipped_share}% of the desk's trades and changed their profit by ${wholeDollars(score.change)} (first half ${wholeDollars(score.first_half)}, second half ${wholeDollars(score.second_half)}).` : ""} An instrument you set by hand uses your setting instead.`
+    : "";
+  const overrideChoices = data.choices?.overrides || ["auto", "down", "up", "range"];
+  if (!document.activeElement?.closest?.("#trends-markets")) {
+    document.querySelector("#trends-markets tbody").innerHTML = (data.markets || []).map((row) => `
+      <tr>
+        <td><strong>${escapeHtml(row.root)}</strong> <small>${escapeHtml(row.market || "")}</small></td>
+        <td>${trendWord(row.state)}</td>
+        <td><select class="trend-override" data-root="${escapeHtml(row.root)}">${overrideChoices.map((value) => `<option value="${value}" ${value === (row.override || "auto") ? "selected" : ""}>${OVERRIDE_WORDS[value] || value}</option>`).join("")}</select></td>
+        <td>${escapeHtml(row.since || "—")}</td>
+        <td>${escapeHtml(row.note || "")}</td>
+        <td>${paceText(row.pace?.short)}</td>
+        <td>${paceText(row.pace?.long)}</td>
+        <td>${escapeHtml(row.confirms || "")}${row.strategies ? ` <small>${row.strategies} strategies</small>` : ""}</td>
+        <td>${escapeHtml(row.data_through || "—")}${row.fresh === false ? " <small>behind: left out of the trend blends</small>" : ""}</td>
+      </tr>`).join("") || `<tr><td colspan="9">The trend has not been read yet.</td></tr>`;
+  }
+  const scores = data.scores || [];
+  const best = scores[0];
+  document.querySelector("#trends-scores-note").textContent = best
+    ? `Each setting is tried on every strategy's year: a trade against the trend is skipped and the rest are kept. The best setting helps in both halves of the year, not just one: here that is ${best.label} on the ${best.timeframe} chart${best.helps_both_halves ? "" : ". No setting helped in both halves: skipping the trades against the trend cost these strategies money over the year, so lean on the recent pattern and your own setting"}. A setting that never says ranging (Supertrend) skips more trades; one that says ranging often keeps more of them.`
+    : "Scored once strategies have been rerun with their sides.";
+  document.querySelector("#trends-scores tbody").innerHTML = scores.map((row) => `
+    <tr class="${row.indicator === used.indicator && row.timeframe === used.timeframe ? "trend-in-use" : ""}">
+      <td>${row.rank}</td>
+      <td>${escapeHtml(row.label)} ${row.length}</td>
+      <td>${escapeHtml(row.timeframe)}</td>
+      <td>${row.skipped_share}% <small>${row.skipped.toLocaleString("en-US")} of ${row.trades.toLocaleString("en-US")}</small></td>
+      <td class="${pnlClass(row.change)}">${wholeDollars(row.change)}</td>
+      <td class="${pnlClass(row.first_half)}">${wholeDollars(row.first_half)}</td>
+      <td class="${pnlClass(row.second_half)}">${wholeDollars(row.second_half)}</td>
+      <td>${row.with_trend_avg == null ? "—" : money(row.with_trend_avg)}</td>
+      <td>${row.against_avg == null ? "—" : money(row.against_avg)}</td>
+      <td>${row.ranging_share}%</td>
+    </tr>`).join("");
+  const rows = (data.rows || []).map((row, index) => ({ ...row, _rank: index + 1 }));
+  sortBy(rows, trendState.sort, trendValue);
+  markSorted("#trends-table", trendState.sort);
+  const counts = { Short: 0, Long: 0, Mixed: 0 };
+  let rising = 0;
+  rows.forEach((row) => { counts[row.trend] = (counts[row.trend] || 0) + 1; rising += row.improving ? 1 : 0; });
+  document.querySelector("#trends-summary").textContent = rows.length
+    ? `The top ${rows.length} blends by the last 4 weeks' profit times their win rate squared, all-trend-side blends first, that made money over the last 8, 4 and 2 weeks and lost money in none of the last 4 weeks to ${data.recent_through}: ${counts.Short} short, ${counts.Long} long, ${counts.Mixed} mixed; ${rising} with a rising weekly pace. ${(data.tried || 0).toLocaleString("en-US")} blends tried from the best ${data.pool || 0} strategies.${data.dropped_for_trail ? ` ${data.dropped_for_trail} blends were dropped because they would breach both trails even on micros.` : ""}${data.quiet_last_week ? ` ${data.quiet_last_week} had no trade day in the last week.` : ""}${data.losing_week ? ` ${data.losing_week} lost money in one of the last 4 weeks.` : ""}${data.left_out?.length ? ` Left out, data behind: ${data.left_out.join(", ")}.` : ""}`
+    : (data.computed_at ? "No blend made money over each of the last 8, 4 and 2 weeks with the trend rule yet." : "");
+  document.querySelector("#trends-table tbody").innerHTML = rows.map((row) => row.owner && !(row.members || []).length ? `
+    <tr class="trend-owner">
+      <td>${row._rank}</td>
+      <td colspan="12"><strong>Your set: ${escapeHtml(row.owner)}</strong> <small>Waiting for the Trend researcher to run ${escapeHtml((row.waiting || []).join(", "))}.</small></td>
+    </tr>` : `
+    <tr class="${row.owner ? "trend-owner" : ""}">
+      <td>${row._rank}</td>
+      <td>${(row.members || []).map((m) => `<div><strong>${escapeHtml(m.size || "")}</strong> <a href="#" class="script-link" data-blend-script="${escapeHtml(m.key)}" data-blend-side="${m.type === "Short" ? "short" : m.type === "Long" ? "long" : ""}" title="View or copy the script, on its trend's side only">${escapeHtml(m.title)}</a> <em class="blend-role">${escapeHtml(m.type)}</em> <small>${escapeHtml(m.root)} ${escapeHtml(m.timeframe)} · trend ${escapeHtml(m.trend)} · ${escapeHtml(m.source || "")}</small>${memberStats(m)}</div>`).join("")}${accountLine(row)}</td>
+      <td><strong>${escapeHtml(row.trend)}</strong>${row.owner ? `<small>Your set: ${escapeHtml(row.owner)}${ownerChecks(row)}</small>` : ""}</td>
+      ${windowCell(row, "8")}
+      ${windowCell(row, "4")}
+      ${windowCell(row, "2")}
+      ${windowCell(row, "1")}
+      <td><strong>${row.win4 == null ? "—" : `${row.win4}%`}</strong><small>over 4 weeks · 8 weeks ${row.win8 ?? "—"}% · 2 weeks ${row.win2 ?? "—"}% · 1 week ${row.win1 ?? "—"}%</small>${weekByWeek(row.weeks)}</td>
+      <td>${paceText({ 8: row.pace8, 4: row.pace4, 2: row.pace2 })}<small>${row.improving ? "rising: confirms the trend" : "not rising"}</small></td>
+      <td>${wholeDollars(row.drawdown)} <small>worst day ${wholeDollars(row.worst_day)}</small></td>
+      <td>${row.days_up == null ? "—" : `${row.days_up}%`}</td>
+      <td class="${pnlClass(row.since_profit)}">${wholeDollars(row.since_profit)}<small>won ${row.since_win == null ? "—" : `${row.since_win}%`} of ${row.since_trades} · drawdown ${wholeDollars(row.since_drawdown)}</small><small>since ${escapeHtml(row.since || "—")}</small></td>
+      <td>${row.recent_trades}</td>
+      <td>${row.expectancy == null ? "—" : money(row.expectancy)}</td>
+    </tr>`).join("");
+  document.querySelector("#trends-guidelines").innerHTML = (data.guidelines || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+}
+
+function ownerChecks(row) {
+  const checks = row.checks || {};
+  const notes = [];
+  if (checks.no_losing_week === false) notes.push("lost money in one of the last 4 weeks");
+  if (checks.traded_last_week === false) notes.push("no trade in the last week");
+  if (checks.fits_a_trail === false) notes.push("would breach both trails at full size");
+  if (row.waiting?.length) notes.push(`still running ${row.waiting.join(", ")}`);
+  return notes.length ? ` · ${escapeHtml(notes.join("; "))}` : "";
+}
+
+function weekByWeek(weeks) {
+  if (!weeks?.length) return "";
+  return `<small>Week by week at full size, newest first: ${weeks.map((w) => `<span class="${pnlClass(w.profit)}">${wholeDollars(w.profit)}</span> (${w.won}/${w.trades})`).join(" · ")}</small>`;
+}
+
+function sortClick(table, holder, render) {
+  document.querySelector(`${table} thead`).addEventListener("click", (event) => {
+    const th = event.target.closest("th[data-sort]");
+    if (!th) return;
+    const key = th.dataset.sort;
+    const sort = trendState[holder];
+    if (sort.key === key) sort.dir = sort.dir === "asc" ? "desc" : "asc";
+    else trendState[holder] = { key, dir: TREND_LOW_FIRST.has(key) ? "asc" : "desc" };
+    render();
+  });
+}
+
+sortClick("#trends-table", "sort", renderTrends);
+sortClick("#sides-table", "sidesSort", renderSides);
+sortClick("#sides-blends", "blendSort", renderSides);
+["#sides-root", "#sides-lately"].forEach((id) => document.querySelector(id).addEventListener("change", renderSides));
+document.querySelector("#sides-search").addEventListener("input", renderSides);
+
+async function saveTrendSettings() {
+  const length = document.querySelector("#trends-length").value.trim();
+  const overrides = {};
+  document.querySelectorAll("#trends-markets select.trend-override").forEach((select) => {
+    if (select.value !== "auto") overrides[select.dataset.root] = select.value;
+  });
+  trendState.saving = true;
+  try {
+    await fetch("/api/trend-blends/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        indicator: document.querySelector("#trends-indicator").value,
+        timeframe: document.querySelector("#trends-timeframe").value,
+        length: length ? Number(length) : null,
+        overrides,
+      }),
+    });
+  } finally {
+    trendState.saving = false;
+  }
+  ensureTrends(true);
+}
+
+["#trends-indicator", "#trends-timeframe", "#trends-length"].forEach((id) => document.querySelector(id).addEventListener("change", saveTrendSettings));
+document.querySelector("#trends-markets").addEventListener("change", (event) => {
+  if (event.target.closest("select.trend-override")) saveTrendSettings();
+});
+
+["#trends-refresh", "#sides-refresh"].forEach((id) => document.querySelector(id).addEventListener("click", async () => {
+  await fetch("/api/trend-blends/refresh", { method: "POST" });
+  ensureTrends(true);
+}));
+
+const tradesState = { data: null, root: "", timeframe: "", chart: null, at: 0, chartAt: 0, chartKey: "", busy: false, chartBusy: false };
+
+function signedMoney(value) {
+  if (value == null || !Number.isFinite(Number(value))) return "—";
+  const number = Number(value);
+  return `${number > 0 ? "+" : ""}${money(number)}`;
+}
+
+function pnlClass(value) {
+  const number = Number(value);
+  if (value == null || !Number.isFinite(number) || number === 0) return "";
+  return number > 0 ? "buy" : "sell";
+}
+
+function easternTime(iso) {
+  if (!iso) return "—";
+  const moment = new Date(iso);
+  if (Number.isNaN(moment.getTime())) return "—";
+  return moment.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
+}
+
+async function ensureTrades() {
+  if (!tradesState.busy && Date.now() - tradesState.at >= 2000) {
+    tradesState.busy = true;
+    try {
+      const response = await fetch("/api/script-trades");
+      if (response.ok) {
+        tradesState.data = await response.json();
+        tradesState.at = Date.now();
+      }
+    } catch (error) {
+      // The next refresh tries again.
+    } finally {
+      tradesState.busy = false;
+    }
+  }
+  renderTrades();
+  loadTradesChart();
+}
+
+function tradesCharts() {
+  const charts = tradesState.data?.charts || [];
+  if (charts.length) return charts;
+  return [{ root: "MNQ", contract: "MNQ1!", timeframe: "5m", open: 0, accounts: [], pnl: 0 }];
+}
+
+function renderTrades() {
+  const data = tradesState.data || {};
+  const charts = tradesCharts();
+  if (!charts.some((chart) => chart.root === tradesState.root)) {
+    tradesState.root = charts[0].root;
+    tradesState.timeframe = charts[0].timeframe || "5m";
+  }
+  const tabs = document.querySelector("#trades-tabs");
+  if (tabs) {
+    tabs.innerHTML = charts.map((chart) => {
+      const live = chart.open ? ` · ${chart.open} open <span class="${pnlClass(chart.pnl)}">${escapeHtml(signedMoney(chart.pnl))}</span>` : "";
+      const close = chart.added && !chart.open ? `<button type="button" class="chart-tab-close" data-remove-chart="${escapeHtml(chart.root)}" aria-label="Take the ${escapeHtml(chart.root)} chart off this page">×</button>` : "";
+      return `<span class="chart-tab-wrap"><button type="button" class="chart-tab ${chart.root === tradesState.root ? "active" : ""}" data-trades-root="${escapeHtml(chart.root)}" data-trades-frame="${escapeHtml(chart.timeframe || "5m")}">${escapeHtml(chart.root)} ${escapeHtml(chart.timeframe || "")}${live}</button>${close}</span>`;
+    }).join("");
+  }
+  const frame = document.querySelector("#trades-timeframe");
+  if (frame && document.activeElement !== frame && tradesState.timeframe) frame.value = tradesState.timeframe;
+  renderTradesPriceStatus();
+  renderAnalytics();
+  const combined = data.combined;
+  const totals = document.querySelector("#trades-totals");
+  if (totals) {
+    if (!combined) {
+      totals.innerHTML = `<p class="hint">No script trade has reached the desk yet.</p>`;
+    } else {
+      const tile = (label, value, tone = "", note = "") => `<div class="trades-tile"><small>${escapeHtml(label)}</small><strong class="${tone}">${escapeHtml(value)}</strong>${note ? `<small>${escapeHtml(note)}</small>` : ""}</div>`;
+      totals.innerHTML = [
+        tile("All strategies, profit", signedMoney(combined.profit), pnlClass(combined.profit), `closed ${signedMoney(combined.realized)} · open ${signedMoney(combined.open_pnl)}`),
+        tile("Max drawdown", money(combined.max_drawdown), combined.max_drawdown > 0 ? "sell" : "", `from a peak of ${money(combined.peak)}`),
+        tile("Drawdown now", money(combined.drawdown_now), combined.drawdown_now > 0 ? "sell" : ""),
+        tile("Profit / drawdown", combined.profit_over_drawdown == null ? "—" : String(combined.profit_over_drawdown)),
+        tile("Today", signedMoney(combined.day_profit), pnlClass(combined.day_profit), `drawdown ${money(combined.day_max_drawdown)} · the day starts 6pm ET`),
+        tile("Closed trades", String(combined.trades), "", combined.win_rate == null ? "" : `${combined.win_rate}% win`),
+      ].join("");
+    }
+  }
+  const table = (selector, head, rows, empty) => {
+    const element = document.querySelector(selector);
+    if (!element) return;
+    element.innerHTML = `<thead><tr>${head.map((name) => `<th>${escapeHtml(name)}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.join("") : `<tr><td colspan="${head.length}">${escapeHtml(empty)}</td></tr>`}</tbody>`;
+  };
+  const cell = (value, tone = "") => `<td class="${tone}">${escapeHtml(value)}</td>`;
+  const price = (value) => (value == null ? "—" : Number(value).toFixed(2));
+  const remove = (row) => (row.listed ? `<td><button type="button" class="ghost trades-remove" data-remove-account="${escapeHtml(row.account)}" aria-label="Stop tracking ${escapeHtml(row.account)}">Delete</button></td>` : "<td>not listed</td>");
+  table("#trades-accounts", ["Account", "Scripts", "Balance", "Equity", "Profit", "Open positions", "Open P&L", "Today", "Trades today", "Closed P&L", "Trades", "Win rate", ""],
+    (data.accounts || []).map((row) => `<tr>${cell(row.account)}${cell(row.scripts || "—")}${cell(row.balance == null ? "—" : money(row.balance))}${cell(row.equity == null ? "—" : money(row.equity))}${cell(signedMoney(row.profit), pnlClass(row.profit))}${cell(String(row.open))}${cell(signedMoney(row.open_pnl), pnlClass(row.open_pnl))}${cell(signedMoney(row.day_pnl), pnlClass(row.day_pnl))}${cell(String(row.day_trades))}${cell(signedMoney(row.total_pnl), pnlClass(row.total_pnl))}${cell(String(row.trades))}${cell(row.win_rate == null ? "—" : `${row.win_rate}%`)}${remove(row)}</tr>`),
+    "No account is tracked yet. Add one above.");
+  table("#trades-positions", ["Account", "Strategy", "Contract", "Side", "Qty", "Entry", "Last", "Open P&L", "Opened (ET)"],
+    (data.positions || []).map((row) => `<tr>${cell(row.account)}${cell(row.strategy || "—")}${cell(row.instrument)}${cell(row.side, row.side === "long" ? "buy" : "sell")}${cell(String(row.qty))}${cell(price(row.entry))}${cell(`${price(row.last)}${row.price_from && row.price_from !== row.root ? ` (${row.price_from})` : ""}${row.stale ? " (stale)" : ""}`)}${cell(signedMoney(row.pnl), pnlClass(row.pnl))}${cell(easternTime(row.opened))}</tr>`),
+    "No live positions.");
+  table("#trades-strategies", ["Strategy", "Accounts", "Open", "Profit", "Closed", "Max drawdown", "Drawdown now", "Trades", "Win rate", "Expectancy", "Expectancy (R, 1R = average loss)"],
+    (data.strategies || []).map((row) => `<tr>${cell(row.strategy)}${cell((row.accounts || []).join(", "))}${cell(String(row.open))}${cell(signedMoney(row.profit), pnlClass(row.profit))}${cell(signedMoney(row.realized), pnlClass(row.realized))}${cell(money(row.max_drawdown))}${cell(money(row.drawdown_now))}${cell(String(row.trades))}${cell(row.win_rate == null ? "—" : `${row.win_rate}%`)}${cell(row.expectancy == null ? "—" : signedMoney(row.expectancy), pnlClass(row.expectancy))}${cell(row.expectancy_r == null ? "—" : rMultiple(row.expectancy_r), pnlClass(row.expectancy_r))}</tr>`),
+    "No strategy has a tracked trade yet.");
+  table("#trades-closed", ["Closed (ET)", "Account", "Strategy", "Contract", "Side", "Qty", "Entry", "Exit", "P&L"],
+    (data.trades || []).slice(0, 50).map((row) => `<tr>${cell(easternTime(row.closed))}${cell(row.account)}${cell(row.strategy || "—")}${cell(row.instrument)}${cell(row.side, row.side === "long" ? "buy" : "sell")}${cell(String(row.qty))}${cell(price(row.entry))}${cell(price(row.exit))}${cell(signedMoney(row.pnl), pnlClass(row.pnl))}</tr>`),
+    "No closed trades yet.");
+}
+
+async function loadTradesChart() {
+  const root = tradesState.root;
+  const frame = tradesState.timeframe || "5m";
+  if (!root) return;
+  const key = `${root}|${frame}`;
+  if (tradesState.chartBusy || (key === tradesState.chartKey && Date.now() - tradesState.chartAt < 5000)) {
+    drawTradesChart();
+    return;
+  }
+  tradesState.chartBusy = true;
+  try {
+    const response = await fetch(`/api/chart?contract=${encodeURIComponent(`${root}1!`)}&timeframe=${encodeURIComponent(frame)}&limit=400`);
+    const payload = await response.json().catch(() => ({}));
+    if (`${tradesState.root}|${tradesState.timeframe || "5m"}` === key) {
+      tradesState.chart = response.ok ? payload : { candles: [], note: payload.detail || "The chart did not load." };
+      tradesState.chartKey = key;
+      tradesState.chartAt = Date.now();
+    }
+  } catch (error) {
+    // The next refresh tries again.
+  } finally {
+    tradesState.chartBusy = false;
+  }
+  drawTradesChart();
+}
+
+function drawTradesChart() {
+  const canvas = document.querySelector("#trades-canvas");
+  const stage = document.querySelector(".trades-stage");
+  if (!canvas || !stage || state.channel !== "live") return;
+  const width = Math.max(320, Math.floor(stage.clientWidth || 320));
+  const height = Math.max(240, Math.floor(stage.clientHeight || 460));
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#0d1117";
+  context.fillRect(0, 0, width, height);
+  context.font = "11px Segoe UI, sans-serif";
+  const payload = tradesState.chart;
+  const readout = document.querySelector("#trades-readout");
+  const items = payload ? withGaps(payload.candles || [], payload.timeframe || tradesState.timeframe) : [];
+  const fit = Math.max(40, Math.min(240, Math.floor(width / 7)));
+  const shown = items.slice(-Math.max(24, Math.min(items.length, tradesState.visible || fit)));
+  if (!shown.some((item) => item.kind === "candle")) {
+    context.fillStyle = "#d5dde6";
+    context.font = "16px Segoe UI, sans-serif";
+    context.fillText(payload ? (payload.note || `No ${tradesState.root} prices yet.`) : "Loading candles…", 24, 40);
+    if (readout) readout.textContent = "";
+    return;
+  }
+  const pad = { top: 12, right: 78, bottom: 22, left: 8 };
+  const slot = (width - pad.left - pad.right) / shown.length;
+  const volume = (payload.indicators || []).includes("volume");
+  const usable = height - pad.top - pad.bottom - (volume ? 8 : 0);
+  const priceBox = { top: pad.top, height: volume ? usable * 0.8 : usable };
+  const open = (tradesState.data?.positions || []).filter((row) => row.root === tradesState.root);
+  // One marker per entry: the accounts a script trades at the same price share it, like one TradingView position.
+  const groups = new Map();
+  open.forEach((row) => {
+    const key = `${row.side}|${row.entry}|${row.strategy || ""}`;
+    const group = groups.get(key) || { side: row.side, entry: Number(row.entry), opened: row.opened_ms, qty: 0, pnl: 0, accounts: [] };
+    group.qty += Number(row.qty) || 0;
+    group.pnl += Number(row.pnl) || 0;
+    group.accounts.push(row.account);
+    groups.set(key, group);
+  });
+  context.strokeStyle = "#1e2a3a";
+  context.fillStyle = "#8b98a5";
+  const y = drawPrice(context, shown, [], priceBox, slot, pad, width, [...groups.values()].map((group) => group.entry));
+  if (volume) drawHistogram(context, shown, { top: pad.top + priceBox.height + 8, height: usable - priceBox.height }, slot, pad, width, "v", "Volume");
+  if (y) [...groups.values()].forEach((group) => drawPositionMarker(context, shown, group, y, slot, pad, width));
+  const first = shown.find((item) => item.kind === "candle");
+  const last = [...shown].reverse().find((item) => item.kind === "candle");
+  context.fillStyle = "#8b98a5";
+  if (first) context.fillText(first.candle.et, pad.left, height - 6);
+  if (last) context.fillText(last.candle.et, width - 180, height - 6);
+  if (readout && last) {
+    const live = open.length ? `  ${open.length} live position${open.length === 1 ? "" : "s"}` : "  no live position";
+    readout.textContent = `${tradesState.root} ${payload.timeframe}  ${last.candle.et} ET  last ${Number(last.candle.c).toFixed(2)}${live}`;
+  }
+}
+
+// The TradingView position marker: a line at the entry from the entry candle, and a box with the side,
+// the contracts and the live P&L in dollars.
+function drawPositionMarker(context, shown, group, y, slot, pad, width) {
+  if (!Number.isFinite(group.entry)) return;
+  let index = 0;
+  shown.forEach((item, at) => {
+    if (item.kind === "candle" && group.opened != null && Date.parse(item.candle.t) <= group.opened) index = at;
+  });
+  const x = pad.left + index * slot + slot / 2;
+  const yy = y(group.entry);
+  const blue = "#2962ff";
+  context.strokeStyle = blue;
+  context.setLineDash([4, 3]);
+  context.beginPath();
+  context.moveTo(x, yy);
+  context.lineTo(width - pad.right, yy);
+  context.stroke();
+  context.setLineDash([]);
+  context.fillStyle = blue;
+  context.fillRect(width - pad.right + 2, yy - 8, 70, 16);
+  context.fillStyle = "#fff";
+  context.fillText(group.entry.toFixed(2), width - pad.right + 6, yy + 4);
+  context.font = "12px Segoe UI, sans-serif";
+  const parts = [group.side === "long" ? "▲" : "▼", String(group.qty), `${group.pnl >= 0 ? "+" : ""}${group.pnl.toFixed(2)} USD`];
+  const widths = parts.map((text) => context.measureText(text).width + 14);
+  const boxH = 20;
+  let left = Math.min(Math.max(pad.left, x + 6), width - pad.right - widths.reduce((sum, w) => sum + w, 0) - 4);
+  const top = yy - boxH / 2;
+  parts.forEach((text, at) => {
+    const w = widths[at];
+    context.fillStyle = at === 2 ? "#0d1117" : blue;
+    context.strokeStyle = blue;
+    context.fillRect(left, top, w, boxH);
+    context.strokeRect(left, top, w, boxH);
+    context.fillStyle = at === 2 ? (group.pnl >= 0 ? "#26a69a" : "#ef5350") : "#fff";
+    context.fillText(text, left + 7, top + 14);
+    left += w;
+  });
+  context.font = "11px Segoe UI, sans-serif";
+  if (group.accounts.length > 1) {
+    context.fillStyle = "#8b98a5";
+    context.fillText(`${group.accounts.length} accounts`, Math.max(pad.left, x + 6), top + boxH + 12);
+  }
+}
+
+document.querySelector("#trades-tabs")?.addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-trades-root]");
+  if (!tab) return;
+  tradesState.root = tab.dataset.tradesRoot;
+  tradesState.timeframe = tab.dataset.tradesFrame || tradesState.timeframe;
+  tradesState.chart = null;
+  renderTrades();
+  loadTradesChart();
+});
+
+document.querySelector("#trades-timeframe")?.addEventListener("change", (event) => {
+  tradesState.timeframe = event.target.value;
+  tradesState.chart = null;
+  loadTradesChart();
+});
+
+async function tradesAccountCall(url, body) {
+  const note = document.querySelector("#trades-account-note");
+  try {
+    const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (note) note.textContent = payload.detail || "The account was not saved.";
+      return false;
+    }
+    if (payload.view) {
+      tradesState.data = payload.view;
+      tradesState.at = Date.now();
+    }
+    renderTrades();
+    return true;
+  } catch (error) {
+    if (note) note.textContent = "The desk did not answer. Try again.";
+    return false;
+  }
+}
+
+document.querySelector("#trades-account-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const account = form.account.value.trim();
+  const balance = form.balance.value === "" ? null : Number(form.balance.value);
+  const saved = await tradesAccountCall("/api/script-trades/accounts", { account, balance, scripts: form.scripts.value.trim() });
+  if (saved) {
+    form.reset();
+    const note = document.querySelector("#trades-account-note");
+    if (note) note.textContent = `${account} is tracked. Its script alerts show here from now on.`;
+  }
+});
+
+document.querySelector("#trades-accounts")?.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-remove-account]");
+  if (!button) return;
+  const account = button.dataset.removeAccount;
+  if (!window.confirm(`Stop tracking ${account}? Its trades stay saved and come back if you add it again. Nothing is sent to the account.`)) return;
+  const removed = await tradesAccountCall(`/api/script-trades/accounts/${encodeURIComponent(account)}/remove`);
+  const note = document.querySelector("#trades-account-note");
+  if (removed && note) note.textContent = `${account} is no longer tracked.`;
+});
+
+// ===== LIVE TRADES: CHARTS, COLUMN WIDTH AND ANALYTICS (owner, 2026-11-14) =====
+
+// The price alert that feeds a contract's chart. It records the candle and never places an order (id=desk-bar).
+function priceAlertMessage(root) {
+  return `id=desk-bar;
+account=PRICE_FEED;
+instrument=${root}1!;
+timeframe={{interval}};
+time={{time}};
+open={{open}};
+high={{high}};
+low={{low}};
+price={{close}};
+volume={{volume}};`;
+}
+
+function renderTradesPriceStatus() {
+  const chart = tradesCharts().find((item) => item.root === tradesState.root);
+  const status = document.querySelector("#trades-price-status");
+  const sample = document.querySelector("#trades-price-alert");
+  const label = document.querySelector("#trades-price-root");
+  if (!chart || !status) return;
+  if (label) label.textContent = chart.root;
+  if (sample && sample.dataset.root !== chart.root) {
+    sample.textContent = priceAlertMessage(chart.root);
+    sample.dataset.root = chart.root;
+  }
+  const at = chart.last_time ? easternTime(chart.last_time) : "";
+  if (chart.prices_live) status.textContent = `${chart.root} prices are arriving: last ${Number(chart.last).toFixed(2)} at ${at} ET.`;
+  else if (chart.last != null) status.textContent = `No ${chart.root} price in the last 2 minutes (last ${Number(chart.last).toFixed(2)} at ${at} ET). The market may be closed, or the chart's price alert is off.`;
+  else status.textContent = `No ${chart.root} price has reached the desk yet. Put the price alert below on TradingView's ${chart.root} chart so this chart can draw and the open P&L can update.`;
+}
+
+document.querySelector("#trades-chart-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const note = document.querySelector("#trades-chart-note");
+  try {
+    const response = await fetch("/api/script-trades/charts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: form.text.value, timeframe: form.timeframe.value || null }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (note) note.textContent = payload.detail || "The chart was not added.";
+      return;
+    }
+    const chart = payload.chart || {};
+    tradesState.data = payload.view || tradesState.data;
+    tradesState.at = Date.now();
+    tradesState.root = chart.root || tradesState.root;
+    tradesState.timeframe = chart.timeframe || tradesState.timeframe;
+    tradesState.chart = null;
+    form.reset();
+    const named = (chart.accounts || []).length ? ` Accounts in the message: ${chart.accounts.join(", ")}.` : "";
+    const missing = (chart.untracked || []).length ? ` Not tracked yet, add them under Accounts: ${chart.untracked.join(", ")}.` : "";
+    if (note) note.textContent = `${chart.root} chart added (the key in a pasted message is not kept).${named}${missing}`;
+    renderTrades();
+    loadTradesChart();
+  } catch (error) {
+    if (note) note.textContent = "The desk did not answer. Try again.";
+  }
+});
+
+document.querySelector("#trades-tabs")?.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-remove-chart]");
+  if (!button) return;
+  event.stopPropagation();
+  const root = button.dataset.removeChart;
+  if (!window.confirm(`Take the ${root} chart off this page? Its trades stay saved.`)) return;
+  const response = await fetch(`/api/script-trades/charts/${encodeURIComponent(root)}/remove`, { method: "POST" });
+  const payload = await response.json().catch(() => ({}));
+  if (response.ok && payload.view) {
+    tradesState.data = payload.view;
+    tradesState.at = Date.now();
+    if (tradesState.root === root) tradesState.root = "";
+    tradesState.chart = null;
+    renderTrades();
+    loadTradesChart();
+  }
+}, true);
+
+document.querySelector("#trades-price-copy")?.addEventListener("click", async () => {
+  const text = document.querySelector("#trades-price-alert")?.textContent || "";
+  const note = document.querySelector("#trades-chart-note");
+  try {
+    await navigator.clipboard.writeText(text);
+    if (note) note.textContent = "Price alert message copied.";
+  } catch (error) {
+    if (note) note.textContent = "Select the message and copy it.";
+  }
+});
+
+["in", "out", "all"].forEach((kind) => {
+  document.querySelector(`#trades-zoom-${kind}`)?.addEventListener("click", () => {
+    const total = (tradesState.chart?.candles || []).length || 400;
+    const current = tradesState.visible || 120;
+    if (kind === "all") tradesState.visible = total;
+    else if (kind === "in") tradesState.visible = Math.max(24, Math.round(current * 0.7));
+    else tradesState.visible = Math.min(total, Math.round(current * 1.4));
+    drawTradesChart();
+  });
+});
+
+// The report column on the right can be dragged wider or narrower, or folded away. Live trades starts folded,
+// so the chart has the whole width. Each page group remembers its own width in this browser.
+const REPORT_DEFAULT = 320;
+function reportKey() {
+  return `deskReportWidth:${state.channel === "live" ? "live" : "desk"}`;
+}
+
+function readReportWidth() {
+  try {
+    const saved = window.localStorage.getItem(reportKey());
+    if (saved != null && saved !== "") return Number(saved);
+  } catch (error) {
+    // Storage can be blocked; the default is used.
+  }
+  return state.channel === "live" ? 0 : REPORT_DEFAULT;
+}
+
+function applyReportWidth(width) {
+  const app = document.querySelector(".app");
+  if (!app) return;
+  const value = Math.max(0, Math.min(720, Math.round(Number(width) || 0)));
+  const folded = value < 120;
+  app.classList.toggle("report-folded", folded);
+  app.style.setProperty("--report-width", folded ? "14px" : `${value}px`);
+  const handle = document.querySelector("#report-handle");
+  if (handle) {
+    handle.setAttribute("aria-expanded", folded ? "false" : "true");
+    handle.title = folded ? "Open the report column (drag or click)" : "Drag to resize the report column. Double-click to fold it.";
+  }
+  if (state.channel === "live") requestAnimationFrame(() => drawTradesChart());
+  if (state.channel === "chart" && state.chartData) requestAnimationFrame(() => { fitChartCanvas(); drawCandles(state.chartData); });
+}
+
+function saveReportWidth(width) {
+  try {
+    window.localStorage.setItem(reportKey(), String(Math.round(width)));
+  } catch (error) {
+    // Not remembered when storage is blocked.
+  }
+}
+
+let reportChannel = "";
+function syncReportWidth() {
+  if (reportChannel === state.channel) return;
+  reportChannel = state.channel;
+  applyReportWidth(readReportWidth());
+}
+
+(function wireReportHandle() {
+  const handle = document.querySelector("#report-handle");
+  if (!handle) return;
+  let dragging = false;
+  let moved = false;
+  handle.addEventListener("pointerdown", (event) => {
+    dragging = true;
+    moved = false;
+    handle.setPointerCapture(event.pointerId);
+    document.body.classList.add("resizing-columns");
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (!dragging) return;
+    moved = true;
+    const width = window.innerWidth - event.clientX;
+    applyReportWidth(width < 120 ? 0 : width);
+  });
+  const finish = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.classList.remove("resizing-columns");
+    if (!moved) {
+      const folded = document.querySelector(".app")?.classList.contains("report-folded");
+      const width = folded ? REPORT_DEFAULT : 0;
+      applyReportWidth(width);
+      saveReportWidth(width);
+      return;
+    }
+    const width = window.innerWidth - event.clientX;
+    saveReportWidth(width < 120 ? 0 : width);
+  };
+  handle.addEventListener("pointerup", finish);
+  handle.addEventListener("pointercancel", finish);
+  handle.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Enter", " "].includes(event.key)) return;
+    event.preventDefault();
+    const app = document.querySelector(".app");
+    const now = app?.classList.contains("report-folded") ? 0 : parseInt(getComputedStyle(app).getPropertyValue("--report-width"), 10) || REPORT_DEFAULT;
+    let next = now;
+    if (event.key === "ArrowLeft") next = Math.max(now, 120) + 40;
+    else if (event.key === "ArrowRight") next = now - 40 < 120 ? 0 : now - 40;
+    else next = now ? 0 : REPORT_DEFAULT;
+    applyReportWidth(next);
+    saveReportWidth(next);
+  });
+})();
+setInterval(syncReportWidth, 300);
+
+// ----- Analytics: every strategy combined, each strategy, each account -----
+const AN_COLORS = { line: "#4c8dff", up: "#26a69a", down: "#ef5350", grid: "#1e2a3a", axis: "#8b98a5", bg: "#0d1117" };
+let analyticsStamp = "";
+const analyticsDraw = new Map();
+
+function anTile(label, value, tone = "") {
+  return `<div class="an-stat"><small>${escapeHtml(label)}</small><strong class="${tone}">${escapeHtml(value)}</strong></div>`;
+}
+
+function anCard(entry, key) {
+  const pf = entry.profit_factor == null ? "—" : String(entry.profit_factor);
+  const stats = [
+    anTile("Profit", signedMoney(entry.profit), pnlClass(entry.profit)),
+    anTile("Closed", signedMoney(entry.closed_profit), pnlClass(entry.closed_profit)),
+    anTile("Open", signedMoney(entry.open_pnl), pnlClass(entry.open_pnl)),
+    anTile("Max drawdown", money(entry.max_drawdown), entry.max_drawdown > 0 ? "sell" : ""),
+    anTile("Trades", `${entry.trades} (${entry.wins} won, ${entry.losses} lost)`),
+    anTile("Win rate", entry.win_rate == null ? "—" : `${entry.win_rate}%`),
+    anTile("Profit factor", pf),
+    anTile("Expectancy", entry.expectancy == null ? "—" : `${signedMoney(entry.expectancy)} a trade`, pnlClass(entry.expectancy)),
+    anTile("Expectancy (R)", entry.expectancy_r == null ? "—" : `${rMultiple(entry.expectancy_r)} (1R = average loss)`, pnlClass(entry.expectancy_r)),
+    anTile("Average win", entry.avg_win == null ? "—" : signedMoney(entry.avg_win), "buy"),
+    anTile("Average loss", entry.avg_loss == null ? "—" : signedMoney(entry.avg_loss), "sell"),
+    anTile("Best / worst", `${entry.best == null ? "—" : signedMoney(entry.best)} / ${entry.worst == null ? "—" : signedMoney(entry.worst)}`),
+    anTile("Longs", `${entry.long.trades} · ${signedMoney(entry.long.pnl)}`, pnlClass(entry.long.pnl)),
+    anTile("Shorts", `${entry.short.trades} · ${signedMoney(entry.short.pnl)}`, pnlClass(entry.short.pnl)),
+  ].join("");
+  const charts = entry.trades
+    ? `<figure class="an-figure"><figcaption>Equity after each closed trade, and the drawdown from its peak</figcaption><div class="an-plot"><canvas class="an-canvas" data-an="equity" data-key="${escapeHtml(key)}" height="240"></canvas><div class="an-tip" hidden></div></div></figure>
+       <figure class="an-figure"><figcaption>Profit by trading day (the day starts 6pm ET)</figcaption><div class="an-plot"><canvas class="an-canvas" data-an="days" data-key="${escapeHtml(key)}" height="150"></canvas><div class="an-tip" hidden></div></div></figure>`
+    : `<p class="hint">No closed trade yet. The charts start with the first closed trade.</p>`;
+  return `<article class="an-card"><header><h4>${escapeHtml(entry.name)}</h4><strong class="${pnlClass(entry.profit)}">${escapeHtml(signedMoney(entry.profit))}</strong></header><div class="an-stats">${stats}</div>${charts}</article>`;
+}
+
+function renderAnalytics() {
+  const box = document.querySelector("#trades-analytics");
+  const analytics = tradesState.data?.analytics;
+  if (!box || !analytics) return;
+  const stamp = JSON.stringify(analytics);
+  if (stamp === analyticsStamp && box.childElementCount) return;
+  analyticsStamp = stamp;
+  const entries = new Map();
+  entries.set("combined", analytics.combined);
+  (analytics.strategies || []).forEach((entry, index) => entries.set(`strategy-${index}`, entry));
+  (analytics.accounts || []).forEach((entry, index) => entries.set(`account-${index}`, entry));
+  const group = (title, prefix, list) => `<section class="an-group"><h3>${escapeHtml(title)}</h3>${list.length ? `<div class="an-grid">${list.map((entry, index) => anCard(entry, `${prefix}-${index}`)).join("")}</div>` : `<p class="hint">Nothing tracked yet.</p>`}</section>`;
+  box.innerHTML = `<section class="an-group"><h3>All strategies combined</h3>${anCard(analytics.combined, "combined")}</section>`
+    + group("Each strategy", "strategy", analytics.strategies || [])
+    + group("Each account", "account", analytics.accounts || []);
+  analyticsDraw.clear();
+  box.querySelectorAll("canvas.an-canvas").forEach((canvas) => {
+    const entry = entries.get(canvas.dataset.key);
+    if (!entry) return;
+    const draw = canvas.dataset.an === "equity" ? (hover) => drawEquity(canvas, entry, hover) : (hover) => drawDays(canvas, entry, hover);
+    analyticsDraw.set(canvas, draw);
+    canvas.addEventListener("pointerleave", () => draw(null));
+    draw(null);
+  });
+}
+
+function anContext(canvas) {
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.max(240, canvas.clientWidth || canvas.parentElement.clientWidth || 240);
+  const height = Number(canvas.getAttribute("height")) || 200;
+  canvas.style.height = `${height}px`;
+  if (canvas.width !== Math.round(width * ratio)) canvas.width = Math.round(width * ratio);
+  if (Number(canvas.dataset.cssHeight) !== height) {
+    canvas.dataset.cssHeight = String(height);
+  }
+  canvas.height = Math.round(height * ratio);
+  canvas.style.height = `${height}px`;
+  const context = canvas.getContext("2d");
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = AN_COLORS.bg;
+  context.fillRect(0, 0, width, height);
+  context.font = "11px Segoe UI, sans-serif";
+  return { context, width, height };
+}
+
+// ceilingZero: a drawdown pane, whose top is $0 (a drawdown is never above zero).
+function anScale(values, top, bottom, ceilingZero = false) {
+  let min = Math.min(0, ...values);
+  let max = ceilingZero ? 0 : Math.max(0, ...values);
+  if (max === min) min = max - 1;
+  const pad = (max - min) * 0.08;
+  min -= pad;
+  if (!ceilingZero) max += pad;
+  return { y: (value) => top + ((max - value) / (max - min)) * (bottom - top), min, max };
+}
+
+function anAxis(context, scale, top, bottom, left, right, ticks = 3) {
+  context.strokeStyle = AN_COLORS.grid;
+  context.fillStyle = AN_COLORS.axis;
+  context.lineWidth = 1;
+  for (let step = 0; step <= ticks; step += 1) {
+    const value = scale.min + ((scale.max - scale.min) * step) / ticks;
+    const yy = scale.y(value);
+    context.beginPath();
+    context.moveTo(left, yy);
+    context.lineTo(right, yy);
+    context.stroke();
+    context.fillText(compactMoney(value), right + 6, yy + 4);
+  }
+  context.setLineDash([3, 3]);
+  context.strokeStyle = "#5b6675";
+  context.beginPath();
+  context.moveTo(left, scale.y(0));
+  context.lineTo(right, scale.y(0));
+  context.stroke();
+  context.setLineDash([]);
+}
+
+function compactMoney(value) {
+  const number = Number(value) || 0;
+  const size = Math.abs(number);
+  const text = size >= 1000 ? `${(size / 1000).toFixed(size >= 10000 ? 0 : 1)}k` : size.toFixed(0);
+  return `${number < 0 ? "-" : ""}$${text}`;
+}
+
+function drawEquity(canvas, entry, hover) {
+  const { context, width, height } = anContext(canvas);
+  const points = [{ equity: 0, drawdown: 0 }, ...(entry.points || [])];
+  const left = 10;
+  const right = width - 62;
+  const split = Math.round(height * 0.66);
+  const x = (index) => left + (index / Math.max(1, points.length - 1)) * (right - left);
+  const equity = anScale(points.map((point) => point.equity), 10, split - 10);
+  const fall = anScale(points.map((point) => point.drawdown), split + 8, height - 8, true);
+  anAxis(context, equity, 10, split - 10, left, right);
+  anAxis(context, fall, split + 8, height - 8, left, right, 2);
+  // The drawdown pane: the fall from the equity's peak, filled to zero.
+  context.fillStyle = "rgba(239, 83, 80, 0.28)";
+  context.beginPath();
+  context.moveTo(x(0), fall.y(0));
+  points.forEach((point, index) => context.lineTo(x(index), fall.y(point.drawdown)));
+  context.lineTo(x(points.length - 1), fall.y(0));
+  context.closePath();
+  context.fill();
+  context.strokeStyle = AN_COLORS.down;
+  context.lineWidth = 1.5;
+  context.beginPath();
+  points.forEach((point, index) => (index ? context.lineTo(x(index), fall.y(point.drawdown)) : context.moveTo(x(index), fall.y(point.drawdown))));
+  context.stroke();
+  // The equity line.
+  context.strokeStyle = AN_COLORS.line;
+  context.lineWidth = 2;
+  context.lineJoin = "round";
+  context.beginPath();
+  points.forEach((point, index) => (index ? context.lineTo(x(index), equity.y(point.equity)) : context.moveTo(x(index), equity.y(point.equity))));
+  context.stroke();
+  context.fillStyle = AN_COLORS.axis;
+  context.fillText("Equity", left + 2, 22);
+  context.fillText("Drawdown", left + 2, split + 20);
+  const last = points[points.length - 1];
+  context.fillStyle = AN_COLORS.line;
+  context.beginPath();
+  context.arc(x(points.length - 1), equity.y(last.equity), 4, 0, Math.PI * 2);
+  context.fill();
+  if (hover != null && hover > 0) {
+    const point = points[hover];
+    const xx = x(hover);
+    context.strokeStyle = "#c5d0dc";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(xx, 6);
+    context.lineTo(xx, height - 6);
+    context.stroke();
+    context.fillStyle = AN_COLORS.line;
+    context.beginPath();
+    context.arc(xx, equity.y(point.equity), 4, 0, Math.PI * 2);
+    context.fill();
+    showAnTip(canvas, xx, `Trade ${hover} · ${easternTime(point.t)} ET<br>${escapeHtml(point.account || "")}${point.strategy ? ` · ${escapeHtml(point.strategy)}` : ""}<br>${escapeHtml(point.side || "")} ${escapeHtml(signedMoney(point.pnl))} · equity ${escapeHtml(signedMoney(point.equity))} · drawdown ${escapeHtml(money(Math.abs(point.drawdown)))}`);
+  } else {
+    hideAnTip(canvas);
+  }
+  canvas.anIndex = (offsetX) => Math.max(0, Math.min(points.length - 1, Math.round(((offsetX - left) / (right - left)) * (points.length - 1))));
+}
+
+function drawDays(canvas, entry, hover) {
+  const { context, width, height } = anContext(canvas);
+  const days = entry.days || [];
+  const left = 10;
+  const right = width - 62;
+  const scale = anScale(days.map((day) => day.pnl), 10, height - 20);
+  anAxis(context, scale, 10, height - 20, left, right, 2);
+  const slot = (right - left) / Math.max(1, days.length);
+  const bar = Math.max(2, Math.min(36, slot - 2));
+  days.forEach((day, index) => {
+    const xx = left + index * slot + (slot - bar) / 2;
+    const top = scale.y(Math.max(0, day.pnl));
+    const bottom = scale.y(Math.min(0, day.pnl));
+    context.fillStyle = day.pnl >= 0 ? AN_COLORS.up : AN_COLORS.down;
+    context.globalAlpha = hover == null || hover === index ? 1 : 0.55;
+    context.fillRect(xx, top, bar, Math.max(1, bottom - top));
+    context.globalAlpha = 1;
+  });
+  if (days.length) {
+    context.fillStyle = AN_COLORS.axis;
+    context.fillText(days[0].day || "", left, height - 5);
+    if (days.length > 1) context.fillText(days[days.length - 1].day || "", Math.max(left + 80, right - 70), height - 5);
+  }
+  if (hover != null && days[hover]) {
+    const day = days[hover];
+    showAnTip(canvas, left + hover * slot + slot / 2, `${escapeHtml(day.day)} · ${escapeHtml(signedMoney(day.pnl))} over ${day.trades} trade${day.trades === 1 ? "" : "s"}`);
+  } else {
+    hideAnTip(canvas);
+  }
+  canvas.anIndex = (offsetX) => {
+    const index = Math.floor((offsetX - left) / slot);
+    return index >= 0 && index < days.length ? index : null;
+  };
+}
+
+function showAnTip(canvas, x, html) {
+  const tip = canvas.parentElement.querySelector(".an-tip");
+  if (!tip) return;
+  tip.innerHTML = html;
+  tip.hidden = false;
+  const width = canvas.clientWidth;
+  tip.style.left = `${Math.min(Math.max(4, x + 10), Math.max(4, width - tip.offsetWidth - 4))}px`;
+}
+
+function hideAnTip(canvas) {
+  const tip = canvas.parentElement?.querySelector(".an-tip");
+  if (tip) tip.hidden = true;
+}
+
+document.querySelector("#trades-analytics")?.addEventListener("pointermove", (event) => {
+  const canvas = event.target.closest("canvas.an-canvas");
+  if (!canvas || !canvas.anIndex) return;
+  const draw = analyticsDraw.get(canvas);
+  if (draw) draw(canvas.anIndex(event.offsetX));
+});
+
+
+window.addEventListener("resize", () => {
+  if (state.channel === "live") analyticsDraw.forEach((draw) => draw(null));
+});
+
+// Research instruments: the owner pauses one (GC, NQ) so the chart engines focus on the others (owner, 2026-11-14).
+const researchRootsEl = document.querySelector("#research-roots");
+
+function renderResearchRoots(view) {
+  if (!view || !Array.isArray(view.instruments)) return;
+  pausedRoots = new Set(view.instruments.filter((row) => row.paused).map((row) => String(row.root).toUpperCase()));
+  if (!researchRootsEl) return;
+  researchRootsEl.innerHTML = "<small>Research</small>" + view.instruments.map((row) => {
+    const label = row.paused ? `${row.root} paused` : row.root;
+    const tip = row.paused ? `Resume ${row.root} research` : `Pause ${row.root} research; its engines help the other instruments`;
+    return `<button type="button" class="research-root ${row.paused ? "paused" : ""}" data-research-root="${escapeHtml(row.root)}" data-paused="${row.paused ? "1" : ""}" aria-pressed="${row.paused ? "true" : "false"}" title="${escapeHtml(tip)}">${escapeHtml(label)}</button>`;
+  }).join("");
+}
+
+async function loadResearchRoots() {
+  try {
+    const response = await fetch("/api/research/instruments");
+    if (response.ok) renderResearchRoots(await response.json());
+  } catch (error) {
+    /* the next poll tries again */
+  }
+}
+
+if (researchRootsEl) {
+  researchRootsEl.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-research-root]");
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    const action = button.dataset.paused ? "resume" : "pause";
+    try {
+      const response = await fetch(`/api/research/instruments/${encodeURIComponent(button.dataset.researchRoot)}/${action}`, { method: "POST" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.detail || "That did not reach the desk.");
+      renderResearchRoots(body);
+    } catch (error) {
+      button.disabled = false;
+      nowText.textContent = error.message || "That did not reach the desk. Try the button again.";
+    }
+  });
+  loadResearchRoots();
+  setInterval(loadResearchRoots, 30000);
+}

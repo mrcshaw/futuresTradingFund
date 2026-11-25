@@ -1,0 +1,143 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "st_len": {
+   "value": 12,
+   "net_profit": 294.5,
+   "max_drawdown": 187.0,
+   "trades": 6
+  },
+  "st_mult": {
+   "value": 0.875,
+   "net_profit": -68.5,
+   "max_drawdown": 182.5,
+   "trades": 3
+  },
+  "pivot_len": {
+   "value": 2,
+   "net_profit": -221.5,
+   "max_drawdown": 320.0,
+   "trades": 10
+  },
+  "delete_on_break": {
+   "value": false,
+   "net_profit": -325.5,
+   "max_drawdown": 378.5,
+   "trades": 9
+  },
+  "show_bull_retest": {
+   "value": false,
+   "net_profit": -242.5,
+   "max_drawdown": 242.5,
+   "trades": 3
+  },
+  "bull_vol_pct": {
+   "value": 12.5,
+   "net_profit": -614.5,
+   "max_drawdown": 614.5,
+   "trades": 6
+  },
+  "show_bear_retest": {
+   "value": false,
+   "net_profit": -4.0,
+   "max_drawdown": 13.5,
+   "trades": 1
+  },
+  "bear_vol_pct": {
+   "value": 100.0,
+   "net_profit": -4.0,
+   "max_drawdown": 13.5,
+   "trades": 1
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -1019.5,
+   "max_drawdown": 1141.0,
+   "trades": 11
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -415.5,
+   "max_drawdown": 537.0,
+   "trades": 8
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -435.5,
+   "max_drawdown": 435.5,
+   "trades": 9
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "tp_dollars",
+  "cooldown_bars",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "st_len": 50,
+   "st_mult": 3.5,
+   "pivot_len": 7,
+   "delete_on_break": true,
+   "show_bull_retest": true,
+   "bull_vol_pct": 50.0,
+   "show_bear_retest": true,
+   "bear_vol_pct": 50.0,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -246.5,
+  "max_drawdown": 246.5,
+  "trades": 4,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -4.0,
+  "biggest_loser": -103.0,
+  "held_loser": -103.0,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 4,
+    "pnl": -246.5,
+    "favorable": 35.75,
+    "adverse": -76.5
+   }
+  ]
+ },
+ "reviewed": [
+  "30 M2K 15m",
+  "7 M2K 15m",
+  "7 M2K 1h",
+  "7 MES 1h",
+  "7 MNQ 1h",
+  "90 MES 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true,
+ "repairs": 3
+}

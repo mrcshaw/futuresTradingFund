@@ -192,14 +192,14 @@ def book_account(strategy: dict | None) -> str:
 
 
 def consistent_leaders(limit: int = 3) -> list[dict]:
-    """The headquarters leaders: studies that hit the profit target inside the trailing drawdown, both set on
-    headquarters, at 130 to 600 trades a year. Fewer than 130 is too quiet and more than 600 is too many trades. Two or three trades is not a strategy. The lowest drawdown first, then the profit. Trade count
-    only breaks a tie.
+    """The headquarters leaders: studies whose best result passes the acceptance on the strategy library page,
+    judged as research judges it today (on the micro, at the solved size; micro_account.view). The highest
+    profit / drawdown first (objective.research_rank).
 
     How many charts finished green is shown, not ranked. A stand-in price rule is not included. The
     account number is not part of the ranking.
     """
-    from futuresfund.objective import rank
+    from futuresfund.objective import research_rank as rank
 
     notes = Path(__file__).resolve().parent / "researchNotes"
     stamp = _notes_stamp(notes)
@@ -274,9 +274,11 @@ def _read_leader_row(path: Path) -> dict | None:
         trades = int(best.get("trades") or 0)
     except (TypeError, ValueError):
         return None
-    from futuresfund.objective import counts, pace
+    from futuresfund.micro_account import ROW_KEYS, size_text, view
+    from futuresfund.objective import acceptance_misses, pace
 
-    if not counts(best):
+    seen = view(best)
+    if acceptance_misses(seen):
         return None
     green, chart_count = _chart_tally(data, best)
     title = str(data.get("title") or "").strip()
@@ -287,10 +289,12 @@ def _read_leader_row(path: Path) -> dict | None:
         "title": title,
         "file": str(data.get("file") or ""),
         "timeframe": str(best.get("timeframe") or "5m"),
-        "net_profit": profit,
-        "max_drawdown": drawdown,
+        "net_profit": seen.get("net_profit", profit),
+        "max_drawdown": seen.get("max_drawdown", drawdown),
         "trades": trades,
         "trades_per_day": pace(best),
+        **{name: seen[name] for name in ROW_KEYS if seen.get(name) is not None},
+        "size": size_text(seen),
         "green": green,
         "charts": f"{green} of {chart_count} charts finished green",
     }
@@ -385,7 +389,7 @@ def _candidate(row: dict, filename: str, title: str) -> dict | None:
     pine = _pine_for(row, filename, title)
     if not pine:
         return None
-    names = {"5m": "5-minute", "2m": "2-minute", "15m": "15-minute"}
+    names = {"5m": "5-minute", "2m": "2-minute", "15m": "15-minute", "1h": "1-hour"}
     found = _candidate_numbers(row, filename, title)
     timeframe = found["timeframe"]
     take_profit = found["take_profit"]
@@ -430,7 +434,7 @@ def _pine_for(row: dict, filename: str, title: str) -> str:
 
     runner = str(row.get("runner") or "")
     params = dict(row.get("params") or {})
-    names = {"5m": "5-minute", "2m": "2-minute", "15m": "15-minute"}
+    names = {"5m": "5-minute", "2m": "2-minute", "15m": "15-minute", "1h": "1-hour"}
     chart = names.get(row.get("timeframe") or "5m", row.get("timeframe") or "5-minute")
     banner = (
         f"// Headquarters. Tested on the {chart} chart. "
@@ -513,9 +517,74 @@ def _read_pine(filename: str) -> str:
     return ""
 
 
+def lift_stop_maxval(text: str, root: str | None = None) -> str:
+    """Raise the maxval of the script's own dollar-stop input to risk_style.STOP_CAP when it is lower.
+
+    Many scripts carry the desk's old maxval=700. The stop on the full-size chart may go up to
+    STOP_CAP, so the run copy's maxval is lifted: a setting above the old maxval is then not clamped
+    back, and the script that is handed out stays legal in TradingView. Only that one number changes.
+    The input is one of research_rules._STOP_DOLLARS. A name that does not say dollars (stop_loss,
+    fixed_stop) is lifted only when its title has a $ in it, and a maxval under $50 is a multiple or a
+    percent, not a dollar stop: both are left as written.
+    """
+    from futuresfund.pine_report import input_calls
+    from futuresfund.research_rules import _STOP_DOLLARS, _TARGET_DOLLARS, EXIT_MINVAL
+    from futuresfund.risk_style import is_live, stop_cap
+
+    if is_live():
+        return text
+    STOP_CAP = stop_cap(root)
+    # The take profit's maxval is lifted too (owner, 2026-11-13): a take profit held at its old maxval
+    # while the stop climbs past it would leave a stop larger than the take profit.
+    from futuresfund.research_rules import TARGET_LADDER
+
+    target_cap = max(2 * STOP_CAP, TARGET_LADDER[-1])
+    edits = []
+    for call in input_calls(text or ""):
+        name = call["name"].lower()
+        if call["kind"] not in {"int", "float"} or name not in _STOP_DOLLARS + _TARGET_DOLLARS:
+            continue
+        if "dollar" not in name and "$" not in call["body"]:
+            continue
+        cap = STOP_CAP if name in _STOP_DOLLARS else target_cap
+        found = re.search(r"\bmaxval\s*=\s*(\d+(?:\.\d+)?)", call["body"])
+        if found is None or not EXIT_MINVAL <= float(found.group(1)) < cap:
+            continue
+        edits.append((call["number_at"] + found.start(1), call["number_at"] + found.end(1), cap))
+    for start, end, cap in reversed(edits):
+        text = text[:start] + str(int(cap)) + text[end:]
+    return text
+
+
+def _keep_target_above_stop(text: str, params: dict) -> dict:
+    """The settings with the stop below the take profit once each is held inside its own minval and maxval
+    (owner, 2026-11-13: never a stop larger than the take profit). When the take profit is held at its
+    maxval under the stop, the stop comes down to three quarters of the take profit."""
+    from futuresfund.research_rules import reward_pair
+
+    pair = reward_pair(params or {})
+    if pair is None:
+        return params
+    stop_name, target_name = pair
+    stop = _clamp_default(text, stop_name, params[stop_name])
+    target = _clamp_default(text, target_name, params[target_name])
+    try:
+        if float(stop) < float(target):
+            return params
+    except (TypeError, ValueError):
+        return params
+    lowered = float(target) * 0.75
+    updated = dict(params)
+    updated[stop_name] = int(round(lowered)) if isinstance(params[stop_name], int) and not isinstance(params[stop_name], bool) else round(lowered, 4)
+    return updated
+
+
 def _apply_inputs(text: str, params: dict) -> str:
     from futuresfund.pine_report import set_text_input
 
+    # Before any value is written, so a stop above the script's old maxval is not clamped back to it.
+    text = lift_stop_maxval(text)
+    params = _keep_target_above_stop(text, params)
     for key, value in params.items():
         if isinstance(value, bool):
             literal = "true" if value else "false"
@@ -523,11 +592,13 @@ def _apply_inputs(text: str, params: dict) -> str:
             literal = _literal(_clamp_default(text, key, value))
         else:
             if isinstance(value, str):
-                # An input.session, or an input.string with no option list, that the owner set by email.
+                # An input.session or an input.string: set by the owner's email, or an option the search picked.
                 text = set_text_input(text, key, value)
             continue
+        # The whole name: ema_len must not set the desk's flt_ema_len (the desk filters came first in the
+        # prepared copy, so every tested ema_len value landed there from 2026-11-08 to 2026-11-11).
         text = re.sub(
-            rf"({re.escape(key)}\s*=\s*input\.(?:int|float|bool)\s*\()\s*[^,\)]+",
+            rf"((?<![\w.]){re.escape(key)}\s*=\s*input\.(?:int|float|bool)\s*\()\s*[^,\)]+",
             rf"\g<1>{literal}",
             text,
             count=1,

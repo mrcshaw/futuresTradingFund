@@ -1,0 +1,160 @@
+// Original indicator "Range Breakout".
+// Strategy version for the research desk: enters on the indicator's ▲ / ▼ signals (a wick back through
+// the lower or upper mid band of the ATR channel), filtered by the channel's breakout trend when the
+// indicator's own "Filter Signals by Trends" input is on, with a dollar stop and target, the opposite
+// signal as the script's own exit, a session filter that closes everything at the session end, and a cooldown.
+// The channel fills and the ⦿ / X labels only draw, so they are left out.
+
+//@version=6
+strategy("Range Breakout", overlay=true,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, margin_long=0, margin_short=0,
+  max_bars_back=2000)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv                = input.float(5, "Point Value ($)")
+stop_dollars      = input.int(400, "Stop ($)", minval=10, maxval=5000)
+tp_dollars        = input.int(500, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+// INPUTS
+int length = 100 // Length of the line extension
+float multi = input.float(7.8125, 'Channel Width', step = 0.1) // Multiplier for channel width
+bool filter_sig = input.bool(false, "Filter Signals by Trends", "If True indicator filters ▲▼ based on channels breakout condition. If channel is bullish with green circle only ▲ displayed if bearish with red only ▼ signals displayed")
+
+color color1 = input.color(#1dac70, "", inline = "col", group = "OB/OS")
+color color3 = input.color(#df3a79, "", inline = "col", group = "OB/OS")
+
+var float value = na
+var float value_upper = na
+var float value_lower = na
+var float value_upper_mid = na
+var float value_lower_mid = na
+var bool trend = false
+
+var count = 0
+
+// ===== ENTRY =====
+cooldown_bars = input.int(5, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+
+// ===== SESSION =====
+use_session   = input.bool(false, "Use Session Filter", group="Session")
+sess_start_hr = input.int(4, "Session Start Hour (ET)", group="Session")
+sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
+sess_end_hr   = input.int(12, "Session End Hour (ET)", group="Session")
+sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
+
+
+float stop_pts = stop_dollars / pv
+float tp_pts   = tp_dollars / pv
+
+// ===== SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// CALCULATIONS
+float atr = ta.sma(ta.atr(200), 100) * multi // ATR-based channel width
+
+// Initialize channel values
+if bar_index == 301
+    value := hl2
+    value_upper := hl2 + atr
+    value_lower := hl2 - atr
+    value_upper_mid := math.avg(value, value_upper)
+    value_lower_mid := math.avg(value, value_lower)
+
+// Check for crossovers
+bool cross_upper = ta.crossover(low, value_upper) and barstate.isconfirmed
+bool cross_lower = ta.crossunder(high, value_lower) and barstate.isconfirmed
+
+// Count bars outside the channel
+if low > value_upper or high < value_lower
+    count := count + 1
+
+// Reset channel values on crossover or after 100 bars
+if cross_upper or cross_lower or count == 100
+    count := 0
+    value := hl2
+    value_upper := hl2 + atr
+    value_lower := hl2 - atr
+    value_upper_mid := math.avg(value, value_upper)
+    value_lower_mid := math.avg(value, value_lower)
+
+bool chage = not(value != value[1])
+bool buy_ = ta.crossover(low, value_lower_mid) and low[10] > value_lower_mid and barstate.isconfirmed and chage
+bool sell_ = ta.crossunder(high, value_upper_mid) and high[10] < value_upper_mid and barstate.isconfirmed and chage
+
+// The channel breakout sets the trend the filter reads
+if cross_upper
+    trend := true
+if cross_lower
+    trend := false
+
+bool longSignal  = buy_ and (filter_sig ? trend : true)
+bool shortSignal = sell_ and (filter_sig ? not trend : true)
+
+// ------------------------------------------------------------------
+// STRATEGY EXECUTION
+// ------------------------------------------------------------------
+
+var int last_exit_bar = -1000
+if strategy.closedtrades > 0 and strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1) > last_exit_bar
+    last_exit_bar := strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1)
+bool cooled_down = bar_index - last_exit_bar > cooldown_bars
+
+bool long_sig  = longSignal and in_session and cooled_down and strategy.position_size <= 0
+bool short_sig = shortSignal and in_session and cooled_down and strategy.position_size >= 0
+
+if long_sig
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+
+if short_sig
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+
+// The indicator's own exit: Close Long on the opposite signal, Close Short on the opposite signal.
+// When the opposite entry is not taken (outside the session or cooling down), the trade still closes.
+if shortSignal and strategy.position_size > 0 and not short_sig
+    strategy.close("Long", comment="Close Long Signal")
+if longSignal and strategy.position_size < 0 and not long_sig
+    strategy.close("Short", comment="Close Short Signal")
+
+// PLOT
+plot(value_upper != value_upper[1] ? na : value_upper, color = color1, linewidth = 1, style = plot.style_linebr)
+plot(value_lower != value_lower[1] ? na : value_lower, color = color3, linewidth = 1, style = plot.style_linebr)
+plotshape(longSignal, title = "Buy", style = shape.labelup, location = location.belowbar, color = color1, text = '▲')
+plotshape(shortSignal, title = "Sell", style = shape.labeldown, location = location.abovebar, color = color3, text = '▼')
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

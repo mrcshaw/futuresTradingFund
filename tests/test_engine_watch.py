@@ -170,7 +170,7 @@ class EngineWatchTests(unittest.TestCase):
         def take(root, timeframe):
             taken.append(timeframe)
             roots.append(root)
-            return path if timeframe == "2m" and path not in taken else None
+            return path if timeframe == "5m" and path not in taken else None
 
         def release(file, root, timeframe):
             return None
@@ -184,7 +184,7 @@ class EngineWatchTests(unittest.TestCase):
             with mock.patch.object(learn, "_study", return_value="studied") as study:
                 found = learn.study_learning_on_engine_4(self.board, None)
             self.assertEqual(found, "studied")
-            self.assertEqual(taken[0], "2m")
+            self.assertEqual(taken[0], "5m")
             # Engine 4's spare time goes through every (instrument, chart) pair, ES first.
             self.assertEqual(roots[0], "ES")
             study.assert_called_once()
@@ -371,7 +371,7 @@ class EngineWatchTests(unittest.TestCase):
             with limits, mock.patch.object(learn, "LEARNING", learning), mock.patch.object(learn, "CREATED", created), mock.patch.object(learn, "NOTES", notes):
                 # A profit is not enough. A created script moves on only after one run cleared the acceptance.
                 self.assertEqual(learn.restock_learning(), [])
-            (notes / "created_band.json").write_text(__import__("json").dumps({"best": {'net_profit': 9000, 'max_drawdown': 1000, 'trades': 200, 'days': 260, 'win_rate': 50.0, 'profit_factor': 1.5, 'biggest_loser': -400, 'stop_dollars': 500, 'spans': {'7': {'net_profit': 300, 'trades': 5, 'biggest_loser': -100}, '30': {'net_profit': 1200, 'trades': 20, 'biggest_loser': -100}, '90': {'net_profit': 3000, 'trades': 60, 'biggest_loser': -100}, '365': {'net_profit': 9000, 'trades': 200, 'biggest_loser': -100}}}}), encoding="utf-8")
+            (notes / "created_band.json").write_text(__import__("json").dumps({"best": {'net_profit': 9000, 'max_drawdown': 1000, 'trades': 200, 'days': 260, 'win_rate': 50.0, 'profit_factor': 1.5, 'biggest_loser': -400, 'biggest_winner': 800, 'stop_dollars': 500, 'spans': {'7': {'net_profit': 300, 'trades': 5, 'biggest_loser': -100, 'biggest_winner': 200}, '30': {'net_profit': 1200, 'trades': 20, 'biggest_loser': -100, 'biggest_winner': 200}, '90': {'net_profit': 3000, 'trades': 60, 'biggest_loser': -100, 'biggest_winner': 200}, '365': {'net_profit': 9000, 'trades': 200, 'biggest_loser': -100, 'biggest_winner': 200}}}}), encoding="utf-8")
             with limits, mock.patch.object(learn, "LEARNING", learning), mock.patch.object(learn, "CREATED", created), mock.patch.object(learn, "NOTES", notes):
                 moved = learn.restock_learning()
                 again = learn.restock_learning()
@@ -470,16 +470,16 @@ class EngineWatchTests(unittest.TestCase):
         from futuresfund.engine_watch import _engine_ids, engine_issue_asked
 
         self.assertTrue(engine_issue_asked("why isn't engine 3 running"))
-        self.assertTrue(engine_issue_asked("why isn't engine 23 running?"))
+        self.assertTrue(engine_issue_asked("why isn't engine 35 running?"))
         self.assertTrue(engine_issue_asked("what wrong with engine 4"))
         self.assertTrue(engine_issue_asked("what's wrong with engine 4?"))
-        self.assertEqual(_engine_ids("why isn't engine 23 running?"), [2, 3])
+        self.assertEqual(_engine_ids("why isn't engine 35 running?"), [3, 5])
         self.board.agent_tasks["15 min chart developer"] = (
             "The 15-minute chart has finished the learning folder and createdStrategies. "
             "The strategy team is not writing a new strategy."
         )
         text = explain_engines(
-            "why isn't engine 23 running?",
+            "why isn't engine 352 running?",
             research_running=True,
             hold_new=True,
             learning_count=2,
@@ -498,7 +498,7 @@ class EngineWatchTests(unittest.TestCase):
             send=lambda body, subject: self.sent.append((subject, body)),
             board=self.board,
         )
-        self.assertIn("There is no engine 23", text)
+        self.assertIn("There is no engine 352", text)
         self.assertIn("Engine 2 is running night.pine", text)
         self.assertIn("finished the learning folder", text)
         self.assertIn("not writing a new strategy", text)

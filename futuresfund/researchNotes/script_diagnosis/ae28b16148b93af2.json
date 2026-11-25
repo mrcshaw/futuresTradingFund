@@ -1,0 +1,39 @@
+{
+ "reviewed": [
+  "7 ES 5m"
+ ],
+ "answer": {
+  "because": "The $47 desk daily loss limit is cutting off the first losing trade of the day, preventing the strategy from recovering and hitting its take profit, which is the primary reason the 7-day profit is only $308 instead of the required $1,923.",
+  "script": null,
+  "params": {
+   "profile_lookback": 22,
+   "profile_rows": 10,
+   "vwma_len": 20,
+   "confirm_candles": 2,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "stop_dollars": 1000.0,
+   "tp_dollars": 1250.0,
+   "desk_daily_loss": 150,
+   "desk_daily_profit": 450,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "profile_lookback": 22,
+   "profile_rows": 10,
+   "vwma_len": 20,
+   "confirm_candles": 2,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "stop_dollars": 1000.0,
+   "tp_dollars": 1250.0,
+   "desk_daily_loss": 47,
+   "desk_daily_profit": 450,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "version": 5
+}

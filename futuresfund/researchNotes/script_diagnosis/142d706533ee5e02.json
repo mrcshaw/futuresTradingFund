@@ -1,0 +1,217 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "stop_dollars": {
+   "value": 125.0,
+   "net_profit": -483.0,
+   "max_drawdown": 483.0,
+   "trades": 3
+  },
+  "tp_dollars": {
+   "value": 200.0,
+   "net_profit": -558.0,
+   "max_drawdown": 558.0,
+   "trades": 3
+  },
+  "sensitivity": {
+   "value": 3,
+   "net_profit": -536.0,
+   "max_drawdown": 536.0,
+   "trades": 1
+  },
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": 970.0,
+   "max_drawdown": 938.5,
+   "trades": 5
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 217.0,
+   "max_drawdown": 952.5,
+   "trades": 3
+  },
+  "min_delta_pct": {
+   "value": 40.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "vwma_len": {
+   "value": 12,
+   "net_profit": -559.5,
+   "max_drawdown": 559.5,
+   "trades": 2
+  },
+  "min_slope": {
+   "value": 10.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "pivot_right": {
+   "value": 2,
+   "net_profit": -914.5,
+   "max_drawdown": 1873.0,
+   "trades": 7
+  },
+  "disarm_only_inside_poc": {
+   "value": false,
+   "net_profit": -47.0,
+   "max_drawdown": 293.0,
+   "trades": 2
+  },
+  "use_price_vwma": {
+   "value": false,
+   "net_profit": -742.5,
+   "max_drawdown": 1374.5,
+   "trades": 5
+  },
+  "vol_ma_len": {
+   "value": 5,
+   "net_profit": -433.0,
+   "max_drawdown": 559.5,
+   "trades": 3
+  },
+  "use_vol_filter": {
+   "value": false,
+   "net_profit": -189.5,
+   "max_drawdown": 998.0,
+   "trades": 7
+  },
+  "require_trail": {
+   "value": false,
+   "net_profit": -742.5,
+   "max_drawdown": 1095.5,
+   "trades": 5
+  },
+  "reduced_start_hr": {
+   "value": 3,
+   "net_profit": 417.0,
+   "max_drawdown": 336.0,
+   "trades": 3
+  },
+  "use_trail_stop": {
+   "value": true,
+   "net_profit": 167.0,
+   "max_drawdown": 536.0,
+   "trades": 3
+  }
+ },
+ "flat": [
+  "reduced_stop_dollars",
+  "kc_len",
+  "kc_mult",
+  "vwma_slope_len",
+  "pivot_left",
+  "cooldown_bars",
+  "use_external_block",
+  "external_position",
+  "use_reduced_risk",
+  "reduced_start_mn",
+  "reduced_end_hr",
+  "reduced_end_mn",
+  "reduced_tp_dollars",
+  "trail_pct"
+ ],
+ "untested": [
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "use_breakeven",
+  "be_trigger_dollars",
+  "use_reversal",
+  "rev_on_any_loss",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_hr",
+  "sess_end_mn"
+ ],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "sensitivity": 13,
+   "kc_len": 20,
+   "kc_mult": 2.0,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.0,
+   "pivot_left": 3,
+   "pivot_right": 3,
+   "disarm_only_inside_poc": true,
+   "cooldown_bars": 5,
+   "use_price_vwma": true,
+   "vol_ma_len": 20,
+   "use_vol_filter": true,
+   "require_trail": true,
+   "use_external_block": false,
+   "external_position": 0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "pv": 50.0,
+   "stop_dollars": 500.0,
+   "tp_dollars": 800.0,
+   "use_reduced_risk": true,
+   "reduced_start_hr": 12,
+   "reduced_start_mn": 0,
+   "reduced_end_hr": 16,
+   "reduced_end_mn": 0,
+   "reduced_stop_dollars": 300.0,
+   "reduced_tp_dollars": 400.0,
+   "use_trail_stop": false,
+   "trail_pct": 75.0,
+   "trail_step_amt": 500.0,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 300.0,
+   "use_breakeven": true,
+   "be_trigger_dollars": 150.0,
+   "use_reversal": true,
+   "rev_on_any_loss": false
+  },
+  "net_profit": -583.0,
+  "max_drawdown": 583.0,
+  "trades": 3,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -23.5,
+  "biggest_loser": -536.0,
+  "held_loser": -536.0,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 2,
+    "pnl": -559.5,
+    "favorable": 294.5,
+    "adverse": -361.75
+   },
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": -23.5,
+    "favorable": 707.0,
+    "adverse": -293.0
+   }
+  ]
+ },
+ "reviewed": [
+  "365 NQ 15m",
+  "7 ES 1h",
+  "7 YM 1h",
+  "7 YM 5m",
+  "90 ES 5m",
+  "90 NQ 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "repairs": 2
+}

@@ -1,0 +1,14 @@
+FFQ-f6bfae  DeltaVolumeBreakOutBigGainsRiskyWithBackground.txt: it takes too many trades
+Asked by the Chart researcher at 2026-11-22 22:58:05.
+
+DeltaVolumeBreakOutBigGainsRiskyWithBackground.txt still takes too many trades on the NQ 5m chart: 80 in the 30-day test. A run is filed only with at most 900 trades a year. I tried: wrote the desk trade limits into the copy this chart runs and turned on a $3,000 daily loss limit and a $1,950 daily profit limit; set the most trades a day to 3; set the most trades a day to 5; set the daily loss limit to $1,500; set the daily profit limit to $950; set the most trades a day to 4; set the daily profit limit to $1,450; set the most trades a day to 5; set the daily profit limit to $700; set the most trades a day to 7; set the daily profit limit to $1,100; set the most trades a day to 6; set the daily profit limit to $550; set the most trades a day to 5; set the daily profit limit to $800. I ran out of cuts to try. What should the desk do? Reply with settings such as desk_max_trades_day = 2 or desk_daily_loss = 300, or park, or retry.
+
+The script waits in awaitingAnswerStrategies and the engine took the next script.
+
+Options:
+  1. Allow at most 2 trades a day (desk_max_trades_day = 2) and test it again
+  2. Allow at most 1 trade a day (desk_max_trades_day = 1) and test it again
+  3. Put it back in the queue as it is
+  4. Park it in cannotRunStrategies
+
+Answer by email, or in the awaiting node on the Research workflow page.

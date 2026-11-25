@@ -1,0 +1,41 @@
+{
+ "reviewed": [
+  "90 MNQ 15m"
+ ],
+ "answer": {
+  "because": "The 90-day run is $782, far below the $2,462 micro target, with 24 trades and a high win rate, so the miss is profit volume rather than risk; lowering gather_min from 49 to 24 opens the entry window earlier and adds trades in the same one-bar EOD style.",
+  "script": null,
+  "params": {
+   "tp_dollars": 1000,
+   "sess_end_hr": 16,
+   "mode": "Profit",
+   "gather_min": 24,
+   "entry_end_hr": 11,
+   "entry_end_mn": 1,
+   "eod_hr": 7,
+   "eod_mn": 59,
+   "max_attempts": 5,
+   "desk_daily_loss": 500,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "tp_dollars": 1000,
+   "sess_end_hr": 16,
+   "mode": "Profit",
+   "gather_min": 49,
+   "entry_end_hr": 11,
+   "entry_end_mn": 1,
+   "eod_hr": 7,
+   "eod_mn": 59,
+   "max_attempts": 5,
+   "desk_daily_loss": 500,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5
+}

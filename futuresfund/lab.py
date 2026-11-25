@@ -93,7 +93,7 @@ def search(bars: list[dict], *, instrument: str, account_size: float, profit_tar
     _note(report, board, "Chart researcher", SOURCES[1]["note"] + " " + SOURCES[1]["url"])
     _note(report, board, "Chart researcher", SOURCES[2]["note"] + " " + SOURCES[2]["url"])
     if frames and len(frames) > 1:
-        counts = ", ".join(f"{key} {len(frames[key])} bars" for key in ("2m", "5m", "15m") if key in frames)
+        counts = ", ".join(f"{key} {len(frames[key])} bars" for key in ("2m", "5m", "15m", "1h") if key in frames)
         _note(
             report, board, "2min chart developer",
             f"Each setting is backtested on {counts}. The timeframe that clears the Apex trail with the best profit is the one kept. The others are the comparison.",

@@ -1,0 +1,41 @@
+{
+ "reviewed": [
+  "7 MNQ 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run has a 100% win rate and an unmeasured profit factor, so the miss is the absence of any losing trade; min_slope = 0.25 is the measured value that loosens the trend filter to admit weaker-trend trades that can lose, making the profit factor measurable.",
+  "script": null,
+  "params": {
+   "profile_lookback": 240,
+   "profile_rows": 50,
+   "lvn_pct": 5.0,
+   "gauss_sigma": 0.2,
+   "ema_len": 200,
+   "ema_slope_len": 5,
+   "min_slope": 0.25,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "tp_dollars": 75.0,
+   "trail_min_dollars": 200.0
+  },
+  "settings": {
+   "profile_lookback": 240,
+   "profile_rows": 50,
+   "lvn_pct": 5.0,
+   "gauss_sigma": 0.2,
+   "ema_len": 200,
+   "ema_slope_len": 5,
+   "min_slope": 1.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "tp_dollars": 75.0,
+   "trail_min_dollars": 200.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

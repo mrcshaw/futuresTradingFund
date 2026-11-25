@@ -1,0 +1,195 @@
+//@version=6
+// Liquidity Structure & Order Flow POC strategy. Built from the "Liquidity Structure & Order Flow" indicator's
+// volume profile (close-binned, smoothed), value area, POC, widest void, smoothed volume delta and unusual-volume
+// bubbles, worked out on every bar instead of only the last one so the signals can be traded.
+// Breakout mode: a close out of the previous bar's value area (above VAH / below VAL) on a candle in that
+// direction, with the smoothed delta agreeing and, by default, unusual volume on the bar. Optionally the widest
+// thin-volume void must lie beyond the value area in the trade's direction (little liquidity to slow the move).
+// Rejection mode: a bar that pokes out of the value area and closes back inside, with the delta turning back in.
+// Exits: a dollar stop and take profit, the open-loss stop, the session close.
+// Desk check 2026-11-09, last year, before research (breakout + unusual volume + void, the defaults): ES 5m 207 trades,
+// +$15,510, max drawdown $5,122, PF 1.25, 40.1% wins, positive in both halves; GC 15m and MNQ 5m about flat; NQ 5m and
+// YM 5m lost. Rejection mode lost on every chart tested.
+
+strategy("Liquidity Structure Order Flow POC", overlay=true,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
+  max_bars_back=2000, margin_long=0, margin_short=0)
+
+// ===== RISK =====
+pv           = input.float(50, "Point Value ($)", group="Risk")
+stop_dollars = input.int(500, "Stop ($)", minval=50, maxval=1500, group="Risk")
+tp_dollars   = input.int(1000, "Take Profit ($)", minval=50, group="Risk")
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+// ===== VOLUME PROFILE =====
+profile_lookback = input.int(200, "Profile Lookback (bars)", minval=50, maxval=500, step=10, group="Volume Profile")
+profile_bins     = input.int(50, "Price Levels", minval=10, maxval=150, step=5, group="Volume Profile")
+profile_smooth   = input.int(2, "Profile Smoothing", minval=0, maxval=5, group="Volume Profile")
+va_pct           = input.float(70.0, "Value Area %", minval=40, maxval=95, step=5, group="Volume Profile")
+weight_recent    = input.bool(false, "Weight Recent Volume", group="Volume Profile")
+
+// ===== ORDER FLOW =====
+delta_len  = input.int(5, "Delta Smoothing Length", minval=1, maxval=50, group="Order Flow")
+vol_len    = input.int(100, "Unusual Volume Baseline (bars)", minval=20, maxval=300, group="Order Flow")
+z_thresh   = input.float(2.0, "Unusual Volume Z-Score", minval=0.5, maxval=6.0, step=0.25, group="Order Flow")
+rvol_min   = input.float(1.5, "Unusual Volume Min RVOL", minval=1.0, maxval=5.0, step=0.1, group="Order Flow")
+need_spike = input.bool(true, "Require Unusual Volume on the Signal Bar", group="Order Flow")
+
+// ===== ENTRY =====
+entry_mode    = input.string("Breakout", "Entry Mode", options=["Breakout", "Rejection", "Both"], group="Entry")
+use_void      = input.bool(true, "Require the Void Beyond the Value Area", group="Entry")
+void_level    = input.float(0.15, "Void Level (share of the POC volume)", minval=0.05, maxval=0.5, step=0.05, group="Entry")
+cooldown_bars = input.int(10, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16, "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+
+bar_t = hour(time, "America/New_York") * 100 + minute(time, "America/New_York")
+prev_t = hour(time[1], "America/New_York") * 100 + minute(time[1], "America/New_York")
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+if was_in_session and not in_session and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+float stop_pts = stop_dollars / pv
+float tp_pts   = tp_dollars / pv
+
+// ===== ORDER FLOW: smoothed delta and unusual volume =====
+float raw_delta   = close > open ? volume : close < open ? -volume : 0.0
+float smooth_delta = ta.ema(raw_delta, delta_len)
+float vol_ma = ta.sma(volume, vol_len)
+float vol_sd = ta.stdev(volume, vol_len)
+float vol_z  = vol_sd > 0 ? (volume - vol_ma) / vol_sd : 0.0
+float rvol   = vol_ma > 0 ? volume / vol_ma : 0.0
+bool  spike  = vol_z >= z_thresh and rvol > rvol_min
+
+// ===== LIQUIDITY STRUCTURE: profile, POC, value area, widest void =====
+float prof_hi = ta.highest(high, profile_lookback)
+float prof_lo = ta.lowest(low, profile_lookback)
+float prof_rng = prof_hi - prof_lo
+float bin_step = prof_rng / profile_bins
+
+var array<float> raw_bins = array.new_float(150, 0.0)
+var array<float> smooth_bins = array.new_float(150, 0.0)
+
+float poc_price = na
+float vah = na
+float val = na
+float void_top = na
+float void_bot = na
+
+if bar_index >= profile_lookback and prof_rng > 0
+    for k = 0 to profile_bins - 1
+        raw_bins.set(k, 0.0)
+    for i = 0 to profile_lookback - 1
+        float w = weight_recent ? 1.0 - float(i) / profile_lookback : 1.0
+        int b = math.min(profile_bins - 1, math.max(0, int((close[i] - prof_lo) / bin_step)))
+        raw_bins.set(b, raw_bins.get(b) + nz(volume[i]) * w)
+    float total_vol = 0.0
+    float max_vol = 0.0
+    int poc_idx = 0
+    for k = 0 to profile_bins - 1
+        float s_sum = 0.0
+        float w_sum = 0.0
+        for s = -profile_smooth to profile_smooth
+            int idx = k + s
+            if idx >= 0 and idx < profile_bins
+                float sw = 1.0 / (1.0 + math.abs(s))
+                s_sum += raw_bins.get(idx) * sw
+                w_sum += sw
+        float v = w_sum > 0 ? s_sum / w_sum : 0.0
+        smooth_bins.set(k, v)
+        total_vol += raw_bins.get(k)
+        if v > max_vol
+            max_vol := v
+            poc_idx := k
+    poc_price := prof_lo + bin_step * poc_idx + bin_step / 2
+    // Value area: grow from the POC toward the larger neighbour until it holds va_pct of the volume.
+    float target = total_vol * va_pct / 100.0
+    float va_vol = smooth_bins.get(poc_idx)
+    int up_idx = poc_idx
+    int dn_idx = poc_idx
+    for n = 0 to profile_bins
+        if va_vol >= target or (up_idx >= profile_bins - 1 and dn_idx <= 0)
+            break
+        float u_v = up_idx < profile_bins - 1 ? smooth_bins.get(up_idx + 1) : 0.0
+        float d_v = dn_idx > 0 ? smooth_bins.get(dn_idx - 1) : 0.0
+        if u_v >= d_v and up_idx < profile_bins - 1
+            up_idx += 1
+            va_vol += u_v
+        else if dn_idx > 0
+            dn_idx -= 1
+            va_vol += d_v
+        else
+            up_idx += 1
+            va_vol += u_v
+    vah := prof_lo + (up_idx + 1) * bin_step
+    val := prof_lo + dn_idx * bin_step
+    // Widest void: the longest run of levels below void_level of the POC volume.
+    float v_thres = max_vol * void_level
+    int run_start = -1
+    int best_len = 0
+    int best_start = 0
+    int best_end = 0
+    for k = 0 to profile_bins - 1
+        if smooth_bins.get(k) < v_thres
+            if run_start == -1
+                run_start := k
+            if k - run_start + 1 > best_len
+                best_len := k - run_start + 1
+                best_start := run_start
+                best_end := k
+        else
+            run_start := -1
+    if best_len > 0
+        void_bot := prof_lo + best_start * bin_step
+        void_top := prof_lo + (best_end + 1) * bin_step
+
+// ===== SIGNALS (against the previous bar's value area, so this bar's own volume does not move it) =====
+float vah_prev = vah[1]
+float val_prev = val[1]
+bool spike_ok = not need_spike or spike
+bool void_up_ok = not use_void or (not na(void_bot) and void_bot >= vah_prev)
+bool void_dn_ok = not use_void or (not na(void_top) and void_top <= val_prev)
+bool do_breakout  = entry_mode == "Breakout" or entry_mode == "Both"
+bool do_rejection = entry_mode == "Rejection" or entry_mode == "Both"
+
+bool breakout_long  = do_breakout and not na(vah_prev) and close > vah_prev and close[1] <= vah_prev and close > open and smooth_delta > 0 and spike_ok and void_up_ok
+bool breakout_short = do_breakout and not na(val_prev) and close < val_prev and close[1] >= val_prev and close < open and smooth_delta < 0 and spike_ok and void_dn_ok
+bool reject_long    = do_rejection and not na(val_prev) and low < val_prev and close > val_prev and close > open and smooth_delta > smooth_delta[1] and spike_ok
+bool reject_short   = do_rejection and not na(vah_prev) and high > vah_prev and close < vah_prev and close < open and smooth_delta < smooth_delta[1] and spike_ok
+
+var int last_trade_bar = -100000
+bool cooled_down = bar_index - last_trade_bar >= cooldown_bars
+
+bool long_sig  = (breakout_long or reject_long) and in_session and cooled_down and strategy.position_size <= 0
+bool short_sig = (breakout_short or reject_short) and in_session and cooled_down and strategy.position_size >= 0
+
+// ===== ENTRIES =====
+if long_sig
+    last_trade_bar := bar_index
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=close - stop_pts, limit=close + tp_pts)
+else if short_sig
+    last_trade_bar := bar_index
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=close + stop_pts, limit=close - tp_pts)
+
+// ===== PLOT =====
+plot(poc_price, "POC", color=#ff9800, style=plot.style_stepline, linewidth=2)
+plot(vah, "VAH", color=#f23645, style=plot.style_stepline)
+plot(val, "VAL", color=#089981, style=plot.style_stepline)
+plotshape(long_sig, "Long", shape.triangleup, location.belowbar, color.lime, size=size.small)
+plotshape(short_sig, "Short", shape.triangledown, location.abovebar, color.red, size=size.small)
+plot(smooth_delta, "Smoothed Delta", display=display.data_window)
+plot(vol_z, "Volume Z-Score", display=display.data_window)

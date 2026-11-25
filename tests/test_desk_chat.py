@@ -38,7 +38,7 @@ class ScriptFilingTests(unittest.TestCase):
                 again = desk_chat.answer(board, "Portfolio Manager", SCRIPT)
                 self.assertIn("two_ema_cross_test_2.pine", again)
                 self.assertIn("Press Start", reply)
-        developer_posts = [m for m in board.snapshot()["messages"] if m["channel"] == "2min chart developer"]
+        developer_posts = [m for m in board.snapshot()["messages"] if m["channel"] == "5 min chart developer"]
         self.assertTrue(developer_posts)
 
     def test_an_indicator_is_not_filed_and_another_desk_points_to_the_portfolio_manager(self):

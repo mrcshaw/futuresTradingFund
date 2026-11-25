@@ -1,0 +1,48 @@
+{
+ "reviewed": [
+  "30 GC 15m",
+  "90 NQ 15m"
+ ],
+ "answer": {
+  "because": "the 90-day run is $13,450 short and 20 trades closed as negative EOD because eod_hr=7 makes the EOD flatten trigger from 7:45 ET through the entry window; set eod_hr to 16 so the existing 16:00 session/desk close, not the 7:45 EOD, flattens.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "trail_pct": 50.0,
+   "sess_end_hr": 16,
+   "mode": "Profit",
+   "gather_min": 49,
+   "entry_end_hr": 13,
+   "entry_end_mn": 1,
+   "eod_hr": 16,
+   "eod_mn": 45,
+   "max_stop": 500.0,
+   "max_attempts": 5,
+   "desk_daily_loss": 1500,
+   "desk_daily_profit": 1,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 2
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "trail_pct": 50.0,
+   "sess_end_hr": 16,
+   "mode": "Profit",
+   "gather_min": 49,
+   "entry_end_hr": 13,
+   "entry_end_mn": 1,
+   "eod_hr": 7,
+   "eod_mn": 45,
+   "max_stop": 500.0,
+   "max_attempts": 5,
+   "desk_daily_loss": 1500,
+   "desk_daily_profit": 1,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 2
+  },
+  "redesign": false
+ },
+ "version": 5
+}

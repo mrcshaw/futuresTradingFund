@@ -1,7 +1,7 @@
 """Each proving stage has its own attempts, and a stage keeps searching after a pass for a better one.
 
 The 7, 30 and 90-day stages get 100, 150 and 200 different results, the year 300. A pass no longer ends a
-stage: it keeps the pass with the most profit after drawdown, stops when STAGE_PATIENCE runs in a row found
+stage: it keeps the pass with the highest profit / drawdown, stops when STAGE_PATIENCE runs in a row found
 no better pass, and hands that best pass to the next stage and the proving ledger.
 """
 
@@ -46,14 +46,18 @@ def _executor(results):
 
 
 def _climbing(sessions, params):
-    """Every run passes. The profit rises with length up to 20 and falls after it, so length 20 is the best pass."""
+    """Every run passes. The profit rises with length up to 20 and falls after it, so length 20 is the best pass.
+
+    The drawdown stays at $100, so the profit / drawdown follows the profit. $1,200 to $1,400 is above the
+    90-day share of the $3,000 year, and the profit factor is above the 1.1 box.
+    """
     length = float(params.get("length", 10))
-    profit = 300 + 20 * min(length, 20) - 30 * max(0.0, length - 20)
-    return {"net_profit": profit, "max_drawdown": 100, "trades": 2 * sessions, "days": sessions}
+    profit = 1000 + 20 * min(length, 20) - 30 * max(0.0, length - 20)
+    return {"net_profit": profit, "max_drawdown": 100, "trades": 2 * sessions, "days": sessions, "profit_factor": 2.0}
 
 
 def _losing(sessions, params):
-    # Two trades a session stays under the 600-a-year cap, so the trade cut does not start.
+    # Two trades a session stays under the 900-a-year cap, so the trade cut does not start.
     return {"net_profit": -300 - float(params.get("length", 0)), "max_drawdown": 400, "trades": 2 * sessions, "days": sessions}
 
 
@@ -133,7 +137,7 @@ class KeepSearchingTests(unittest.TestCase):
     def test_a_stage_stops_when_the_patience_runs_out(self):
         def worse_after_the_first(sessions, params):
             length = float(params.get("length", 10))
-            return {"net_profit": 800 - 10 * abs(length - 10), "max_drawdown": 100, "trades": 6, "days": 5}
+            return {"net_profit": 800 - 10 * abs(length - 10), "max_drawdown": 100, "trades": 6, "days": 5, "profit_factor": 2.0}
 
         execute, calls = _executor(worse_after_the_first)
         execute.source["sessions"] = 5
@@ -260,7 +264,7 @@ class EngineCardTests(unittest.TestCase):
         texts = [message["text"] for message in board.messages]
         self.assertTrue(any(text.startswith("Attempt 1 of 3 on s.pine") for text in texts))
         self.assertTrue(any("passed the 7-day stage on attempt 1 of 3" in text for text in texts))
-        self.assertTrue(any("keeps searching for more profit with less drawdown" in text for text in texts))
+        self.assertTrue(any("keeps searching for a higher profit / drawdown" in text for text in texts))
 
 
 class LedgerAndNotesTests(unittest.TestCase):

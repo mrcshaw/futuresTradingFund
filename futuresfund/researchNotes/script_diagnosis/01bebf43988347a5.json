@@ -1,0 +1,112 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -2448.0,
+   "max_drawdown": 2448.0,
+   "trades": 18
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -1173.0,
+   "max_drawdown": 1337.0,
+   "trades": 18
+  },
+  "cooldown_bars": {
+   "value": 1,
+   "net_profit": -2081.0,
+   "max_drawdown": 4182.0,
+   "trades": 21
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -5406.0,
+   "max_drawdown": 6582.5,
+   "trades": 46
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -4947.0,
+   "max_drawdown": 6375.0,
+   "trades": 27
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": -1326.0,
+   "max_drawdown": 3621.0,
+   "trades": 16
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -3129.0,
+   "max_drawdown": 5041.5,
+   "trades": 39
+  }
+ },
+ "flat": [
+  "per",
+  "mult",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5000.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "per": 100,
+   "mult": 3.0,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -1887.0,
+  "max_drawdown": 4182.0,
+  "trades": 17,
+  "win_rate": 35.29,
+  "profit_factor": 0.694,
+  "biggest_winner": 714.0,
+  "biggest_loser": -561.0,
+  "held_loser": -561.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 9,
+    "pnl": -1224.0,
+    "favorable": 400.06,
+    "adverse": -447.17
+   },
+   {
+    "exit": "XL",
+    "trades": 8,
+    "pnl": -663.0,
+    "favorable": 450.75,
+    "adverse": -471.12
+   }
+  ]
+ },
+ "reviewed": [
+  "365 SI 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true
+}

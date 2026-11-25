@@ -24,6 +24,7 @@ _WIDTH = {"1m": 60, "2m": 120, "3m": 180, "5m": 300, "15m": 900, "30m": 1800, "1
 _ROOTS = (
     ("ES1!", "ES"), ("NQ1!", "NQ"), ("MNQ1!", "MNQ"), ("MES1!", "MES"), ("M2K1!", "M2K"), ("YM1!", "YM"),
     ("GC1!", "GC"), ("MGC1!", "GC"), ("QO1!", "QO"),
+    ("SI1!", "SI"), ("CL1!", "CL"), ("NG1!", "NG"), ("MBT1!", "MBT"),
 )
 # A dated contract in the export name, such as CME_MINI_MNQZ2026: root, month code, four-digit year.
 _CONTRACT = re.compile(r"_([A-Z]{1,4}?)([FGHJKMNQUVXZ])(20\d{2})(?:_|$)")

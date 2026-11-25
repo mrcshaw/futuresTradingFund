@@ -740,7 +740,7 @@ _TA_PARAMS = {
     "rising": ["source", "length"], "falling": ["source", "length"], "vwap": ["source", "anchor", "stdev_mult"],
     "macd": ["source", "fastlen", "slowlen", "siglen"], "bb": ["series", "length", "mult"],
     "stoch": ["source", "high", "low", "length"], "tr": ["handle_na"],
-    "supertrend": ["factor", "atrPeriod"], "linreg": ["source", "length", "offset"], "hma": ["source", "length"],
+    "supertrend": ["factor", "atrPeriod"], "dmi": ["diLength", "adxSmoothing"], "linreg": ["source", "length", "offset"], "hma": ["source", "length"],
     "percentile_nearest_rank": ["source", "length", "percentage"],
 }
 
@@ -749,6 +749,8 @@ class _Scope:
     def __init__(self, name: str, names: set) -> None:
         self.name = name
         self.locals = names
+        # Locals whose past values the function reads (x[1]). Each call site keeps them, one value per call.
+        self.hist: set = set()
 
 
 class _Program:
@@ -954,6 +956,24 @@ class _Compiler:
             mapping[len(self.out)] = line
 
     def _statement(self, statement, depth: int, scope) -> None:
+        self._statement_body(statement, depth, scope)
+        if scope is None or not scope.hist:
+            return
+        # A function local read with [k] keeps the value it was given in this call's slot.
+        kind = statement[0]
+        if kind == "decl":
+            names = [statement[3]]
+        elif kind == "tdecl":
+            names = list(statement[1])
+        elif kind == "assign" and statement[1][0] == "name":
+            names = [statement[1][1]]
+        else:
+            names = []
+        for name in names:
+            if name in scope.hist:
+                self._line(depth, f"__fh[{name!r}][-1] = l_{name}", statement[-1])
+
+    def _statement_body(self, statement, depth: int, scope) -> None:
         kind = statement[0]
         line = statement[-1]
         if kind == "decl":
@@ -1055,10 +1075,22 @@ class _Compiler:
                 elif node[0] == "forin":
                     names.update(node[1])
         scope = _Scope(name, names)
+        for node in _walk([body or [], value]):
+            if node[0] == "hist" and isinstance(node[1], tuple) and node[1][0] == "name" and node[1][1] in names:
+                scope.hist.add(node[1][1])
         signature = ["__site"]
         for param, default in params:
             signature.append(f"l_{param}" + (f"={self._c(default, scope)}" if default is not None else ""))
         self._line(depth, f"def u_{name}({', '.join(signature)}):", line)
+        if scope.hist:
+            # This call's slot in the call site's history of each local read with [k].
+            sid = self.sites
+            self.sites += 1
+            tracked = ", ".join(repr(item) for item in sorted(scope.hist))
+            self._line(depth + 1, f"__fh = rt.fhist(__site, {sid}, ({tracked},))", line)
+            for param, _ in params:
+                if param in scope.hist:
+                    self._line(depth + 1, f"__fh[{param!r}][-1] = l_{param}", line)
         if value is not None:
             self._line(depth + 1, f"return {self._c(value, scope)}", line)
             return
@@ -1386,6 +1418,8 @@ class _Compiler:
         text = ".".join(chain)
         if head == "request" and fn == "security":
             return self._security(args, kwargs, scope)
+        if head == "timeframe" and fn == "in_seconds" and len(chain) == 2:
+            return f"rt.tf_seconds({self._args(args, kwargs, scope)})"
         if head == "ta" and len(chain) == 2:
             if fn not in L.TA:
                 raise PineUnsupported(f"{text} is not supported yet.")
@@ -1462,17 +1496,29 @@ class _Compiler:
         timeframe = args[1] if len(args) > 1 else kwargs.get("timeframe")
         if expression is None or timeframe is None:
             raise PineUnsupported("request.security needs a symbol, a timeframe, and an expression.")
-        lookahead = kwargs.get("lookahead")
+        lookahead = kwargs.get("lookahead", args[4] if len(args) > 4 else None)
         chain = _chain(lookahead) if isinstance(lookahead, tuple) else None
-        if chain and chain[-1] == "lookahead_on":
-            raise PineUnsupported("request.security lookahead_on is not used. The higher-timeframe bar is read after it closes.")
-        if expression[0] != "call":
-            raise PineUnsupported("request.security on this desk supports hma(), ta.rsi(), and ta.linreg().")
-        func, call_args, call_kwargs = expression[1], expression[2], expression[3]
-        kind = _chain(func)
-        source = call_args[0] if call_args else call_kwargs.get("source") or call_kwargs.get("src")
-        if not (isinstance(source, tuple) and source[0] == "name" and source[1] == "close"):
-            raise PineUnsupported("request.security on this desk reads the chart close.")
+        look_on = bool(chain and chain[-1] == "lookahead_on") or (isinstance(lookahead, tuple) and lookahead[0] == "bool" and lookahead[1] is True)
+        gaps = kwargs.get("gaps", args[3] if len(args) > 3 else None)
+        gaps_chain = _chain(gaps) if isinstance(gaps, tuple) else None
+        gaps_on = bool(gaps_chain and gaps_chain[-1] == "gaps_on") or (isinstance(gaps, tuple) and gaps[0] == "bool" and gaps[1] is True)
+        func = expression[1] if expression[0] == "call" else None
+        kind = _chain(func) if func is not None else None
+        call_args = expression[2] if func is not None else []
+        call_kwargs = expression[3] if func is not None else {}
+        source = (call_args[0] if call_args else call_kwargs.get("source") or call_kwargs.get("src")) if func is not None else None
+        special = (
+            not look_on and not gaps_on and kind in (["hma"], ["ta", "rsi"], ["ta", "linreg"])
+            and isinstance(source, tuple) and source[0] == "name" and source[1] == "close"
+        )
+        if not special:
+            # Any expression on a higher timeframe: the script runs again on that timeframe's bars and the value
+            # of the expression on each of them is read back with TradingView's lookahead rules (rt.security).
+            sid = self.sites
+            self.sites += 1
+            span = self._c(timeframe, scope)
+            value = self._c(expression, scope)
+            return f"rt.security(i, {span}, {look_on}, {gaps_on}, {sid}, lambda: ({value}))"
         if kind == ["hma"]:
             length = call_args[1] if len(call_args) > 1 else call_kwargs.get("length")
             name = "hma"
@@ -1519,6 +1565,8 @@ class _Compiler:
         if base[0] == "name":
             name = base[1]
             if scope is not None and name in scope.locals:
+                if name in scope.hist:
+                    return f"rt.fh(__fh, {name!r}, {k}, l_{name})"
                 raise PineUnsupported(f"History on the function variable {name} is not supported yet.")
             if name in self.source_inputs:
                 return f"_hx(rt.series(IN_{name}), i, {k})"
@@ -1551,13 +1599,105 @@ _EXCHANGE_TZ = {
     "ES": "America/Chicago", "MES": "America/Chicago", "NQ": "America/Chicago", "MNQ": "America/Chicago",
     "YM": "America/Chicago", "MYM": "America/Chicago", "RTY": "America/Chicago", "M2K": "America/Chicago",
     "QO": "America/New_York", "GC": "America/New_York", "MGC": "America/New_York", "SI": "America/New_York",
-    "CL": "America/New_York", "MCL": "America/New_York",
+    "CL": "America/New_York", "MCL": "America/New_York", "NG": "America/New_York",
+    "MBT": "America/Chicago", "BTC": "America/Chicago",
 }
 _TICKER = {
     "ES": "CME_MINI:ES1!", "MES": "CME_MINI:MES1!", "NQ": "CME_MINI:NQ1!", "MNQ": "CME_MINI:MNQ1!", "M2K": "CME_MINI:M2K1!", "YM": "CBOT_MINI:YM1!",
-    "QO": "COMEX_MINI:QO1!", "GC": "COMEX:GC1!", "CL": "NYMEX:CL1!",
+    "QO": "COMEX_MINI:QO1!", "GC": "COMEX:GC1!", "CL": "NYMEX:CL1!", "SI": "COMEX:SI1!", "NG": "NYMEX:NG1!", "MBT": "CME:MBT1!",
 }
 _MINUTES = {"1m": 1, "2m": 2, "3m": 3, "5m": 5, "10m": 10, "15m": 15, "30m": 30, "1h": 60, "4h": 240}
+
+# Higher timeframes for request.security, on the CME session clock: a session opens at 18:00 New York and
+# closes at 17:00. Intraday bars start every N minutes from the open (60 on the hour; 240 at 18:00, 22:00,
+# 02:00, 06:00, 10:00 and 14:00) and the last one ends at the close. A day is one session, a week the
+# sessions of one trading week, a month those of one month. pinets_run.mjs builds the same bars for PineTS.
+_SESSION_OPEN = 18 * 60
+_SESSION_LENGTH = 23 * 60
+_FRAME = re.compile(r"^(\d*)([a-zA-Z]?)$")
+
+
+def _frame_of(timeframe):
+    """(unit, count) for a Pine timeframe string, or None."""
+    found = _FRAME.match(str(timeframe).strip()) if timeframe is not None else None
+    if not found or not found.group(0):
+        return None
+    count = int(found.group(1)) if found.group(1) else 1
+    if count < 1:
+        return None
+    letter = found.group(2)
+    if letter == "":
+        return ("min", count)
+    if letter in ("H", "h"):
+        return ("min", count * 60)
+    if letter in ("S", "s"):
+        return ("sec", count)
+    if letter in ("D", "d"):
+        return ("day", count)
+    if letter in ("W", "w"):
+        return ("week", count)
+    if letter == "M":
+        return ("month", count)
+    if letter == "m":
+        return ("month", 1) if not found.group(1) else ("min", count)
+    return None
+
+
+def _frame_minutes(frame) -> float:
+    unit, count = frame
+    return {"sec": count / 60, "min": count, "day": count * 1440, "week": count * 10080, "month": count * 43800}[unit]
+
+
+def _build_frame(bars, frame):
+    """The bars of a higher timeframe built from these, with each one's open and close time in milliseconds."""
+    from datetime import date, datetime
+    from zoneinfo import ZoneInfo
+
+    from futuresfund.backtrader_engine import Bar
+
+    zone = ZoneInfo("America/New_York")
+    unit, count = frame
+    groups: list = []
+    for bar in bars:
+        local = datetime.fromtimestamp(bar.epoch, zone)
+        minute = (local.hour * 60 + local.minute - _SESSION_OPEN) % 1440
+        session_open = (bar.epoch - minute * 60) * 1000
+        if unit == "min":
+            start = minute // count * count
+            key = (session_open, start)
+            opened = bar.epoch * 1000 - (minute - start) * 60000
+            closed = opened + min(count, _SESSION_LENGTH - start) * 60000
+        else:
+            day = datetime.fromtimestamp(session_open / 1000 + 6 * 3600, zone).date()
+            if unit == "day":
+                key = day
+            elif unit == "week":
+                key = date.fromordinal(day.toordinal() - day.weekday())
+            else:
+                key = (day.year, day.month)
+            opened = session_open
+            closed = session_open + _SESSION_LENGTH * 60000
+        if groups and groups[-1][0] == key:
+            group = groups[-1]
+            group[1].append(bar)
+            group[3] = max(group[3], closed)
+        else:
+            groups.append([key, [bar], opened, closed])
+    if unit != "min" and count > 1:
+        joined = []
+        for index in range(0, len(groups), count):
+            chunk = groups[index:index + count]
+            joined.append([None, [bar for group in chunk for bar in group[1]], chunk[0][2], chunk[-1][3]])
+        groups = joined
+    built, opens, closes = [], [], []
+    for _key, members, opened, closed in groups:
+        built.append(Bar(
+            int(opened // 1000), members[0].o, max(bar.h for bar in members), min(bar.l for bar in members),
+            members[-1].c, sum(float(bar.v or 0) for bar in members),
+        ))
+        opens.append(opened)
+        closes.append(closed)
+    return built, opens, closes
 
 
 def _wma_series(values: list, length: int) -> list:
@@ -1631,7 +1771,7 @@ def _linreg_series(values: list, length: int, offset: int = 0) -> list:
 class Runtime:
     """The bars, the inputs, and the broker one compiled script runs against."""
 
-    def __init__(self, bars, settings: dict, inputs: dict, root: str, timeframe: str) -> None:
+    def __init__(self, bars, settings: dict, inputs: dict, root: str, timeframe: str, minutes: int | None = None) -> None:
         from futuresfund.contracts import POINT_VALUE, TICK_SIZE
 
         self.bars = bars
@@ -1646,7 +1786,7 @@ class Runtime:
         self.mintick = float(TICK_SIZE.get(self.root, 0.25))
         self.pointvalue = float(POINT_VALUE.get(self.root, 50))
         self.tz = _EXCHANGE_TZ.get(self.root, "America/New_York")
-        minutes = _MINUTES.get(timeframe, 1)
+        minutes = minutes or _MINUTES.get(timeframe, 1)
         self.minutes = minutes
         self.width_ms = minutes * 60000
         self.settings = settings
@@ -1671,11 +1811,17 @@ class Runtime:
         self.avg_hist: list = []
         self.sites: list = []
         self._function_sites: dict = {}
+        self._function_hist: dict = {}
         self._inputs: dict = {}
         self._composites: dict = {}
         self._session_ids: list | None = None
         self._htf_buckets: dict = {}
         self._security_series: dict = {}
+        # request.security on any expression (see security()). program and raw_inputs are set by _run.
+        self.program = None
+        self.raw_inputs: dict = dict(inputs or {})
+        self.recorded: dict | None = None
+        self._higher: dict = {}
 
     # Inputs.
 
@@ -1728,6 +1874,33 @@ class Runtime:
         if found is None:
             found = self._function_sites[(key, sid)] = L.Site()
         return found
+
+    # History of function locals: one value per call of that call site, as in Pine.
+    _FUNCTION_HISTORY = 5000
+
+    def fhist(self, key, sid: int, names: tuple) -> dict:
+        """The call site's history of these locals, with a new slot for this call."""
+        found = self._function_hist.get((key, sid))
+        if found is None:
+            found = self._function_hist[(key, sid)] = {name: [] for name in names}
+        for values in found.values():
+            values.append(L.nan)
+            if len(values) > 2 * self._FUNCTION_HISTORY:
+                del values[: len(values) - self._FUNCTION_HISTORY]
+        return found
+
+    @staticmethod
+    def fh(history: dict, name: str, k, current):
+        """x[k] for a function local: its value k calls back. x[0] is the value now."""
+        if L.isna(k):
+            return L.nan
+        k = int(k)
+        if k == 0:
+            return current
+        values = history[name]
+        if 0 < k < len(values):
+            return values[-1 - k]
+        return L.nan
 
     # Symbol and timeframe.
 
@@ -1872,6 +2045,76 @@ class Runtime:
         width = 240 if name == "240" else max(int("".join(ch for ch in name if ch.isdigit()) or "1"), 1)
         bucket = minutes // width
         return int((start + timedelta(minutes=bucket * width)).timestamp() * 1000)
+
+    # request.security on any expression.
+
+    def tf_seconds(self, timeframe=None):
+        """timeframe.in_seconds(): the chart's timeframe, or the one given, in seconds."""
+        if timeframe is None or (isinstance(timeframe, str) and not timeframe.strip()):
+            return self.minutes * 60
+        if L.isna(timeframe):
+            return L.nan
+        frame = _frame_of(timeframe)
+        if frame is None:
+            return L.nan
+        unit, count = frame
+        return {"sec": count, "min": count * 60, "day": count * 86400, "week": count * 604800, "month": count * 2628003}[unit]
+
+    def security(self, i: int, timeframe, lookahead: bool, gaps: bool, sid: int, value):
+        """The expression's value from another timeframe, as TradingView's request.security gives it.
+
+        A higher timeframe runs the whole script again on that timeframe's bars, built from these bars on
+        the CME session clock (an 18:00 New York open, the 17:00 close), and keeps the expression's value
+        on each of them. lookahead_on reads the higher bar that holds this bar; without it a higher bar is
+        read only from the chart bar that closes with it, and the bar before it until then. The chart's own
+        timeframe and a lower one give the expression on this bar. Inside the run on a requested timeframe
+        every request.security gives its expression, as TradingView and PineTS do.
+        """
+        if self.recorded is not None:
+            found = value()
+            self.recorded.setdefault(sid, {})[i] = found
+            return found
+        frame = _frame_of(timeframe) if not L.isna(timeframe) else None
+        if frame is None or _frame_minutes(frame) <= self.minutes:
+            return value()
+        context = self._higher.get(frame)
+        if context is None:
+            context = self._higher[frame] = self._higher_context(frame)
+        index = context["on" if lookahead else "off"][i]
+        if index < 0:
+            return L.nan
+        if gaps and i > 0 and context["on" if lookahead else "off"][i - 1] == index:
+            return L.nan
+        return context["values"].get(sid, {}).get(index, L.nan)
+
+    def _higher_context(self, frame) -> dict:
+        import bisect
+
+        bars, opens, closes = _build_frame(self.bars, frame)
+        values: dict = {}
+        if bars and self.program is not None:
+            other = Runtime(bars, self.settings, self.raw_inputs, self.root, "", minutes=int(_frame_minutes(frame)))
+            other.program = self.program
+            other.recorded = values
+            other.sites = [L.Site() for _ in range(self.program.sites)]
+            step = self.program.factory(other, L)
+            for j in range(other.n):
+                other.broker.start_bar(j)
+                step(j)
+                other.broker.end_bar(j)
+        on = []
+        off = []
+        for i in range(self.n):
+            start = self.T[i]
+            end = start + self.width_ms
+            j = bisect.bisect_right(opens, start) - 1
+            if j < 0 or start >= closes[j]:
+                on.append(-1)
+                off.append(-1)
+                continue
+            on.append(j)
+            off.append(j if end >= closes[j] else j - 1)
+        return {"values": values, "on": on, "off": off}
 
     def session_time(self, i: int, session, tz, closing: bool = False):
         stamp = self.T[i]
@@ -2158,6 +2401,7 @@ def run_pine_live(source: str, bars, inputs: dict | None = None, *, root: str = 
 def _run(source: str, bars, inputs: dict | None, root: str, timeframe: str, loss_cap: float | None = None):
     program = compile_pine(source)
     rt = Runtime(bars, program.settings, inputs or {}, root, timeframe)
+    rt.program = program
     rt.sites = [L.Site() for _ in range(program.sites)]
     broker = rt.broker
     if loss_cap:

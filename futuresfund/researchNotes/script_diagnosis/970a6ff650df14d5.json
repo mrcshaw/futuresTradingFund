@@ -1,0 +1,44 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "7 ES 5m"
+ ],
+ "answer": {
+  "because": "the 30-day run missed with $104 profit, a 1.05 profit factor, and a -$1,436 loss larger than the $826 win, while the measured profile_rows=5 end test improved profit to $189 with fewer trades, so coarsen the POC rows to filter weak breakouts.",
+  "script": null,
+  "params": {
+   "profile_lookback": 84,
+   "profile_rows": 5,
+   "min_delta_pct": 16.0,
+   "min_slope": 0.0,
+   "confirm_candles": 3,
+   "use_session": true,
+   "sess_start_hr": 9,
+   "sess_end_hr": 4,
+   "sess_end_mn": 1,
+   "stop_dollars": 3000.0,
+   "tp_dollars": 4000.0,
+   "desk_daily_loss": 6000,
+   "desk_daily_profit": 8000,
+   "desk_max_trades_day": 2
+  },
+  "settings": {
+   "profile_lookback": 84,
+   "profile_rows": 10,
+   "min_delta_pct": 16.0,
+   "min_slope": 0.0,
+   "confirm_candles": 3,
+   "use_session": true,
+   "sess_start_hr": 9,
+   "sess_end_hr": 4,
+   "sess_end_mn": 1,
+   "stop_dollars": 3000.0,
+   "tp_dollars": 4000.0,
+   "desk_daily_loss": 6000,
+   "desk_daily_profit": 8000,
+   "desk_max_trades_day": 2
+  },
+  "redesign": false
+ },
+ "version": 5
+}

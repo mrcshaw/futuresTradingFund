@@ -1,0 +1,39 @@
+{
+ "reviewed": [
+  "90 MES 5m"
+ ],
+ "answer": {
+  "because": "The 90-day run clears the PF, win-rate, and trade-count bars but is short on profit at 2,206.75 versus 2,954, and the active one-trade-per-day cap is the largest measured mover.",
+  "script": null,
+  "params": {
+   "profile_lookback": 63,
+   "profile_rows": 16,
+   "min_delta_pct": 5.0,
+   "min_slope": 0.0,
+   "confirm_candles": 3,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "desk_daily_loss": 700,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 2
+  },
+  "settings": {
+   "profile_lookback": 63,
+   "profile_rows": 16,
+   "min_delta_pct": 5.0,
+   "min_slope": 0.0,
+   "confirm_candles": 3,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "desk_daily_loss": 700,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "version": 5
+}

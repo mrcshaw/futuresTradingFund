@@ -1,66 +1,20 @@
 //@version=5
-// How this script works
-// The script uses a Pivot confirmation entry around the volume-profile POC.
-// A long opens when price moves outside the POC channel to the upside, the POC delta imbalance is positive, close is above the VWMA, confirmation volume is high, the Smart Trail agrees, and the session and skip-window filters allow it.
-// A short opens when price moves outside the POC channel to the downside, the POC delta imbalance is negative, close is below the VWMA, confirmation volume is high, the Smart Trail agrees, and the session and skip-window filters allow it.
-// Its stop is the Stop ($) input, default 250, converted by the point value, and it can trail if the trailing-stop setting is enabled.
-
 strategy("Smart Trail + POC Delta Combined", overlay=true,
   initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
   slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
   max_bars_back=5000, max_labels_count=500)
-trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
-// ===== RISK =====
-pv                = input.float(5, "Point Value ($)")
-stop_dollars      = input.int(250, "Stop ($)", minval=50, maxval=700)
-tp_dollars        = input.int(500, "Take Profit ($)", minval=50)
-use_trail         = input.bool(false, "Enable Trailing Stop")
-trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
-trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
-trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
-trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
-
-// ===== STATE VARIABLES (Moved up to satisfy dependency for exit refresh) =====
-var float current_stop    = 0.0
-var float entry_price     = 0.0
-var float peak_profit_pts = 0.0
-var bool  be_active       = false
-var int   last_dir        = 0
-var bool  was_be_active   = false
-var bool  reversal_pending = false
-var bool  is_reversal     = false
-
-long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
-long_limit = close + tp_dollars / pv
-short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
-short_limit = close - tp_dollars / pv
-
-if strategy.position_size != 0 and not na(stop_dollars)
-    if strategy.openprofit <= -stop_dollars
-        strategy.close_all(comment="Open P&L > SL Risk")
-
-// ===== PER-BAR EXIT REFRESH =====
-if strategy.position_size > 0
-    if not is_reversal
-        strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
-    else
-        strategy.exit("XRL", "RevLong", stop=long_stop, limit=long_limit)
-else if strategy.position_size < 0
-    if not is_reversal
-        strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
-    else
-        strategy.exit("XRS", "RevShort", stop=short_stop, limit=short_limit)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=1, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
 
 // ===== SMART TRAIL SETTINGS =====
 sensitivity = input.int(13, "Smart Trail Sensitivity", minval=1, group="Smart Trail", tooltip="Adjusts the agility of the SuperTrend-style trail.")
 
 // ===== VOLUME PROFILE =====
-profile_lookback = input.int(120, "Profile Lookback (bars)", minval=20, maxval=2000, step=10, group="Volume Profile")
-profile_rows     = input.int(10, "Price Levels (rows)", minval=5, maxval=100, step=5, group="Volume Profile", tooltip="More rows = finer resolution but slower.")
+profile_lookback = input.int(70, "Profile Lookback (bars)", minval=20, maxval=2000, step=10, group="Volume Profile")
+profile_rows     = input.int(8, "Price Levels (rows)", minval=5, maxval=100, step=5, group="Volume Profile", tooltip="More rows = finer resolution but slower.")
 
 // ===== DELTA VOLUME =====
-min_delta_pct = input.float(10, "Min Delta Imbalance (%)", minval=0, maxval=80, step=5, group="Volume Profile", tooltip="Net delta at POC must exceed this % of total POC volume to confirm direction. 0 = disabled.")
+min_delta_pct = input.float(3.2, "Min Delta Imbalance (%)", minval=0, maxval=80, step=5, group="Volume Profile", tooltip="Net delta at POC must exceed this % of total POC volume to confirm direction. 0 = disabled.")
 
 // ===== TREND FILTER =====
 vwma_len       = input.int(50, "Trend VWMA Length", minval=1, group="Trend")
@@ -69,42 +23,38 @@ min_slope      = input.float(0, "Min VWMA Slope (pts)", minval=0.0, group="Trend
 
 // ===== ENTRY (Pivot confirmation) =====
 pivot_left   = input.int(3, "Pivot Left Bars", minval=2, maxval=21, step=1, group="Entry")
-pivot_right  = input.int(2, "Pivot Right Bars", minval=2, maxval=21, step=1, group="Entry")
+pivot_right  = input.int(4, "Pivot Right Bars", minval=2, maxval=21, step=1, group="Entry")
 disarm_only_inside_poc = input.bool(true, "Disarm Only When Back Inside POC", group="Entry")
 cooldown_bars = input.int(5, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
 
 // ===== FILTERS =====
 use_price_vwma  = input.bool(true, "Price vs VWMA", group="Filters", tooltip="Long: close above VWMA. Short: close below VWMA.")
 vol_ma_len      = input.int(20, "Volume MA Length", minval=5, maxval=100, group="Filters")
-use_vol_filter  = input.bool(true, "High Volume on Confirmation", group="Filters")
-require_trail   = input.bool(true, "Require Smart Trail Alignment", group="Filters", tooltip="POC breakout direction must match Smart Trail trend.")
+use_vol_filter  = input.bool(false, "High Volume on Confirmation", group="Filters")
+require_trail   = input.bool(false, "Require Smart Trail Alignment", group="Filters", tooltip="POC breakout direction must match Smart Trail trend.")
 
 // ===== SESSION =====
-use_session   = input.bool(true, "Use Session Filter")
-sess_start_hr = input.int(8, "Session Start Hour (ET)")
+use_session   = input.bool(false, "Use Session Filter")
+sess_start_hr = input.int(2, "Session Start Hour (ET)")
 sess_start_mn = input.int(0,  "Session Start Minute")
-sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_hr   = input.int(11,  "Session End Hour (ET)")
 sess_end_mn   = input.int(0,  "Session End Minute")
 
-// ===== SKIP WINDOW (a time of day that keeps losing) =====
-use_skip      = input.bool(true, "Skip This Time Of Day", group="Skip Window", tooltip="No trade opens inside this window, and an open trade is closed when it starts.")
-skip_start_hr = input.int(19, "Skip Start Hour (ET)", minval=0, maxval=23, group="Skip Window")
-skip_start_mn = input.int(0, "Skip Start Minute", minval=0, maxval=59, group="Skip Window")
-skip_end_hr   = input.int(20, "Skip End Hour (ET)", minval=0, maxval=23, group="Skip Window")
-skip_end_mn   = input.int(30, "Skip End Minute", minval=0, maxval=59, group="Skip Window")
-skip_bar_t = hour(time, "America/New_York") * 100 + minute(time, "America/New_York")
-skip_from = skip_start_hr * 100 + skip_start_mn
-skip_to = skip_end_hr * 100 + skip_end_mn
-in_skip_window = use_skip and (skip_from > skip_to ? (skip_bar_t >= skip_from or skip_bar_t < skip_to) : (skip_bar_t >= skip_from and skip_bar_t < skip_to))
-skip_window_open = not in_skip_window
-if in_skip_window and strategy.position_size != 0
-    strategy.close_all(comment="Skip Window")
-
-
-use_trail_stop    = input.bool(false, "Enable Trailing Stop", group="Risk")
+// ===== RISK =====
+pv                = input.float(5, "Point Value ($)", group="Risk")
+stop_dollars      = input.float(5000, "Stop ($)", group="Risk")
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+tp_dollars        = input.float(7500, "Take Profit ($)", group="Risk")
+use_trail_stop    = input.bool(true, "Enable Trailing Stop", group="Risk")
+trail_pct         = input.float(75, "Trail: Keep % of Peak Profit", group="Risk")
+trail_step_amt    = input.float(500, "Trail: Tighten every $X profit", group="Risk")
+trail_step_pct    = input.float(50, "Trail: Tighten by X% per step", group="Risk")
+trail_min_dollars = input.float(300, "Trail: Min Profit Before Trailing ($)", group="Risk")
 
 // ===== BREAKEVEN =====
-use_breakeven      = input.bool(true, "Enable Breakeven Stop", group="Breakeven")
+use_breakeven      = input.bool(false, "Enable Breakeven Stop", group="Breakeven")
 be_trigger_dollars = input.float(150, "BE Trigger ($)", minval=50, group="Breakeven")
 rev_on_any_loss    = input.bool(false, "Reverse on Any Loss (incl. BE)", group="Breakeven",
   tooltip="If true, reverse on ANY losing trade. If false, only reverse on full stop-outs where BE was never hit.")
@@ -262,15 +212,15 @@ else if below_poc and vwma_dn and delta_bear and trail_bear
 
 if armed_dir == 1 and not na(poc_hi) and not na(poc_lo)
     if disarm_only_inside_poc
-        if close <= poc_hi
+        if close <= poc_lo
             armed_dir := 0
-    else if close <= poc_lo
+    else if close <= poc_hi
         armed_dir := 0
 else if armed_dir == -1 and not na(poc_hi) and not na(poc_lo)
     if disarm_only_inside_poc
-        if close >= poc_lo
+        if close >= poc_hi
             armed_dir := 0
-    else if close >= poc_hi
+    else if close >= poc_lo
         armed_dir := 0
 
 // Disarm if Smart Trail flips against armed direction
@@ -297,6 +247,15 @@ bool long_sig  = confirmed_long and in_session and cooled_down and strategy.posi
 bool short_sig = confirmed_short and in_session and cooled_down and strategy.position_size >= 0
 
 // ===== ENTRIES =====
+var float current_stop    = 0.0
+var float entry_price     = 0.0
+var float peak_profit_pts = 0.0
+var bool  be_active       = false
+var int   last_dir        = 0
+var bool  was_be_active   = false
+var bool  reversal_pending = false
+var bool  is_reversal     = false
+
 float rev_stop_pts = stop_pts / 1.0
 float rev_tp_pts   = stop_pts
 
@@ -309,9 +268,8 @@ if long_sig
     last_trade_bar  := bar_index
     last_dir        := 1
     armed_dir       := 0
-    if skip_window_open
-        strategy.entry("Long", strategy.long)
-        strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=current_stop, limit=close + tp_pts)
 else if short_sig
     current_stop    := close + stop_pts
     entry_price     := close
@@ -321,9 +279,8 @@ else if short_sig
     last_trade_bar  := bar_index
     last_dir        := -1
     armed_dir       := 0
-    if skip_window_open
-        strategy.entry("Short", strategy.short)
-        strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=current_stop, limit=close - tp_pts)
 
 // ===== RESET AFTER TRADE — detect stop loss for reversal =====
 if strategy.position_size == 0 and strategy.position_size[1] != 0
@@ -350,16 +307,14 @@ if reversal_pending and strategy.position_size == 0 and in_session
         current_stop := close + rev_stop_pts
         entry_price  := close
         last_dir     := -1
-        if skip_window_open
-            strategy.entry("RevShort", strategy.short)
-            strategy.exit("XRS", "RevShort", stop=short_stop, limit=short_limit)
+        strategy.entry("RevShort", strategy.short)
+        strategy.exit("XRS", "RevShort", stop=current_stop, limit=close - rev_tp_pts)
     else if last_dir == -1
         current_stop := close - rev_stop_pts
         entry_price  := close
         last_dir     := 1
-        if skip_window_open
-            strategy.entry("RevLong", strategy.long)
-            strategy.exit("XRL", "RevLong", stop=long_stop, limit=long_limit)
+        strategy.entry("RevLong", strategy.long)
+        strategy.exit("XRL", "RevLong", stop=current_stop, limit=close + rev_tp_pts)
 
 // ===== BREAKEVEN MANAGEMENT =====
 if use_breakeven and strategy.position_size != 0 and not be_active
@@ -368,11 +323,13 @@ if use_breakeven and strategy.position_size != 0 and not be_active
         if unrealized_pts >= be_trigger_pts
             be_active    := true
             current_stop := entry_price + 0.25
+            strategy.exit("XL", "Long", stop=current_stop, limit=entry_price + tp_pts)
     else if strategy.position_size < 0
         float unrealized_pts = entry_price - close
         if unrealized_pts >= be_trigger_pts
             be_active    := true
             current_stop := entry_price - 0.25
+            strategy.exit("XS", "Short", stop=current_stop, limit=entry_price - tp_pts)
 
 if strategy.position_size == 0
     be_active := false
@@ -391,6 +348,7 @@ if use_trail_stop
             float new_stop     = avg + peak_profit_pts * (keep_pct / 100.0)
             if new_stop > current_stop
                 current_stop := new_stop
+                strategy.exit("XL", "Long", stop=current_stop, limit=avg + tp_pts)
     else if strategy.position_size < 0
         float avg        = strategy.position_avg_price
         float profit_now = avg - low
@@ -403,6 +361,7 @@ if use_trail_stop
             float new_stop     = avg - peak_profit_pts * (keep_pct / 100.0)
             if new_stop < current_stop
                 current_stop := new_stop
+                strategy.exit("XS", "Short", stop=current_stop, limit=avg - tp_pts)
 
 // ===== CRITERIA DISPLAY TABLE =====
 var table crit_table = table.new(position.top_right, 3, 11, bgcolor=color.new(color.black, 70), border_width=1)
@@ -543,3 +502,10 @@ plot_lo = plot(plo, "POC Low", #2962FF, style=plot.style_stepline, linewidth=2)
 fill(plot_lo, plot_hi, channel_fill)
 plot(strategy.position_size != 0 ? current_stop : na, "Stop", color.fuchsia, style=plot.style_stepline, linewidth=2)
 plot(not na(poc_delta_pct) ? poc_delta_pct : na, "POC Delta %", color.orange, display=display.data_window)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

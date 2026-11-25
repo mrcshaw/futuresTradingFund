@@ -15,8 +15,12 @@ class ProvingLedgerTests(unittest.TestCase):
         self.home = tempfile.TemporaryDirectory()
         self.patch = mock.patch("futuresfund.learn.NOTES", Path(self.home.name))
         self.patch.start()
+        # A book of the test's own: a pass is sized and judged on the default boxes, not the owner's saved ones.
+        self.book = mock.patch("futuresfund.book.BOOK_PATH", Path(self.home.name) / "book.json")
+        self.book.start()
 
     def tearDown(self):
+        self.book.stop()
         self.patch.stop()
         self.home.cleanup()
 
@@ -66,7 +70,7 @@ class ProvingLedgerTests(unittest.TestCase):
             sessions = execute.source["sessions"]
             profit = 900 if sessions in (5, 21) else -100
             # Two trades a session: the library count on every window, and inside 600 a year at that pace.
-            return {"net_profit": profit, "max_drawdown": 100, "trades": 2 * sessions, "win_rate": 60, "profit_factor": 2, "biggest_loser": -100}
+            return {"net_profit": profit, "max_drawdown": 100, "trades": 2 * sessions, "win_rate": 60, "profit_factor": 2, "biggest_loser": -100, "biggest_winner": 200}
 
         execute.source = {"text": SCRIPT, "stamp": 0, "sessions": None}
         path = Path(self.home.name) / "ledger.pine"

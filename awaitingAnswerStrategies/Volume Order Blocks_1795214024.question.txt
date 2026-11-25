@@ -1,0 +1,14 @@
+FFQ-178c4f  Volume Order Blocks.txt: it takes too many trades
+Asked by the Chart researcher at 2026-11-17 21:46:49.
+
+Volume Order Blocks.txt still takes too many trades on the NG 5m chart: 21 in the 7-day test. A run is filed only with at most 900 trades a year. I tried: raised the cooldown cooldown_bars from 4 to 8 bars; wrote the desk trade limits into the copy this chart runs and turned on a $2,000 daily loss limit and a $2,050 daily profit limit; set the most trades a day to 3; raised the cooldown cooldown_bars from 4 to 8 bars; set the most trades a day to 3; set the daily loss limit to $2,000; set the daily profit limit to $2,050; raised the cooldown cooldown_bars from 4 to 8 bars; set the most trades a day to 3; set the daily loss limit to $2,000; set the daily profit limit to $2,050; raised the cooldown cooldown_bars from 4 to 8 bars; set the most trades a day to 3; set the daily loss limit to $1,000; set the daily profit limit to $1,000; raised the cooldown cooldown_bars from 8 to 16 bars; set the most trades a day to 3; set the daily profit limit to $500; raised the cooldown cooldown_bars from 16 to 32 bars; set the most trades a day to 3; set the daily profit limit to $250; raised the cooldown cooldown_bars from 32 to 64 bars; set the most trades a day to 3; set the daily profit limit to $250. I ran out of cuts to try. What should the desk do? Reply with settings such as desk_max_trades_day = 2 or desk_daily_loss = 300, or park, or retry.
+
+The script waits in awaitingAnswerStrategies and the engine took the next script.
+
+Options:
+  1. Allow at most 2 trades a day (desk_max_trades_day = 2) and test it again
+  2. Allow at most 1 trade a day (desk_max_trades_day = 1) and test it again
+  3. Put it back in the queue as it is
+  4. Park it in cannotRunStrategies
+
+Answer by email, or in the awaiting node on the Research workflow page.

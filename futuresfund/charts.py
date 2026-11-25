@@ -1,4 +1,4 @@
-"""ES chart exports. The live book stays on the 15-minute file. Research also reads 2-minute and 5-minute files."""
+"""ES chart exports. The live book stays on the 15-minute file. Research reads the 5-minute and 15-minute files."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from futuresfund.config import ROOT
 from futuresfund.csv_bars import parse_tradingview_csv
 
 # The token is the comma-space prefix in the TradingView file name, so 15 does not match 5, 2, or 1.
-_FRAMES = (("15m", ", 15_"), ("5m", ", 5_"), ("2m", ", 2_"), ("1m", ", 1_"))
+_FRAMES = (("1h", ", 60_"), ("15m", ", 15_"), ("5m", ", 5_"), ("2m", ", 2_"), ("1m", ", 1_"))
 NOT_INSTRUMENTS = {"DATAUPDATES", "HISTORICALDATA"}
 
 
@@ -129,7 +129,7 @@ def charts_have_volume() -> bool:
     if not ready:
         ready = any(
             float(bar.get("v") or 0) > 0
-            for timeframe in ("5m", "2m", "15m")
+            for timeframe in ("5m", "15m")
             for bar in load_chart(timeframe)
         )
     _VOLUME_READY["stamp"] = stamp

@@ -1,41 +1,35 @@
 {
  "stalled": true,
  "answer": {
-  "because": "The last run\u2019s stop exits show the miss is entry timing, and the 4\u21922 confirm_candles step moved farther; the measured best confirm_candles value is 1, which raised profit to 3782 and win rate to 61.54.",
+  "because": "The no-effect changes are being made around the bad confirm_candles=1 entry, and the measured miss is the last 3-to-1 confirm step that dropped profit from $3,231 to -$511. Reverse that farther move.",
   "script": null,
   "params": {
-   "profile_lookback": 135,
-   "profile_rows": 15,
-   "min_delta_pct": 10.0,
+   "profile_lookback": 25,
+   "profile_rows": 5,
+   "min_delta_pct": 37.5,
    "min_slope": 0.0,
-   "confirm_candles": 1,
-   "cooldown_bars": 10,
+   "confirm_candles": 3,
    "use_session": true,
    "sess_start_hr": 18,
-   "sess_start_mn": 0,
-   "sess_end_hr": 8,
+   "sess_end_hr": 12,
    "sess_end_mn": 0,
-   "stop_dollars": 700.0,
-   "tp_dollars": 2500.0,
-   "use_breakeven": false
+   "stop_dollars": 2000.0,
+   "tp_dollars": 2500.0
   },
   "settings": {
-   "profile_lookback": 135,
-   "profile_rows": 15,
-   "min_delta_pct": 10.0,
+   "profile_lookback": 25,
+   "profile_rows": 5,
+   "min_delta_pct": 37.5,
    "min_slope": 0.0,
-   "confirm_candles": 2,
-   "cooldown_bars": 10,
+   "confirm_candles": 1,
    "use_session": true,
    "sess_start_hr": 18,
-   "sess_start_mn": 0,
-   "sess_end_hr": 8,
+   "sess_end_hr": 12,
    "sess_end_mn": 0,
-   "stop_dollars": 700.0,
-   "tp_dollars": 2500.0,
-   "use_breakeven": false
+   "stop_dollars": 2000.0,
+   "tp_dollars": 2500.0
   },
   "redesign": false
  },
- "version": 3
+ "version": 5
 }

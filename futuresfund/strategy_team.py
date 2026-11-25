@@ -7,9 +7,11 @@ the golden strategy's core, written for an instrument that has no delta volume b
 result yet that clears the acceptance (delta_core.py). It waits in draftStrategies while
 engine 4 develops it on the last year of that instrument's chart. It enters
 createdStrategies only after one run clears the acceptance; a draft that never does is kept
-in unprovenStrategies and is not tested again. Engine 4 does not file a result. The three
+in unprovenStrategies and is not tested again. Engine 4 does not file a result. The
 chart engines file a one-year result on the Not tested on the full dataset list when it
-clears the same acceptance as that list.
+clears the same acceptance as that list. A script is written for the full-size chart (ES,
+GC, NQ, YM; 5-minute or 15-minute); its trades are counted on the micro at the solved size
+(micro_account.py), and results are ranked by profit / drawdown.
 """
 
 from __future__ import annotations
@@ -34,7 +36,7 @@ STRATEGY_DEVELOPER = "Strategy developer"
 SCRIPT_CHECKER = "Script checker"
 CREATION_TESTER = "Creation tester"
 LESSON_WRITER = "Lesson writer"
-# The creation engine's slot: engine 4 (roster.CREATION_ENGINE_ID), between ES 15m (3) and GC 2m (5).
+# The creation engine's slot: engine 4 (roster.CREATION_ENGINE_ID), between GC 5m (3) and GC 15m (5).
 from futuresfund.roster import CREATION_ENGINE_ID as _CREATION_ID  # noqa: E402
 
 CREATION_ENGINE = _CREATION_ID - 1
@@ -45,7 +47,7 @@ CREATION_CHART = "5m"
 QUEUE_PATH = NOTES / "creation_queue.json"
 TARGETS_PATH = NOTES / "creation_targets.json"   # the instrument and chart each draft was written for
 _LIBRARY_SEEN: set[str] = set()
-CONFIRM_CHARTS = ("2m", "15m")
+CONFIRM_CHARTS = ("15m",)
 MAX_SENT_BACK = 3
 _create_lock = threading.Lock()
 CARDS_PATH = NOTES / "strategy_cards.json"
@@ -124,23 +126,45 @@ def write_cards(cards: list[dict], path: Path | None = None) -> Path:
 
 
 def _card_rank(card: dict) -> tuple:
-    """Cards from the studies that rank highest under the research objective come first, then the steadier study."""
-    from futuresfund.objective import rank
+    """Cards from the studies that rank highest under the research objective (profit / drawdown) come first, then the steadier study."""
+    from futuresfund.objective import research_rank
 
     quality = card.get("quality") or {}
     best = card.get("best") or {}
-    return rank(best) + (int(quality.get("safe_green") or 0), float(quality.get("efficiency") or 0))
+    return research_rank(best) + (int(quality.get("safe_green") or 0), float(quality.get("efficiency") or 0))
 
 
 def _best_line(record: dict) -> dict:
+    """The best result of a study, with the keys that say what its dollars are counted on."""
+    from futuresfund.micro_account import ROW_KEYS
+
     best = record.get("best") if isinstance(record.get("best"), dict) else {}
-    return {
+    line = {
         "net_profit": best.get("net_profit"),
         "max_drawdown": best.get("max_drawdown"),
         "trades": best.get("trades"),
         "timeframe": best.get("timeframe"),
         "contract": best.get("contract"),
     }
+    for key in ("instrument", "stop_dollars", *ROW_KEYS):
+        if best.get(key) is not None:
+            line[key] = best[key]
+    return line
+
+
+def _result_words(row: dict | None) -> str:
+    """A result's dollars in words, at the size the account trades it: 'profit 3600.0 and drawdown 900.0 at 3 MES'.
+
+    A result on its own contract (a micro chart, or a root with no micro) reads as it stands.
+    """
+    from futuresfund.micro_account import size_text, sized, view
+
+    shown = view(row if isinstance(row, dict) else {})
+    size = size_text(shown)
+    if not size:
+        return f"profit {shown.get('net_profit')}, drawdown {shown.get('max_drawdown')}"
+    at = sized(shown)
+    return f"profit {at['net_profit']} and drawdown {at['max_drawdown']} at {size}"
 
 
 # The script checker.
@@ -384,13 +408,22 @@ def _point_literal(point: float) -> str:
 
 
 def risk_block(point: float = 50) -> str:
-    """The shared risk block. Stops are whole dollars. The default point value is ES, $50."""
+    """The shared risk block. Stops are whole dollars on the chart the script runs on. The default point value is ES, $50.
+
+    The stop and the take profit open at risk_style.RISK_DEFAULTS ($2,000 and $4,000 on the full-size
+    chart) and the stop may go up to risk_style.STOP_CAP ($3,000).
+    """
+    from futuresfund.risk_style import LIVE_OPENING, RISK_DEFAULTS, is_live, stop_cap
+
+    STOP_CAP = stop_cap()
+    if is_live():
+        RISK_DEFAULTS = {"stop_dollars": LIVE_OPENING[0], "tp_dollars": LIVE_OPENING[1]}
     shown = _point_literal(point)
     return "\n".join([
         "// ===== RISK =====",
         f'pv                = input.float({shown}, "Point Value ($)")',
-        'stop_dollars      = input.int(250, "Stop ($)", minval=50, maxval=700)',
-        'tp_dollars        = input.int(500, "Take Profit ($)", minval=50)',
+        f'stop_dollars      = input.int({int(RISK_DEFAULTS["stop_dollars"])}, "Stop ($)", minval=10, maxval={int(STOP_CAP)})',
+        f'tp_dollars        = input.int({int(RISK_DEFAULTS["tp_dollars"])}, "Take Profit ($)", minval=10)',
         'use_trail         = input.bool(false, "Enable Trailing Stop")',
         'trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)',
         'trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)',
@@ -635,7 +668,7 @@ def convert_atr_exit(source: str, point_value: float | None = None, *, root: str
     and a target that is a ratio of the stop (sl_dist * tp_sl_ratio) stays. The script's own exit
     stays as written: its break-even, its trail, and exits it sends again. pv, stop_dollars, and, when
     a target uses it, tp_dollars are declared above their first use, with the desk's opening values
-    for this contract ($250 and $500, or $50 and $100 on a micro), and the open-loss backstop closes
+    for this contract ($2,000 and $2,500 on a full-size chart, or $50 and $100 on a micro chart), and the open-loss backstop closes
     the trade at the stop. Multiplier inputs, the ATR length, and ta.atr go only when nothing else
     reads them. A script with no ATR exit comes back unchanged with a blank note, so running it twice
     changes nothing.
@@ -691,14 +724,17 @@ def _first_read(lines: list[str], name: str) -> int | None:
 
 def _declare_dollar_exit(text: str, point: float, stop_default: int, target_default: int, needs_target: bool) -> str:
     """pv, stop_dollars, tp_dollars, and the open-loss backstop, above the first line that reads them."""
+    from futuresfund.risk_style import stop_cap
+
+    STOP_CAP = stop_cap()
     lines = text.split("\n")
     block: list[str] = []
     wanted = [
         ("pv", f'pv = input.float({_point_literal(point)}, "Point Value ($)")'),
-        ("stop_dollars", f'stop_dollars = input.int({stop_default}, "Stop ($)", minval=50, maxval=700, step=10)'),
+        ("stop_dollars", f'stop_dollars = input.int({stop_default}, "Stop ($)", minval=10, maxval={int(STOP_CAP)}, step=10)'),
     ]
     if needs_target:
-        wanted.append(("tp_dollars", f'tp_dollars = input.int({target_default}, "Take Profit ($)", minval=50, step=10)'))
+        wanted.append(("tp_dollars", f'tp_dollars = input.int({target_default}, "Take Profit ($)", minval=10, step=10)'))
     stop_in_block = False
     moved: set[int] = set()
     for name, line in wanted:
@@ -1008,13 +1044,13 @@ def _apply_shared_exit(source: str) -> str:
 
 
 def open_exit_floor(source: str) -> str:
-    """Lower the minval on stop_dollars and tp_dollars to $50, so a micro contract can start at a $50 stop and a $100 take profit."""
-    from futuresfund.research_rules import EXIT_MINVAL
+    """Lower the minval on stop_dollars and tp_dollars to $10, so a micro contract can start at its $10 stop."""
+    from futuresfund.research_rules import SCRIPT_MINVAL
 
     def lower(match: re.Match) -> str:
-        if float(match.group(2)) <= EXIT_MINVAL:
+        if float(match.group(2)) <= SCRIPT_MINVAL:
             return match.group(0)
-        return f"{match.group(1)}{EXIT_MINVAL}"
+        return f"{match.group(1)}{SCRIPT_MINVAL}"
 
     return _EXIT_MINVAL.sub(lower, source or "")
 
@@ -1141,11 +1177,72 @@ def ensure_risk_management(source: str, point: float | None = None) -> str:
     return _apply_shared_exit(_insert_after_strategy(body, block))
 
 
+# The desk's trading costs (owner, 2026-11-09): $5.50 a contract a side and one tick of slippage,
+# as the desk's own scripts declare them. A script that declares no costs is charged these, so its
+# backtest compares like for like with the rest.
+STANDARD_COMMISSION = 5.5
+STANDARD_SLIPPAGE = 1
+_COMMISSION_VALUE = re.compile(r"\bcommission_value\s*=")
+_COMMISSION_TYPE = re.compile(r"\bcommission_type\s*=\s*([\w.]+)")
+_SLIPPAGE = re.compile(r"\bslippage\s*=")
+
+
+def _strategy_call(source: str) -> tuple[int, int] | None:
+    """Where the strategy() declaration's arguments start and end, skipping commented lines."""
+    for found in re.finditer(r"(?<![\w.])strategy\s*\(", source):
+        line_start = source.rfind("\n", 0, found.start()) + 1
+        if source[line_start:found.start()].lstrip().startswith("//"):
+            continue
+        open_at = source.index("(", found.start())
+        depth = 0
+        for index in range(open_at, len(source)):
+            char = source[index]
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth == 0:
+                    return open_at + 1, index
+        return None
+    return None
+
+
+def ensure_costs(source: str) -> str:
+    """The script with the desk's commission and slippage when its strategy() declares none.
+
+    Costs the script sets stay as written. Only the declaration changes: entries and exits do not.
+    """
+    text = source or ""
+    span = _strategy_call(text)
+    if span is None:
+        return text
+    start, end = span
+    call = text[start:end]
+    additions = []
+    if not _COMMISSION_VALUE.search(call):
+        kind = _COMMISSION_TYPE.search(call)
+        if kind is None:
+            additions.append("commission_type=strategy.commission.cash_per_contract")
+        elif kind.group(1) != "strategy.commission.cash_per_contract":
+            call = call[: kind.start(1)] + "strategy.commission.cash_per_contract" + call[kind.end(1):]
+        additions.append(f"commission_value={STANDARD_COMMISSION:.2f}")
+    if not _SLIPPAGE.search(call):
+        additions.append(f"slippage={STANDARD_SLIPPAGE}")
+    if not additions and call == text[start:end]:
+        return text
+    body = call.rstrip()
+    joined = ", ".join(additions)
+    if additions:
+        body = f"{body}, {joined}" if body.strip() else joined
+    return text[:start] + body + call[len(call.rstrip()):] + text[end:]
+
+
 def prepare_backtest(source: str, root: str) -> str:
     """The script the engine runs: standard session, an ATR exit converted to the dollar stop, and this contract's point value.
 
     Every path goes through here: the chart study's copy, script_as_run on every attempt, the
-    engine_problem dry run, and engine 4's drafts.
+    engine_problem dry run, and engine 4's drafts. A script that declares no commission or
+    slippage pays the desk's standard costs.
     """
     from futuresfund.risk_style import point_value
 
@@ -1153,13 +1250,60 @@ def prepare_backtest(source: str, root: str) -> str:
         point = point_value(root)
     except ValueError:
         point = 50.0
-    converted, _note = convert_atr_exit(ensure_session(source), point, root=root)
+    converted, _note = convert_atr_exit(ensure_session(ensure_costs(source)), point, root=root)
     prepared = ensure_risk_management(converted, point)
     fixed, _notes = repair_for_pine(prepared)
-    # The contract count is an input, so the researchers can size the script for this instrument.
+    # A dollar stop written with a lower maxval (the desk's old $700) may go up to risk_style.STOP_CAP.
+    from futuresfund.strategy import lift_stop_maxval
+
+    fixed = lift_stop_maxval(fixed, root)
+    # The contract count is an input. On a full-size chart counted on its micro it stays at what the script
+    # wrote (contract_size.contract_limit): the size is solved in micros, not searched.
     from futuresfund.contract_size import promote_contracts
 
-    return promote_contracts(fixed, root)
+    sized = promote_contracts(fixed, root)
+    # No desk entry filters (owner, 2026-11-12): scripts did better without them, and a copy that has them loses them.
+    from futuresfund.entry_filters import remove_entry_filters
+
+    return add_daily_close(no_every_tick(remove_entry_filters(sized)))
+
+
+# Signals on the bar close only (owner, 2026-11-19). calc_on_every_tick=true re-runs a script on every live tick
+# and rolls its var state back before each one, so a cooldown or a confirmation count set inside the bar is
+# forgotten on the next tick: a GC 15 min script flipped long/short over and over inside one bar until
+# TradingView stopped it for too many alerts, and a trade was lost. Backtests never see ticks, so this only
+# makes live trading match the backtest. Stops and targets are real orders and still fill inside the bar.
+_EVERY_TICK = re.compile(r"(?i)\bcalc_on_every_tick\s*=\s*true\b")
+
+
+def no_every_tick(source: str) -> str:
+    """The script with calc_on_every_tick set to false."""
+    return _EVERY_TICK.sub("calc_on_every_tick=false", source or "")
+
+
+# The futures day ends at 17:00 New York and the market opens again at 18:00. The desk is flat from 16:00
+# (owner, 2026-11-12), whatever session the script sets for itself: a session of its own that runs past
+# 16:00 could open a trade at 16:30 and hold it through the close. Written last, so it overrides any
+# entry the script placed on the same bar.
+DAILY_CLOSE_MARKER = "// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York ====="
+DAILY_CLOSE = "\n".join([
+    DAILY_CLOSE_MARKER,
+    'desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")',
+    "desk_closed = desk_close_t >= 1600 and desk_close_t < 1800",
+    "if desk_closed",
+    "    strategy.cancel_all()",
+    "    if strategy.position_size != 0",
+    '        strategy.close_all(comment="Desk close 16:00", immediately=true)',
+])
+
+
+def add_daily_close(source: str) -> str:
+    """Append the desk's daily close to a strategy script once. A script with no orders is left as it is."""
+    text = source or ""
+    if DAILY_CLOSE_MARKER in text or ("strategy.entry" not in text and "strategy.order" not in text):
+        return text
+    newline = "\r\n" if "\r\n" in text else "\n"
+    return text.rstrip() + newline + DAILY_CLOSE.replace("\n", newline) + newline
 
 
 # The desk's own trade limits, written only into a script that went over the trade cap.
@@ -1454,10 +1598,13 @@ def new_library_lines() -> tuple[str, list[str]]:
         fresh.append(row)
     if not fresh:
         return "", []
-    lines = ["New strategies in the library. Learn from these results, then write a different strategy from scratch:"]
+    lines = [
+        "New strategies in the library. Each result is shown at its solved size, the micros its orders are placed on. "
+        "Learn from these results, then write a different strategy from scratch:"
+    ]
     for row in fresh[:6]:
         lines.append(
-            f"- {row.get('title')}: profit {row.get('net_profit')}, drawdown {row.get('max_drawdown')}, "
+            f"- {row.get('title')}: {_result_words(row)}, "
             f"trades {row.get('trades')} on {row.get('timeframe')}"
         )
     return "\n".join(lines), [str(row.get("id")) for row in fresh if row.get("id")]
@@ -1473,14 +1620,16 @@ def backtested_catalog(limit: int = 5) -> str:
     from futuresfund.library import _rows
 
     lines = [
-        "Strategy library. Each script keeps its most profitable run. A script this creation team wrote is not listed."
+        "Strategy library. Each script keeps its run with the highest profit / drawdown, shown at its solved size. "
+        "A script this creation team wrote is not listed."
     ]
     grouped: dict[str, list[dict]] = {}
     for row in _rows():
         if team_wrote(str(row.get("file") or "")) or team_wrote(str(row.get("script") or "")):
             continue
         grouped.setdefault(str(row.get("contract_label") or ""), []).append(row)
-    for label in ("ES", "Gold", "Nasdaq"):
+    studied = ("ES", "Gold", "Nasdaq", "Dow")
+    for label in studied:
         shelf = grouped.get(label) or []
         shown = _root_name(label)
         if not shelf:
@@ -1488,19 +1637,13 @@ def backtested_catalog(limit: int = 5) -> str:
             continue
         lines.append(f"{shown}:")
         for row in shelf[:limit]:
-            lines.append(
-                f"- {row.get('title')}: {row.get('timeframe')}, profit {row.get('net_profit')}, "
-                f"drawdown {row.get('max_drawdown')}, trades {row.get('trades')}"
-            )
+            lines.append(f"- {row.get('title')}: {row.get('timeframe')}, {_result_words(row)}, trades {row.get('trades')}")
     for label, shelf in grouped.items():
-        if label in {"ES", "Gold", "Nasdaq"}:
+        if label in studied:
             continue
         lines.append(f"{_root_name(label)}:")
         for row in shelf[:limit]:
-            lines.append(
-                f"- {row.get('title')}: {row.get('timeframe')}, profit {row.get('net_profit')}, "
-                f"drawdown {row.get('max_drawdown')}, trades {row.get('trades')}"
-            )
+            lines.append(f"- {row.get('title')}: {row.get('timeframe')}, {_result_words(row)}, trades {row.get('trades')}")
     return "\n".join(lines)
 
 
@@ -1522,6 +1665,12 @@ def _input_effect_lines() -> list[str]:
     return ["Keep the inputs that move results, and leave out the ones that never changed one. " + " ".join(found)]
 
 
+def _stop_points(dollars: float, point_value: float) -> str:
+    """Whole points when a stop is at least one point; silver, crude and gas move in fractions of one."""
+    points = float(dollars) / float(point_value)
+    return f"{int(points)}" if points >= 1 else f"{points:.3f}".rstrip("0").rstrip(".")
+
+
 def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_limit: int = 5200, chart: str | None = None, library_note: str = "", target: str | None = None) -> str:
     """Ask for one new script, written from scratch from successful backtests.
 
@@ -1531,8 +1680,22 @@ def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_li
     from futuresfund.delta_core import CORE_TEXT, coverage_lines, has_core
     from futuresfund.exemplars import brief
     from futuresfund.golden import creation_brief as golden_creation_brief, results_line
+    from futuresfund.contracts import POINT_VALUE
     from futuresfund.indicators import creation_context
+    from futuresfund.micro_account import MICRO_OF, settings
     from futuresfund.objective import TRADE_SAVE_MAX, acceptance_line, account_line, drawdown_share_text
+    from futuresfund.research_rules import LOOKBACK_RULE, MICRO_ROOTS, STOP_LADDER, dollar_list
+    from futuresfund.risk_style import RISK_DEFAULTS, STOP_CAP
+    from futuresfund.roster import CHART_DESKS, ENGINE_ROOTS, _and
+
+    # The numbers the developers are told are read here, so a saved change is in the next prompt.
+    sizing = settings()
+    signal = str(target or "ES").upper()
+    micro = MICRO_OF.get(signal, "its micro")
+    micros = ", ".join(f"{MICRO_OF[root]} for {root}" for root in ENGINE_ROOTS if root in MICRO_OF)
+    roots = ", ".join(ENGINE_ROOTS[:-1]) + f", and {ENGINE_ROOTS[-1]}"
+    chart_names = _and([desk["label"] for desk in CHART_DESKS])
+    stop_default, target_default, stop_cap = int(RISK_DEFAULTS["stop_dollars"]), int(RISK_DEFAULTS["tp_dollars"]), int(STOP_CAP)
 
     opening = (
         f"Write one new Pine v5 strategy from scratch for the {chart} chart. "
@@ -1545,7 +1708,11 @@ def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_li
         opening + "Learn from the successful backtested strategies below. Do not learn from a script this creation team wrote, and do not copy one. "
         "A backtest is filed on the Not tested on the full dataset list when it clears this bar. "
         f"{acceptance_line()} "
-        "No more than 600 trades a year, and no single trade down more than $750. "
+        f"This script runs on the full-size {signal} chart, where its signals are written, and its trades are counted on {micro} "
+        f"at ${sizing['micro_commission']:g} a side ({micros}). Write it for one contract on the full-size chart. "
+        f"The desk then solves the size: the most micros that keep the risk on one trade at or under ${sizing['risk_cap']:,.0f} "
+        f"and the drawdown at or under ${sizing['max_fall']:,.0f}, never more than {sizing['max_micros']}. "
+        "A script is not better for trading more contracts. Results are ranked by profit / drawdown, highest first. "
         f"A run with more than {TRADE_SAVE_MAX} trades is never filed. The desk then cuts its trades with daily loss and profit limits, "
         "a longer cooldown and most trades a day, so write an entry that trades a few times a day at most. "
         "A created script has to be profitable on the last 7 days, the last 30 days, the last 90 days, and the last 365 days. Write toward that bar. "
@@ -1562,8 +1729,9 @@ def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_li
         (
             f"Instrument: write this script for {target} on the {chart or '5-minute'} chart. "
             f"{target} has no delta volume breakout result yet that clears the acceptance. "
-            "The desk needs one on every instrument, on at least one of the 2-minute, 5-minute, and 15-minute charts. "
-            f"{results_line()} Aim for results like that on {target}."
+            f"The desk needs one on each of {roots}, on at least one of the {chart_names} charts. "
+            f"{results_line()} Those golden figures are for one full-size contract; one micro makes a tenth of them. "
+            f"Aim for a profit / drawdown like that on {target}."
         ) if target else results_line(),
         "Delta volume breakout results that clear the acceptance, by instrument: " + " ".join(coverage_lines()),
         *_input_effect_lines(),
@@ -1572,7 +1740,7 @@ def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_li
         "",
         brief(brief_limit),
         "",
-        "Strategy library (profitable scripts already filed, by contract):",
+        "Strategy library (scripts already filed, by the chart their signals run on):",
         backtested_catalog(5),
         "",
         creation_context(1800),
@@ -1586,20 +1754,17 @@ def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_li
     ready.sort(key=lambda card: not _card_has_core(card))
     if ready:
         lines.append(
-            "Cards: measured one-variable changes from the studies, best under the objective first. "
-            "Steadier means the result moved toward the profit target, or, once there, the drawdown fell or the profit rose inside the same drawdown band."
+            "Cards: measured one-variable changes from the studies, the highest profit / drawdown first. "
+            "Each result is shown at its solved size. Steadier means the result moved toward the goal on the scale, a higher profit / drawdown."
         )
         for card in ready[:4]:
             best = card.get("best") or {}
             head = f"Card: {card['title']} ({card['file']})"
             if best.get("net_profit") is not None:
-                head += f" best profit {best.get('net_profit')}, drawdown {best.get('max_drawdown')}, trades {best.get('trades')}"
+                head += f" best {_result_words(best)}, trades {best.get('trades')}"
             lines.append(head)
             for change in card["changes"][:3]:
-                lines.append(
-                    f"- {change['change']}: profit {change['net_profit']}, drawdown {change['max_drawdown']}, "
-                    f"trades {change['trades']}. {change['impact']}"
-                )
+                lines.append(f"- {change['change']}: {_result_words(change)}, trades {change['trades']}. {change['impact']}")
         lines.append("")
 
     lines.extend([
@@ -1608,16 +1773,21 @@ def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_li
         "Do not write time() with a weekday suffix. 12345 is not seconds and it shuts Friday. "
         "The researcher may change that window from the measured result. Do not move that close to add trades. "
         f"{account_line()} Do not write a script whose drawdown goes past {drawdown_share_text()}.",
+        LOOKBACK_RULE,
         "Rules for the script:",
         "1. Line 1 is //@version=5. Line 2 is a comment: // Built from: <the lesson or card the new idea came from>, <the indicators used>. The body is a new strategy, not a copy.",
         "2. strategy(\"<a new title>\", overlay=true, default_qty_type=strategy.fixed, default_qty_value=1, initial_capital=50000).",
         "3. Every value that can be tuned is an input.int or input.float with minval and maxval: lengths, stop, target, cooldown, session. The parameter is maxval. Never write maxmax or minmin. "
         "A stop is at least one tick and its default sits inside minval and maxval. On NQ one point is $20, so one tick is $5. "
-        "The default stop on one contract must keep one trade inside 1.5 percent of the account. "
-        "On NQ that is at most 37 points. On ES that is at most 15 points. On GC that is at most 7 points. On MNQ that is at most 375 points. "
-        "On MES, M2K, and YM that is at most 150 points. "
-        "The instrument roots are ES, GC, NQ, MNQ, MES, M2K, and YM. MNQ is $2 a point. MES, M2K, and YM are $5 a point. Gold is GC. GOLD is not a root. "
-        "The search may move that stop, and it reverses the move when one trade loses more than 1.5 percent of the account. "
+        f"The default stop on one full-size contract is at most ${stop_cap:,} on the chart, which is ${stop_cap / 10:,.0f} on one micro. "
+        + " ".join(f"On {root} that is at most {_stop_points(stop_cap, POINT_VALUE[root])} points." for root in ENGINE_ROOTS if root not in MICRO_ROOTS) + " "
+        + "On the micro charts (" + ", ".join(root for root in ENGINE_ROOTS if root in MICRO_ROOTS) + ") every stop and take profit dollar is a tenth of the full-size one, "
+        f"so the stop is at most ${stop_cap / 10:,.0f}: "
+        + " ".join(f"on {root} {_stop_points(stop_cap / 10, POINT_VALUE[root])} points." for root in ENGINE_ROOTS if root in MICRO_ROOTS) + " "
+        f"The instrument roots are {roots}. "
+        + " ".join(f"{root} is ${POINT_VALUE[root]:g} a point." for root in ENGINE_ROOTS) + " Gold is GC. GOLD is not a root. "
+        f"The search may move that stop. On the full-size chart it measures stops of {dollar_list(STOP_LADDER)}. "
+        "CL is $1,000 a point, so on CL alone the stop may go up to $10,000 (10 points) and the search also measures $6,000, $7,000, $8,000, $9,000, and $10,000. "
         "The take profit is points times the point value, larger than the stop, and a distance one session can reach before the trade is closed at the session end. "
         "Do not write a stop of a fraction of a cent or a take profit of many hundreds of points on one contract.",
         "4. Every entry has strategy.exit(\"...\", from_entry=\"...\", stop=<price>, limit=<price>). "
@@ -1628,10 +1798,10 @@ def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_li
         "The stop and the take profit are whole dollars, input.int, not a percent of the account. "
         "// ===== RISK ===== "
         "pv = input.float(50, \"Point Value ($)\"). "
-        "On ES the point value is 50. On NQ it is 20. On GC it is 100. The engine writes that value into pv before the backtest. "
-        "On MNQ the point value is 2. On MES it is 5. "
-        "stop_dollars = input.int(250, \"Stop ($)\", minval=50, maxval=700). "
-        "tp_dollars = input.int(500, \"Take Profit ($)\", minval=50). "
+        "On ES the point value is 50. On NQ it is 20. On GC it is 100. On YM it is 5. The engine writes that value into pv before the backtest. "
+        "The script always uses the full-size point value. The desk counts the trades on the micro after the run. "
+        f"stop_dollars = input.int({stop_default}, \"Stop ($)\", minval=10, maxval={stop_cap}). "
+        f"tp_dollars = input.int({target_default}, \"Take Profit ($)\", minval=10). "
         "use_trail = input.bool(false, \"Enable Trailing Stop\"). "
         "trail_step_amt = input.int(500, \"Trail: Tighten every ($)\"). "
         "trail_min_dollars = input.int(1000, \"Trail: Min Profit ($)\"). "
@@ -1642,13 +1812,14 @@ def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_li
         "The take profit stays on the last close on purpose, so a winner can run. Do not lock it to the entry price. "
         "A created script that shows no profit after 20 attempts is scrapped, and a new script is written. "
         "Do not put a created script in the learning folder until one run clears the acceptance. "
-        "The stop is not larger than 1.4 percent of the account. The take profit has no maximum. use_trail stays false. "
+        f"The stop is not larger than ${stop_cap:,} on the full-size chart. The take profit has no maximum. use_trail stays false. "
         "Write the stop and the take profit in dollars. Do not set the exit with atr_len, stop_mult, tp_mult, atr_mult_sl, or atr_mult_tp, and do not write atr * stop_mult as the stop. "
         "An exit like that is converted to the dollar stop before the backtest: the ATR distance becomes stop_dollars / pv and the multiplier is removed, because changing a multiplier does not keep the loss inside the dollar stop. "
         "On every bar, if strategy.position_size is not zero and stop_dollars is not na and strategy.openprofit is at or below minus stop_dollars, strategy.close_all(comment=\"Open P&L > SL Risk\"). "
-        "The search measures stops of $250, $500, and $700, and the take profit on steps up to $10,000. There is no maximum on the take profit. "
-        "On a micro contract, MES, MNQ, M2K, MYM, MGC, or MCL, the search starts at a $50 stop and a $100 take profit and measures stops of $50, $100, and $150. "
-        "The stop is checked on every price of the bar. A fill past the stop on a gap or thin volume is accepted while the stop is set at $750 or less. "
+        f"On the full-size chart every dollar stop starts at ${STOP_LADDER[0]:,.0f}. The search measures stops of {dollar_list(STOP_LADDER)}, "
+        "and the take profit on steps up to $10,000. There is no maximum on the take profit. "
+        f"On one micro those stops are {dollar_list([rung / 10 for rung in STOP_LADDER])}, plus the commission. "
+        "The stop is checked on every price of the bar. A fill past the stop on a gap or thin volume is accepted. "
         f"Do not write a script that takes more than {TRADE_SAVE_MAX} trades a year; the desk would have to cut its trades with daily limits and a longer cooldown. "
         "The script has to show a profit on the last 7 days, the last 30 days, the last 90 days, and the last 365 days.",
         "5. An entry needs at least two agreeing conditions: a trend or structure filter and a trigger, built from the indicator library.",
@@ -1683,9 +1854,27 @@ def creation_lessons(limit: int = 6) -> list[dict]:
     return rows[-limit:] if limit else rows
 
 
+def _lesson_size(row: dict | None) -> dict:
+    """What a lesson keeps beside a result counted on a micro: the solved size and the dollars at that size."""
+    from futuresfund.micro_account import size_text, sized, view
+
+    shown = view(row if isinstance(row, dict) else {})
+    size = size_text(shown)
+    if not size:
+        return {}
+    at = sized(shown)
+    return {"size": size, "sized": {"net_profit": at["net_profit"], "max_drawdown": at["max_drawdown"]}}
+
+
 def lesson_text(item: dict) -> str:
+    chart = f"the {item['timeframe']} {item['instrument']} chart" if item.get("instrument") and item.get("timeframe") else "the 5-minute ES chart"
+    sized = item.get("sized") if isinstance(item.get("sized"), dict) else {}
+    if item.get("size") and sized.get("net_profit") is not None:
+        money = f"profit {sized.get('net_profit')} and drawdown {sized.get('max_drawdown')} at {item['size']}"
+    else:
+        money = f"profit {item.get('net_profit')}, drawdown {item.get('max_drawdown')}"
     result = (
-        f"profit {item.get('net_profit')}, drawdown {item.get('max_drawdown')}, trades {item.get('trades')} on the 5-minute ES chart"
+        f"{money}, trades {item.get('trades')} on {chart}"
         if item.get("net_profit") is not None else "no result"
     )
     verdict = item.get("verdict") or ("met the target" if item.get("accepted") else "did not meet the target")
@@ -1726,7 +1915,7 @@ def built_from(source: str) -> str:
 
 
 def finished_chart_studies(learning: Path | None = None, notes: Path | None = None) -> list[str]:
-    """Scripts whose 2-minute, 5-minute, and 15-minute studies are finished on one instrument."""
+    """Scripts whose 5-minute, 15-minute and 1-hour studies (learn.RESEARCH_CHARTS) are finished on one instrument."""
     from futuresfund.learn import RESEARCH_CHARTS, _chart_finished, research_instruments
 
     folder = learning or LEARNING
@@ -1797,14 +1986,20 @@ def _read_targets() -> dict:
 
 
 def target_for(name: str) -> tuple[str, str]:
-    """The instrument and chart a draft was written for. A script queued before targets is ES on the 5-minute chart."""
+    """The instrument and chart a draft was written for. A script queued before targets is ES on the 5-minute chart.
+
+    A draft queued for a chart or an instrument the desk does not study (the 2-minute chart, a micro
+    chart) is developed on the 5-minute chart, or on ES.
+    """
     row = _read_targets().get(name) or {}
     timeframe = str(row.get("timeframe") or CREATION_CHART)
     from futuresfund.learn import RESEARCH_CHARTS
+    from futuresfund.roster import ENGINE_ROOTS
 
     if timeframe not in RESEARCH_CHARTS:
         timeframe = CREATION_CHART
-    return str(row.get("root") or "ES").upper(), timeframe
+    root = str(row.get("root") or "ES").upper()
+    return (root if root in ENGINE_ROOTS else "ES"), timeframe
 
 
 def take_queued_script(path: Path | None = None) -> str:
@@ -1901,13 +2096,14 @@ def handoff(board, cards: list[dict], source_name: str, desk: dict, library_note
         return "stopped"
     written = extract_pine(reply)
     # repair_pine converts an ATR exit to the dollar stop; the note says so on the board. Both run on this
-    # draft's contract, so a micro draft opens at the micro $50 stop and $100 target, not $250 and $500.
+    # draft's contract: $2,000 and $2,500 on a full-size chart ($50 and $100 for a draft on a micro chart).
     from futuresfund.research_rules import chart_root
 
     with chart_root(root):
         _converted, atr_note = convert_atr_exit(written)
         source = repair_pine(written)
-    problems = pine_problems(source)
+        # Checked on the chart it is written for: a micro's $10 stop is one micro's tick, not the full size's.
+        problems = pine_problems(source)
     if source and not problems and not has_core(source):
         problems = [f"It is not a delta volume breakout. Every new script keeps {CORE_TEXT}."]
     title = _title_from(source) if source else "No script"
@@ -1969,11 +2165,11 @@ def handoff(board, cards: list[dict], source_name: str, desk: dict, library_note
 
 
 def run_creation(board, pause) -> None:
-    """Run one strategy developer for each chart. A chart does not wait on the other two."""
-    from futuresfund.roster import CHART_DESKS
+    """Run one strategy developer for each chart. A chart does not wait on the other."""
+    from futuresfund.roster import creation_desks
 
     threads = []
-    for desk in CHART_DESKS:
+    for desk in creation_desks():
         thread = threading.Thread(
             target=run_chart_creation,
             args=(board, pause, desk),
@@ -2024,7 +2220,7 @@ def _develop_queued(board, pause, name: str) -> str:
         promote_fixed_pivots,
         set_unproven,
     )
-    from futuresfund.objective import acceptance_reason, passes_acceptance
+    from futuresfund.objective import acceptance_reason, passes_acceptance, research_rank, size_line
     from futuresfund.roster import chart_desk
 
     path = _draft_path(name)
@@ -2135,8 +2331,8 @@ def _develop_queued(board, pause, name: str) -> str:
     if proved:
         moved = _promote_draft(path)
         verdict = (
-            f"Profit {proved.get('net_profit')}, drawdown {proved.get('max_drawdown')}, trades {proved.get('trades')}, "
-            f"win rate {proved.get('win_rate')}, profit factor {proved.get('profit_factor')} on the last year of the {root} {label} chart. "
+            f"{size_line(proved)} {proved.get('trades')} trades, "
+            f"profit factor {proved.get('profit_factor')} on the last year of the {root} {label} chart. "
             f"That run cleared the acceptance, so {moved.name} moved into createdStrategies. "
             "The chart engines test it on every instrument and file a one-year result that clears the library acceptance."
         )
@@ -2145,6 +2341,7 @@ def _develop_queued(board, pause, name: str) -> str:
             "net_profit": proved.get("net_profit"),
             "max_drawdown": proved.get("max_drawdown"),
             "trades": proved.get("trades"),
+            **_lesson_size(proved),
             "accepted": True,
             "promoted": "createdStrategies",
             "verdict": verdict,
@@ -2153,7 +2350,8 @@ def _develop_queued(board, pause, name: str) -> str:
 
         coverage(fresh=True)
     else:
-        best = max(trials, key=lambda row: float(row.get("net_profit") or float("-inf")), default={}) if trials else {}
+        # The run with the highest profit / drawdown is the one the lesson records.
+        best = max(trials, key=research_rank, default={}) if trials else {}
         reason = acceptance_reason(best) if best else "It did not finish a run."
         verdict = (
             (trials[-1].get("note") if trials else "")
@@ -2167,6 +2365,7 @@ def _develop_queued(board, pause, name: str) -> str:
             "net_profit": best.get("net_profit") if best else None,
             "max_drawdown": best.get("max_drawdown") if best else None,
             "trades": best.get("trades") if best else None,
+            **_lesson_size(best),
             "promoted": "unprovenStrategies",
             "verdict": verdict,
         })
@@ -2348,7 +2547,7 @@ def promote(board, name: str, source: str, params: dict, folder: Path | None = N
 
 def _verdict(best: dict, accepted: bool, confirmations: list[dict], green: int, promoted: str, attempts: int) -> str:
     from futuresfund.exemplars import drawdown_cap_text, profit_target
-    from futuresfund.objective import pace_text, paced, trades_per_week
+    from futuresfund.objective import trades_per_week
 
     if not best:
         return f"Engine 4 recorded no result in {attempts} attempts."
@@ -2358,10 +2557,9 @@ def _verdict(best: dict, accepted: bool, confirmations: list[dict], green: int, 
     pace_note = f", {rate:g} trades a week" if rate is not None else ""
     head = f"Profit {best.get('net_profit')}, drawdown {best.get('max_drawdown')}, trades {best.get('trades')}{pace_note} after {attempts} attempts on the 5-minute ES chart."
     if not accepted:
-        why = f" The pace was outside {pace_text()}." if paced(best) is False else ""
         return (
-            f"{head} It did not meet the target (profit ${profit_target():,.0f} without crossing {drawdown_cap_text()} in drawdown, "
-            f"at {pace_text()}).{why} It stays in createdStrategies."
+            f"{head} It did not meet the target (profit ${profit_target():,.0f} without crossing {drawdown_cap_text()} in drawdown). "
+            "It stays in createdStrategies."
         )
     charts = "; ".join(
         f"{row.get('timeframe')} profit {row.get('net_profit')}, drawdown {row.get('max_drawdown')}, trades {row.get('trades')}"
@@ -2371,7 +2569,7 @@ def _verdict(best: dict, accepted: bool, confirmations: list[dict], green: int, 
         return (
             f"{head} Met the target. Confirmation: {charts}. The drawdown stayed inside {drawdown_cap_text()} on every ES chart "
             f"(green on {green} of 3). Engine 4 measured the full five-year download. It stays in createdStrategies as {promoted}. "
-            "The three backtest engines file a one-year result on the Not tested on the full dataset list when it clears the library acceptance."
+            "The chart engines file a one-year result on the Not tested on the full dataset list when it clears the library acceptance."
         )
     return (
         f"{head} Met the target on the 5-minute chart, but the drawdown went past {drawdown_cap_text()} on another chart ({charts}). "
@@ -2496,6 +2694,7 @@ CARD_CHANGES = 12
 def _changes(record: dict) -> list[dict]:
     """The measured changes worth reading: enough trades to mean something, steadiest first."""
     from futuresfund.exemplars import CHART_TRADES
+    from futuresfund.micro_account import ROW_KEYS
 
     rows = []
     seen = set()
@@ -2520,41 +2719,52 @@ def _changes(record: dict) -> list[dict]:
         if profit <= 0 or not trade_loss_ok(trial):
             continue
         seen.add(change)
-        rows.append({
+        row = {
             "change": change,
             "impact": str(trial.get("impact") or "").strip(),
             "net_profit": trial.get("net_profit"),
             "max_drawdown": trial.get("max_drawdown"),
             "trades": trades,
-        })
+        }
+        # What the dollars are counted on, so the card can show the result at its solved size.
+        for key in ("instrument", "stop_dollars", *ROW_KEYS):
+            if trial.get(key) is not None:
+                row[key] = trial[key]
+        rows.append(row)
     rows.sort(key=_change_rank, reverse=True)
     return rows[:CARD_CHANGES]
 
 
 def _change_rank(change: dict) -> tuple:
-    """Changes that made the book steadier and profitable first, then the research objective."""
-    from futuresfund.objective import rank
+    """Changes that made the book steadier and profitable first, then the research objective (profit / drawdown)."""
+    from futuresfund.objective import research_rank
 
     try:
         profit = float(change.get("net_profit") or 0)
     except (TypeError, ValueError):
         profit = 0.0
-    return ("steadier" in str(change.get("impact") or "") and profit > 0,) + rank(change)
+    return ("steadier" in str(change.get("impact") or "") and profit > 0,) + research_rank(change)
 
 
 def _trials(record: dict) -> list[dict]:
+    """Every measured run in a study's notes. A run that does not name its chart gets the instrument it is filed under,
+    so it is judged and shown on that chart's micro."""
     found = []
     instruments = record.get("instruments") if isinstance(record.get("instruments"), dict) else {}
-    for item in instruments.values():
+    for root, item in instruments.items():
         if not isinstance(item, dict):
             continue
+
+        def named(row: dict) -> dict:
+            return row if row.get("instrument") else {**row, "instrument": str(root).upper()}
+
         charts = item.get("charts") if isinstance(item.get("charts"), dict) else {}
         if charts:
             for chart in charts.values():
                 if isinstance(chart, dict):
-                    found.extend(row for row in chart.get("trials") or [] if isinstance(row, dict))
+                    found.extend(named(row) for row in chart.get("trials") or [] if isinstance(row, dict))
         else:
-            found.extend(row for row in item.get("trials") or [] if isinstance(row, dict))
+            found.extend(named(row) for row in item.get("trials") or [] if isinstance(row, dict))
     if not found:
         found.extend(row for row in record.get("trials") or [] if isinstance(row, dict))
     return found

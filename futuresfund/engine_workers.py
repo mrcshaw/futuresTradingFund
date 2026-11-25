@@ -1,12 +1,16 @@
 """The research engines run their backtests on a small pool of worker processes.
 
-Every chart engine (three per instrument) and the creation engine is a logical engine: its own
-thread here, its own status card, queue, Skip and Restart. The bar loop itself runs in one of at
-most ENGINES_AT_ONCE worker processes, so 22 engines do not mean 22 CPU-bound processes on an
+Every chart engine (one for each instrument's chart) and the creation engine is a logical engine: its
+own thread here, its own status card, queue, Skip and Restart. The bar loop itself runs in one of at
+most ENGINES_AT_ONCE worker processes, so the engines do not each hold a CPU-bound process on an
 8-core desk. A worker is started only when a backtest needs one, keeps the bars of up to
 CHARTS_PER_WORKER charts, and a job goes to a free worker that already holds its chart first.
 
 A request such as opening a library script never waits on a backtest: it does not use the pool.
+
+A worker hands back the whole result of execute_script, so a run counted on a micro keeps
+micro_account.ROW_KEYS exactly as a run in this process does. The sizing numbers are read from the
+saved acceptance settings inside the worker on every backtest: a save applies at the next one.
 """
 
 from __future__ import annotations
@@ -21,13 +25,13 @@ from collections import OrderedDict
 
 from futuresfund.roster import ENGINE_COUNT
 
-# Logical engines: every chart engine plus the creation engine (22 today).
+# Logical engines: every chart engine plus the creation engine.
 _SLOTS = ENGINE_COUNT
 
 
 def _default_at_once() -> int:
-    """One worker for every core but one, and never fewer than two."""
-    return max(2, (os.cpu_count() or 2) - 1)
+    """One worker for every core but one, never fewer than two, and never more than there are engines."""
+    return min(ENGINE_COUNT, max(2, (os.cpu_count() or 2) - 1))
 
 
 # The most backtests that run at the same time, one per worker process. Read before every backtest,
@@ -35,6 +39,12 @@ def _default_at_once() -> int:
 ENGINES_AT_ONCE = _default_at_once()
 # Charts (bar series) one worker keeps between jobs, newest used last.
 CHARTS_PER_WORKER = 2
+# Below this share of free memory no new backtest starts, and a worker that finishes is ended so its bars
+# and its Node process are freed. 12 at once still ran the desk out of memory on 2026-11-10.
+MEMORY_FLOOR = 0.20
+# Charts whose packed bars the desk keeps, so a chart sent to a second worker is not packed again. Packing
+# held the desk's one Python core for about 14% of its time on 2026-11-22.
+PACKED_KEEP = 6
 
 _desk: "EngineDesk | None" = None
 _desk_lock = threading.Lock()
@@ -76,6 +86,14 @@ def at_once() -> int:
         return max(1, int(ENGINES_AT_ONCE))
     except (TypeError, ValueError):
         return _default_at_once()
+
+
+def memory_low() -> bool:
+    """Free memory is under MEMORY_FLOOR of the total. False where it cannot be read, as on Windows."""
+    from futuresfund.memory_watch import meminfo
+
+    memory = meminfo()
+    return bool(memory) and memory["available"] < MEMORY_FLOOR * memory["total"]
 
 
 def waiting_notice(limit: int | None = None) -> str:
@@ -204,6 +222,23 @@ class EngineDesk:
         self._seq_lock = threading.Lock()
         # The most backtests seen running at once, for the tests and the Systems Administrator.
         self.peak = 0
+        self._packed: OrderedDict = OrderedDict()
+        self._packed_lock = threading.Lock()
+
+    def _packed_bars(self, key, bars) -> list[tuple]:
+        """The bars as the worker takes them, packed once per chart (its bars_key) while the chart is in use."""
+        with self._packed_lock:
+            found = self._packed.get(key)
+            if found is not None:
+                self._packed.move_to_end(key)
+                return found
+        packed = _pack(bars)
+        with self._packed_lock:
+            self._packed[key] = packed
+            self._packed.move_to_end(key)
+            while len(self._packed) > PACKED_KEEP:
+                self._packed.popitem(last=False)
+        return packed
 
     def start(self) -> None:
         if self.online:
@@ -360,6 +395,9 @@ class EngineDesk:
                     if self._closed.is_set() or skipped(slot) or (cancel is not None and cancel.is_set()):
                         return None
                     limit = at_once()
+                    if memory_low():
+                        # Only the backtests already running go on until memory frees. One always may run.
+                        limit = max(1, min(limit, sum(1 for item in self._workers if item.slot is not None)))
                     worker = self._pick(key, limit)
                     if worker is not None:
                         worker.slot = slot
@@ -376,12 +414,13 @@ class EngineDesk:
                 set_engine_notice(slot, "")
 
     def _give_back(self, worker: _Worker) -> None:
-        """The job is done. A worker beyond a smaller pool size is ended."""
+        """The job is done. A worker beyond a smaller pool size, or any but the last while memory is low, is ended."""
+        low = memory_low()
         with self._pool:
             worker.slot = None
             worker.used = time.monotonic()
             extra = len(self._workers) - at_once()
-            if extra > 0 and worker in self._workers:
+            if (extra > 0 or (low and len(self._workers) > 1)) and worker in self._workers:
                 self._workers.remove(worker)
                 ending = worker
             else:
@@ -526,10 +565,10 @@ class EngineDesk:
 
     def _exchange(self, worker: _Worker, slot: int, job: dict, payload: dict) -> dict:
         key = payload.get("bars_key")
-        message = self._ask(worker, slot, job, dict(payload, bars=_pack(job.get("_send"))) if key is not None and not worker.holds(key) else payload)
+        message = self._ask(worker, slot, job, dict(payload, bars=self._packed_bars(key, job.get("_send"))) if key is not None and not worker.holds(key) else payload)
         if message.get("need_bars") and key is not None:
             # The worker dropped that chart: send it once more.
-            message = self._ask(worker, slot, job, dict(payload, bars=_pack(job.get("_send"))))
+            message = self._ask(worker, slot, job, dict(payload, bars=self._packed_bars(key, job.get("_send"))))
         if key is not None:
             if message.get("ok"):
                 worker.keep(key)

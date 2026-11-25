@@ -1,0 +1,53 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The no-effect cluster is from the lagged pivot/arm gate, so the measured miss is the last $3,059.5 loss, and the best measured endpoint that improves profit and drawdown is vol_ma_len=5 at $691.5 profit / $1,012 drawdown.",
+  "script": null,
+  "params": {
+   "profile_lookback": 60,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "vwma_len": 50,
+   "min_slope": 0.0,
+   "pivot_left": 3,
+   "pivot_right": 2,
+   "disarm_only_inside_poc": false,
+   "use_price_vwma": true,
+   "vol_ma_len": 5,
+   "use_vol_filter": true,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "stop_dollars": 3000.0,
+   "tp_dollars": 4000.0,
+   "use_trail": false,
+   "use_breakeven": true,
+   "be_trigger_dollars": 300.0
+  },
+  "settings": {
+   "profile_lookback": 60,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "vwma_len": 50,
+   "min_slope": 0.0,
+   "pivot_left": 3,
+   "pivot_right": 2,
+   "disarm_only_inside_poc": false,
+   "use_price_vwma": true,
+   "vol_ma_len": 20,
+   "use_vol_filter": true,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "stop_dollars": 3000.0,
+   "tp_dollars": 4000.0,
+   "use_trail": false,
+   "use_breakeven": true,
+   "be_trigger_dollars": 300.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

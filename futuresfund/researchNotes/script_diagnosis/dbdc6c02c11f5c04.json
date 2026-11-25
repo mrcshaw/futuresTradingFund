@@ -1,0 +1,127 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": -21.0,
+   "max_drawdown": 36.5,
+   "trades": 1
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": -43.0,
+   "max_drawdown": 43.0,
+   "trades": 1
+  },
+  "min_delta_pct": {
+   "value": 20.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "confirm_candles": {
+   "value": 1,
+   "net_profit": -3.0,
+   "max_drawdown": 115.5,
+   "trades": 3
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -294.5,
+   "max_drawdown": 358.5,
+   "trades": 3
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -294.5,
+   "max_drawdown": 358.5,
+   "trades": 3
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": -25.0,
+   "max_drawdown": 65.5,
+   "trades": 2
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "tp_dollars",
+  "ema_len",
+  "ema_slope_len",
+  "min_slope",
+  "cooldown_bars",
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "use_daily_limits",
+  "daily_loss_limit",
+  "daily_profit_cap",
+  "sess_end_hr",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 5.0,
+   "ema_len": 20,
+   "ema_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "pv": 5.0,
+   "stop_dollars": 300.0,
+   "tp_dollars": 3000.0,
+   "use_trail": true,
+   "trail_pct": 75.0,
+   "trail_step_amt": 500.0,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 450.0,
+   "use_daily_limits": true,
+   "daily_loss_limit": 1000.0,
+   "daily_profit_cap": 6000.0
+  },
+  "net_profit": 5.0,
+  "max_drawdown": 65.5,
+  "trades": 2,
+  "win_rate": 50.0,
+  "profit_factor": 1.108,
+  "biggest_winner": 51.5,
+  "biggest_loser": -46.5,
+  "held_loser": -46.5,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 2,
+    "pnl": 5.0,
+    "favorable": 51.25,
+    "adverse": -36.75
+   }
+  ]
+ },
+ "reviewed": [
+  "30 M2K 15m",
+  "30 MES 15m",
+  "7 M2K 1h",
+  "7 M2K 5m",
+  "7 MBT 15m",
+  "90 MES 15m"
+ ],
+ "empty_charts": [
+  "MNQ 1h"
+ ],
+ "version": 5,
+ "asks": 2,
+ "read": true
+}

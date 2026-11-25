@@ -64,12 +64,12 @@ ROSTER = [
         "id": "researcher",
         "name": "Chart researcher",
         "team": "Research",
-        "role": "Reads every chart study and chooses the next setting. The objective is to hit the profit target set on headquarters inside the trailing drawdown set there, with the lowest drawdown and then the profit: a change that moves toward the target, or lowers the drawdown once there, is continued; a change that moves away is reversed. The 2-minute, 5-minute, and 15-minute developers bring the results here. While researching a script it converts an ATR exit to the dollar stop, cuts the trades of a script over the trade cap, and writes the question for the owner when a script cannot go on (no compile, no entry rule, a PineTS stop, no trades, or too many trades after the cut). When the owner answers, it makes the change to the script and the chart developer reruns the backtests.",
+        "role": "Reads every chart study and chooses the next setting. A script runs on the full-size chart (ES, GC, NQ, YM) for its signals, and its trades are counted on the micro at the most micros that keep the risk on one trade and the drawdown inside the limits on the strategy library page. The objective is the highest profit / drawdown: a change that raises it is continued; a change that lowers it is reversed. The 5-minute and 15-minute developers bring the results here. While researching a script it converts an ATR exit to the dollar stop, cuts the trades of a script over the trade cap, and writes the question for the owner when a script cannot go on (no compile, no entry rule, a PineTS stop, no trades, or too many trades after the cut). When the owner answers, it makes the change to the script and the chart developer reruns the backtests.",
         "responsibilities": [
             "Reads every chart study and chooses the next setting",
-            "Keeps a change that moves toward the profit target or lowers the drawdown",
-            "Reverses a change that moves away",
-            "The 2-minute, 5-minute, and 15-minute developers bring the results here",
+            "Keeps a change that raises profit / drawdown",
+            "Reverses a change that lowers it",
+            "The 5-minute and 15-minute developers bring the results here",
             "Converts an ATR exit to the dollar stop and cuts the trades of a script over the trade cap",
             "Writes the question for the owner when a script cannot go on, and applies the owner's answer",
         ],
@@ -80,10 +80,10 @@ ROSTER = [
         "id": "card_keeper",
         "name": "Card keeper",
         "team": "Strategy creation",
-        "role": "Turns each measured test change from the learning and learned studies into a card the chart strategy developers can read, the changes that moved the result toward the target or lowered the drawdown first.",
+        "role": "Turns each measured test change from the learning and learned studies into a card the chart strategy developers can read, the changes that raised profit / drawdown first.",
         "responsibilities": [
             "Turns each measured test change into a card",
-            "Puts changes that moved toward the target, or lowered the drawdown, first",
+            "Puts changes that raised profit / drawdown first",
             "The chart strategy developers read those cards",
         ],
         "report": "card_report",
@@ -93,12 +93,10 @@ ROSTER = [
         "id": "strategy_developer_2",
         "name": "2min strategy developer",
         "team": "Strategy creation",
-        "role": "Writes new Pine scripts from scratch for the 2-minute chart the whole time research is running. Learns from new library strategies and from scripts this team already wrote. Engine 4 develops each script.",
+        "role": "Has no chart to write for: the desk studies the 5-minute and 15-minute charts only (owner, 2026-11-12). The 5-minute and 15-minute strategy developers write the new scripts.",
         "responsibilities": [
-            "Writes new Pine scripts from scratch for the 2-minute chart",
-            "Keeps writing while research is running",
-            "Learns from library strategies and from scripts this team already wrote",
-            "Engine 4 develops each script",
+            "Has no chart to write for: the 2-minute chart is not studied",
+            "The 5-minute and 15-minute strategy developers write the new scripts",
         ],
         "report": "created_script_2",
         "model": "desk-strategy-developer-2",
@@ -149,10 +147,10 @@ ROSTER = [
         "id": "creation_tester",
         "name": "Creation tester",
         "team": "Strategy creation",
-        "role": "Develops each new script on engine 4. A profitable run inside 20 percent of the account is filed for the chart engines. Skip leaves the current script and takes the next one.",
+        "role": "Develops each new script on engine 4. A run that clears the acceptance on the strategy library page is filed for the chart engines. Skip leaves the current script and takes the next one.",
         "responsibilities": [
             "Develops each new script on engine 4",
-            "Files a profitable run inside 20 percent of the account for the chart engines",
+            "Files a run that clears the acceptance for the chart engines",
             "Skip leaves the current script and takes the next one",
         ],
         "report": "creation_test",
@@ -202,11 +200,10 @@ ROSTER = [
         "id": "developer",
         "name": "2min chart developer",
         "team": "Technology & Operations",
-        "role": "Runs the 2-minute chart of every instrument, on engines 1, 5, 8, 11, 14, 17 and 20, looking for the profit target inside the trailing drawdown with the lowest drawdown. Adds a script's entry rule to the engine when that rule is missing.",
+        "role": "Has no engine: the desk studies the 5-minute and 15-minute charts only (owner, 2026-11-12). The 5-minute and 15-minute chart developers run the chart engines.",
         "responsibilities": [
-            "Runs the 2-minute chart of every instrument, on engines 1, 5, 8, 11, 14, 17 and 20",
-            "Looks for the profit target inside the trailing drawdown, with the lowest drawdown",
-            "Adds a script's entry rule when that rule is missing",
+            "Has no engine: the 2-minute chart is not studied",
+            "The 5-minute and 15-minute chart developers run the chart engines",
         ],
         "report": "engine_report",
         "model": "desk-developer",
@@ -215,10 +212,10 @@ ROSTER = [
         "id": "developer_2",
         "name": "5 min chart developer",
         "team": "Technology & Operations",
-        "role": "Runs the 5-minute chart of every instrument, on engines 2, 6, 9, 12, 15, 18 and 21, looking for the profit target inside the trailing drawdown with the lowest drawdown. Adds a script's entry rule to the engine when that rule is missing.",
+        "role": "Runs the 5-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG and MBT, on engines 1, 3, 6, 8, 10, 12, 14, 23, 26, 29 and 32, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
         "responsibilities": [
-            "Runs the 5-minute chart of every instrument, on engines 2, 6, 9, 12, 15, 18 and 21",
-            "Looks for the profit target inside the trailing drawdown, with the lowest drawdown",
+            "Runs the 5-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG and MBT, on engines 1, 3, 6, 8, 10, 12, 14, 23, 26, 29 and 32",
+            "Looks for the highest profit / drawdown, with the trades counted on the micro",
             "Adds a script's entry rule when that rule is missing",
         ],
         "report": "engine_report_2",
@@ -228,14 +225,79 @@ ROSTER = [
         "id": "developer_15",
         "name": "15 min chart developer",
         "team": "Technology & Operations",
-        "role": "Runs the 15-minute chart of every instrument, on engines 3, 7, 10, 13, 16, 19 and 22, looking for the profit target inside the trailing drawdown with the lowest drawdown. Adds a script's entry rule to the engine when that rule is missing.",
+        "role": "Runs the 15-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG and MBT, on engines 2, 5, 7, 9, 11, 13, 15, 24, 27, 30 and 33, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
         "responsibilities": [
-            "Runs the 15-minute chart of every instrument, on engines 3, 7, 10, 13, 16, 19 and 22",
-            "Looks for the profit target inside the trailing drawdown, with the lowest drawdown",
+            "Runs the 15-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG and MBT, on engines 2, 5, 7, 9, 11, 13, 15, 24, 27, 30 and 33",
+            "Looks for the highest profit / drawdown, with the trades counted on the micro",
             "Adds a script's entry rule when that rule is missing",
         ],
         "report": "engine_report_15",
         "model": "desk-developer-15",
+    },
+    {
+        "id": "developer_1h",
+        "name": "1 hour chart developer",
+        "team": "Technology & Operations",
+        "role": "Runs the 1-hour chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG and MBT, on engines 16 to 22, 25, 28, 31 and 34, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
+        "responsibilities": [
+            "Runs the 1-hour chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG and MBT, on engines 16 to 22, 25, 28, 31 and 34",
+            "Looks for the highest profit / drawdown, with the trades counted on the micro",
+            "Adds a script's entry rule when that rule is missing",
+        ],
+        "report": "engine_report_1h",
+        "model": "desk-developer-1h",
+    },
+    {
+        "id": "blend_researcher",
+        "name": "Blend researcher",
+        "team": "Research",
+        "role": "Runs the weekly blends on its own, apart from research, every two hours: reruns every strategy the desk backtested on a year that made money, tries every blend of 2 to 4 instruments with one strategy on each, keeps the ones that made money in every 2-week stretch, tries the near misses again at other size mixes, sizes the most consistent for the 100k and 50k accounts, and reports at 5:00pm. Consistency comes first.",
+        "responsibilities": [
+            "Runs the weekly blends on its own, every two hours, apart from research",
+            "Reruns every profitable backtested strategy and keeps its trades",
+            "Tries every blend of 2 to 4 instruments, one strategy on each, and keeps those up in every 2-week stretch",
+            "Tries the near misses again at other size mixes",
+            "Ranks consistency first and sizes the blends for the 100k and 50k accounts",
+        ],
+        "report": "blend_report",
+        "model": "desk-blend-researcher",
+        # Its table is measured, not argued: it does not vote in the meetings.
+        "votes": False,
+    },
+    {
+        "id": "evaluation_researcher",
+        "name": "Evaluation researcher",
+        "team": "Research",
+        "role": "Researches the strategies for a 100k evaluation on its own, every two hours: +$6,000 within 30 days of any start day without touching a $3,500 trail, or better a $3,000 trail. Screens every blend of 1 to 4 instruments, one strategy on each, from the profitable backtested strategies, sizes the best inside the 100k contract limit, and ranks them by the start days that pass. The weekly blends stay for the accounts already passed.",
+        "responsibilities": [
+            "Researches the strategies for the 30-day evaluation on its own, every two hours",
+            "Screens every blend of 1 to 4 instruments, one strategy on each, for speed against the trail",
+            "Sizes the best for a $3,500 trail and a $3,000 trail inside the 100k contract limit",
+            "Tries every start day: +$6,000 within 30 days passes, the trail first fails, neither runs out of time",
+            "Ranks by the start days passed, then the fewest breached, then the fewest days",
+        ],
+        "report": "evaluation_report",
+        "model": "desk-evaluation-researcher",
+        "votes": False,
+    },
+    {
+        "id": "trend_researcher",
+        "name": "Trend researcher",
+        "team": "Research",
+        "role": "Reads each instrument's trend on the 1-hour chart or higher and blends the strategies that trade with it: shorts while an instrument trends down, longs while it trends up, both while it ranges. Reruns every profitable backtested strategy on its latest bars with each trade's side, reports longs against shorts over the last 2, 4 and 8 weeks and the year, and scores which trend indicator would have helped the desk's own trades most.",
+        "responsibilities": [
+            "Reruns every profitable backtested strategy on its latest bars, keeping each trade's side",
+            "Reports longs against shorts for each strategy and each top blend over 2, 4 and 8 weeks and the year",
+            "Reads each instrument's trend on the 1-hour, 4-hour or daily chart with the owner's indicator",
+            "Scores each trend indicator on the desk's own trades, in both halves of the year",
+            "Blends 1 to 4 instruments that trade with the trend, judged on the recent weeks and the year",
+            "Runs each strategy on a trending instrument as its trend-side-only copy (shorts only in a down trend) and "
+            "checks the blend week by week: no losing week in the last 4, ranked by the 4 weeks' profit and a very high "
+            "win rate, all-trend-side blends first",
+        ],
+        "report": "trend_report",
+        "model": "desk-trend-researcher",
+        "votes": False,
     },
     {
         "id": "systems",
@@ -270,16 +332,37 @@ ROSTER = [
 
 CHART_RESEARCHER = "Chart researcher"
 CHART_DESKS = (
-    {"timeframe": "2m", "label": "2-minute", "developer": "2min chart developer", "strategy_developer": "2min strategy developer", "researcher": CHART_RESEARCHER, "engine": 1},
-    {"timeframe": "5m", "label": "5-minute", "developer": "5 min chart developer", "strategy_developer": "5 min strategy developer", "researcher": CHART_RESEARCHER, "engine": 2},
-    {"timeframe": "15m", "label": "15-minute", "developer": "15 min chart developer", "strategy_developer": "15 min strategy developer", "researcher": CHART_RESEARCHER, "engine": 3},
+    {"timeframe": "5m", "label": "5-minute", "developer": "5 min chart developer", "strategy_developer": "5 min strategy developer", "researcher": CHART_RESEARCHER, "engine": 1},
+    {"timeframe": "15m", "label": "15-minute", "developer": "15 min chart developer", "strategy_developer": "15 min strategy developer", "researcher": CHART_RESEARCHER, "engine": 2},
+    # The 1-hour chart (owner, 2026-11-15: "add the one hour time frame to the engines and test the strategies
+    # over that time frame as well"). It researches only: no strategy developer writes 1-hour scripts, so
+    # creates is False and its strategy_developer is the 15-minute one, who hears its notes.
+    {"timeframe": "1h", "label": "1-hour", "developer": "1 hour chart developer", "strategy_developer": "15 min strategy developer", "researcher": CHART_RESEARCHER, "engine": 16, "creates": False},
 )
 
-# Every research instrument has its own three chart engines (2m, 5m, 15m). The list is fixed, in the
-# order research_instruments() gives today, so engine numbers never shift while the desk runs.
-ENGINE_ROOTS = ("ES", "GC", "NQ", "MNQ", "MES", "M2K", "YM")
-ENGINE_TIMEFRAMES = ("2m", "5m", "15m")
-# The creation engine keeps id 4 (slot 3). Chart engines 1-3 are ES; every other instrument follows from 5.
+
+def creation_desks() -> tuple[dict, ...]:
+    """The chart desks whose strategy developer writes new scripts for that chart (the 5- and 15-minute)."""
+    return tuple(desk for desk in CHART_DESKS if desk.get("creates", True))
+
+# The charts the desk studies, each with its own two chart engines (5m, 15m): the four full-size charts
+# (owner, 2026-11-12) and the micro charts MNQ, MES and M2K, studied on their own chart data (owner,
+# 2026-11-14: "we should be researching mnq as well ... add them back"). A micro chart's stop and take
+# profit are a tenth of the full-size dollars (research_rules.MICRO_SCALE). The micros come after YM,
+# so the engine numbers of the first four never shift.
+# Silver, crude and natural gas joined on 2026-11-17 (owner: "i have added si, cl, and ng to the chartData
+# folders for us to start back testing against"). Each takes its own block of three engines, 5m, 15m and
+# 1h, after engine 22 (ENGINE_ADDED_ROOTS), so no engine number in use shifts.
+ENGINE_FIRST_ROOTS = ("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K")
+# Micro bitcoin (MBT) joined on 2026-11-18 with engines 32-34.
+ENGINE_ADDED_ROOTS = ("SI", "CL", "NG", "MBT")
+ENGINE_ROOTS = ENGINE_FIRST_ROOTS + ENGINE_ADDED_ROOTS
+# The 5- and 15-minute engines alternate per instrument (1-15); a chart added later gets its own block after
+# them (ENGINE_LATER_TIMEFRAMES: the 1-hour chart on 16-22), so no engine number in use ever shifts.
+ENGINE_PAIRED_TIMEFRAMES = ("5m", "15m")
+ENGINE_LATER_TIMEFRAMES = ("1h",)
+ENGINE_TIMEFRAMES = ENGINE_PAIRED_TIMEFRAMES + ENGINE_LATER_TIMEFRAMES
+# The creation engine keeps id 4 (slot 3). Chart engines 1-2 are ES, 3 and 5 are GC; NQ and YM follow from 6.
 CREATION_ENGINE_ID = 4
 CREATION_DEVELOPER = "Creation tester"
 
@@ -287,17 +370,19 @@ CREATION_DEVELOPER = "Creation tester"
 def _engine_table() -> tuple[dict, ...]:
     rows = []
     number = 1
-    for root in ENGINE_ROOTS:
-        for timeframe in ENGINE_TIMEFRAMES:
-            if number == CREATION_ENGINE_ID:
-                number += 1
-            desk = next(item for item in CHART_DESKS if item["timeframe"] == timeframe)
-            rows.append({**desk, "root": root, "engine": number})
+    order = [(root, timeframe) for root in ENGINE_FIRST_ROOTS for timeframe in ENGINE_PAIRED_TIMEFRAMES]
+    order += [(root, timeframe) for timeframe in ENGINE_LATER_TIMEFRAMES for root in ENGINE_FIRST_ROOTS]
+    order += [(root, timeframe) for root in ENGINE_ADDED_ROOTS for timeframe in ENGINE_TIMEFRAMES]
+    for root, timeframe in order:
+        if number == CREATION_ENGINE_ID:
             number += 1
+        desk = next(item for item in CHART_DESKS if item["timeframe"] == timeframe)
+        rows.append({**desk, "root": root, "engine": number})
+        number += 1
     return tuple(rows)
 
 
-# One row per chart engine: 21 today. The 3 chart developers keep their timeframe, so each owns 7 engines.
+# One row per chart engine: 30 today. Each chart developer keeps its timeframe and owns one engine per instrument.
 ENGINE_DESKS = _engine_table()
 ENGINE_COUNT = len(ENGINE_DESKS) + 1
 
@@ -318,7 +403,7 @@ def engine_for(root: str, timeframe: str) -> dict | None:
 
 
 def engine_name(engine_id: int) -> str:
-    """'Engine 8 (NQ 2m)', or 'Engine 4 (creation)'."""
+    """'Engine 6 (NQ 5m)', or 'Engine 4 (creation)'."""
     desk = chart_engine(engine_id)
     if desk is not None:
         return f"Engine {desk['engine']} ({desk['root']} {desk['timeframe']})"
@@ -334,16 +419,22 @@ def engines_of(developer: str) -> list[int]:
 
 def engine_layout() -> str:
     """The engine layout in one sentence, for the desk's posts and the page."""
-    first = ENGINE_DESKS[:3]
-    rest = []
-    for root in ENGINE_ROOTS[1:]:
-        numbers = [item["engine"] for item in ENGINE_DESKS if item["root"] == root]
-        rest.append(f"{numbers[0]}-{numbers[-1]} {root}")
+    parts = []
+    for root in ENGINE_ROOTS:
+        numbers = [str(item["engine"]) for item in ENGINE_DESKS if item["root"] == root]
+        parts.append(f"{_and(numbers)} are {root}")
+    labels = _and([desk["label"] for desk in CHART_DESKS])
     return (
-        f"Each instrument has three chart engines, the 2-minute, 5-minute and 15-minute charts: "
-        f"engines {first[0]['engine']}-{first[-1]['engine']} are {first[0]['root']}, {', '.join(rest)}. "
+        f"Each instrument has {len(CHART_DESKS)} chart engines, the {labels} charts: "
+        f"engines {', '.join(parts)}. "
         f"Engine {CREATION_ENGINE_ID} is the creation engine."
     )
+
+
+def _and(words: list[str]) -> str:
+    """'a', 'a and b', or 'a, b and c'."""
+    words = [str(word) for word in words]
+    return " and ".join(words) if len(words) < 3 else ", ".join(words[:-1]) + " and " + words[-1]
 
 
 def chart_desk(timeframe: str) -> dict:
@@ -359,9 +450,9 @@ TASKS = {
     "Portfolio Manager": "Choosing which proven rule to arm, and emailing the researchers' questions",
     "Ingestion": "Adding the TradingView alert to the chart",
     "Floor Trader": "Placing and managing the armed order",
-    "Chart researcher": "Reading the 2-minute, 5-minute, and 15-minute studies, and asking the owner when a script cannot go on",
+    "Chart researcher": "Reading the 5-minute, 15-minute and 1-hour studies, and asking the owner when a script cannot go on",
     "Card keeper": "Writing a card from each measured change",
-    "2min strategy developer": "Writing a new Pine script from scratch for engine 4",
+    "2min strategy developer": "Idle: the 2-minute chart is not studied",
     "5 min strategy developer": "Writing a new Pine script from scratch for engine 4",
     "15 min strategy developer": "Writing a new Pine script from scratch for engine 4",
     "Script checker": "Checking the script and whether its description matches the code",
@@ -369,9 +460,13 @@ TASKS = {
     "Lesson writer": "Recording how the created script did so the next one learns from it",
     "Risk Manager": "Checking drawdown against the account",
     "Trading Analyst": "Reading the script before the backtest, then confirming the fill",
-    "2min chart developer": "Adding the entry rule, then running every instrument's 2-minute chart on its own engine",
+    "2min chart developer": "Idle: the 2-minute chart is not studied",
     "5 min chart developer": "Adding the entry rule, then running every instrument's 5-minute chart on its own engine",
     "15 min chart developer": "Adding the entry rule, then running every instrument's 15-minute chart on its own engine",
+    "1 hour chart developer": "Adding the entry rule, then running every instrument's 1-hour chart on its own engine",
+    "Blend researcher": "Blending the profitable backtested strategies, the most consistent first, every two hours",
+    "Evaluation researcher": "Finding the blends that make +$6,000 within 30 days without touching the trail, every two hours",
+    "Trend researcher": "Reading the market trend and blending the strategies that trade with it, every hour",
     "Systems Administrator": "Serving desk requests and keeping the error journal",
     "Compliance & Operations": "Enforcing the prop-account rules",
 }

@@ -256,7 +256,7 @@ def hold_meeting(board: Board, when: str = "8:00am") -> None:
                 kind="report",
                 channel="Portfolio Manager",
             )
-            _mail_report(board)
+            _mail_report(board, when)
             board.finish_run("done")
             return
         verdict = _speak(board, "Portfolio Manager", _manager_prompt(transcript, eligible, {}, rules))
@@ -284,7 +284,7 @@ def hold_meeting(board: Board, when: str = "8:00am") -> None:
             kind="report",
             channel="headquarters",
         )
-        _mail_report(board)
+        _mail_report(board, when)
         board.finish_run("done")
     except Exception as exc:
         board.finish_run("error", str(exc))
@@ -320,7 +320,7 @@ def _pass_reports(board: Board, when: str, facts: list[str], rules: str) -> list
         (
             "Chart researcher",
             "Trading Analyst",
-            "You are the chart researcher in the {when} meeting. Write one research report for the trading analyst covering the 2-minute, 5-minute, and 15-minute charts. "
+            "You are the chart researcher in the {when} meeting. Write one research report for the trading analyst covering the 5-minute and 15-minute charts. "
             "Use headings Tested, Numbers, and Hand off. Use only the figures below. "
             "Do not invent a profit, a drawdown, or a trade count. Do not debate a live trade. "
             "The floor sends an alert as written and does not wait for this meeting.\n{facts}",
@@ -415,10 +415,10 @@ def _book_facts() -> str:
     return "\n".join(lines)
 
 
-def _mail_report(board: Board) -> None:
+def _mail_report(board: Board, when: str = "") -> None:
     from futuresfund.mailer import deliver_report
 
-    board.post("Portfolio Manager", deliver_report(), kind="report", channel="Portfolio Manager")
+    board.post("Portfolio Manager", deliver_report(when), kind="report", channel="Portfolio Manager")
 
 
 def _developer_backtest(board: Board, bars, contract, account_size, profit_target, name, params, round_number: int) -> tuple[dict | None, str]:

@@ -1,0 +1,35 @@
+{
+ "reviewed": [
+  "7 CL 5m"
+ ],
+ "answer": {
+  "because": "The measured miss is profit at $662 against the $1,923 7-day target, and the measured use_trail=False result was higher ($2,139 vs $2,114) with the stop left at entry.",
+  "script": null,
+  "params": {
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 2.8,
+   "vwma_len": 10,
+   "vwma_slope_len": 33,
+   "min_slope": 0.32,
+   "confirm_candles": 1,
+   "use_session": true,
+   "sess_start_hr": 9,
+   "use_trail": false
+  },
+  "settings": {
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 2.8,
+   "vwma_len": 10,
+   "vwma_slope_len": 33,
+   "min_slope": 0.32,
+   "confirm_candles": 1,
+   "use_session": true,
+   "sess_start_hr": 9,
+   "use_trail": true
+  },
+  "redesign": false
+ },
+ "version": 5
+}

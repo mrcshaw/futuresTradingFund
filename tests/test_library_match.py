@@ -26,6 +26,7 @@ def _passing(**extra) -> dict:
         "profit_factor": 1.4,
         "profit_ratio": 1.2,
         "biggest_loser": -400.0,
+        "biggest_winner": 800.0,
         "instrument": "GC",
         "contract": "GC1!",
         "timeframe": "5m",
@@ -44,10 +45,14 @@ class LibraryMatchTests(unittest.TestCase):
         _clear(self.saved_cache)
         self.pine = mock.patch("futuresfund.strategy.pine_text", return_value="// @version=5\nstrategy(\"Held\")\n")
         self.pine.start()
-        # A book of the test's own, so the $20,000 run clears the profit line whatever the owner's boxes say.
+        # A book of the test's own, so the run clears the acceptance whatever the owner's boxes say.
+        # The GC rows are judged in the dollars of the GC chart they ran on (owner, 2026-11-12), so the
+        # drawdown and one-trade limits are set wide enough for a full-size chart.
         self.book = mock.patch.object(bookmod, "BOOK_PATH", Path(self.tmp.name) / "book.json")
         self.book.start()
-        bookmod.save_strategy_acceptance({"min_profit": 14000, "profit_factor": 1.1, "win_rate": 48, "min_trades": 100})
+        bookmod.save_strategy_acceptance({
+            "min_profit": 3000, "profit_factor": 1.1, "win_rate": 48, "min_trades": 100, "max_fall": 10000, "risk_cap": 1000,
+        })
 
     def tearDown(self):
         self.book.stop()
@@ -72,6 +77,7 @@ class LibraryMatchTests(unittest.TestCase):
                 "contract": "GC1!",
                 "timeframe": "5m",
                 "net_profit": 40000.0,
+                "max_drawdown": 2000.0,
                 "trades": 160,
                 "days": 260,
                 "kind": "Not tested on the full dataset",
@@ -80,9 +86,10 @@ class LibraryMatchTests(unittest.TestCase):
             }
         ])
         reason = _left_off(_passing(), False, "EMA Trend RSI Pullback Vol", "GC1!")
-        self.assertIn("A stronger version of this name is already on this contract and timeframe.", reason)
-        self.assertIn("$40,000.00", reason)
-        self.assertIn("$20,000.00", reason)
+        # Both are quoted in the dollars of the GC chart they ran on.
+        self.assertIn("A stronger version of this name is already on this contract and timeframe", reason)
+        self.assertIn("That version: Signals and orders on GC: $40,000 profit and $2,000 drawdown", reason)
+        self.assertIn("This run: Signals and orders on GC: $400 at risk on a trade, $20,000 profit", reason)
 
         library._write_untested([
             {
@@ -93,6 +100,7 @@ class LibraryMatchTests(unittest.TestCase):
                 "contract": "GC1!",
                 "timeframe": "5m",
                 "net_profit": 10000.0,
+                "max_drawdown": 2000.0,
                 "trades": 140,
                 "days": 260,
                 "kind": "Not tested on the full dataset",
@@ -103,7 +111,8 @@ class LibraryMatchTests(unittest.TestCase):
         _clear(self.saved_cache)
         weaker = _left_off(_passing(), False, "EMA Trend RSI Pullback Vol", "GC1!")
         self.assertNotIn("A stronger version", weaker)
-        self.assertIn("$10,000.00", weaker)
+        self.assertIn("The version on file: Signals and orders on GC: $10,000 profit", weaker)
+        self.assertIn("$20,000 profit", weaker)
         self.assertIn("No stronger version is on this contract and timeframe.", weaker)
 
     def test_a_pinets_run_that_clears_acceptance_is_filed_on_the_waiting_list(self):
@@ -119,7 +128,7 @@ class LibraryMatchTests(unittest.TestCase):
             "title": "EMA Trend RSI Pullback Vol",
             "file": "created_ema_trend.pine",
             "trials": [
-                _passing(net_profit=33735.0, max_drawdown=5725.5, trades=155, profit_factor=1.488, profit_ratio=1.163, win_rate=56.13, biggest_loser=-700.0),
+                _passing(net_profit=33735.0, max_drawdown=5725.5, trades=155, profit_factor=1.488, profit_ratio=1.163, win_rate=56.13, biggest_loser=-700.0, biggest_winner=1400.0),
                 _passing(net_profit=100.0, profit_factor=0.4, win_rate=20.0, trades=10),
             ],
         }

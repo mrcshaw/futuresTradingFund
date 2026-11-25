@@ -1,0 +1,125 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -644.0,
+   "max_drawdown": 644.0,
+   "trades": 4
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -374.0,
+   "max_drawdown": 543.0,
+   "trades": 4
+  },
+  "pivotLength": {
+   "value": 4,
+   "net_profit": 878.0,
+   "max_drawdown": 906.5,
+   "trades": 12
+  },
+  "probabilityThreshold": {
+   "value": 0.175,
+   "net_profit": 315.0,
+   "max_drawdown": 4448.5,
+   "trades": 35
+  },
+  "trade_breaks": {
+   "value": true,
+   "net_profit": -2864.0,
+   "max_drawdown": 2864.0,
+   "trades": 14
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -6309.0,
+   "max_drawdown": 7038.0,
+   "trades": 19
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -5841.0,
+   "max_drawdown": 5841.0,
+   "trades": 11
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -4357.0,
+   "max_drawdown": 5086.0,
+   "trades": 17
+  }
+ },
+ "flat": [
+  "targetRespects",
+  "cooldown_bars",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 100.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "pivotLength": 14,
+   "targetRespects": 3,
+   "probabilityThreshold": 0.7,
+   "trade_breaks": false,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -2124.0,
+  "max_drawdown": 2124.0,
+  "trades": 4,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -531.0,
+  "biggest_loser": -531.0,
+  "held_loser": -531.0,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 3,
+    "pnl": -1593.0,
+    "favorable": 241.17,
+    "adverse": -525.5
+   },
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": -531.0,
+    "favorable": 84.5,
+    "adverse": -525.5
+   }
+  ]
+ },
+ "reviewed": [
+  "365 GC 5m",
+  "365 NQ 1h",
+  "7 NQ 1h",
+  "7 YM 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true,
+ "repairs": 2
+}

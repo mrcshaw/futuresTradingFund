@@ -1,0 +1,51 @@
+{
+ "reviewed": [
+  "7 ES 5m"
+ ],
+ "answer": {
+  "because": "The best 7-day run made $1,302.5 against the $2,019 target, and two Session Close trades lost $372 after being up about $100.75, so use the measured earlier trail start at $62.5 to lock in those gains.",
+  "script": null,
+  "params": {
+   "profile_lookback": 25,
+   "profile_rows": 15,
+   "min_delta_pct": 3.5,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 1500.0,
+   "tp_dollars": 1750.0,
+   "use_trail": true,
+   "trail_step_amt": 250.0,
+   "trail_min_dollars": 62.5,
+   "daily_loss_limit": 0.0
+  },
+  "settings": {
+   "profile_lookback": 25,
+   "profile_rows": 15,
+   "min_delta_pct": 3.5,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 1500.0,
+   "tp_dollars": 1750.0,
+   "use_trail": true,
+   "trail_step_amt": 250.0,
+   "trail_min_dollars": 250.0,
+   "daily_loss_limit": 0.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

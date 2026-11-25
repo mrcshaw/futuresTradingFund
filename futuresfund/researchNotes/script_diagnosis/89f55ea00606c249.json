@@ -1,0 +1,45 @@
+{
+ "reviewed": [
+  "90 MNQ 15m"
+ ],
+ "answer": {
+  "because": "The 90-day run has a 16.1% win rate and 26 of 31 trades are closed by the \"Daily Limit\" exit, which is triggered by `desk_daily_loss = 1`; this $1 limit halts trading after a single penny of loss, preventing the strategy from reaching its take-profit targets and causing the low win rate and profit factor.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "sess_end_hr": 16,
+   "mode": "Profit",
+   "gather_min": 49,
+   "entry_end_hr": 14,
+   "entry_end_mn": 1,
+   "eod_hr": 14,
+   "eod_mn": 59,
+   "i_poc_filter": true,
+   "max_attempts": 5,
+   "desk_daily_loss": 150,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 30
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "sess_end_hr": 16,
+   "mode": "Profit",
+   "gather_min": 49,
+   "entry_end_hr": 14,
+   "entry_end_mn": 1,
+   "eod_hr": 14,
+   "eod_mn": 59,
+   "i_poc_filter": true,
+   "max_attempts": 5,
+   "desk_daily_loss": 1,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 30
+  },
+  "redesign": false
+ },
+ "version": 5
+}

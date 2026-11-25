@@ -1,0 +1,41 @@
+{
+ "reviewed": [
+  "7 M2K 1h"
+ ],
+ "answer": {
+  "because": "The 7-day run misses only on profit, making $105 instead of the required $192, and the measured move of lvn_pct to 20.0 raised profit from $21.5 to $61.5.",
+  "script": null,
+  "params": {
+   "profile_lookback": 120,
+   "profile_rows": 50,
+   "lvn_pct": 20.0,
+   "gauss_sigma": 0.2,
+   "ema_len": 200,
+   "ema_slope_len": 5,
+   "min_slope": 1.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 14,
+   "sess_end_mn": 1,
+   "tp_dollars": 50.0,
+   "trail_min_dollars": 200.0
+  },
+  "settings": {
+   "profile_lookback": 120,
+   "profile_rows": 50,
+   "lvn_pct": 6.25,
+   "gauss_sigma": 0.2,
+   "ema_len": 200,
+   "ema_slope_len": 5,
+   "min_slope": 1.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 14,
+   "sess_end_mn": 1,
+   "tp_dollars": 50.0,
+   "trail_min_dollars": 200.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

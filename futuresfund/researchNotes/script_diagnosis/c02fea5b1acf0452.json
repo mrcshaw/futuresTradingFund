@@ -1,0 +1,43 @@
+{
+ "reviewed": [
+  "30 ES 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run has only 4 trades and $168.5 profit because all 4 closed by the $36 desk daily profit limit, so raise desk_daily_profit to 3000 to match desk_daily_loss and stop capping winning days.",
+  "script": null,
+  "params": {
+   "profile_lookback": 31,
+   "profile_rows": 100,
+   "min_delta_pct": 5.0,
+   "min_slope": 0.0,
+   "confirm_candles": 6,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 15,
+   "sess_end_mn": 0,
+   "stop_dollars": 1500.0,
+   "tp_dollars": 1750.0,
+   "desk_daily_loss": 3000,
+   "desk_daily_profit": 3000,
+   "desk_max_trades_day": 5
+  },
+  "settings": {
+   "profile_lookback": 31,
+   "profile_rows": 100,
+   "min_delta_pct": 5.0,
+   "min_slope": 0.0,
+   "confirm_candles": 6,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 15,
+   "sess_end_mn": 0,
+   "stop_dollars": 1500.0,
+   "tp_dollars": 1750.0,
+   "desk_daily_loss": 3000,
+   "desk_daily_profit": 36,
+   "desk_max_trades_day": 5
+  },
+  "redesign": false
+ },
+ "version": 5
+}

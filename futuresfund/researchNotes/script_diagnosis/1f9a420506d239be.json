@@ -1,0 +1,51 @@
+{
+ "reviewed": [
+  "90 MES 5m"
+ ],
+ "answer": {
+  "because": "The 90-day run misses the 13-trade minimum with only 6 trades, and adx_level is the measured entry filter that most moves the result. Lowering it from 18.75 to 15 should admit more qualifying squeeze signals while keeping the current stop and take-profit pair.",
+  "script": null,
+  "params": {
+   "stop_dollars": 50,
+   "tp_dollars": 300,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 40,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 112,
+   "adx_smooth": 14,
+   "adx_level": 15.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 50,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 3,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "stop_dollars": 50,
+   "tp_dollars": 300,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 40,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 112,
+   "adx_smooth": 14,
+   "adx_level": 18.75,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 50,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 3,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5
+}

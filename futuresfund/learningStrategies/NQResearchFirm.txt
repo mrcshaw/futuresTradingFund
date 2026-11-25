@@ -1,26 +1,22 @@
 //@version=5
-// How this script works
-// The script is a session-filtered strategy that uses a POC delta-volume breakout signal as its entry.
-// It opens longs when the VWMA trend and slope filter are bullish, the POC delta is positive above the minimum imbalance, the required confirmation candles are rising, and the price condition around the pullback zone is met; shorts use the opposite conditions.
-// The stop is a fixed dollar stop loss, default 250 dollars, converted to points by the point value and placed below longs or above shorts.
-// It also uses a default 500 dollar take profit, closes open positions at session end, and can lock daily trading if daily limits are enabled.
-
 strategy("2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy", overlay=true,
   initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
   slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
   max_bars_back=5000, max_boxes_count=500)
 // ===== RISK =====
-pv                = input.float(100, "Point Value ($)")
-stop_dollars      = input.int(250, "Stop ($)", minval=50, maxval=700)
-tp_dollars        = input.int(500, "Take Profit ($)", minval=50)
-long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
-long_limit = close + tp_dollars / pv
-short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
-short_limit = close - tp_dollars / pv
-if strategy.position_size != 0 and not na(stop_dollars)
-    if strategy.openprofit <= -stop_dollars
-        strategy.close_all(comment="Open P&L > SL Risk")
+pv                = input.float(20, "Point Value ($)")
+stop_pct          = input.float(0.1, "Stop (% of account)", minval=0.1, maxval=3)
+tp_pct            = input.float(4, "Take Profit (% of account)", minval=0.1, maxval=4)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail: Keep % of Peak Profit")
+trail_step_acct   = input.float(1, "Trail: Tighten every % of account")
+trail_step_pct    = input.float(50, "Trail: Tighten by X% per step")
+trail_min_pct     = input.float(2, "Trail: Min Profit (% of account)")
+stop_dollars      = 800
+tp_dollars        = 1200
+trail_step_amt    = strategy.initial_capital * trail_step_acct / 100
+trail_min_dollars = strategy.initial_capital * trail_min_pct / 100
 
 // ===== VOLUME PROFILE =====
 profile_lookback = input.int(120, "Profile Lookback (bars)", minval=20, maxval=2000, step=10)
@@ -202,21 +198,14 @@ var int confirm_count = 0
 var bool armed_long_pullback  = false
 var bool armed_short_pullback = false
 
-if above_poc and delta_bull and vwma_up and armed_dir != 1
+if in_poc_channel and delta_bull and vwma_up and armed_dir != 1
     armed_dir     := 1
     confirm_count := 0
     skip_count    := 0
-else if below_poc and delta_bear and vwma_dn and armed_dir != -1
+else if in_poc_channel and delta_bear and vwma_dn and armed_dir != -1
     armed_dir     := -1
     confirm_count := 0
     skip_count    := 0
-
-if in_poc_channel and armed_dir != 0
-    armed_dir := 0
-    confirm_count := 0
-    skip_count := 0
-    armed_long_pullback := false
-    armed_short_pullback := false
 
 if armed_dir == 1
     if close > close[1]
@@ -264,22 +253,17 @@ bool cooled_down = bar_index - last_trade_bar >= cooldown_bars
 bool long_sig  = armed_long_pullback and near_vwma and vwma_up and in_session and cooled_down and not daily_locked and strategy.position_size <= 0
 bool short_sig = armed_short_pullback and near_vwma and vwma_dn and in_session and cooled_down and not daily_locked and strategy.position_size >= 0
 
-if strategy.position_size > 0
-    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
-else if strategy.position_size < 0
-    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
-
 // ===== ENTRIES — plain stop loss and take profit =====
 if long_sig
     last_trade_bar      := bar_index
     armed_long_pullback := false
     strategy.entry("Long", strategy.long)
-    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+    strategy.exit("XL", "Long", stop=close - stop_pts, limit=close + tp_pts)
 else if short_sig
     last_trade_bar       := bar_index
     armed_short_pullback := false
     strategy.entry("Short", strategy.short)
-    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+    strategy.exit("XS", "Short", stop=close + stop_pts, limit=close - tp_pts)
 
 // ===== POC PRESSURE — fill only when delta meets min_delta_pct threshold =====
 float delta_strength = 0.0

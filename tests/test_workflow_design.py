@@ -75,6 +75,7 @@ class _Isolated(unittest.TestCase):
 class DefaultTests(_Isolated):
     def test_the_code_values_are_todays_behaviour(self):
         from futuresfund import objective, research_bars, script_diagnosis
+        from futuresfund.roster import ENGINE_COUNT
 
         self.assertIs(learn.USE_ALERT_BARS, True)
         self.assertIs(learn.READ_BEFORE_TESTING, True)
@@ -98,8 +99,9 @@ class DefaultTests(_Isolated):
             "stage_review": True, "stage_reviews": 6, "review_backlog": 12, "reopen_for_answers": True,
             "reopen_limit": 3, "attempt_limit": 300, "loss_look": 40, "impact_percent": 0.05, "creation_attempts": 100,
             "flat_runs": 20, "recheck_before_filing": False, "email_questions": True, "inbox_poll_seconds": 120,
-            # One worker for every core but one, at least 2: the code value depends on the machine.
-            "engines_at_once": max(2, (os.cpu_count() or 2) - 1),
+            # One worker for every core but one, at least 2, and never more than one for each engine:
+            # the code value depends on the machine.
+            "engines_at_once": min(ENGINE_COUNT, max(2, (os.cpu_count() or 2) - 1)),
         }
         self.assertEqual(wd.defaults(), expected)
 
@@ -633,10 +635,11 @@ class StageWiringTests(_Isolated):
         return execute, windows
 
     def test_a_stage_that_is_off_is_skipped_without_a_ledger_mark(self):
-        execute, windows = self._executor(lambda sessions, params: {"net_profit": 600, "max_drawdown": 100, "trades": 40, "days": sessions})
+        # Clears the 30 and 90-day bars at the code defaults: $3,000 a year pro-rated, and a profit factor above 1.1.
+        execute, windows = self._executor(lambda sessions, params: {"net_profit": 900, "max_drawdown": 100, "trades": 40, "profit_factor": 1.5, "days": sessions})
         marks = []
         with mock.patch.object(learn, "STAGES_OFF", frozenset({7})), \
-                mock.patch.object(learn, "_mark_stage", lambda path, root, timeframe, days, status, row=None, source="", fresh=False: marks.append((days, status, fresh))), \
+                mock.patch.object(learn, "_mark_stage", lambda path, root, timeframe, days, status, row=None, source="", fresh=False, reason="": marks.append((days, status, fresh))), \
                 mock.patch("futuresfund.attempt_reason.reasoned_change", lambda *args: None):
             settings, stopped = learn._prove_stages({"length": 10}, execute, None, None, None, None, "5 min chart developer", "Chart researcher", None, root="ES", timeframe="5m")
         self.assertIsNone(stopped)
@@ -728,12 +731,13 @@ class SearchWiringTests(_Isolated):
         series = mock.Mock(return_value=[])
         with mock.patch("futuresfund.research_bars.research_series", series):
             learn._load_frames("NQ")
-            self.assertTrue(all(call.kwargs == {"include_live": True} for call in series.call_args_list))
+            # The alert candles stop at the first hole in the alert feed (research_bars.HOLE_MINUTES).
+            self.assertTrue(all(call.kwargs == {"include_live": True, "until_hole": True} for call in series.call_args_list))
             self.assertEqual(sorted(call.args[1] for call in series.call_args_list), sorted(learn.RESEARCH_CHARTS))
             series.reset_mock()
             with mock.patch.object(learn, "USE_ALERT_BARS", False):
                 learn._load_frames("NQ")
-            self.assertTrue(all(call.kwargs == {"include_live": False} for call in series.call_args_list))
+            self.assertTrue(all(call.kwargs == {"include_live": False, "until_hole": True} for call in series.call_args_list))
             # A chart engine studies one chart, so it builds only that chart's bars.
             series.reset_mock()
             self.assertEqual(list(learn._load_frames("NQ", timeframes=("5m",))), ["5m"])

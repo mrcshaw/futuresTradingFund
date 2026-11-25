@@ -1,0 +1,12 @@
+FFQ-c96470  Liquidity Structure Order Flow POC.txt: it stops in PineTS
+Asked by the Chart researcher at 2026-11-10 02:23:23.
+
+The script stopped in PineTS: Maximum call stack size exceeded
+
+The script waits in awaitingAnswerStrategies and the engine took the next script.
+
+Options:
+  1. Put it back in the queue as it is
+  2. Park it in cannotRunStrategies
+
+Answer by email, or in the awaiting node on the Research workflow page.

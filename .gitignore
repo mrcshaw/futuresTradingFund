@@ -26,3 +26,9 @@ futuresfund/researchNotes/archive_*/
 futuresfund/researchNotes/before_*/
 futuresfund/researchNotes/previous_runs/
 futuresfund/researchNotes/script_versions/
+
+# The desk's emails and the owner's question threads (addresses and replies), and the consistency attempt log
+# (about 1 GB, past GitHub's file limit). Kept on disk, not in git: the repository is public.
+futuresfund/researchNotes/mail/
+futuresfund/researchNotes/questions/
+futuresfund/researchNotes/consistency/

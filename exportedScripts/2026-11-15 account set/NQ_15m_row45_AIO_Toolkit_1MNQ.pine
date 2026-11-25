@@ -1,0 +1,166 @@
+// Desk export 2026-11-15: 'Not tested on the full dataset' row 45, AIO Toolkit — keyValue 9.156 to 5.7225
+// Source file: AIO Toolkit.txt  version (source_sha): 6ffec84417a38f72
+// Signal chart: NQ1! 15m. Desk one-year result, 1 full-size contract: net $97,902, max drawdown $12,990, 68 trades.
+// This is the exact copy the desk backtested: the row's settings filled in, desk costs and the 16:00-18:00 flat added.
+// Original indicator "All-in-One Toolkit: Graded Signals & Money Flow [TradeIQ]".
+// Signal engine: ATR trailing stop in the style of "UT Bot Alerts" (QuantNomad, open source), rewritten. Everything else: TradeIQ.
+// Strategy version for the research desk: enters on the indicator's graded Buy / Sell signals (sigBuy / sigSell,
+// "Normal + Strong" by default), with a dollar stop and target, the opposite signal as the script's own exit, a session
+// filter that closes everything at the session end, and a cooldown.
+// Change: the original reads the daily trend with request.security(..., "D", close[1] > ta.ema(close, 50)[1], lookahead_on),
+// the last closed daily bar against its 50-day EMA. The desk engine runs request.security only for hma, rsi and linreg,
+// so the same value is built from the chart's own bars: at each new futures day (6 pm New York, as the daily bar starts)
+// the bar before is the
+// last closed day's close, and a 50-day EMA of those closes is kept the way ta.ema builds it (an SMA of the first 50
+// closes, then the EMA). The trend is that close against that EMA, so it only changes once a day closes: no repaint.
+// The "Higher timeframe" input is gone: this form is daily only.
+// Drawing only (labels, ribbon plots and fills, candles, targets, structure, trendlines, money flow profile, dashboard)
+// is left out; every value the signals read is kept.
+//@version=6
+strategy("AIO Toolkit", overlay=true,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, margin_long=0, margin_short=0,
+  max_bars_back=1000)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=1, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv                = input.float(20, "Point Value ($)")
+stop_dollars      = input.int(5000, "Stop ($)", minval=50, maxval=5000)
+tp_dollars        = input.int(12500, "Take Profit ($)", minval=50)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+// INPUTS
+G_SIG = "1 · Buy / Sell Signals"
+sigMode   = input.string("Normal + Strong", "Signals to show", ["Strong only", "Normal + Strong", "All (incl. weak)"], group = G_SIG)
+keyValue  = input.float(5.7225, "Sensitivity (key value)", minval = 0.1, step = 0.5, group = G_SIG)
+atrPeriod = input.int(74, "ATR period", minval = 1, group = G_SIG)
+volMult   = input.float(1.2, "Volume ≥ average ×", minval = 0, step = 0.1, group = G_SIG)
+trendFlt  = input.string("Ribbon", "Trend filter", ["Ribbon", "EMA 200", "Off"], group = G_SIG)
+emaLen    = input.int(200, "EMA filter length", minval = 1, group = G_SIG)
+htfLen    = input.int(50, "Higher timeframe EMA", minval = 1, group = G_SIG)
+G_RB = "1b · Trend Ribbon & Range"
+ribFast   = input.int(6, "Ribbon fast EMA", minval = 1, group = G_RB)
+ribSlow   = input.int(184, "Ribbon slow EMA", minval = 2, group = G_RB)
+
+// ===== ENTRY =====
+cooldown_bars = input.int(2, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter", group="Session")
+sess_start_hr = input.int(2, "Session Start Hour (ET)", group="Session")
+sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
+sess_end_hr   = input.int(16, "Session End Hour (ET)", group="Session")
+sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
+
+float stop_pts = stop_dollars / pv
+float tp_pts   = tp_dollars / pv
+
+// ===== SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// CORE SERIES
+bool conf = barstate.isconfirmed
+float ema = ta.ema(close, emaLen)
+float volAvg = ta.sma(volume, 20)
+// The last closed day's close against the 50-day EMA of daily closes (see the change note above).
+// The futures day starts at 6 pm New York, like the daily bar.
+int sessDay = dayofmonth(time + 21600000, "America/New_York")
+bool newDay = sessDay != sessDay[1]
+float prevClose = close[1]
+var float dSum = 0.0
+var int dCount = 0
+var float dEma = na
+var float dClose = na
+if newDay and bar_index > 0
+    dClose := prevClose
+    dCount += 1
+    if dCount <= htfLen
+        dSum += prevClose
+        if dCount == htfLen
+            dEma := dSum / htfLen
+    else
+        dEma := (2.0 / (htfLen + 1)) * prevClose + (1 - 2.0 / (htfLen + 1)) * dEma
+int htfDir = not na(dEma) and dClose > dEma ? 1 : -1
+
+// SIGNAL ENGINE (ATR trailing stop)
+float nLoss = keyValue * ta.atr(atrPeriod)
+var float ts = na
+float prevTs = nz(ts, 0)
+ts := close > prevTs and close[1] > prevTs ? math.max(prevTs, close - nLoss) : close < prevTs and close[1] < prevTs ? math.min(prevTs, close + nLoss) : close > prevTs ? close - nLoss : close + nLoss
+bool rawBuy = not na(nLoss) and close > ts and close[1] <= prevTs
+bool rawSell = not na(nLoss) and close < ts and close[1] >= prevTs
+
+// TREND RIBBON
+float r0 = ta.ema(close, ribFast)
+float r5 = ta.ema(close, ribSlow)
+int ribDir = r0 > r5 ? 1 : -1
+bool hasVol = ta.cum(nz(volume)) > 0
+
+// GRADES
+bool volOk = not hasVol or volume >= nz(volAvg[1]) * volMult
+int d = rawBuy ? 1 : -1
+bool trendOk = trendFlt == "Ribbon" ? ribDir == d : trendFlt == "EMA 200" ? (d > 0 ? close > ema : close < ema) : true
+bool htfOk = htfDir == d
+int grade = rawBuy or rawSell ? (not volOk or not trendOk ? 0 : htfOk ? 2 : 1) : 0
+int minGrade = sigMode == "Strong only" ? 2 : sigMode == "Normal + Strong" ? 1 : 0
+bool sigBuy = conf and rawBuy and grade >= minGrade
+bool sigSell = conf and rawSell and grade >= minGrade
+
+// ------------------------------------------------------------------
+// STRATEGY EXECUTION
+// ------------------------------------------------------------------
+var int last_exit_bar = -1000
+if strategy.closedtrades > 0 and strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1) > last_exit_bar
+    last_exit_bar := strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1)
+bool cooled_down = bar_index - last_exit_bar > cooldown_bars
+
+bool long_sig  = sigBuy and in_session and cooled_down and strategy.position_size <= 0
+bool short_sig = sigSell and in_session and cooled_down and strategy.position_size >= 0
+
+if long_sig
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+if short_sig
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+
+// The opposite signal closes the trade, even when that entry is not taken.
+if sigSell and strategy.position_size > 0 and not short_sig
+    strategy.close("Long", comment="Close Long Signal")
+if sigBuy and strategy.position_size < 0 and not long_sig
+    strategy.close("Short", comment="Close Short Signal")
+
+// PLOT
+plot(ts, "Trailing line", close > ts ? color.new(#00e676, 30) : color.new(#ff2e55, 30), 1)
+plotshape(sigBuy, title="Buy", style=shape.labelup, location=location.belowbar, color=#00e676, text="B")
+plotshape(sigSell, title="Sell", style=shape.labeldown, location=location.abovebar, color=#ff2e55, text="S")
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

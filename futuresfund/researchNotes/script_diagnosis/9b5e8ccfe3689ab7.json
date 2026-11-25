@@ -1,0 +1,117 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": 4769.0,
+   "max_drawdown": 1413.5,
+   "trades": 61
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -553.0,
+   "max_drawdown": 1331.5,
+   "trades": 63
+  },
+  "cooldown_bars": {
+   "value": 1,
+   "net_profit": 5369.0,
+   "max_drawdown": 3352.5,
+   "trades": 71
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": 5270.0,
+   "max_drawdown": 5660.5,
+   "trades": 140
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -1273.0,
+   "max_drawdown": 4400.5,
+   "trades": 93
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": 7430.0,
+   "max_drawdown": 3748.5,
+   "trades": 60
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 10876.0,
+   "max_drawdown": 6244.5,
+   "trades": 124
+  }
+ },
+ "flat": [
+  "per",
+  "mult",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 100.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "per": 100,
+   "mult": 3.0,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": 6899.0,
+  "max_drawdown": 3748.5,
+  "trades": 61,
+  "win_rate": 52.46,
+  "profit_factor": 1.459,
+  "biggest_winner": 729.0,
+  "biggest_loser": -531.0,
+  "held_loser": -531.0,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 32,
+    "pnl": 1908.0,
+    "favorable": 452.94,
+    "adverse": -342.38
+   },
+   {
+    "exit": "XS",
+    "trades": 25,
+    "pnl": 4365.0,
+    "favorable": 546.1,
+    "adverse": -371.5
+   },
+   {
+    "exit": "Desk close 16:00",
+    "trades": 4,
+    "pnl": 626.0,
+    "favorable": 469.5,
+    "adverse": -203.0
+   }
+  ]
+ },
+ "reviewed": [],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true
+}

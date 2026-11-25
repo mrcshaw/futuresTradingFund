@@ -287,3 +287,56 @@ class TradingViewExportTests(unittest.TestCase):
         same = report["identical_from"]
         self.assertEqual(same["from"], "2026-10-01 00:30")
         self.assertEqual(same["engine"], same["tradingview"])
+
+
+class DmiTests(unittest.TestCase):
+    def test_dmi_matches_tradingviews_formula(self):
+        """ta.dmi against TradingView's published formula, written out independently with plain lists."""
+        import math
+        from types import SimpleNamespace
+        from futuresfund import pine_lib as L
+
+        highs, lows, closes = [], [], []
+        for k in range(120):
+            mid = 100 + 3 * math.sin(k / 7.0) + k * 0.05
+            highs.append(mid + 1 + (k % 3) * 0.25)
+            lows.append(mid - 1 - (k % 4) * 0.25)
+            closes.append(mid + ((k % 5) - 2) * 0.2)
+        rt = SimpleNamespace(H=highs, L=lows, C=closes)
+        site = L.Site()
+        got = [L.TA["dmi"](site, i, rt, 14, 14) for i in range(len(closes))]
+
+        def rma(values, n):
+            out, prev, seed = [], None, []
+            for v in values:
+                if v is None:
+                    out.append(prev)
+                    continue
+                if prev is None:
+                    seed.append(v)
+                    prev = sum(seed) / n if len(seed) >= n else None
+                else:
+                    prev = (v + (n - 1) * prev) / n
+                out.append(prev)
+            return out
+
+        tr = [None] + [max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1])) for i in range(1, 120)]
+        up = [None] + [highs[i] - highs[i - 1] for i in range(1, 120)]
+        down = [None] + [lows[i - 1] - lows[i] for i in range(1, 120)]
+        plus_dm = [None if u is None else (u if u > d and u > 0 else 0.0) for u, d in zip(up, down)]
+        minus_dm = [None if d is None else (d if d > u and d > 0 else 0.0) for u, d in zip(up, down)]
+        trur, p, m = rma(tr, 14), rma(plus_dm, 14), rma(minus_dm, 14)
+        plus = [None if a is None or not t else 100 * a / t for a, t in zip(p, trur)]
+        minus = [None if a is None or not t else 100 * a / t for a, t in zip(m, trur)]
+        ratio = [None if a is None or b is None else abs(a - b) / ((a + b) or 1) for a, b in zip(plus, minus)]
+        adx = [None if v is None else 100 * v for v in rma(ratio, 14)]
+        for i in (30, 40, 80, 119):
+            self.assertAlmostEqual(got[i][0], plus[i], places=9)
+            self.assertAlmostEqual(got[i][1], minus[i], places=9)
+            self.assertAlmostEqual(got[i][2], adx[i], places=9)
+        self.assertIsNone(adx[20])
+        self.assertTrue(math.isnan(got[20][2]))
+
+    def test_dmi_compiles_in_a_strategy(self):
+        from futuresfund.pine_runtime import compile_pine
+        compile_pine('//@version=5\nstrategy("D")\n[p, m, a] = ta.dmi(14, 14)\nif a > 20 and p > m\n    strategy.entry("L", strategy.long)\n')

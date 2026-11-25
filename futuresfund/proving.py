@@ -13,7 +13,8 @@ pressed by the owner stays a skip. A stop that was the script's or the engine's 
 fault, an error) counts in entry["resumes"], and the stage resumes after at most MAX_RESUMES of them.
 A desk restart or a research Stop is not the script's fault: it counts in entry["interruptions"]
 instead, with the larger cap MAX_INTERRUPTIONS, so a script that brings the whole desk down cannot
-come back forever.
+come back forever. The year stage has no cap on interruptions (owner, 2026-11-09): they are counted,
+but a year search cut off by restarts always resumes.
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ import re
 import threading
 import time
 from pathlib import Path
+
+from futuresfund.micro_account import ROW_KEYS
 
 STAGES = (7, 30, 90, 365)
 LIMIT = 100
@@ -53,6 +56,9 @@ _METRICS = (
     "net_profit", "max_drawdown", "trades", "win_rate", "profit_factor", "biggest_loser", "held_loser", "stop_dollars", "spans",
     # The attempts the stage used, the attempts it had, and which attempt was its best pass.
     "attempts_used", "attempt_budget", "best_attempt",
+    # The contract the trades are counted on, the solved size, the risk at that size and the ratio, so a
+    # kept pass says what its dollars are (one micro on a full-size chart) and how many micros it trades.
+    *ROW_KEYS,
 )
 
 
@@ -195,8 +201,13 @@ def _settle_stop(entry: dict, reason: str, resume: bool, counted: bool = True) -
     stage = int(entry.get("stage") or 0)
     if resume:
         name, cap = ("resumes", MAX_RESUMES) if counted else ("interruptions", MAX_INTERRUPTIONS)
+        if not counted and stage == STAGES[-1]:
+            # The owner (2026-11-09): a desk restart or a research Stop never stops a year search for good.
+            # A year search runs for many hours, longer than the desk usually stays up, so the cap ended
+            # charts that had passed every shorter stage after a handful of attempts. It is still counted.
+            cap = None
         used = int(entry.get(name) or 0)
-        if used >= cap:
+        if cap is not None and used >= cap:
             entry["resume"] = False
             entry["reason"] = (
                 f"{reason} It already resumed {cap} times at the {stage}-day stage, so it stays stopped."
@@ -230,9 +241,13 @@ def _days_before(days: int) -> str:
     return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now - int(days) * 86400))
 
 
-def _pine(source: str, params: dict, root: str) -> str:
+def _pine(source: str, params: dict, root: str, row: dict | None = None, timeframe: str = "") -> str:
+    """The script for the chart the pass was measured on, with the passing inputs and that chart's point value.
+
+    With the pass's row, library.run_notes puts at its top where to run it and how many micros to trade.
+    """
     from futuresfund.contracts import POINT_VALUE
-    from futuresfund.library import _with_point_value
+    from futuresfund.library import _with_point_value, run_notes
     from futuresfund.strategy import _apply_inputs
 
     text = source or ""
@@ -241,7 +256,9 @@ def _pine(source: str, params: dict, root: str) -> str:
             text = _apply_inputs(text, params)
         except (TypeError, ValueError, re.error):
             pass
-    return _with_point_value(text, float(POINT_VALUE.get(root, 50)))
+    from futuresfund.entry_filters import remove_entry_filters
+
+    return remove_entry_filters(_with_point_value(text, float(POINT_VALUE.get(root, 50))))
 
 
 def _entry(data: dict, file: str, root: str, timeframe: str) -> dict:
@@ -351,7 +368,7 @@ def mark(file: str, root: str, timeframe: str, days: int, status: str, row: dict
             name = f"{_slug(Path(file).stem)}_{root}_{_slug(timeframe)}.pine"
             folder = _home() / f"{int(days)}_day"
             folder.mkdir(parents=True, exist_ok=True)
-            (folder / name).write_text(_pine(source, params, root), encoding="utf-8")
+            (folder / name).write_text(_pine(source, params, root, measured, timeframe), encoding="utf-8")
             entry["passed"][str(int(days))] = {
                 **{key: measured.get(key) for key in _METRICS},
                 "params": params,

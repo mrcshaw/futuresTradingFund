@@ -26,7 +26,7 @@ body {
 
 .app {
   display: grid;
-  grid-template-columns: 260px 1fr 320px;
+  grid-template-columns: 260px minmax(0, 1fr) var(--report-width, 320px);
   height: 100%;
   min-height: 0;
 }
@@ -478,6 +478,10 @@ button.chart-tab-close {
 #library { overflow-x: auto; }
 #library-table tbody tr, #untested-table tbody tr { cursor: pointer; }
 #library-table th, #untested-table th { cursor: pointer; }
+#evals-table th[data-sort] { cursor: pointer; user-select: none; }
+#evals-table th.sorted { color: var(--text); }
+#evals-table th.sorted[data-dir="asc"]::after { content: " \25B2"; font-size: 0.75em; }
+#evals-table th.sorted[data-dir="desc"]::after { content: " \25BC"; font-size: 0.75em; }
 .untested-head { margin-top: 28px; }
 .alert-msg {
   margin: 0;
@@ -802,6 +806,13 @@ button.chart-tab-close {
   font-size: 13px;
   font-weight: 650;
   line-height: 1.35;
+  /* The band keeps one height whatever the message: three lines, the rest cut off (the full text is the hover title). */
+  height: calc(1.35em * 3);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 .desk-bar .run-controls { grid-area: controls; }
   width: 56px;
@@ -845,6 +856,10 @@ button.power.start .power-icon {
   stroke-linecap: round;
 }
 .run-controls { display: flex; gap: 10px; align-items: center; }
+.research-roots { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.research-roots small { color: var(--muted); font-size: 11px; margin-right: 2px; }
+button.research-root { padding: 4px 9px; font-size: 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 22%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); color: inherit; box-shadow: none; }
+button.research-root.paused { background: transparent; border-style: dashed; color: var(--muted); text-decoration: line-through; }
 button.hold-new {
   border: 1px solid var(--line);
   background: var(--panel);
@@ -1200,7 +1215,7 @@ main.risk-open .feed {
   padding: 6px 12px;
 }
 
-#proving-table td small {
+#proving-table td small, #library-table td small, #untested-table td small {
   display: block;
   color: var(--muted);
   font-size: 11px;
@@ -1232,3 +1247,118 @@ main.risk-open .feed {
 .proving-wait {
   color: var(--muted);
 }
+/* Live trades: the scripts' trades, tracked from their TradingView alerts. */
+.trades-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.trades-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.trades-tile small { color: var(--muted); font-size: 12px; }
+.trades-tile strong { font-size: 18px; }
+.trades-page .buy { color: var(--green); }
+.trades-page .sell { color: var(--red); }
+.trades-stage {
+  height: max(380px, calc(100vh - 300px));
+  min-height: 240px;
+  margin: 8px 0 16px;
+  resize: vertical;
+  overflow: hidden;
+}
+#trades-canvas { display: block; width: 100%; height: 100%; border: 1px solid var(--line); border-radius: 12px; background: #0d1117; }
+.trades-page .table-scroll { overflow-x: auto; }
+.trades-page table td, .trades-page table th { white-space: nowrap; }
+.trades-setup { margin: 8px 0 16px; }
+@media (max-width: 640px) { .trades-stage { height: 320px; } }
+.trades-account-form { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin: 6px 0 8px; }
+.trades-account-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.trades-account-form label.trades-scripts { flex: 1 1 220px; }
+.trades-account-form input { min-width: 0; }
+button.trades-remove { padding: 4px 10px; }
+/* The report column: drag its left edge to resize it, click or double-click to fold it. */
+aside.report { position: relative; }
+button.column-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: col-resize;
+  z-index: 6;
+}
+button.column-handle:hover, button.column-handle:focus-visible { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
+.app.report-folded aside.report { padding: 0; overflow: hidden; }
+.app.report-folded aside.report > :not(.column-handle) { display: none; }
+.app.report-folded button.column-handle { width: 14px; background: color-mix(in srgb, var(--line) 60%, transparent); }
+body.resizing-columns { cursor: col-resize; user-select: none; }
+.trades-chart-setup { margin: 0 0 16px; }
+.trades-chart-form { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin: 8px 0; }
+.trades-chart-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.trades-chart-form label.trades-chart-text { flex: 1 1 320px; }
+.trades-chart-form textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.trades-price-alert { font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); margin: 6px 0; }
+#trades-analytics { display: flex; flex-direction: column; gap: 18px; margin-bottom: 18px; }
+.an-group h3 { margin: 4px 0 8px; }
+.an-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+.an-card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 12px; min-width: 0; }
+.an-card header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.an-card h4 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.an-card header strong { font-size: 18px; }
+.an-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.an-stat { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--panel) 70%, black); }
+.an-stat small { color: var(--muted); font-size: 11px; }
+.an-stat strong { font-size: 13px; font-weight: 600; }
+.an-figure { margin: 0 0 10px; }
+.an-figure figcaption { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.an-plot { position: relative; }
+.an-canvas { display: block; width: 100%; border-radius: 8px; border: 1px solid var(--line); background: #0d1117; touch-action: none; }
+.an-tip {
+  position: absolute;
+  top: 6px;
+  pointer-events: none;
+  background: rgba(13, 17, 23, 0.94);
+  color: #e6edf3;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  max-width: 320px;
+  z-index: 3;
+}
+.an-tip[hidden] { display: none; }
+.an-card .buy { color: var(--green); }
+.an-card .sell { color: var(--red); }
+
+ul.gap-scripts {
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+ul.gap-scripts li {
+  margin: 0.1em 0;
+}
+
+/* Weekly blends: a blend that breached on some start day is shown faded; it ranks after every blend that never breached. */
+.blends-page tr.blend-breached td { opacity: 0.65; }
+.blends-page td small { display: block; color: var(--muted, #6b7280); }
+.blends-page .blend-role { font-style: normal; font-size: 0.8em; padding: 0 0.4em; border-radius: 0.6em; background: var(--chip, rgba(127,127,127,0.18)); }
+
+/* A strategy's name in the blend tables opens its script. */
+.blends-page a.script-link { color: inherit; text-decoration: underline dotted; cursor: pointer; }
+.blends-page a.script-link:hover { text-decoration: underline; }
+
+/* Long vs short and Trend blends (owner, 2026-11-19). */
+#sides-table th[data-sort], #sides-blends th[data-sort], #trends-table th[data-sort] { cursor: pointer; user-select: none; }
+#sides-table th.sorted, #sides-blends th.sorted, #trends-table th.sorted { color: var(--text); }
+#sides-table th.sorted[data-dir="asc"]::after, #sides-blends th.sorted[data-dir="asc"]::after, #trends-table th.sorted[data-dir="asc"]::after { content: " \25B2"; font-size: 0.75em; }
+#sides-table th.sorted[data-dir="desc"]::after, #sides-blends th.sorted[data-dir="desc"]::after, #trends-table th.sorted[data-dir="desc"]::after { content: " \25BC"; font-size: 0.75em; }
+.blends-page .trend-up { color: var(--green); font-weight: 600; }
+.blends-page .trend-down { color: var(--red); font-weight: 600; }
+.blends-page .trend-range { color: var(--muted); font-weight: 600; }
+.blends-page tr.trend-in-use td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.blends-page tr.trend-owner td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.blends-page tr.trend-owner td:first-child { border-left: 3px solid var(--accent); }
+.blends-page h3 { margin: 1.2em 0 0.4em; }

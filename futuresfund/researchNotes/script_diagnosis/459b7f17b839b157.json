@@ -1,0 +1,31 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "30 GC 15m",
+  "90 YM 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run is at $2,858 profit against a $9,692 target, and 7 of its 14 trades were closed by the 02:00 session end for only $85, so the measured miss is clipped late-session profit. Extending sess_end_hr one hour to 3 continues the last session change that moved closer without touching the best stop/tp pair.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "swingLen": 50,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 19,
+   "sess_end_hr": 3
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "swingLen": 50,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 19,
+   "sess_end_hr": 2
+  },
+  "redesign": false
+ },
+ "version": 5
+}

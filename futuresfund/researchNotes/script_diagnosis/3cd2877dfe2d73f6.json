@@ -1,0 +1,43 @@
+{
+ "reviewed": [
+  "90 ES 5m"
+ ],
+ "answer": {
+  "because": "The 90-day run missed on profit at $14,363 against the $29,538 needed, and ema_len is the largest measured mover with a tested 50 value that made $1,425 on 10 trades.",
+  "script": null,
+  "params": {
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "sensitivity": 37,
+   "min_score": 2,
+   "ema_len": 50,
+   "ema_slope_len": 2,
+   "pullback_dollars": 39.0625,
+   "use_session": false,
+   "sess_start_hr": 18,
+   "sess_end_hr": 5,
+   "use_skip": false,
+   "skip_start_hr": 20,
+   "skip_start_mn": 45,
+   "skip_end_hr": 21
+  },
+  "settings": {
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "sensitivity": 37,
+   "min_score": 2,
+   "ema_len": 281,
+   "ema_slope_len": 2,
+   "pullback_dollars": 39.0625,
+   "use_session": false,
+   "sess_start_hr": 18,
+   "sess_end_hr": 5,
+   "use_skip": false,
+   "skip_start_hr": 20,
+   "skip_start_mn": 45,
+   "skip_end_hr": 21
+  },
+  "redesign": false
+ },
+ "version": 5
+}

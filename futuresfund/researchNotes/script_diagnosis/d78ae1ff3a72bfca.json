@@ -1,0 +1,36 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "7 YM 5m"
+ ],
+ "answer": {
+  "because": "The best 30-day run passes the measured profit factor, win rate, and trade count but makes only $612 against the $969 micro target, and desk_max_trades_day=1 is the most profit-sensitive limit.",
+  "script": null,
+  "params": {
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "cooldown_bars": 2,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_start_mn": 0,
+   "sess_end_hr": 2,
+   "desk_daily_loss": 3000,
+   "desk_daily_profit": 1175,
+   "desk_max_trades_day": 2
+  },
+  "settings": {
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "cooldown_bars": 2,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_start_mn": 0,
+   "sess_end_hr": 2,
+   "desk_daily_loss": 3000,
+   "desk_daily_profit": 1175,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "version": 5
+}

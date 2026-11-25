@@ -8,7 +8,7 @@
 // feed the module polls them itself every 3 s. Everything here is local: no fonts, scripts or images
 // load from the internet.
 
-const CATALOG_URL = "/static/workflow_catalog.json?v=9";
+const CATALOG_URL = "/static/workflow_catalog.json?v=13";
 const API = "/api/workflow-design";
 const CARD_W = 280;
 const CARD_H = 170;
@@ -45,9 +45,14 @@ const EDGE_KINDS = {
 const STATUS_TEXT = { working: "Working now", done: "Done", pending: "Waiting", idle: "Idle", error: "Error", none: "No status light" };
 const DAYS_NODE = { 7: "stage7", 30: "stage30", 90: "stage90", 365: "year" };
 const NODE_DAYS = { stage7: 7, stage30: 30, stage90: 90, year: 365 };
-// Before the first live read: engines 1-3 ES, 4 creation, then three per instrument (roster.ENGINE_DESKS).
-const ENGINE_ROOTS = ["ES", "GC", "NQ", "MNQ", "MES", "M2K", "YM"];
-const ENGINE_COUNT = ENGINE_ROOTS.length * 3 + 1;
+// Before the first live read: two engines per instrument, 5m and 15m, with the creation engine at 4 (roster.ENGINE_DESKS).
+const ENGINE_ROOTS = ["ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K"];
+const ENGINE_TIMEFRAMES = ["5m", "15m"];
+// A chart added later has its own block after engine 15 (roster.ENGINE_LATER_TIMEFRAMES): 16-22 are the 1h charts.
+const ENGINE_LATER_TIMEFRAMES = ["1h"];
+// SI, CL and NG (2026-11-17): each has its 5m, 15m and 1h engines together after engine 22 (23-31).
+const ENGINE_ADDED_ROOTS = ["SI", "CL", "NG", "MBT"];
+const ENGINE_COUNT = (ENGINE_ROOTS.length + ENGINE_ADDED_ROOTS.length) * (ENGINE_TIMEFRAMES.length + ENGINE_LATER_TIMEFRAMES.length) + 1;
 // Engine chips on one card before the rest fold into "+N".
 const CARD_CHIPS = 6;
 // The setting that turns each step on or off. When it is off the card is shown as skipped.
@@ -60,18 +65,25 @@ const MAIN_SWITCH = {
   recheck: "recheck_before_filing",
 };
 
-// The keys objective.acceptance_misses returns, in plain words.
+// The keys objective.acceptance_misses returns, in plain words. The dollars are at the solved size.
 const MISS_TEXT = {
-  profit: "Profit",
-  drawdown: "Drawdown",
-  trades: "Trades",
-  trade_loss: "Stop over $750",
-  pace: "Over 600 trades a year",
+  profit: "Profit at its size",
+  drawdown: "Drawdown at its size",
+  trades: "Too few trades",
+  trade_loss: "Risk on one trade",
   factor: "Profit factor",
-  win_rate: "Win rate",
-  under_drawdown: "Profit under drawdown",
-  growth: "Recent profit",
+  months_up: "Months that made money",
+  loss_win: "Biggest loss bigger than the biggest win",
+  drawdown_times: "Profit too small for its drawdown",
+  weeks_up: "Too many losing weeks",
   error: "Error",
+  // Rules acceptance no longer checks. A row judged before 2026-11-12 can still carry them.
+  pace: "Over 600 trades a year (old rule)",
+  win_rate: "Win rate",
+  under_drawdown: "Profit under drawdown (old rule)",
+  growth: "Recent profit (old rule)",
+  best_weeks: "Best five weeks (old rule)",
+  worst_week: "Worst week (old rule)",
 };
 const VERDICTS = {
   toward: { label: "Toward the goal", short: "Toward", color: "#34d399" },
@@ -103,13 +115,13 @@ const FALLBACK_KNOBS = [
   ["stage_90_on", "Run the 90-day stage", "stage90", "bool", null, null, null, "", true,
     "Off: the 90-day stage is skipped. The one-year search starts from the settings the stage before passed with."],
   ["stage_7_attempts", "7-day stage attempts", "stage7", "int", 1, 1000, 1, "results", 100,
-    "Different results the 7-day stage gets on one chart. A pass does not end the stage: it keeps searching for more profit with less drawdown. A stage that never passes spends them all."],
+    "Different results the 7-day stage gets on one chart. A pass does not end the stage: it keeps searching for a higher profit / drawdown. A stage that never passes spends them all."],
   ["stage_30_attempts", "30-day stage attempts", "stage30", "int", 1, 1000, 1, "results", 150,
     "Different results the 30-day stage gets on one chart, starting from the best 7-day pass."],
   ["stage_90_attempts", "90-day stage attempts", "stage90", "int", 1, 1000, 1, "results", 200,
     "Different results the 90-day stage gets on one chart, starting from the best 30-day pass. Its best pass starts the one-year search."],
   ["stage_patience", "Attempts without a better pass", "stage7,stage30,stage90", "int", 1, 1000, 1, "attempts", 25,
-    "After a stage passes, it stops when this many attempts in a row found no pass with more profit after drawdown."],
+    "After a stage passes, it stops when this many attempts in a row found no pass with a higher profit / drawdown."],
   ["trade_cut_attempts", "Trade cut attempts", "tradecut", "int", 1, 50, 1, "attempts", 12,
     "A run with more than 900 trades, or on a stage a pace over 600 trades a year, starts the trade cut on that chart. After this many cut attempts in a row still over the cap, the researcher asks the owner instead of parking the script."],
   ["stage_trades_per_week", "Extra floor of trades a week", "goal", "float", 0, 10, 0.5, "trades a week", 0,
@@ -128,7 +140,7 @@ const FALLBACK_KNOBS = [
     "The most different results the one-year search tries on one chart, after the stages pass. The search does not stop at 10 successful runs. Engine 4's drafts have their own count."],
   ["loss_look", "Leave a losing script after", "year", "int", 5, 400, 1, "results", 40,
     "A chart engine leaves the script when its best one-year result is still a loss after this many different results."],
-  ["impact_percent", "Profit drop that ends a climb", "year", "float", 0.01, 0.5, 0.01, "share of profit", 0.05,
+  ["impact_percent", "Profit / drawdown drop that ends a climb", "year", "float", 0.01, 0.5, 0.01, "share of profit / drawdown", 0.05,
     "When moving one input lowers the profit by this share or more (0.05 is 5 percent), the search stops moving that input that way."],
   ["creation_attempts", "Draft search attempts", "engine4", "int", 10, 1000, 1, "results", 100,
     "The most different results engine 4 tries on one new draft. It stops sooner at the first accepted run."],
@@ -141,7 +153,7 @@ const FALLBACK_KNOBS = [
   ["inbox_poll_seconds", "Read the mailbox for answers every", "awaiting", "int", 30, 3600, 30, "seconds", 120,
     "How often the Portfolio Manager reads the mailbox for replies to the questions it emailed. Only replies from the report address (or QUESTION_FROM) that pass DKIM, SPF or DMARC are used."],
   ["engines_at_once", "Backtests at once", "claim", "int", 1, 64, 1, "workers", 7,
-    "The 21 chart engines (three per instrument) and the creation engine share this many PineTS worker processes, so at most this many backtests run at the same time. The code value is one for every core but one, and at least 2."],
+    "The 8 chart engines (two per instrument) and the creation engine share this many PineTS worker processes, so at most this many backtests run at the same time. The code value is one for every core but one, and at least 2."],
 ].map(([key, label, node, type, min, max, step, unit, value, help]) => ({
   key, label, node, nodes: node.split(","), type, min, max, step, unit, help, value, default: value, changed: false,
 }));
@@ -296,8 +308,20 @@ function engineChart(id) {
   const number = Number(id);
   if (number === 4) return "creation";
   const index = number < 4 ? number - 1 : number - 2;
-  const root = ENGINE_ROOTS[Math.floor(index / 3)];
-  return root ? `${root} ${["2m", "5m", "15m"][index % 3]}` : "";
+  const paired = ENGINE_ROOTS.length * ENGINE_TIMEFRAMES.length;
+  const first = paired + ENGINE_ROOTS.length * ENGINE_LATER_TIMEFRAMES.length;
+  if (index >= first) {
+    const frames = ENGINE_TIMEFRAMES.concat(ENGINE_LATER_TIMEFRAMES);
+    const added = ENGINE_ADDED_ROOTS[Math.floor((index - first) / frames.length)];
+    return added ? `${added} ${frames[(index - first) % frames.length]}` : "";
+  }
+  if (index >= paired) {
+    const later = index - paired;
+    const frame = ENGINE_LATER_TIMEFRAMES[Math.floor(later / ENGINE_ROOTS.length)];
+    return frame ? `${ENGINE_ROOTS[later % ENGINE_ROOTS.length]} ${frame}` : "";
+  }
+  const root = ENGINE_ROOTS[Math.floor(index / ENGINE_TIMEFRAMES.length)];
+  return root ? `${root} ${ENGINE_TIMEFRAMES[index % ENGINE_TIMEFRAMES.length]}` : "";
 }
 
 function statusOf(name) {
@@ -657,7 +681,7 @@ function skeleton() {
       <div class="wf-tool-group wf-hud-status" aria-label="Live status">
         <div class="wf-research" data-role="research"><span class="wf-led"></span><span class="wf-research-text">Research</span></div>
         <div class="wf-engine-leds" data-role="engine-leds" aria-label="Engines"></div>
-        <div class="wf-xp" data-role="xp" title="Share of the recent changes that moved toward the goal">
+        <div class="wf-xp" data-role="xp" title="Share of the recent changes that raised profit / drawdown">
           <span class="wf-xp-label">Toward the goal</span>
           <span class="wf-xp-bar"><span class="wf-xp-fill"></span></span>
           <span class="wf-xp-value">—</span>
@@ -682,7 +706,7 @@ function skeleton() {
         </div>
         <p class="wf-impact-note" data-role="impact-note"></p>
         <div class="wf-impact-scroll"><table class="wf-impact-table"><thead><tr>
-          <th>When</th><th>Script</th><th>Chart</th><th>Stage</th><th>Change</th><th>Δ Profit</th><th>Δ Drawdown</th><th>Δ Trades</th><th>A week</th><th>Misses</th><th>Verdict</th>
+          <th>When</th><th>Script</th><th>Chart</th><th>Stage</th><th>Change</th><th title="For one micro when the chart is a full-size one; the script's own contract otherwise">Δ Profit</th><th title="For one micro when the chart is a full-size one; the script's own contract otherwise">Δ Drawdown</th><th>Δ Trades</th><th>A week</th><th>Misses</th><th>Verdict</th>
         </tr></thead><tbody data-role="impact-rows"></tbody></table></div>
       </div>
     </section>
@@ -1737,11 +1761,11 @@ function liveHtml(node) {
     if (rows.length) tiles.push(tile(open, "scripts open"));
   }
   if (node.id === "goal") {
-    const acc = ui.live.book?.strategy_acceptance;
-    if (acc) tiles.push(tile(goalName(acc.goal), "steers the search"));
+    tiles.push(tile("Profit / drawdown", "steers the search"));
     const week = weeklyPace();
-    if (week?.year.use_profit) tiles.push(tile(money(week.year.weekly_profit), "profit a week"));
+    if (week?.year.use_profit && week.monthly != null) tiles.push(tile(money(week.monthly), "profit a month at its size"));
     if (week?.year.use_trades) tiles.push(tile(plainNumber(week.year.weekly_trades, 1), "trades a week"));
+    if (week?.year.goal_ratio != null) tiles.push(tile(plainNumber(week.year.goal_ratio, 1), "one-month aim, not a rule"));
   }
   if (!tiles.length) return "";
   return `<section class="wf-d-live"><h4>Live</h4><div class="wf-tiles">${tiles.join("")}</div></section>`;
@@ -2099,7 +2123,7 @@ function enginesHtml(node) {
         ${engine.thinking ? `<p class="wf-engine-notice is-think">${esc(engine.thinking)}</p>` : ""}
       </div></li>`;
   }).join("");
-  // 22 engines: the list starts folded on a step every engine passes through.
+  // The list starts folded on a step more than eight engines pass through.
   return `<details class="wf-d-sec"${ids.length <= 8 ? " open" : ""}><summary><span>Engines</span><b>${ids.length}</b></summary><ul class="wf-engines">${rows}</ul></details>`;
 }
 
@@ -2218,10 +2242,6 @@ function liveFor(node) {
   return null;
 }
 
-function goalName(goal) {
-  return { profit_factor: "Profit factor", net_profit: "Profit", profit: "Profit", win_rate: "Win rate", drawdown: "Drawdown", trades: "Trades" }[goal] || String(goal || "Profit").replace(/_/g, " ");
-}
-
 function setText(el, text) {
   if (el && el.textContent !== String(text)) el.textContent = String(text);
 }
@@ -2286,7 +2306,7 @@ function refreshCards() {
       let ids;
       if (kind === "engine") ids = (node.engines || []).map(engineIdOf).filter(Boolean);
       else ids = Object.entries(ui.spots).filter(([, spot]) => spot.node === node.id).map(([id]) => Number(id));
-      // With 22 engines a card shows the busy and open ones first and folds the rest into "+N".
+      // A card shows the busy and open engines first and folds the rest into "+N".
       const rank = (id) => {
         const engine = engineById(id);
         return engine?.busy ? 0 : engine?.studying ? 1 : 2;
@@ -2337,7 +2357,7 @@ function refreshCards() {
 }
 
 function renderGoalTitle() {
-  const title = ui.catalog?.goal?.title || "Low drawdown, profit, and the library trade count at a steady pace";
+  const title = ui.catalog?.goal?.title || "Signals on the full-size chart, orders on the micro: the highest profit / drawdown inside the limits";
   setText(ui.els["goal-title"], title);
 }
 
@@ -2351,25 +2371,27 @@ function stageList(stages, pick) {
   return stages.map((bar) => `${bar.days >= 365 ? "year" : `${bar.days} days`} ${pick(bar)}`).join(", ");
 }
 
-// The library numbers at a steady pace: a week, and each test. Null until /api/book carries the bars.
+// The library numbers at a steady pace: the profit a month, the trades a week, and each test. Null until /api/book carries the bars.
 function weeklyPace() {
   const stages = stageBars();
   if (!stages) return null;
   const year = stages.find((bar) => Number(bar.days) >= 365) || stages[stages.length - 1];
+  // A month is a twelfth of the year's profit box; a desk that sends no monthly_profit still sends the year.
+  const monthly = year.monthly_profit ?? (year.year_profit == null ? null : Number(year.year_profit) / 12);
   const parts = [];
-  if (year.use_profit) parts.push(`${money(year.weekly_profit)} a week`);
+  if (year.use_profit && monthly != null) parts.push(`${money(monthly)} a month at its size`);
   if (year.use_trades) parts.push(`${plainNumber(year.weekly_trades, 1)} trades a week`);
   const floor = Number(year.floor_week) || 0;
   if (floor > 0) parts.push(`at least ${plainNumber(floor, 1)} a week (extra floor)`);
   const label = parts.length ? parts.join(" · ") : "Profit above $0";
   const badge = year.use_trades ? `${plainNumber(Math.max(year.weekly_trades, floor), 1)}/wk` : floor > 0 ? `${plainNumber(floor, 1)}/wk` : "";
   const tip = [
-    "The library boxes at a steady pace: each test needs its share of the year, sessions out of 260 (5, 21 and 64).",
+    "The library boxes at a steady pace: each test needs its share of the year, sessions out of 260 (5, 21 and 64). The dollars are at the solved size.",
     year.use_profit ? `Profit above: ${stageList(stages, (bar) => money(bar.profit))}.` : "Profit above $0 on every test.",
-    `Trades, fewest to most: ${stageList(stages, (bar) => `${bar.min_trades} to ${bar.max_trades}`)}.`,
+    `Fewest trades: ${stageList(stages, (bar) => plainNumber(bar.min_trades, 0))}.`,
     floor > 0 ? `The extra floor of ${plainNumber(floor, 1)} trades a week is on.` : "The extra trades-a-week floor is off, so the trade count comes from the library box only.",
   ].join(" ");
-  return { label, badge, tip, year, stages };
+  return { label, badge, tip, year, stages, monthly };
 }
 
 function renderHud() {
@@ -2380,13 +2402,22 @@ function renderHud() {
   if (week) chip(true, week.label, week.tip, "is-key");
   if (acc) {
     const stages = week?.stages;
-    chip(Boolean(acc.use_drawdown), "Drawdown: pro rule", "The pro account drawdown rule: each dip may reach $2,500 until profit passes $3,000, then 30% of every dollar above it. The same limit applies on 7, 30, 90 and 365 days, because a short window's drawdown is never larger than the year that holds it.");
-    chip(true, acc.use_profit ? `Profit ${money(acc.min_profit)}+ a year` : "Profit above $0", acc.use_profit ? `The profit box, pro-rated to each test: ${stages ? stageList(stages, (bar) => money(bar.profit)) : "sessions out of 260"}.` : "The profit box is off, so any profit above zero passes.");
+    // The limits are the saved boxes. A desk that does not send one yet gets no chip for it.
+    const year = week?.year || {};
+    const risk = acc.risk_cap ?? year.risk_cap;
+    const fall = acc.max_fall ?? year.max_fall;
+    const micros = acc.max_micros ?? year.max_micros;
+    const fee = acc.micro_commission ?? year.micro_commission;
+    chip(true, acc.use_profit ? `Profit ${money(acc.min_profit)}+ a year` : "Profit above $0", acc.use_profit ? `The profit box at the solved size, pro-rated to each test: ${stages ? stageList(stages, (bar) => money(bar.profit)) : "sessions out of 260"}.` : "The profit box is off, so any profit above zero passes.");
+    if (risk != null) chip(true, `Risk ${money(risk)} a trade at most`, "The risk on one trade at the solved size: the stop and both commissions of one losing trade. Always checked, and the same on every test.");
+    if (fall != null) chip(Boolean(acc.use_drawdown), `Drawdown ${money(fall)} at most`, "The drawdown at the solved size. The same limit applies on 7, 30, 90 and 365 days.");
+    if (acc.drawdown_times != null) chip(Number(acc.drawdown_times) > 0, `Profit ${plainNumber(acc.drawdown_times, 1)}× the drawdown`, "On the year: the profit is at least this many times the drawdown. Research ranks runs by the profit less this many drawdowns. 0 is off.");
     chip(Boolean(acc.use_factor), `Profit factor ${plainNumber(acc.profit_factor, 2)}+`, "The profit factor box. A ratio, so it is the same on every test.");
-    chip(Boolean(acc.use_win_rate), `Win rate ${plainNumber(acc.win_rate, 1)}%+`, "The win rate box. A ratio, so it is the same on every test.");
-    chip(Boolean(acc.use_trades), `${plainNumber(acc.min_trades, 0)}+ trades a year`, `The trade count box, pro-rated to each test: ${stages ? stageList(stages, (bar) => `at least ${bar.min_trades}`) : "sessions out of 260"}. At most 600 a year at the same pace.`);
-    chip(true, "Stop $750 at most", "One trade may not risk more than $750, 1.5% of the $50,000 account. Always checked.");
-    chips.push(`<span class="wf-obj is-steer" title="The goal box steers scale_move, which judges whether each change moved closer to the goal."><i></i>Steers by ${esc(goalName(acc.goal).toLowerCase())}</span>`);
+    chip(Boolean(acc.use_win_rate), `Win rate ${plainNumber(acc.win_rate, 1)}%+`, "The win rate box: the share of trades that win. The same on every test.");
+    chip(Boolean(acc.use_trades), `${plainNumber(acc.min_trades, 0)}+ trades a year`, `The trade count box, pro-rated to each test: ${stages ? stageList(stages, (bar) => `at least ${bar.min_trades}`) : "sessions out of 260"}.`);
+    if (year.weeks_down_max != null) chip(true, `Losing weeks ${plainNumber(year.weeks_down_max, 1)}% at most`, "On the year only: no more than this share of the weeks may lose money. A week with no trade is flat.");
+    if (micros != null) chip(true, `Up to ${plainNumber(micros, 0)} micros`, `Signals come from the full-size chart and the trades are counted on the micro. The size is solved for each result: the most micros that keep the risk on one trade and the drawdown inside the limits.${fee == null ? "" : ` One micro pays $${plainNumber(fee, 2)} a side.`}`);
+    chips.push(`<span class="wf-obj is-steer" title="The search steers by one number, profit divided by drawdown. The size cancels out of it. scale_move judges whether each change raised it.${year.goal_ratio == null ? "" : ` The one-month aim is ${esc(plainNumber(year.goal_ratio, 1))} on a year; it is shown, and it is not a rule.`}"><i></i>Steers by profit / drawdown</span>`);
   } else {
     chips.push(`<span class="wf-obj is-wait"><i></i>Reading the acceptance boxes…</span>`);
   }
@@ -2410,7 +2441,7 @@ function renderHud() {
     const share = judged ? (summary.toward || 0) / judged : 0;
     xp.querySelector(".wf-xp-fill").style.width = `${(share * 100).toFixed(1)}%`;
     setText(xp.querySelector(".wf-xp-value"), `${summary.toward || 0} of ${judged}`);
-    xp.title = `${summary.toward || 0} changes moved toward the goal, ${summary.away || 0} away and ${summary.flat || 0} made no clear change in the last ${ui.changes.hours || 72} hours. ${summary.passes || 0} rows passed acceptance.`;
+    xp.title = `${summary.toward || 0} changes raised profit / drawdown, ${summary.away || 0} lowered it and ${summary.flat || 0} made no clear change in the last ${ui.changes.hours || 72} hours. ${summary.passes || 0} rows passed acceptance.`;
     xp.classList.remove("is-empty");
   } else {
     xp.querySelector(".wf-xp-fill").style.width = "0%";
@@ -2604,7 +2635,7 @@ function renderImpact(force) {
     return `<div class="wf-sumbar" style="--vc:${VERDICTS[key].color}"><span>${esc(VERDICTS[key].short)}</span><span class="wf-sumbar-track"><span style="width:${share.toFixed(1)}%"></span></span><b>${count}</b></div>`;
   }).join("");
   setHtml(ui.els.sumbars, bars);
-  let note = "Each row is one attempt, compared with the attempt before it on the same chart and stage. The verdict is the desk's own judge, scale_move. Click a row to open its stage.";
+  let note = "Each row is one attempt, compared with the attempt before it on the same chart and stage. The verdict is the desk's own judge, scale_move: whether the change raised profit / drawdown. On a full-size chart the profit and drawdown changes are for one micro, and the size is solved afterwards. Click a row to open its stage.";
   if (ui.changesApi === "missing") note = "The change list needs the new desk code. Restart the desk to see what each change did against the goal.";
   else if (ui.changes?.built) note += ` Built ${ui.changes.built} from ${ui.changes.files ?? "?"} notes files.`;
   setText(ui.els["impact-note"], note);

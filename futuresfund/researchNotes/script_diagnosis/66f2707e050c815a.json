@@ -1,0 +1,48 @@
+{
+ "reviewed": [
+  "7 ES 5m",
+  "7 M2K 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run made only $31 because all five trades were closed by the early 9:59 EOD flatten before the target could work; set eod_hr to 16 so that extra flatten aligns with the required 16:00 session close.",
+  "script": null,
+  "params": {
+   "stop_dollars": 75,
+   "tp_dollars": 100,
+   "sess_end_hr": 16,
+   "gather_min": 5,
+   "entry_end_hr": 13,
+   "entry_end_mn": 0,
+   "eod_hr": 16,
+   "eod_mn": 59,
+   "i_margin": 0.8,
+   "i_or_min": 0.0,
+   "max_attempts": 5,
+   "poc_filter_mode": "Off",
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "stop_dollars": 75,
+   "tp_dollars": 100,
+   "sess_end_hr": 16,
+   "gather_min": 5,
+   "entry_end_hr": 13,
+   "entry_end_mn": 0,
+   "eod_hr": 9,
+   "eod_mn": 59,
+   "i_margin": 0.8,
+   "i_or_min": 0.0,
+   "max_attempts": 5,
+   "poc_filter_mode": "Off",
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5
+}

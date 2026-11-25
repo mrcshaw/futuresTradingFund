@@ -1,0 +1,212 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "stop_dollars": {
+   "value": 125.0,
+   "net_profit": -2002.5,
+   "max_drawdown": 2034.5,
+   "trades": 15
+  },
+  "tp_dollars": {
+   "value": 275.0,
+   "net_profit": 222.5,
+   "max_drawdown": 987.0,
+   "trades": 15
+  },
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": -3929.0,
+   "max_drawdown": 4376.5,
+   "trades": 14
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": -1369.5,
+   "max_drawdown": 2217.0,
+   "trades": 12
+  },
+  "min_delta_pct": {
+   "value": 2.5,
+   "net_profit": -1407.5,
+   "max_drawdown": 2516.0,
+   "trades": 20
+  },
+  "vwma_len": {
+   "value": 12,
+   "net_profit": -42.5,
+   "max_drawdown": 1072.0,
+   "trades": 5
+  },
+  "min_slope": {
+   "value": 10.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "pivot_left": {
+   "value": 12,
+   "net_profit": 404.0,
+   "max_drawdown": 1337.0,
+   "trades": 11
+  },
+  "pivot_right": {
+   "value": 2,
+   "net_profit": -1287.0,
+   "max_drawdown": 2723.5,
+   "trades": 17
+  },
+  "disarm_only_inside_poc": {
+   "value": false,
+   "net_profit": 313.5,
+   "max_drawdown": 1474.5,
+   "trades": 9
+  },
+  "use_price_vwma": {
+   "value": false,
+   "net_profit": -876.0,
+   "max_drawdown": 2034.0,
+   "trades": 16
+  },
+  "vol_ma_len": {
+   "value": 5,
+   "net_profit": 691.5,
+   "max_drawdown": 1012.0,
+   "trades": 11
+  },
+  "use_vol_filter": {
+   "value": false,
+   "net_profit": -1261.0,
+   "max_drawdown": 3189.0,
+   "trades": 26
+  },
+  "use_trail": {
+   "value": true,
+   "net_profit": -791.5,
+   "max_drawdown": 1474.5,
+   "trades": 14
+  },
+  "use_breakeven": {
+   "value": false,
+   "net_profit": -1741.5,
+   "max_drawdown": 4112.5,
+   "trades": 14
+  },
+  "be_trigger_dollars": {
+   "value": 50.0,
+   "net_profit": -415.0,
+   "max_drawdown": 1185.5,
+   "trades": 15
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -1012.5,
+   "max_drawdown": 3142.0,
+   "trades": 25
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": 130.0,
+   "max_drawdown": 1999.5,
+   "trades": 20
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": -293.0,
+   "max_drawdown": 1498.0,
+   "trades": 13
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -731.0,
+   "max_drawdown": 2544.0,
+   "trades": 21
+  }
+ },
+ "flat": [
+  "vwma_slope_len",
+  "cooldown_bars",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.0,
+   "pivot_left": 3,
+   "pivot_right": 3,
+   "disarm_only_inside_poc": true,
+   "cooldown_bars": 5,
+   "use_price_vwma": true,
+   "vol_ma_len": 20,
+   "use_vol_filter": true,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "pv": 50.0,
+   "stop_dollars": 500.0,
+   "tp_dollars": 1100.0,
+   "use_trail": false,
+   "trail_pct": 75.0,
+   "trail_step_amt": 500.0,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 300.0,
+   "use_breakeven": true,
+   "be_trigger_dollars": 150.0
+  },
+  "net_profit": -316.5,
+  "max_drawdown": 1498.0,
+  "trades": 14,
+  "win_rate": 14.29,
+  "profit_factor": 0.872,
+  "biggest_winner": 1076.5,
+  "biggest_loser": -536.0,
+  "held_loser": -536.0,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 7,
+    "pnl": -602.0,
+    "favorable": 455.21,
+    "adverse": -310.86
+   },
+   {
+    "exit": "XS",
+    "trades": 6,
+    "pnl": 446.5,
+    "favorable": 425.75,
+    "adverse": -243.0
+   },
+   {
+    "exit": "Desk close 16:00",
+    "trades": 1,
+    "pnl": -161.0,
+    "favorable": 7.0,
+    "adverse": -293.0
+   }
+  ]
+ },
+ "reviewed": [
+  "30 ES 15m",
+  "30 ES 1h",
+  "7 ES 5m",
+  "7 YM 15m",
+  "7 YM 1h",
+  "90 NQ 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true
+}

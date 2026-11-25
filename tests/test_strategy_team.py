@@ -11,12 +11,12 @@ LIMITS = {
 # A one-year run that clears every acceptance box above.
 PASSING = {
     "net_profit": 9000, "max_drawdown": 1000, "trades": 200, "days": 260, "win_rate": 50.0, "profit_factor": 1.5,
-    "biggest_loser": -400, "stop_dollars": 500, "instrument": "ES", "timeframe": "5m",
+    "biggest_loser": -400, "biggest_winner": 800, "stop_dollars": 500, "instrument": "ES", "timeframe": "5m",
     "spans": {
-        "7": {"net_profit": 300, "trades": 5, "biggest_loser": -100},
-        "30": {"net_profit": 1200, "trades": 20, "biggest_loser": -100},
-        "90": {"net_profit": 3000, "trades": 60, "biggest_loser": -100},
-        "365": {"net_profit": 9000, "trades": 200, "biggest_loser": -100},
+        "7": {"net_profit": 300, "trades": 5, "biggest_loser": -100, "biggest_winner": 200},
+        "30": {"net_profit": 1200, "trades": 20, "biggest_loser": -100, "biggest_winner": 200},
+        "90": {"net_profit": 3000, "trades": 60, "biggest_loser": -100, "biggest_winner": 200},
+        "365": {"net_profit": 9000, "trades": 200, "biggest_loser": -100, "biggest_winner": 200},
     },
 }
 CORE_SCRIPT = (
@@ -102,7 +102,7 @@ class StrategyTeamTests(unittest.TestCase):
             '//@version=5\nstrategy("Night")\n'
             'pv = input.float(20, "Point Value ($)", group="Risk")\n'
             'stop_dollars = input.float(0.0002, "Stop ($)", minval=50, step=25, group="Risk")\n'
-            'tp_dollars = input.float(10847.1007, "Take Profit ($)", minval=50, step=50, group="Risk")\n'
+            'tp_dollars = input.float(10847.1007, "Take Profit ($)", minval=10, step=50, group="Risk")\n'
             'strategy.entry("Long", strategy.long)\n'
             'strategy.exit("XL", "Long", stop=close - stop_dollars / pv, limit=close + tp_dollars / pv)\n'
         )
@@ -169,8 +169,9 @@ class StrategyTeamTests(unittest.TestCase):
         self.assertIn("// ===== RISK =====", fixed)
         self.assertNotIn("// ===== RISK Management=====", fixed)
         self.assertIn('pv                = input.float(50, "Point Value ($)")', fixed)
-        self.assertIn('stop_dollars      = input.int(250, "Stop ($)", minval=50, maxval=700)', fixed)
-        self.assertIn('tp_dollars        = input.int(500, "Take Profit ($)", minval=50)', fixed)
+        # The shared block opens at the desk defaults: a $500 stop up to the $5,000 cap, and a $750 take profit.
+        self.assertIn('stop_dollars      = input.int(500, "Stop ($)", minval=10, maxval=5000)', fixed)
+        self.assertIn('tp_dollars        = input.int(750, "Take Profit ($)", minval=10)', fixed)
         self.assertNotIn("stop_pct", fixed)
         self.assertNotIn("tp_pct", fixed)
         self.assertIn("initial_capital=50000", fixed)
@@ -200,7 +201,7 @@ class StrategyTeamTests(unittest.TestCase):
         self.assertEqual(pine_problems(fixed), [])
         # An ATR exit is converted, never refused. A multiplier input that no exit reads is not an ATR exit.
         atr = fixed.replace(
-            'stop_dollars      = input.int(250, "Stop ($)", minval=50, maxval=700)',
+            'stop_dollars      = input.int(250, "Stop ($)", minval=10, maxval=700)',
             'atr_mult_sl = input.float(5, "SL Multiplier", minval=1.0, maxval=5.0)\n'
             'atr_mult_tp = input.float(2.5, "TP Multiplier", minval=1.0, maxval=10.0)',
         )
@@ -224,7 +225,7 @@ class StrategyTeamTests(unittest.TestCase):
         self.assertEqual(atr_exit(repaired), "")
         for gone in ("stop_mult", "tp_mult", "atr_len", "ta.atr"):
             self.assertNotIn(gone, repaired)
-        self.assertIn('stop_dollars = input.int(250, "Stop ($)", minval=50, maxval=700, step=10)', repaired)
+        self.assertIn('stop_dollars = input.int(100, "Stop ($)", minval=10, maxval=5000, step=10)', repaired)
 
     def test_a_script_that_already_stops_on_dollars_is_not_given_a_second_block(self):
         source = "\n".join([
@@ -246,8 +247,8 @@ class StrategyTeamTests(unittest.TestCase):
         fixed = ensure_risk_management(source, 50)
         self.assertEqual(fixed.count('comment="Open P&L > SL Risk"'), 1)
         self.assertEqual(fixed.count('input.int(250, "Stop ($)"'), 0)
-        self.assertIn('stop_dollars = input.int(750, "Stop ($)", minval=50, maxval=700)', fixed)
-        self.assertIn('tp_dollars = input.int(1250, "Take Profit ($)", minval=50)', fixed)
+        self.assertIn('stop_dollars = input.int(750, "Stop ($)", minval=10, maxval=700)', fixed)
+        self.assertIn('tp_dollars = input.int(1250, "Take Profit ($)", minval=10)', fixed)
         self.assertNotIn("stop_pct", fixed)
         self.assertNotIn("strategy.initial_capital *", fixed)
         self.assertIn("initial_capital=50000", fixed)
@@ -271,7 +272,7 @@ class StrategyTeamTests(unittest.TestCase):
             "",
         ])
         wired = ensure_risk_management(short, 20)
-        self.assertIn('stop_dollars = input.int(500, "Stop ($)", minval=50, maxval=700)', wired)
+        self.assertIn('stop_dollars = input.int(500, "Stop ($)", minval=10, maxval=700)', wired)
         self.assertIn('strategy.exit("ExitShort", "Short", stop=short_stop, limit=short_limit)', wired)
         self.assertEqual(wired.count('comment="Open P&L > SL Risk"'), 1)
         self.assertEqual(ensure_risk_management(wired, 20), wired)
@@ -352,10 +353,10 @@ class StrategyTeamTests(unittest.TestCase):
             (learning / "night.pine").write_text("//@version=5\n", encoding="utf-8")
             done = {"attempts": 1, "best": {"net_profit": 1}, "trials": [{}]}
             (notes / "day.json").write_text(json.dumps({
-                "instruments": {"ES": {"charts": {"2m": done, "5m": done, "15m": done}}},
+                "instruments": {"ES": {"charts": {"2m": done, "5m": done, "15m": done, "1h": done}}},
             }), encoding="utf-8")
             (notes / "night.json").write_text(json.dumps({
-                "instruments": {"ES": {"charts": {"2m": done, "5m": done}}},
+                "instruments": {"ES": {"charts": {"2m": done, "5m": done, "15m": done}}},
             }), encoding="utf-8")
             self.assertEqual(finished_chart_studies(learning, notes), ["day.pine"])
 
@@ -454,8 +455,17 @@ class CreationPipelineTests(unittest.TestCase):
     """The team is trained on the finished studies and judged on drawdown, not profit alone."""
 
     def test_the_target_needs_the_profit_target_the_pace_and_the_drawdown_inside_the_trail(self):
+        from unittest import mock
+
+        from futuresfund import book as bookmod
         from futuresfund.exemplars import drawdown_cap, meets_target, profit_target
 
+        # An empty book: the default limits, not the owner's saved ones.
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.object(bookmod, "BOOK_PATH", Path(folder.name) / "book.json")
+        patcher.start()
+        self.addCleanup(patcher.stop)
         cap = drawdown_cap()
         target = profit_target()
         self.assertGreater(cap, 0)
@@ -491,22 +501,27 @@ class CreationPipelineTests(unittest.TestCase):
         self.assertFalse(meets_target(trials[0]))
 
     def test_exemplars_are_green_on_two_charts_inside_the_limit_and_cautions_are_not(self):
+        from unittest import mock
+
+        from futuresfund import book as bookmod
         from futuresfund import exemplars
 
-        def chart(profit, drawdown, trades=12):
-            return {"best": {"net_profit": profit, "max_drawdown": drawdown, "trades": trades, "days": 8, "engine": "backtrader", "params": {"len": 20}}, "trials": []}
+        # Results stored in full-size dollars on ES, GC and NQ: each is read in the dollars of its own chart.
+        def chart(profit, drawdown, trades=60):
+            return {"best": {"net_profit": profit, "max_drawdown": drawdown, "trades": trades, "profit_factor": 1.6, "days": 8, "engine": "backtrader", "params": {"len": 20}}, "trials": []}
 
-        with tempfile.TemporaryDirectory() as tmp:
+        # An empty book: the acceptance and the size are read under the default limits, not the owner's saved ones.
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bookmod, "BOOK_PATH", Path(tmp) / "book.json"):
             notes = Path(tmp)
             (notes / "steady.json").write_text(json.dumps({
                 "title": "Steady Pullback",
                 "file": "steady.pine",
-                "instruments": {"ES": {"charts": {"2m": chart(3000, 900), "5m": chart(2500, 700), "15m": chart(1800, 600)}}},
+                "instruments": {"ES": {"charts": {"5m": chart(5000, 900), "15m": chart(4000, 700)}}, "GC": {"charts": {"5m": chart(3000, 600)}}},
             }), encoding="utf-8")
             (notes / "wild.json").write_text(json.dumps({
                 "title": "Wild Breakout",
                 "file": "wild.pine",
-                "instruments": {"NQ": {"charts": {"2m": chart(20000, 40000, 300), "5m": chart(-4000, 6000, 80)}}},
+                "instruments": {"NQ": {"charts": {"5m": chart(20000, 40000, 300), "15m": chart(-4000, 6000, 80)}}},
             }), encoding="utf-8")
             (notes / "thin.json").write_text(json.dumps({
                 "title": "Thin",
@@ -516,6 +531,9 @@ class CreationPipelineTests(unittest.TestCase):
             top = exemplars.exemplars(5, notes)
             self.assertEqual([row["title"] for row in top], ["Steady Pullback"])
             self.assertEqual(top[0]["safe_green"], 3)
+            # No micro size: the most profitable chart, as it ran on ES.
+            self.assertEqual(top[0]["best"]["size"], "")
+            self.assertEqual((top[0]["best"]["instrument"], top[0]["best"]["timeframe"], top[0]["best"]["profit"]), ("ES", "5m", 5000.0))
             bad = exemplars.cautions(5, notes)
             self.assertEqual([row["title"] for row in bad], ["Wild Breakout"])
             text = exemplars.brief(notes=notes)
@@ -523,7 +541,7 @@ class CreationPipelineTests(unittest.TestCase):
         self.assertIn("Steady Pullback", text)
         self.assertIn("What has not worked", text)
         self.assertIn("Wild Breakout", text)
-        self.assertIn("smaller drawdown beats a larger profit", text)
+        self.assertIn("the higher profit / drawdown wins", text)
 
     def test_the_entry_excerpt_keeps_the_conditions_the_entry_reads(self):
         from futuresfund.exemplars import entry_excerpt
@@ -552,8 +570,13 @@ class CreationPipelineTests(unittest.TestCase):
         lessons = [{"title": "Created EMA Band", "net_profit": -300, "max_drawdown": 1900, "trades": 9, "accepted": False, "built_from": "Steady Pullback, ta.ema", "indicators": ["ta.ema"]}]
         from unittest import mock
 
-        # The brief reads the research notes folder. An empty one keeps the prompt off the desk's large saved notes.
-        with tempfile.TemporaryDirectory() as tmp, mock.patch("futuresfund.exemplars.NOTES", Path(tmp)):
+        from futuresfund import book as bookmod
+
+        # The brief reads the research notes folder. An empty one keeps the prompt off the desk's large saved notes,
+        # and an empty book keeps it on the default limits, not the owner's saved ones.
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("futuresfund.exemplars.NOTES", Path(tmp)), mock.patch.object(
+            bookmod, "BOOK_PATH", Path(tmp) / "book.json"
+        ):
             text = prompt_for(cards, lessons)
         self.assertIn("Creation target", text)
         self.assertIn("Strategy library", text)
@@ -563,8 +586,10 @@ class CreationPipelineTests(unittest.TestCase):
         self.assertNotIn("Created EMA Band", text)
         self.assertNotIn("Lessons from scripts this creation team", text)
         self.assertIn("Not tested on the full dataset", text)
-        self.assertIn("75 points", text)
-        self.assertIn("reverses the move when one trade loses more than 1.5 percent of the account", text)
+        self.assertIn("250 points", text)
+        # The stop is measured on the dollar ladder on the full-size chart, not held to a percent of the account.
+        self.assertIn("On the full-size chart it measures stops of $100, $250, $500, $750, $1,000, $1,500, $2,000, $3,000, $4,000, and $5,000", text)
+        self.assertNotIn("1.5 percent of the account", text)
         self.assertIn("more than 900 trades", text)
         self.assertIn("last 7 days", text)
         self.assertIn("atr * stop_mult", text)
@@ -603,7 +628,7 @@ class CreationPipelineTests(unittest.TestCase):
         self.assertEqual(cards[0]["changes"][0]["change"], "cooldown 5 to 9")
         self.assertEqual(cards[0]["best"]["net_profit"], 4000)
 
-    def test_a_change_that_loses_more_than_1800_on_one_trade_is_not_a_training_card(self):
+    def test_a_change_that_loses_more_than_the_one_trade_cap_is_not_a_training_card(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             learning, learned, notes = root / "learning", root / "learned", root / "notes"
@@ -615,7 +640,8 @@ class CreationPipelineTests(unittest.TestCase):
                 "best": {"net_profit": 6712.5, "max_drawdown": 5787.5, "trades": 144},
                 "instruments": {"NQ": {"trials": [
                     {"change": "stop_mult 3.125 to 3.75", "net_profit": 89430.0, "max_drawdown": 29725.0, "trades": 148, "biggest_loser": -10235.0},
-                    {"change": "tp_mult 2 to 3", "net_profit": 4200.0, "max_drawdown": 1800.0, "trades": 140, "biggest_loser": -700.0},
+                    # Inside the $500 cap on one trade, in the NQ chart's own dollars.
+                    {"change": "tp_mult 2 to 3", "net_profit": 4200.0, "max_drawdown": 1800.0, "trades": 140, "biggest_loser": -400.0},
                 ]}},
             }), encoding="utf-8")
             cards = build_cards(learning, notes, learned)
@@ -671,7 +697,7 @@ class CreationPipelineTests(unittest.TestCase):
                     mock.patch.object(strategy_team, "TARGETS_PATH", root / "targets.json"), \
                     mock.patch.object(strategy_team, "_ask", ask), \
                     mock.patch("futuresfund.delta_core.coverage", return_value={}), \
-                    mock.patch("futuresfund.delta_core.next_target", return_value="MES"), \
+                    mock.patch("futuresfund.delta_core.next_target", return_value="GC"), \
                     mock.patch("futuresfund.learn.file_indicators", lambda *args, **kwargs: []), \
                     mock.patch("futuresfund.exemplars.NOTES", root / "researchNotes"):
                 outcome = strategy_team.handoff(Board(), [], "Created EMA Band", desk)
@@ -684,8 +710,9 @@ class CreationPipelineTests(unittest.TestCase):
             self.assertEqual(created, [])
             self.assertEqual(filed, [])
             self.assertEqual(strategy_team._read_queue(root / "queue.json"), ["created_screen_test.pine"])
-            self.assertEqual(target, ("MES", "5m"))
-            self.assertIn("write this script for MES on the 5-minute chart", prompts[0])
+            # The studies are on the full-size roots; the next one without a passing core here is GC.
+            self.assertEqual(target, ("GC", "5m"))
+            self.assertIn("write this script for GC on the 5-minute chart", prompts[0])
             self.assertIn("delta volume breakout", prompts[0])
 
     def test_a_micro_draft_with_an_atr_exit_is_saved_with_the_micro_50_dollar_stop(self):
@@ -725,12 +752,12 @@ class CreationPipelineTests(unittest.TestCase):
                 saved = drafts[0].read_text(encoding="utf-8") if drafts else ""
         self.assertEqual(outcome, "queued")
         self.assertNotIn("ta.atr", saved)
-        self.assertRegex(saved, _re.compile(r"stop_dollars\s*=\s*input\.int\(50\b"))
-        self.assertRegex(saved, _re.compile(r"tp_dollars\s*=\s*input\.int\(100\b"))
+        self.assertRegex(saved, _re.compile(r"stop_dollars\s*=\s*input\.int\(10\b"))
+        self.assertRegex(saved, _re.compile(r"tp_dollars\s*=\s*input\.int\(50\b"))
         prepared = strategy_team.prepare_backtest(saved, "MES")
-        self.assertRegex(prepared, _re.compile(r"stop_dollars\s*=\s*input\.int\(50\b"))
+        self.assertRegex(prepared, _re.compile(r"stop_dollars\s*=\s*input\.int\(10\b"))
         checker = " ".join(message["text"] for message in board.messages if "set its exit with ATR" in message["text"])
-        self.assertIn("$50", checker)
+        self.assertIn("$10", checker)
         self.assertNotIn("$250", checker)
 
     def test_a_new_script_without_the_delta_volume_breakout_core_is_sent_back(self):
@@ -909,10 +936,10 @@ class CreationPipelineTests(unittest.TestCase):
         return outcome, folders, calls, left
 
     def test_engine_4_moves_a_draft_that_clears_the_acceptance_into_created(self):
-        outcome, folders, calls, left = self._develop([{**PASSING, "params": {}}], target={"root": "MES", "timeframe": "15m"})
+        outcome, folders, calls, left = self._develop([{**PASSING, "params": {}}], target={"root": "GC", "timeframe": "15m"})
         self.assertEqual(outcome, "studied")
         # The last year of the chart the draft was written for, not the five-year ES download.
-        self.assertEqual(calls[0], {"instrument": "MES", "timeframe": "15m", "slot": 3, "full": False})
+        self.assertEqual(calls[0], {"instrument": "GC", "timeframe": "15m", "slot": 3, "full": False})
         self.assertEqual(calls[1]["search_slot"], 3)
         self.assertTrue((folders["createdStrategies"] / "created_fresh.pine").is_file())
         self.assertFalse((folders["draftStrategies"] / "created_fresh.pine").exists())

@@ -613,12 +613,14 @@ class PriceJumpTests(unittest.TestCase):
         self.assertNotIn("jump", trade)
 
     def test_a_jump_does_not_fail_the_loss_rule_or_the_stop_check(self):
-        from futuresfund.objective import account_trade_loss_cap, trade_loss_ok
+        from futuresfund.objective import trade_loss_ok
         from futuresfund.script_diagnosis import exit_faults
 
-        huge = -(account_trade_loss_cap() + 500)
-        self.assertFalse(trade_loss_ok({"biggest_loser": huge}))
-        self.assertTrue(trade_loss_ok({"biggest_loser": huge, "held_loser": -736.0}))
+        # The risk on one trade is held to the saved risk_cap; the default limits keep the live book out.
+        limits = {"risk_cap": 500.0}
+        huge = -(limits["risk_cap"] + 500)
+        self.assertFalse(trade_loss_ok({"biggest_loser": huge}, limits=limits))
+        self.assertTrue(trade_loss_ok({"biggest_loser": huge, "held_loser": -486.0}, limits=limits))
         script = 'stop_dollars = input.int(736, "Stop")\nif strategy.position_size > 0\n    strategy.exit("X", stop=close - stop_dollars)\n'
         base = {"params": {"stop_dollars": 736}, "biggest_loser": -1676.0}
         self.assertTrue(exit_faults(script, {"baseline": base}))
@@ -629,13 +631,15 @@ class OneAcceptanceCheckTests(unittest.TestCase):
     LIMITS = {
         "min_profit": 6000.0, "profit_factor": 1.1, "win_rate": 40.0, "min_trades": 100, "drawdown_pct": 1.5,
         "use_drawdown": True, "use_trades": True, "use_profit": True, "use_factor": True, "use_win_rate": True,
+        "risk_cap": 500.0, "max_fall": 1000.0,
     }
-    # The Micro Nasdaq 15-minute run that reached the Not tested table with these numbers.
+    # The Micro Nasdaq 15-minute run that reached the Not tested table with these numbers. It is on its own
+    # contract, so it is judged on its own dollars: a $700 loss on one trade and a $14,036 drawdown.
     FAILED = {
         "net_profit": 7376.0, "max_drawdown": 14036.0, "trades": 296, "win_rate": 52.36, "profit_factor": 1.112,
-        "profit_ratio": 1.011, "biggest_loser": -700.0, "days": 260,
+        "profit_ratio": 1.011, "biggest_loser": -700.0, "biggest_winner": 1400.0, "days": 260,
     }
-    PASSED = {**FAILED, "net_profit": 50000.0, "max_drawdown": 12000.0, "profit_factor": 1.5, "profit_ratio": 1.3}
+    PASSED = {**FAILED, "net_profit": 8000.0, "max_drawdown": 900.0, "profit_factor": 1.5, "profit_ratio": 1.3, "biggest_loser": -400.0}
 
     def setUp(self):
         patcher = mock.patch("futuresfund.book.strategy_acceptance", lambda *args: dict(self.LIMITS))
@@ -646,19 +650,35 @@ class OneAcceptanceCheckTests(unittest.TestCase):
         from futuresfund import library
         from futuresfund.objective import acceptance_misses
 
-        self.assertEqual(set(acceptance_misses(self.FAILED)), {"drawdown", "under_drawdown"})
+        self.assertEqual(set(acceptance_misses(self.FAILED)), {"drawdown", "trade_loss"})
+        self.assertEqual(acceptance_misses(self.PASSED), {})
         self.assertFalse(library.library_ready(self.FAILED))
         self.assertFalse(library._accepted_untested(self.FAILED))
         self.assertTrue(library.library_ready(self.PASSED))
         self.assertTrue(library._accepted_untested(self.PASSED))
 
-    def test_the_profit_must_beat_the_drawdown_with_every_box_off(self):
+    def test_the_biggest_loss_may_not_be_bigger_than_the_biggest_win(self):
+        from futuresfund import library
+        from futuresfund.objective import MISS_NAMES, acceptance_misses
+
+        # Owner rule (2026-11-13): a $400 loss with a $399 best win misses; a $400 best win passes.
+        self.assertEqual(acceptance_misses({**self.PASSED, "biggest_winner": 399.0}), {"loss_win": -400.0})
+        self.assertEqual(acceptance_misses({**self.PASSED, "biggest_winner": 400.0}), {})
+        self.assertIn("loss_win", acceptance_misses({key: value for key, value in self.PASSED.items() if key != "biggest_winner"}))
+        self.assertFalse(library.library_ready({**self.PASSED, "biggest_winner": 399.0}))
+        self.assertEqual(MISS_NAMES["loss_win"], "biggest loss bigger than the biggest win")
+
+    def test_with_every_box_off_a_result_still_makes_money_inside_the_risk_on_one_trade(self):
         from futuresfund.objective import acceptance_misses
 
+        # The profit no longer has to beat the drawdown. With every box off, the profit is above $0
+        # and the risk on one trade is inside risk_cap; the drawdown is the drawdown box's rule.
         off = {key: value for key, value in self.LIMITS.items() if not key.startswith("use_")}
         row = {"net_profit": 500.0, "max_drawdown": 700.0, "trades": 10, "profit_ratio": 1.3}
-        self.assertIn("under_drawdown", acceptance_misses(row, limits=off))
-        self.assertNotIn("under_drawdown", acceptance_misses({**row, "net_profit": 800.0}, limits=off))
+        self.assertEqual(acceptance_misses(row, limits=off), {})
+        self.assertEqual(acceptance_misses({**row, "max_drawdown": 5000.0}, limits=off), {})
+        self.assertIn("profit", acceptance_misses({**row, "net_profit": -50.0}, limits=off))
+        self.assertIn("trade_loss", acceptance_misses({**row, "biggest_loser": -700.0}, limits=off))
 
     def test_a_stage_leaves_out_what_a_few_trades_cannot_show(self):
         from futuresfund.objective import stage_passed
@@ -679,6 +699,7 @@ class OneAcceptanceCheckTests(unittest.TestCase):
 
         shown = library._with_verdict([self.FAILED, self.PASSED, {"kind": "Added"}])
         self.assertIn("drawdown", shown[0]["fails"])
+        self.assertIn("the risk on one trade", shown[0]["fails"])
         self.assertEqual(shown[1]["fails"], "")
         self.assertEqual(shown[2]["fails"], "")
 
@@ -869,16 +890,23 @@ class ModelPriorityTests(unittest.TestCase):
 
 class BriefTests(unittest.TestCase):
     def test_the_brief_carries_the_reason_the_findings_and_the_current_rules(self):
+        from futuresfund import book as bookmod
         from futuresfund.attempt_reason import _ask, _brief
 
         row = {"params": {"length": 10}, "net_profit": -100.0, "max_drawdown": 80.0, "trades": 5, "exits": [{"exit": "SL", "trades": 5, "pnl": -100.0}]}
         record = {"sessions": 21, "baseline": row, "unread": ["tp_dollars"], "flat": [], "moved": {}}
-        text = _brief('strategy("S")', [row], {"length": 10}, "This script failed the 7-day stage.", record)
+        # An empty book: the rules in the brief are the defaults, not the owner's saved boxes.
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bookmod, "BOOK_PATH", Path(tmp) / "book.json"):
+            text = _brief('strategy("S")', [row], {"length": 10}, "This script failed the 7-day stage.", record)
         self.assertIn("This script failed the 7-day stage.", text)
         self.assertIn("reads these inputs: tp_dollars", text)
         self.assertIn("Closed by: SL 5 trades", text)
-        self.assertIn("The stop starts at $250", text)
-        self.assertNotIn("$2,000", text)
+        # The full-size stop ladder: every dollar stop opens at $500 and rises to $5,000 (owner, 2026-11-13).
+        self.assertIn("On the full-size chart every dollar stop starts at $100", text)
+        self.assertIn("$100, $250, $500, $750, $1,000, $1,500, $2,000, $3,000, $4,000, and $5,000", text)
+        self.assertNotIn("$6,000", text)
+        self.assertNotIn("starts at $2,000", text)
+        self.assertNotIn("starts at $1,000", text)
         self.assertIn("KEEP", text)
         sent = {}
 
@@ -889,7 +917,11 @@ class BriefTests(unittest.TestCase):
         with mock.patch("futuresfund.llm.decision_reply", fake_reply):
             _ask("brief")
         self.assertIn("You do not tune blindly", sent["system"])
-        self.assertNotIn("$50 ", sent["system"])
+        # The micro-chart ladder ($50 stop) is not in the system text; "ES is $50 a point" is the point value.
+        # The full-size ladder now opens at $500, so the $50 is matched as a whole number.
+        self.assertNotRegex(sent["system"], r"stop of \$50(?![\d,])")
+        self.assertNotRegex(sent["system"], r"starts at \$50(?![\d,])")
+        self.assertIn("On the full-size chart every dollar stop starts at $100", sent["system"])
 
     def test_a_rewrite_is_written_in_a_second_pass(self):
         from futuresfund import attempt_reason

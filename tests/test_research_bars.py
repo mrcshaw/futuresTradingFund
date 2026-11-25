@@ -156,3 +156,129 @@ class AlertsAfterTheDownloadTests(unittest.TestCase):
         live = {forming: (10.0, 11.0, 9.0, 10.5, 1.0)}
         series = self._series(historical, live)
         self.assertEqual([bar["source"] for bar in series], ["databento"])
+
+
+class AlertFeedHoleTests(unittest.TestCase):
+    """Research stops the alert candles at a hole in the alert feed, so no backtest trade fills across it."""
+
+    def setUp(self):
+        from futuresfund import research_bars
+
+        self.bars = research_bars
+        research_bars._SERIES.clear()
+        research_bars._LIVE_TAIL.clear()
+
+    def tearDown(self):
+        self.bars._SERIES.clear()
+        self.bars._LIVE_TAIL.clear()
+
+    @staticmethod
+    def _at(day, hour, minute=0):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        return int(datetime(2026, 11, day, hour, minute, tzinfo=ZoneInfo("America/New_York")).timestamp())
+
+    @staticmethod
+    def _minutes(start, count, price=10.0):
+        return {start + index * 60: (price, price + 1, price - 1, price, 1.0) for index in range(count)}
+
+    def _series(self, historical, live, until_hole):
+        with mock.patch.object(self.bars, "_historical", return_value=historical), mock.patch.object(
+            self.bars, "_export", return_value={}
+        ), mock.patch.object(self.bars, "_live", return_value=live), mock.patch.object(
+            self.bars, "_sources", return_value=()
+        ):
+            self.bars._LIVE_TAIL.clear()
+            return self.bars.research_series("ES", "5m", until_hole=until_hole)
+
+    def test_research_stops_at_a_hole_and_live_trading_keeps_every_candle(self):
+        # Tuesday: the download ends at 10:05, alerts run to 10:30, then nothing until 14:00.
+        historical = self._minutes(self._at(3, 10), 5, 1.0)
+        live = {**self._minutes(self._at(3, 10, 5), 25), **self._minutes(self._at(3, 14), 10, 20.0)}
+        research = self._series(historical, live, until_hole=True)
+        self.assertEqual(research[-1]["t"], self._at(3, 10, 25))
+        self.assertEqual(len(research), 6)
+        trading = self._series(historical, live, until_hole=False)
+        self.assertEqual(trading[-1]["t"], self._at(3, 14, 5))
+
+    def test_a_hole_between_the_download_and_the_first_alert_adds_no_alert_candle(self):
+        historical = self._minutes(self._at(3, 10), 5, 1.0)
+        live = self._minutes(self._at(3, 11), 10)  # 55 open minutes with no candle
+        research = self._series(historical, live, until_hole=True)
+        self.assertEqual([bar["source"] for bar in research], ["databento"])
+
+    def test_the_daily_halt_and_the_weekend_are_not_holes(self):
+        # 16:50 to 18:10 misses 20 open minutes around the 17:00 halt; Friday 16:55 to Sunday 18:05 misses 10.
+        self.assertFalse(self.bars._is_hole(self._at(5, 16, 50), self._at(5, 18, 10)))
+        self.assertFalse(self.bars._is_hole(self._at(6, 16, 55), self._at(8, 18, 5)))
+        # 16:40 to 18:20 misses 40 open minutes, so it is a hole.
+        self.assertTrue(self.bars._is_hole(self._at(5, 16, 40), self._at(5, 18, 20)))
+
+    def test_a_closure_that_ends_at_the_session_open_is_not_a_hole(self):
+        # A holiday's early close at 13:00 and the 18:00 reopen: nothing fills while the exchange is shut.
+        historical = self._minutes(self._at(3, 12), 5, 1.0)
+        live = {**self._minutes(self._at(3, 12, 5), 55), **self._minutes(self._at(3, 18), 10, 20.0)}
+        research = self._series(historical, live, until_hole=True)
+        self.assertEqual(research[-1]["t"], self._at(3, 18, 5))
+
+    def test_a_chart_without_a_download_stops_its_alert_minutes_at_a_hole(self):
+        exported = self._minutes(self._at(3, 10), 5, 1.0)
+        live = {**self._minutes(self._at(3, 10, 5), 10), **self._minutes(self._at(3, 14), 10, 20.0)}
+
+        def export(root, timeframe, width):
+            return dict(exported) if timeframe == "1m" else {}
+
+        with mock.patch.object(self.bars, "_historical", return_value=None), mock.patch.object(
+            self.bars, "_export", side_effect=export
+        ), mock.patch.object(self.bars, "_live", return_value=live), mock.patch.object(
+            self.bars, "_sources", return_value=()
+        ):
+            research = self.bars.research_series("M2K", "5m", until_hole=True)
+            trading = self.bars.research_series("M2K", "5m")
+        self.assertEqual([bar["t"] for bar in research], [self._at(3, 10), self._at(3, 10, 5), self._at(3, 10, 10)])
+        self.assertEqual(trading[-1]["t"], self._at(3, 14, 5))
+
+    def test_a_study_loads_its_bars_up_to_the_first_hole(self):
+        from futuresfund import learn
+
+        calls = []
+        with mock.patch("futuresfund.research_bars.research_series", lambda root, name, **kwargs: calls.append(kwargs) or []):
+            learn._load_frames("ES", timeframes=("5m",))
+        self.assertEqual(calls, [{"include_live": learn.USE_ALERT_BARS, "until_hole": True}])
+
+
+class HourFromFifteenMinuteExportTests(unittest.TestCase):
+    """The 1-hour chart (owner, 2026-11-15) has no TradingView export, so its hours come from the 15-minute export."""
+
+    def test_an_hour_is_its_four_quarter_hours_and_a_partial_hour_is_left_to_the_download(self):
+        from futuresfund import research_bars
+
+        hour = 1_793_000_000 - 1_793_000_000 % 3600
+        quarters = {
+            hour: (10.0, 12.0, 9.0, 11.0, 5.0),
+            hour + 900: (11.0, 15.0, 10.5, 14.0, 6.0),
+            hour + 1800: (14.0, 14.5, 8.0, 9.0, 7.0),
+            hour + 2700: (9.0, 10.0, 8.5, 9.5, 8.0),
+            hour + 3600: (9.5, 9.75, 9.25, 9.5, 1.0),   # the next hour has only one quarter
+        }
+
+        def export(root, timeframe, width):
+            return dict(quarters) if timeframe == "15m" else {}
+
+        with mock.patch.object(research_bars, "_export", export):
+            folded = research_bars._export_or_folded("ES", "1h", 3600)
+            self.assertEqual(folded, {hour: (10.0, 15.0, 8.0, 9.5, 26.0)})
+            # A chart with an export of its own keeps it, and the 15-minute chart is not folded.
+            self.assertEqual(research_bars._export_or_folded("ES", "15m", 900), quarters)
+
+    def test_the_hour_series_is_rebuilt_when_a_15_minute_export_changes(self):
+        from pathlib import Path
+
+        from futuresfund import research_bars
+
+        export = Path(research_bars.__file__)
+        with mock.patch("futuresfund.charts.chart_exports", return_value={"15m": [export]}),                 mock.patch("futuresfund.historical_bars.outright_files", return_value=[]),                 mock.patch("futuresfund.historical_bars.cache_path", return_value=Path("missing.dbn")):
+            # The 15-minute export is in the 1-hour series' stamp, so a new export rebuilds the hours.
+            self.assertEqual([item[0] for item in research_bars._sources("ES", "1h")], [str(export)])
+            self.assertEqual([item[0] for item in research_bars._sources("ES", "5m")], [])

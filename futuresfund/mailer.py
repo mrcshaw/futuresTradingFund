@@ -120,10 +120,15 @@ def write_result(facts: str, writer=None) -> str:
     text = writer(
         "You are the portfolio manager. One chart just finished on this desk. "
         "Write a new email about this result. Read the facts below. They were taken from the application just now. "
-        "Include the strategy, the chart, the profit, the drawdown, the trades, the trades per day, and the profit ratio. "
-        "The profit ratio is the average winning trade divided by the average losing trade. "
-        "The acceptance line in the facts is the only acceptance bar on this desk. It is the strategy library page: the profit, the profit factor, the win rate, and the trade count saved there. "
-        "Judge this run against those four numbers. Quote them. Do not apply any other profit, profit factor, win rate, or trade count. "
+        "Include the strategy, the chart its signals come from, the contract and the number of micros its orders are placed on, "
+        "the profit and the drawdown at that size, the risk on one trade, profit / drawdown, the trades, the trades per day, and the profit ratio. "
+        "The profit ratio is the average winning trade divided by the average losing trade. It is not profit / drawdown. "
+        "Every dollar figure you write says which size it is at, the way the facts do. "
+        "When the facts say what the TradingView Strategy Tester shows on the chart at one contract, repeat it so the owner can confirm the script. "
+        "The acceptance line in the facts is the only acceptance bar on this desk. It is the rules saved on the strategy library page, "
+        "judged at the size named in the facts: the profit for the window, the risk on one trade, the drawdown, the profit factor, "
+        "the trade count, and on a year the share of weeks that lost money. "
+        "Judge this run against the numbers in that line. Quote them. Do not apply any other number, and do not judge it on the win rate. "
         "Say it is on the strategy library only when the facts say it is. "
         "When the facts say it is not on the library, say it was not filed and give only the reason written there. "
         "Do not use a template or numbered sections. "
@@ -491,8 +496,8 @@ def notify_trade(signal: dict, plan: dict, result: dict, held: int, book: dict) 
     return sent
 
 
-def deliver_report() -> str:
-    """Write the report from the saved book and email it when the desk can."""
+def deliver_report(when: str = "") -> str:
+    """Write the report from the saved book and email it when the desk can. The 5:00pm report also carries the weekly blends."""
     from futuresfund.book import load
     from futuresfund.lab import load_report
 
@@ -507,7 +512,37 @@ def deliver_report() -> str:
     payload["active_strategies"] = book.get("active_strategies") or []
     payload["previous_meeting"] = book.get("previous_meeting") or ""
     trials = (load_report() or {}).get("trials") or []
-    written = write_report(factual_report(payload, trials))
+    facts = factual_report(payload, trials)
+    live = ""
+    try:
+        from futuresfund.live_report import section
+
+        live = section()
+    except Exception as exc:
+        live = f"LIVE ACCOUNTS\nThe live accounts could not be read for this email: {exc}."
+    facts += (
+        "\nThe owner places the live trades on TradingView; the desk sends none. Those trades are listed after this report, "
+        "word for word from the Live trades page, so do not restate or change their figures."
+    )
+    written = write_report(facts)
+    # Owner, 2026-11-16: the 8:00am and 5:00pm emails carry the live accounts. Added after the model so no figure is rewritten.
+    if live:
+        written = f"{written.rstrip()}\n\n{live}"
+    if when == "5:00pm":
+        # Owner, 2026-11-16: the weekly blends' summary and the best three for each account, word for word.
+        try:
+            from futuresfund.weekly_blend import lines as blend_lines
+
+            written = f"{written.rstrip()}\n\nWEEKLY BLENDS\n" + "\n".join(blend_lines())
+        except Exception as exc:
+            written = f"{written.rstrip()}\n\nWEEKLY BLENDS\nThe weekly blends could not be read for this email: {exc}."
+        # Owner, 2026-11-16: the evaluation blends, +$6,000 within 30 days, word for word.
+        try:
+            from futuresfund.eval_blend import lines as eval_lines
+
+            written = f"{written.rstrip()}\n\nEVALUATION BLENDS\n" + "\n".join(eval_lines())
+        except Exception as exc:
+            written = f"{written.rstrip()}\n\nEVALUATION BLENDS\nThe evaluation blends could not be read for this email: {exc}."
     result = send_report(written)
     tail = (
         f"Emailed to {result['to']}."

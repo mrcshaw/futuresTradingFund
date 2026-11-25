@@ -2557,7 +2557,21 @@
         "Day shift BOS Profitable 9k Delta Volume Breakout + Smart channel combiined safe dual time_1793833889.txt",
         "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt",
         "AI SuperTrend KNN.txt",
-        "AIO Toolkit.txt"
+        "AIO Toolkit.txt",
+        "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy ESOnly.txt",
+        "Day shift BOS Profitable 23k Delta Volume Breakout + Smart channel combined.txt",
+        "Golden NQ 5 min strat.txt",
+        "StochasticRSIDoubleStrategy.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Liquidity Structure Order Flow POC.txt",
+        "Day shift BOS Profitable 16k Delta Volume Breakout  safe dual time split.txt",
+        "Liquidity Inducement.txt",
+        "Range Filter.txt",
+        "Technical Ratings.txt",
+        "Volume Order Blocks.txt",
+        "ema_bb_mean_reversion_nq_1795088066.pine",
+        "ema_bb_mean_reversion_nq_1795233013.pine",
+        "ema_bb_mean_reversion_nq_1795240154.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -4697,7 +4711,13 @@
         "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign3.pine",
         "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt",
         "AI SuperTrend KNN.txt",
-        "Deviation Trend Profile.txt"
+        "Deviation Trend Profile.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Range Breakout.txt",
+        "Technical Ratings.txt",
+        "Volumatic VIDYA.txt",
+        "Volume Order Blocks.txt",
+        "Volume-Trend Order Block Engine.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -6812,7 +6832,13 @@
         "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign3.pine",
         "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt",
         "AI SuperTrend KNN.txt",
-        "Deviation Trend Profile.txt"
+        "Deviation Trend Profile.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Range Breakout.txt",
+        "Technical Ratings.txt",
+        "Volumatic VIDYA.txt",
+        "Volume Order Blocks.txt",
+        "Volume-Trend Order Block Engine.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -7152,7 +7178,17 @@
         "added_delta_volume_breakout_night_shift_gc_5min_attemp_1adcde21.pine",
         "AI SuperTrend KNN.txt",
         "Candle Range Theory.txt",
-        "Deviation Trend Profile.txt"
+        "Deviation Trend Profile.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Liquidity Structure Order Flow POC.txt",
+        "Liquidity Inducement.txt",
+        "Market Architect.txt",
+        "Structure Hunter.txt",
+        "Swing Profile.txt",
+        "Technical Ratings.txt",
+        "Volume Order Blocks.txt",
+        "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1.txt",
+        "Squeeze Momentum + ADX + WMA 120.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -7491,7 +7527,17 @@
         "Golden NQ 5 min strat.txt",
         "added_delta_volume_breakout_night_shift_gc_5min_attemp_1adcde21.pine",
         "AI SuperTrend KNN.txt",
-        "Candle Range Theory.txt"
+        "Candle Range Theory.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Liquidity Structure Order Flow POC.txt",
+        "Liquidity Inducement.txt",
+        "Market Architect.txt",
+        "Structure Hunter.txt",
+        "Swing Profile.txt",
+        "Technical Ratings.txt",
+        "Volume Order Blocks.txt",
+        "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1.txt",
+        "Squeeze Momentum + ADX + WMA 120.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -8178,7 +8224,24 @@
         "AI SuperTrend KNN.txt",
         "AIO Toolkit.txt",
         "Alpha Signal Engine.txt",
-        "Deviation Trend Profile.txt"
+        "Deviation Trend Profile.txt",
+        "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy.txt",
+        "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy ESOnly.txt",
+        "StochasticRSIDoubleStrategy.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Liquidity Structure Order Flow POC.txt",
+        "Delta Volume Breakout Night Shift ES 2Min.txt",
+        "Liquidity Inducement.txt",
+        "Market Architect.txt",
+        "Range Breakout.txt",
+        "Structure Hunter.txt",
+        "Technical Ratings.txt",
+        "Volumatic VIDYA.txt",
+        "Volume-Trend Order Block Engine.txt",
+        "Squeeze Momentum + ADX + WMA 120.txt",
+        "ema_bb_mean_reversion_nq_1795088066.pine",
+        "ema_bb_mean_reversion_nq_1795233013.pine",
+        "ema_bb_mean_reversion_nq_1795240154.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -10789,7 +10852,30 @@
         "AIO Toolkit.txt",
         "Alpha Signal Engine.txt",
         "Candle Range Theory.txt",
-        "Deviation Trend Profile.txt"
+        "Deviation Trend Profile.txt",
+        "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy.txt",
+        "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy ESOnly.txt",
+        "Golden NQ 5 min strat.txt",
+        "StochasticRSIDoubleStrategy.txt",
+        "Day Shift Delta Volume Breakout ES 2min profitable.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Liquidity Structure Order Flow POC.txt",
+        "AI SuperTrend KNN.txt",
+        "Day shift BOS Profitable 16k Delta Volume Breakout  safe dual time split.txt",
+        "Delta Volume Breakout Night Shift ES 2Min.txt",
+        "MultiDemisonVolumeProfile.txt",
+        "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt",
+        "Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals.txt",
+        "Liquidity Inducement.txt",
+        "Range Breakout.txt",
+        "SR Logistic Regression.txt",
+        "Structure Hunter.txt",
+        "Swing Profile.txt",
+        "Volumatic VIDYA.txt",
+        "Volume Order Blocks.txt",
+        "ema_bb_mean_reversion_nq_1795088066.pine",
+        "ema_bb_mean_reversion_nq_1795233013.pine",
+        "ema_bb_mean_reversion_nq_1795240154.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -11184,7 +11270,10 @@
         "DeltaVolumeBreakOutBigGainsRisky_redesign2.pine",
         "DeltaVolumeBreakOutBigGainsRisky_redesign3.pine",
         "Golden NQ 5 min strat.txt",
-        "added_delta_volume_breakout_night_shift_gc_5min_attemp_1adcde21.pine"
+        "added_delta_volume_breakout_night_shift_gc_5min_attemp_1adcde21.pine",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Technical Ratings.txt",
+        "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -13271,7 +13360,23 @@
         "DeltaVolumeBreakOutBigGainsRiskyNQ1Min.txt",
         "Delta Volume Breakout Night Shift ES 2Min_1793226206.txt",
         "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign3.pine",
-        "AI SuperTrend KNN.txt"
+        "AI SuperTrend KNN.txt",
+        "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy ESOnly.txt",
+        "Day shift BOS Profitable 23k Delta Volume Breakout + Smart channel combined.txt",
+        "Golden NQ 5 min strat.txt",
+        "Day shift BOS Profitable 9k Delta Volume Breakout + Smart channel combiined safe dual time.txt",
+        "StochasticRSIDoubleStrategy.txt",
+        "Day Shift Delta Volume Breakout ES 2min profitable.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Liquidity Structure Order Flow POC.txt",
+        "AIO Toolkit.txt",
+        "Day shift BOS Profitable 16k Delta Volume Breakout  safe dual time split.txt",
+        "Delta Volume Breakout Night Shift ES 2Min.txt",
+        "MultiDemisonVolumeProfile.txt",
+        "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt",
+        "Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals.txt",
+        "SR Logistic Regression.txt",
+        "Technical Ratings.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -15631,7 +15736,15 @@
         "DeltaVolumeBreakOutBigGainsRisky_redesign1.pine",
         "DeltaVolumeBreakOutBigGainsRisky_redesign3.pine",
         "Golden NQ 5 min strat.txt",
-        "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt"
+        "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt",
+        "Liquidity Inducement.txt",
+        "Market Architect.txt",
+        "Smart Money Concepts.txt",
+        "SR Logistic Regression.txt",
+        "Structure Hunter.txt",
+        "Volume Delta Pivot Matrix.txt",
+        "Volume-Trend Order Block Engine.txt",
+        "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -17722,7 +17835,15 @@
         "DeltaVolumeBreakOutBigGainsRisky_redesign1.pine",
         "DeltaVolumeBreakOutBigGainsRisky_redesign3.pine",
         "Golden NQ 5 min strat.txt",
-        "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt"
+        "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt",
+        "Liquidity Inducement.txt",
+        "Market Architect.txt",
+        "Smart Money Concepts.txt",
+        "SR Logistic Regression.txt",
+        "Structure Hunter.txt",
+        "Volume Delta Pivot Matrix.txt",
+        "Volume-Trend Order Block Engine.txt",
+        "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -18056,7 +18177,10 @@
         "Night Shift Smart trails high win percentage low trades es 2min 5k_1792504814.txt",
         "SmartSingalES1Min21EMASmallGainsExitWithStopLoss_1792291510.txt",
         "SmartSingalES1Min21EMASmallGainsExitWithStopLoss_1792506934.txt",
-        "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign3.pine"
+        "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign3.pine",
+        "ema_bb_mean_reversion_nq_1795088066.pine",
+        "ema_bb_mean_reversion_nq_1795233013.pine",
+        "ema_bb_mean_reversion_nq_1795240154.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -19776,6 +19900,11 @@
           "script": "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign3.pine",
           "hash": "910c11f4c624",
           "source": "vwma_val = ta.vwma(close, trend_len)\nvwma_slope = vwma_val - vwma_val[trend_slope_len]\n\nrsi_val = ta.rsi(close, rsi_len)\nrsi_low_lookback = ta.lowest(rsi_val, rsi_lookback)\nrsi_high_lookback = ta.highest(rsi_val, rsi_lookback)"
+        },
+        {
+          "script": "ema_bb_mean_reversion_nq.pine",
+          "hash": "6967decb35be",
+          "source": "float ema_slow_val  = ta.ema(close, ema_slow)\nfloat ema_fast_val  = ta.ema(close, ema_fast)\nfloat bb_basis      = ta.sma(close, bb_length)\nfloat bb_dev        = ta.stdev(close, bb_length)\nfloat bb_upper      = bb_basis + bb_std * bb_dev\nfloat bb_lower      = bb_basis - bb_std * bb_dev\nfloat atr_val       = ta.atr(atr_length)\n\n// EMA trend: all backcandles must have fast > slow (bull) or fast < slow (bear)\nint ema_signal = 0\nif bar_index >= ema_backcandles\n    bool all_fast_above = true\n    bool all_fast_below = true\n    for k = 0 to ema_backcandles - 1\n        float f = ema_fast_val[k]\n        float s = ema_slow_val[k]\n        if not na(f) and not na(s)\n            if f <= s\n                all_fast_above := false\n            if f >= s\n                all_fast_below := false\n    if all_fast_above\n        ema_signal := 2\n    else if all_fast_below\n        ema_signal := 1\n\n// Entry conditions\nbool long_cond  = ema_signal == 2 and close <= bb_lower\nbool short_cond = ema_signal == 1 and close >= bb_upper\n\nvar int last_trade_bar = -9999\nbool cooled_down = bar_index - last_trade_bar >= cooldown_bars\n\nfloat sl_dist = stop_dollars / pv\nfloat tp_dist = tp_dollars / pv\nfloat be_trigger_pts = be_trigger_dollars / pv\n\n// Only one direction at a time: must be flat (no position)\n// Block main signals when reversal is pending (avoid double entry on same bar)\nbool flat = strategy.position_size == 0\nbool no_reversal_pending = not reversal_pending\nbool long_sig  = long_cond and in_session and cooled_down and flat and no_reversal_pending and not na(sl_dist) and not na(tp_dist)\nbool short_sig = short_cond and in_session and cooled_down and flat and no_reversal_pending and not na(sl_dist) and not na(tp_dist)"
         }
       ]
     },
@@ -20083,7 +20212,10 @@
         "ICT Unicorn + POC [Profit] ES 5min_redesign1.pine",
         "ICT Unicorn + POC [Profit] ES 5min_redesign2.pine",
         "ICT Unicorn + POC [Profit] ES 5min_redesign3.pine",
-        "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt"
+        "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Technical Ratings.txt",
+        "Volumatic VIDYA.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -20434,7 +20566,9 @@
         "created_poc_momentum_rsi_reversal.pine",
         "created_macd_hist_momentum_shift_5m.pine",
         "created_macd_momentum_shift_ema_rsi_gate.pine",
-        "created_macd_ema_rsi_momentum_15m.pine"
+        "created_macd_ema_rsi_momentum_15m.pine",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Technical Ratings.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -22162,7 +22296,8 @@
         "created_poc_rsi_momentum_pullback_5_redesign1.pine",
         "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign1_1793825336.pine",
         "DeltaVolumeBreakOutBigGainsRisky_redesign1.pine",
-        "DeltaVolumeBreakOutBigGainsRisky_redesign3.pine"
+        "DeltaVolumeBreakOutBigGainsRisky_redesign3.pine",
+        "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -22585,7 +22720,27 @@
         "ema_bb_mean_reversion_nq.pine",
         "created_ema_squeeze_rsi_breakout.pine",
         "created_ema_squeeze_rsi_momentum.pine",
-        "AI SuperTrend KNN.txt"
+        "AI SuperTrend KNN.txt",
+        "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy.txt",
+        "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy ESOnly.txt",
+        "Day shift BOS Profitable 23k Delta Volume Breakout + Smart channel combined.txt",
+        "Golden NQ 5 min strat.txt",
+        "Day shift BOS Profitable 9k Delta Volume Breakout + Smart channel combiined safe dual time.txt",
+        "StochasticRSIDoubleStrategy.txt",
+        "Day Shift Delta Volume Breakout ES 2min profitable.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Liquidity Structure Order Flow POC.txt",
+        "AIO Toolkit.txt",
+        "Day shift BOS Profitable 16k Delta Volume Breakout  safe dual time split.txt",
+        "Delta Volume Breakout Night Shift ES 2Min.txt",
+        "MultiDemisonVolumeProfile.txt",
+        "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt",
+        "SmartSingalES1Min21EMASmallGainsExitWithStopLoss.txt",
+        "Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals.txt",
+        "Squeeze Momentum + ADX + WMA 120.txt",
+        "ema_bb_mean_reversion_nq_1795088066.pine",
+        "ema_bb_mean_reversion_nq_1795233013.pine",
+        "ema_bb_mean_reversion_nq_1795240154.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -22602,7 +22757,9 @@
       "hash": "ta.rma",
       "scripts": [
         "created_vwma_volume_pulse_rsi.pine",
-        "AI SuperTrend KNN.txt"
+        "AI SuperTrend KNN.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Technical Ratings.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -22626,7 +22783,8 @@
         "created_delta_bos_vwma_breakout.pine",
         "created_vwma_bos_rsi_reversal_2.pine",
         "created_engine4_newbreakout_v1_1792192424.pine",
-        "AI SuperTrend KNN.txt"
+        "AI SuperTrend KNN.txt",
+        "Squeeze Momentum + ADX + WMA 120.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -22642,7 +22800,8 @@
       "source": "",
       "hash": "ta.tr",
       "scripts": [
-        "AI SuperTrend KNN.txt"
+        "AI SuperTrend KNN.txt",
+        "Squeeze Momentum + ADX + WMA 120.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -22814,7 +22973,8 @@
       "source": "",
       "hash": "ta.cum",
       "scripts": [
-        "AIO Toolkit.txt"
+        "AIO Toolkit.txt",
+        "Liquidity Inducement.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -23999,7 +24159,9 @@
         "created_stoch_ema_rsi_pullback_15m.pine",
         "created_stoch_rsi_ema_pullback.pine",
         "created_stoch_vwma_momentum_pullback_2m.pine",
-        "DeltaVolumeBreakOutBigGainsRiskyNQ1Min_1792480311.txt"
+        "DeltaVolumeBreakOutBigGainsRiskyNQ1Min_1792480311.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Technical Ratings.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -24062,7 +24224,10 @@
         "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1792474750.txt",
         "ema_structure_rsi_pullback_night_nmq.pine",
         "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204.txt",
-        "AI SuperTrend KNN.txt"
+        "AI SuperTrend KNN.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Technical Ratings.txt",
+        "Volumatic VIDYA.txt"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -25496,7 +25661,8 @@
         "Night Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1792660984.txt",
         "Night Shift Smart trails high win percentage low trades es 2min 5k_1792504814.txt",
         "SmartSingalES1Min21EMASmallGainsExitWithStopLoss_1792506934.txt",
-        "SmartSingalES1Min21EMASmallGainsExitWithStopLoss_1792291510.txt"
+        "SmartSingalES1Min21EMASmallGainsExitWithStopLoss_1792291510.txt",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt"
       ],
       "engine": true,
       "added_by": "5 min strategy developer",
@@ -26126,6 +26292,21 @@
           "script": "created_poc_momentum_reversal_v1_2.pine",
           "hash": "1e5b43189506",
           "source": "long_tp = close + tp_dollars / pv\nshort_tp = close - tp_dollars / pv\n\n// Enter only during session\nif in_session\n    if long_cond\n        strategy.entry(\"Long\", strategy.long)\n        strategy.exit(\"ExitLong\", \"Long\", stop=long_stop, limit=long_limit)\n\n    if short_cond\n        strategy.entry(\"Short\", strategy.short)\n        strategy.exit(\"ExitShort\", \"Short\", stop=short_stop, limit=short_limit)\n\n// Resend exits every bar while in position\nif strategy.position_size != 0\n    if strategy.position_size > 0\n        strategy.exit(\"ExitLong\", \"Long\", stop=long_stop, limit=long_limit)\n    if strategy.position_size < 0\n        strategy.exit(\"ExitShort\", \"Short\", stop=short_stop, limit=short_limit)"
+        },
+        {
+          "script": "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+          "hash": "55f764760cb2",
+          "source": "_desk_gate = ta.rsi(close, 14)\n_desk_long = _desk_gate > 50\n_desk_short = _desk_gate < 50\nif in_session and strategy.position_size == 0 and bull_cross and _desk_long and tr_long_ok\n    if flt_long_ok\n        strategy.entry(\"Long\", strategy.long)\n    strategy.exit(\"Long exit\", from_entry=\"Long\", stop=long_stop, limit=long_limit)\nif in_session and strategy.position_size == 0 and bear_cross and _desk_short and tr_short_ok\n    if flt_short_ok\n        strategy.entry(\"Short\", strategy.short)\n    strategy.exit(\"Short exit\", from_entry=\"Short\", stop=short_stop, limit=short_limit)\nif not in_session and strategy.position_size != 0\n    strategy.close_all(comment=\"Session\")\nif strategy.position_size != 0 and not na(stop_dollars)\n    if strategy.openprofit <= -stop_dollars\n        strategy.close_all(comment=\"Open P&L > SL Risk\")"
+        },
+        {
+          "script": "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+          "hash": "317b700e431a",
+          "source": "_desk_gate = ta.rsi(close, 14)\n_desk_long = _desk_gate > 50\n_desk_short = _desk_gate < 50\nif in_session and strategy.position_size == 0 and bull_cross and _desk_long and tr_long_ok\n    if flt_long_ok\n        if flt_wait_on\n            if flt_wait_dir != 1\n                flt_wait_id := \"Long\"\n                flt_wait_dir := 1\n                flt_wait_bar := bar_index\n        else\n            strategy.entry(\"Long\", strategy.long)\n    strategy.exit(\"Long exit\", from_entry=\"Long\", stop=long_stop, limit=long_limit)\nif in_session and strategy.position_size == 0 and bear_cross and _desk_short and tr_short_ok\n    if flt_short_ok\n        if flt_wait_on\n            if flt_wait_dir != -1\n                flt_wait_id := \"Short\"\n                flt_wait_dir := -1\n                flt_wait_bar := bar_index\n        else\n            strategy.entry(\"Short\", strategy.short)\n    strategy.exit(\"Short exit\", from_entry=\"Short\", stop=short_stop, limit=short_limit)\nif not in_session and strategy.position_size != 0\n    strategy.close_all(comment=\"Session\")\nif strategy.position_size != 0 and not na(stop_dollars)\n    if strategy.openprofit <= -stop_dollars\n        strategy.close_all(comment=\"Open P&L > SL Risk\")"
+        },
+        {
+          "script": "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+          "hash": "ddb3087c380a",
+          "source": "_desk_gate = ta.rsi(close, 14)\n_desk_long = _desk_gate > 50\n_desk_short = _desk_gate < 50\nif in_session and strategy.position_size == 0 and bull_cross and _desk_long and tr_long_ok\n    strategy.entry(\"Long\", strategy.long)\n    strategy.exit(\"Long exit\", from_entry=\"Long\", stop=long_stop, limit=long_limit)\nif in_session and strategy.position_size == 0 and bear_cross and _desk_short and tr_short_ok\n    strategy.entry(\"Short\", strategy.short)\n    strategy.exit(\"Short exit\", from_entry=\"Short\", stop=short_stop, limit=short_limit)\nif not in_session and strategy.position_size != 0\n    strategy.close_all(comment=\"Session\")\nif strategy.position_size != 0 and not na(stop_dollars)\n    if strategy.openprofit <= -stop_dollars\n        strategy.close_all(comment=\"Open P&L > SL Risk\")"
         }
       ]
     },
@@ -26829,7 +27010,8 @@
         "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign1.pine",
         "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign2.pine",
         "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign1_1793825336.pine",
-        "Delta Volume Breakout Night Shift ES 2Min_redesign1.pine"
+        "Delta Volume Breakout Night Shift ES 2Min_redesign1.pine",
+        "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1.txt"
       ],
       "engine": true,
       "added_by": "2min strategy developer",
@@ -27269,7 +27451,8 @@
       "hash": "5f022edfaa70",
       "scripts": [
         "sma55_vwma144_angle.pine",
-        "sma55_vwma144_angle_1792688964.pine"
+        "sma55_vwma144_angle_1792688964.pine",
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt"
       ],
       "engine": true,
       "added_by": "Chart researcher",
@@ -27294,6 +27477,11 @@
           "script": "sma55_vwma144_angle_1792688964.pine",
           "hash": "7384a436a141",
           "source": "ema_len = input.int(21, \"EMA Length\", minval=5, maxval=200)\nvwma_len = input.int(144, \"VWMA Length\", minval=5, maxval=200)\nema_line = ta.ema(close, ema_len)\nvwma_line = ta.vwma(close, vwma_len)\nplot(ema_line, \"EMA\", color.yellow, linewidth=1)\nplot(vwma_line, \"VWMA\", color.blue, linewidth=1)\nbull_cross = ta.crossover(ema_line, vwma_line)\nbear_cross = ta.crossunder(ema_line, vwma_line)"
+        },
+        {
+          "script": "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+          "hash": "85f81faab02b",
+          "source": "ema_len = input.int(18, \"EMA Length\", minval=5, maxval=200)\nvwma_len = input.int(50, \"VWMA Length\", minval=5, maxval=200)\nema_line = ta.ema(close, ema_len)\nvwma_line = ta.vwma(close, vwma_len)\nplot(ema_line, \"EMA\", color.yellow, linewidth=1)\nplot(vwma_line, \"VWMA\", color.blue, linewidth=1)\nbull_cross = ta.crossover(ema_line, vwma_line)\nbear_cross = ta.crossunder(ema_line, vwma_line)"
         }
       ]
     },
@@ -27510,7 +27698,8 @@
         "Delta Volume Breakout Night Shift ES 2Min_redesign1.pine",
         "DeltaVolumeBreakOutBigGainsRisky_redesign1.pine",
         "DeltaVolumeBreakOutBigGainsRisky_redesign2.pine",
-        "DeltaVolumeBreakOutBigGainsRisky_redesign3.pine"
+        "DeltaVolumeBreakOutBigGainsRisky_redesign3.pine",
+        "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1.txt"
       ],
       "engine": true,
       "added_by": "Chart researcher",
@@ -27644,7 +27833,8 @@
         "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign1.pine",
         "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign2.pine",
         "created_poc_rsi_momentum_pullback_5_redesign1.pine",
-        "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign1_1793825336.pine"
+        "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign1_1793825336.pine",
+        "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1.txt"
       ],
       "engine": true,
       "added_by": "Chart researcher",
@@ -27884,11 +28074,35 @@
       "hash": "b47e70220c01",
       "scripts": [
         "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy_redesign2.pine",
-        "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy_redesign3.pine"
+        "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy_redesign3.pine",
+        "Squeeze Momentum + ADX + WMA 120.txt",
+        "Main Session breakout catcher big Bigs ES 2min.txt"
       ],
       "engine": true,
       "added_by": "Chart researcher",
-      "added_at": "2026-11-03 03:42"
+      "added_at": "2026-11-03 03:42",
+      "variants": [
+        {
+          "script": "Squeeze Momentum + ADX + WMA 120.txt",
+          "hash": "f9a5195c1bde",
+          "source": "[di_plus, di_minus, adx] = ta.dmi(adx_len, adx_smooth)\nwma_line = ta.wma(close, wma_len)\nadx_ok   = not use_adx or adx > adx_level\nlong_ok  = not use_wma or close > wma_line\nshort_ok = not use_wma or close < wma_line\n\nlong_sig  = fired and momentum > 0 and adx_ok and long_ok\nshort_sig = fired and momentum < 0 and adx_ok and short_ok"
+        },
+        {
+          "script": "Main Session breakout catcher big Bigs ES 2min.txt",
+          "hash": "f88812ad7465",
+          "source": "i_margin     = input.float(1.0, \"Breakout Margin (pts)\", minval=0, step=0.25,\n  tooltip=\"Close must be this many pts beyond OR boundary. 1.0 = best. Eliminates fake breakouts.\")\ni_or_min     = input.float(0.0, \"OR Min Size (pts)\", minval=0, step=1,\n  tooltip=\"Skip days with opening range < this. 2 for Safe/Balanced.\")\ni_or_max     = input.float(9999.0, \"OR Max Size (pts)\", minval=1, step=5,\n  tooltip=\"Skip days with opening range > this. 20-30 filters choppy days.\")\ni_poc_filter = input.bool(false, \"POC Directional Filter\")\nmax_attempts = input.int(2, \"Max Attempts / Day\", minval=1, maxval=5)\n\n// Apply mode presets\nfloat trail_act_d   = mode == \"Profit\" ? 400.0 : mode == \"Balanced\" ? 400.0 : 400.0\nfloat margin_pts    = i_margin\nfloat or_min_pts    = i_or_min\nfloat or_max_pts    = i_or_max\nbool  poc_filter    = i_poc_filter\n\nfloat tp_pts        = tp_dollars / pv\nfloat trail_act_pts = trail_act_d / pv\nfloat max_stop_pts  = max_stop / pv\n\n// Calculate effective stops and targets\nfloat eff_stop_dollars = max_stop > 0 ? math.min(stop_dollars, max_stop) : stop_dollars\nfloat eff_tp_dollars   = math.max(tp_dollars, i_tp)\n\n// Calculate stop and limit prices\n\n\nif not in_session\n    strategy.close_all(comment=\"Session\")"
+        },
+        {
+          "script": "Main Session breakout catcher big Bigs ES 2min.txt",
+          "hash": "262e13801c27",
+          "source": "i_margin     = input.float(1.0, \"Breakout Margin (pts)\", minval=0, step=0.25,\n  tooltip=\"Close must be this many pts beyond OR boundary. 1.0 = best. Eliminates fake breakouts.\")\ni_or_min     = input.float(0.0, \"OR Min Size (pts)\", minval=0, step=1,\n  tooltip=\"Skip days with opening range < this. 2 for Safe/Balanced.\")\ni_or_max     = input.float(9999.0, \"OR Max Size (pts)\", minval=1, step=5,\n  tooltip=\"Skip days with opening range > this. 20-30 filters choppy days.\")\ni_poc_filter = input.bool(false, \"POC Directional Filter\")\nmax_attempts = input.int(2, \"Max Attempts / Day\", minval=1, maxval=5)\n\n// Apply mode presets\nfloat trail_act_d   = mode == \"Profit\" ? 400.0 : mode == \"Balanced\" ? 400.0 : 400.0\nfloat margin_pts    = i_margin\nfloat or_min_pts    = i_or_min\nfloat or_max_pts    = i_or_max\nbool  poc_filter    = i_poc_filter\n\nfloat tp_pts        = tp_dollars / pv\nfloat trail_act_pts = trail_act_d / pv\nfloat max_stop_pts  = max_stop / pv\n\n// Calculate effective stops and targets\nfloat eff_stop_dollars = max_stop > 0 ? math.min(stop_dollars, max_stop) : stop_dollars\nfloat eff_tp_dollars   = math.max(tp_dollars, i_tp)\n\n// Calculate stop and limit prices\n\nif strategy.position_size != 0 and not na(eff_stop_dollars)\n\ntrade_contracts = input.int(1, \"Contracts\", minval=1, maxval=10, tooltip=\"Contracts each entry trades. The desk sets default_qty_value to this number.\")"
+        },
+        {
+          "script": "Main Session breakout catcher big Bigs ES 2min.txt",
+          "hash": "22f7aecd4d9d",
+          "source": "i_margin     = input.float(1.0, \"Breakout Margin (pts)\", minval=0, step=0.25,\n  tooltip=\"Close must be this many pts beyond OR boundary. 1.0 = best. Eliminates fake breakouts.\")\ni_or_min     = input.float(0.0, \"OR Min Size (pts)\", minval=0, step=1,\n  tooltip=\"Skip days with opening range < this. 2 for Safe/Balanced.\")\ni_or_max     = input.float(9999.0, \"OR Max Size (pts)\", minval=1, step=5,\n  tooltip=\"Skip days with opening range > this. 20-30 filters choppy days.\")\ni_poc_filter = input.bool(false, \"POC Directional Filter\")\nmax_attempts = input.int(2, \"Max Attempts / Day\", minval=1, maxval=5)\n\n// Apply mode presets\nfloat trail_act_d   = mode == \"Profit\" ? 400.0 : mode == \"Balanced\" ? 400.0 : 400.0\nfloat margin_pts    = i_margin\nfloat or_min_pts    = i_or_min\nfloat or_max_pts    = i_or_max\nbool  poc_filter    = i_poc_filter\n\nfloat tp_pts        = tp_dollars / pv\nfloat trail_act_pts = trail_act_d / pv\nfloat max_stop_pts  = max_stop / pv\n\n// Calculate effective stops and targets\nfloat eff_stop_dollars = max_stop > 0 ? math.min(stop_dollars, max_stop) : stop_dollars\nfloat eff_tp_dollars   = math.max(tp_dollars, i_tp)\n\n// Calculate stop and limit prices\nif strategy.position_size != 0 and not na(eff_stop_dollars)\n\nif not in_session\n    strategy.close_all(comment=\"Session\")"
+        }
+      ]
     },
     {
       "id": "section:volume_profile_with_delta_prior_bars_excluding_current",
@@ -28193,6 +28407,271 @@
       "engine": true,
       "added_by": "Chart researcher",
       "added_at": "2026-11-08 04:11"
+    },
+    {
+      "id": "function:ma_vote",
+      "name": "ma_vote()",
+      "kind": "function",
+      "signature": "ma_vote(float ma)",
+      "summary": "The desk cannot import a TradingView library, so TradingView's published calcRatingAll() method is written out here (credit: TradingView), the same port as the desk's \"Technical Ratings\" script. It returns [total, oscillators, moving averages] like TVtr.calcRatingAll(). A moving average votes +1 whe",
+      "example": "",
+      "source": "ma_vote(float ma) => na(ma) or na(close) ? float(na) : ma == close ? 0.0 : ma < close ? 1.0 : -1.0",
+      "hash": "30008a38e7cc",
+      "scripts": [
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Technical Ratings.txt"
+      ],
+      "engine": false,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-09 01:00"
+    },
+    {
+      "id": "function:donchian",
+      "name": "donchian()",
+      "kind": "function",
+      "signature": "donchian(int len)",
+      "summary": "Calculated in EMA VWMA Cross Technical Rating confluence MNQ 15m.txt.",
+      "example": "",
+      "source": "donchian(int len) => math.avg(ta.lowest(len), ta.highest(len))",
+      "hash": "599865768734",
+      "scripts": [
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt",
+        "Technical Ratings.txt"
+      ],
+      "engine": false,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-09 01:00"
+    },
+    {
+      "id": "function:tr_calc",
+      "name": "tr_calc()",
+      "kind": "function",
+      "signature": "tr_calc()",
+      "summary": "Calculated in EMA VWMA Cross Technical Rating confluence MNQ 15m.txt.",
+      "example": "",
+      "source": "tr_calc() =>\n    // Moving averages\n    float r_sma10  = ma_vote(ta.sma(close, 10))\n    float r_sma20  = ma_vote(ta.sma(close, 20))\n    float r_sma30  = ma_vote(ta.sma(close, 30))\n    float r_sma50  = ma_vote(ta.sma(close, 50))\n    float r_sma100 = ma_vote(ta.sma(close, 100))\n    float r_sma200 = ma_vote(ta.sma(close, 200))\n    float r_ema10  = ma_vote(ta.ema(close, 10))\n    float r_ema20  = ma_vote(ta.ema(close, 20))\n    float r_ema30  = ma_vote(ta.ema(close, 30))\n    float r_ema50  = ma_vote(ta.ema(close, 50))\n    float r_ema100 = ma_vote(ta.ema(close, 100))\n    float r_ema200 = ma_vote(ta.ema(close, 200))\n\n    // Ichimoku cloud (9, 26, 52)\n    float ic_conv  = donchian(9)\n    float ic_base  = donchian(26)\n    float ic_lead1 = math.avg(ic_conv, ic_base)\n    float ic_lead2 = donchian(52)\n    bool ichimoku_buy  = ic_lead1 > ic_lead2 and close > ic_lead1 and close < ic_base and close[1] < ic_conv and close > ic_conv\n    bool ichimoku_sell = ic_lead2 > ic_lead1 and close < ic_lead2 and close > ic_base and close[1] > ic_conv and close < ic_conv\n    float r_ichimoku = (na(ic_lead1) or na(ic_lead2) or na(close) or na(close[1]) or na(ic_base) or na(ic_conv)) ? float(na) : vote(ichimoku_buy, ichimoku_sell)\n\n    float r_vwma = ma_vote(ta.vwma(close, 20))\n    float r_hma  = ma_vote(ta.hma(close, 9))\n\n    float ma_sum = 0.0\n    int   ma_n   = 0\n    for v in array.from(r_sma10, r_sma20, r_sma30, r_sma50, r_sma100, r_sma200, r_ema10, r_ema20, r_ema30, r_ema50, r_ema100, r_ema200, r_ichimoku, r_vwma, r_hma)\n        if not na(v)\n            ma_sum += v\n            ma_n += 1\n    float ratingMA = ma_n > 0 ? ma_sum / ma_n : float(na)\n\n    // Trend for the Stochastic RSI and Bull Bear Power votes\n    float trend_ma = ta.sma(close, 50)\n    bool up_trend   = close > trend_ma\n    bool down_trend = close < trend_ma\n\n    // RSI (14)\n    // ta.rsi(close, 14) written out with TradingView's formula (Wilder's average of the gains and losses)\n    float rsi_chg = ta.change(close)\n    float rsi_up = ta.rma(math.max(rsi_chg, 0), 14)\n    float rsi_dn = ta.rma(-math.min(rsi_chg, 0), 14)\n    float rsi14 = rsi_dn == 0 ? 100.0 : rsi_up == 0 ? 0.0 : 100 - 100 / (1 + rsi_up / rsi_dn)\n    float rsi14_prev = rsi14[1]\n    bool rsi_buy  = rsi14 < 30 and rsi14_prev < rsi14\n    bool rsi_sell = rsi14 > 70 and rsi14_prev > rsi14\n    float r_rsi = na(rsi14) or na(rsi14_prev) ? float(na) : vote(rsi_buy, rsi_sell)\n\n    // Stochastic (14, 3, 3)\n    float stoch_k = ta.sma(ta.stoch(close, high, low, 14), 3)\n    float stoch_d = ta.sma(stoch_k, 3)\n    bool stoch_buy  = stoch_k < 20 and stoch_d < 20 and stoch_k > stoch_d\n    bool stoch_sell = stoch_k > 80 and stoch_d > 80 and stoch_k < stoch_d\n    float r_stoch = (na(stoch_k) or na(stoch_d)) ? float(na) : vote(stoch_buy, stoch_sell)\n\n    // CCI (20)\n    // ta.cci written out: (source - its 20-bar mean) / (0.015 * the mean absolute deviation)\n    float cci_ma = ta.sma(close, 20)\n    float cci_dev = 0.0\n    for j = 0 to 19\n        cci_dev += math.abs(close[j] - cci_ma)\n    cci_dev := cci_dev / 20\n    float cci = na(cci_ma) ? float(na) : cci_dev == 0 ? 0.0 : (close - cci_ma) / (0.015 * cci_dev)\n    bool cci_buy  = cci < -100 and cci > cci[1]\n    bool cci_sell = cci > 100 and cci < cci[1]\n    float r_cci = (na(cci) or na(cci[1])) ? float(na) : vote(cci_buy, cci_sell)\n\n    // ADX (14) with DI\n    // ta.dmi(14, 14) written out with TradingView's formula\n    float dm_up = ta.change(high)\n    float dm_down = -ta.change(low)\n    float plus_dm = na(dm_up) ? float(na) : dm_up > dm_down and dm_up > 0 ? dm_up : 0.0\n    float minus_dm = na(dm_down) ? float(na) : dm_down > dm_up and dm_down > 0 ? dm_down : 0.0\n    float tr_rma = ta.rma(ta.tr, 14)\n    float di_plus = 100 * ta.rma(plus_dm, 14) / tr_rma\n    float di_minus = 100 * ta.rma(minus_dm, 14) / tr_rma\n    float di_sum = di_plus + di_minus\n    float adx = 100 * ta.rma(math.abs(di_plus - di_minus) / (di_sum == 0 ? 1 : di_sum), 14)\n    bool adx_buy  = adx > 20 and di_plus[1] < di_minus[1] and di_plus > di_minus\n    bool adx_sell = adx > 20 and di_plus[1] > di_minus[1] and di_plus < di_minus\n    float r_adx = (na(adx) or na(di_plus[1]) or na(di_minus[1])) ? float(na) : vote(adx_buy, adx_sell)\n\n    // Awesome Oscillator\n    float ao = ta.sma(hl2, 5) - ta.sma(hl2, 34)\n    bool ao_buy  = ta.crossover(ao, 0) or (ao > 0 and ao[1] > 0 and ao > ao[1] and ao[2] > ao[1])\n    bool ao_sell = ta.crossunder(ao, 0) or (ao < 0 and ao[1] < 0 and ao < ao[1] and ao[2] < ao[1])\n    float r_ao = (na(ao) or na(ao[2])) ? float(na) : vote(ao_buy, ao_sell)\n\n    // Momentum (10)\n    float mom = close - close[10]\n    bool mom_buy  = mom > mom[1]\n    bool mom_sell = mom < mom[1]\n    float r_mom = (na(mom) or na(mom[1])) ? float(na) : vote(mom_buy, mom_sell)\n\n    // MACD (12, 26, 9)\n    [macd_line, signal_line, macd_hist] = ta.macd(close, 12, 26, 9)\n    bool macd_buy  = macd_line > signal_line\n    bool macd_sell = macd_line < signal_line\n    float r_macd = (na(macd_line) or na(signal_line)) ? float(na) : vote(macd_buy, macd_sell)\n\n    // Stochastic RSI (3, 3, 14, 14)\n    float rsi1 = ta.rsi(close, 14)\n    float srsi_k = ta.sma(ta.stoch(rsi1, rsi1, rsi1, 14), 3)\n    float srsi_d = ta.sma(srsi_k, 3)\n    bool srsi_buy  = down_trend and srsi_k < 20 and srsi_d < 20 and srsi_k > srsi_d\n    bool srsi_sell = up_trend and srsi_k > 80 and srsi_d > 80 and srsi_k < srsi_d\n    float r_srsi = (na(srsi_k) or na(srsi_d)) ? float(na) : vote(srsi_buy, srsi_sell)\n\n    // Williams %R (14)\n    // ta.wpr(14) written out\n    float wpr_hi = ta.highest(high, 14)\n    float wpr_lo = ta.lowest(low, 14)\n    float wpr = wpr_hi == wpr_lo ? float(na) : 100 * (close - wpr_hi) / (wpr_hi - wpr_lo)\n    bool wpr_buy  = wpr < -80 and wpr > wpr[1]\n    bool wpr_sell = wpr > -20 and wpr < wpr[1]\n    float r_wpr = (na(wpr) or na(wpr[1])) ? float(na) : vote(wpr_buy, wpr_sell)\n\n    // Bull Bear Power (13)\n    float bbp_ema = ta.ema(close, 13)\n    float bull_power = high - bbp_ema\n    float bear_power = low - bbp_ema\n    bool bbp_buy  = up_trend and bear_power < 0 and bear_power > bear_power[1]\n    bool bbp_sell = down_trend and bull_power > 0 and bull_power < bull_power[1]\n    float r_bbp = (na(bull_power) or na(bear_power) or na(bull_power[1]) or na(bear_power[1])) ? float(na) : vote(bbp_buy, bbp_sell)\n\n    // Ultimate Oscillator (7, 14, 28)\n    float bp_uo = close - math.min(low, close[1])\n    float tr_uo = math.max(high, close[1]) - math.min(low, close[1])\n    float avg7  = math.sum(bp_uo, 7) / math.sum(tr_uo, 7)\n    float avg14 = math.sum(bp_uo, 14) / math.sum(tr_uo, 14)\n    float avg28 = math.sum(bp_uo, 28) / math.sum(tr_uo, 28)\n    float uo = 100 * (4 * avg7 + 2 * avg14 + avg28) / 7\n    float r_uo = na\n    if not na(uo)\n        r_uo := vote(uo > 70, uo < 30)\n\n    float osc_sum = 0.0\n    int   osc_n   = 0\n    for v in array.from(r_rsi, r_stoch, r_cci, r_adx, r_ao, r_mom, r_macd, r_srsi, r_wpr, r_bbp, r_uo)\n        if not na(v)\n            osc_sum += v\n            osc_n += 1\n    float ratingOsc = osc_n > 0 ? osc_sum / osc_n : float(na)\n\n    float ratingTotal = na(ratingMA) ? ratingOsc : na(ratingOsc) ? ratingMA : (ratingMA + ratingOsc) / 2\n    [ratingTotal, ratingOsc, ratingMA]",
+      "hash": "e5ce10cc72e2",
+      "scripts": [
+        "EMA VWMA Cross Technical Rating confluence MNQ 15m.txt"
+      ],
+      "engine": false,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-09 01:00"
+    },
+    {
+      "id": "section:liquidity_structure_profile_poc_value_area_widest_void",
+      "name": "Liquidity Structure: Profile, Poc, Value Area, Widest Void",
+      "kind": "script section",
+      "signature": "Liquidity Structure: Profile, Poc, Value Area, Widest Void",
+      "summary": "Calculated in Liquidity Structure Order Flow POC.txt.",
+      "example": "",
+      "source": "float prof_hi = ta.highest(high, profile_lookback)\nfloat prof_lo = ta.lowest(low, profile_lookback)\nfloat prof_rng = prof_hi - prof_lo\nfloat bin_step = prof_rng / profile_bins\n\nvar array<float> raw_bins = array.new_float(150, 0.0)\nvar array<float> smooth_bins = array.new_float(150, 0.0)\n\nfloat poc_price = na\nfloat vah = na\nfloat val = na\nfloat void_top = na\nfloat void_bot = na\n\nif bar_index >= profile_lookback and prof_rng > 0\n    for k = 0 to profile_bins - 1\n        raw_bins.set(k, 0.0)\n    for i = 0 to profile_lookback - 1\n        float w = weight_recent ? 1.0 - float(i) / profile_lookback : 1.0\n        int b = math.min(profile_bins - 1, math.max(0, int((close[i] - prof_lo) / bin_step)))\n        raw_bins.set(b, raw_bins.get(b) + nz(volume[i]) * w)\n    float total_vol = 0.0\n    float max_vol = 0.0\n    int poc_idx = 0\n    for k = 0 to profile_bins - 1\n        float s_sum = 0.0\n        float w_sum = 0.0\n        for s = -profile_smooth to profile_smooth\n            int idx = k + s\n            if idx >= 0 and idx < profile_bins\n                float sw = 1.0 / (1.0 + math.abs(s))\n                s_sum += raw_bins.get(idx) * sw\n                w_sum += sw\n        float v = w_sum > 0 ? s_sum / w_sum : 0.0\n        smooth_bins.set(k, v)\n        total_vol += raw_bins.get(k)\n        if v > max_vol\n            max_vol := v\n            poc_idx := k\n    poc_price := prof_lo + bin_step * poc_idx + bin_step / 2\n    // Value area: grow from the POC toward the larger neighbour until it holds va_pct of the volume.\n    float target = total_vol * va_pct / 100.0\n    float va_vol = smooth_bins.get(poc_idx)\n    int up_idx = poc_idx\n    int dn_idx = poc_idx\n    for n = 0 to profile_bins\n        if va_vol >= target or (up_idx >= profile_bins - 1 and dn_idx <= 0)\n            break\n        float u_v = up_idx < profile_bins - 1 ? smooth_bins.get(up_idx + 1) : 0.0\n        float d_v = dn_idx > 0 ? smooth_bins.get(dn_idx - 1) : 0.0\n        if u_v >= d_v and up_idx < profile_bins - 1\n            up_idx += 1\n            va_vol += u_v\n        else if dn_idx > 0\n            dn_idx -= 1\n            va_vol += d_v\n        else\n            up_idx += 1\n            va_vol += u_v\n    vah := prof_lo + (up_idx + 1) * bin_step\n    val := prof_lo + dn_idx * bin_step\n    // Widest void: the longest run of levels below void_level of the POC volume.\n    float v_thres = max_vol * void_level\n    int run_start = -1\n    int best_len = 0\n    int best_start = 0\n    int best_end = 0\n    for k = 0 to profile_bins - 1\n        if smooth_bins.get(k) < v_thres\n            if run_start == -1\n                run_start := k\n            if k - run_start + 1 > best_len\n                best_len := k - run_start + 1\n                best_start := run_start\n                best_end := k\n        else\n            run_start := -1\n    if best_len > 0\n        void_bot := prof_lo + best_start * bin_step\n        void_top := prof_lo + (best_end + 1) * bin_step",
+      "hash": "c4cc52a0340c",
+      "scripts": [
+        "Liquidity Structure Order Flow POC.txt"
+      ],
+      "engine": true,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-09 05:08"
+    },
+    {
+      "id": "section:signals_against_the_previous_bar_s_value_area_so_this_bar_s_own_volume_does_not_move_it",
+      "name": "Signals (Against The Previous Bar'S Value Area, So This Bar'S Own Volume Does Not Move It)",
+      "kind": "script section",
+      "signature": "Signals (Against The Previous Bar'S Value Area, So This Bar'S Own Volume Does Not Move It)",
+      "summary": "Calculated in Liquidity Structure Order Flow POC.txt.",
+      "example": "",
+      "source": "float vah_prev = vah[1]\nfloat val_prev = val[1]\nbool spike_ok = not need_spike or spike\nbool void_up_ok = not use_void or (not na(void_bot) and void_bot >= vah_prev)\nbool void_dn_ok = not use_void or (not na(void_top) and void_top <= val_prev)\nbool do_breakout  = entry_mode == \"Breakout\" or entry_mode == \"Both\"\nbool do_rejection = entry_mode == \"Rejection\" or entry_mode == \"Both\"\n\nbool breakout_long  = do_breakout and not na(vah_prev) and close > vah_prev and close[1] <= vah_prev and close > open and smooth_delta > 0 and spike_ok and void_up_ok\nbool breakout_short = do_breakout and not na(val_prev) and close < val_prev and close[1] >= val_prev and close < open and smooth_delta < 0 and spike_ok and void_dn_ok\nbool reject_long    = do_rejection and not na(val_prev) and low < val_prev and close > val_prev and close > open and smooth_delta > smooth_delta[1] and spike_ok\nbool reject_short   = do_rejection and not na(vah_prev) and high > vah_prev and close < vah_prev and close < open and smooth_delta < smooth_delta[1] and spike_ok\n\nvar int last_trade_bar = -100000\nbool cooled_down = bar_index - last_trade_bar >= cooldown_bars\n\nbool long_sig  = (breakout_long or reject_long) and in_session and cooled_down and strategy.position_size <= 0\nbool short_sig = (breakout_short or reject_short) and in_session and cooled_down and strategy.position_size >= 0",
+      "hash": "a4b82f8d3ff0",
+      "scripts": [
+        "Liquidity Structure Order Flow POC.txt"
+      ],
+      "engine": true,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-09 05:08"
+    },
+    {
+      "id": "function:addLiq",
+      "name": "addLiq()",
+      "kind": "function",
+      "signature": "addLiq(float lv, int x1, int dir, string kind, int src)",
+      "summary": "Calculated in Liquidity Inducement.txt.",
+      "example": "",
+      "source": "addLiq(float lv, int x1, int dir, string kind, int src) =>\n    bool merged = false\n    if src == 0 and array.size(pools) > 0\n        for p in pools\n            if not merged and p.dir == dir and p.src <= 1 and math.abs(p.lv - lv) <= eqTol * atr\n                float nlv = dir > 0 ? math.max(p.lv, lv) : math.min(p.lv, lv)\n                p.lv := nlv\n                p.src := 1\n                p.kind := dir > 0 ? \"EQH\" : \"EQL\"\n                merged := true\n    if not merged and not na(lv)\n        array.push(pools, Liq.new(lv, x1, dir, kind, src))\n        int n = 0\n        int oldest = -1\n        for [i, p] in pools\n            if p.dir == dir\n                n += 1\n                if oldest < 0\n                    oldest := i\n        if n > maxPools and oldest >= 0\n            array.remove(pools, oldest)\n    merged",
+      "hash": "2191f544663e",
+      "scripts": [
+        "Liquidity Inducement.txt"
+      ],
+      "engine": false,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-13 10:55"
+    },
+    {
+      "id": "function:updSess",
+      "name": "updSess()",
+      "kind": "function",
+      "signature": "updSess(Sess s, bool inNow)",
+      "summary": "Calculated in Liquidity Inducement.txt.",
+      "example": "",
+      "source": "updSess(Sess s, bool inNow) =>\n    if inNow\n        if not s.active\n            s.active := true\n            s.hi := high\n            s.lo := low\n            s.hiB := bar_index\n            s.loB := bar_index\n        else\n            if high > s.hi\n                s.hi := high\n                s.hiB := bar_index\n            if low < s.lo\n                s.lo := low\n                s.loB := bar_index\n    else if s.active\n        s.active := false\n        if sessLiq\n            addLiq(s.hi, s.hiB, 1, s.name + \" H\", 2)\n            addLiq(s.lo, s.loB, -1, s.name + \" L\", 2)\n    s.active",
+      "hash": "d4d0964815cf",
+      "scripts": [
+        "Liquidity Inducement.txt"
+      ],
+      "engine": false,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-13 10:55"
+    },
+    {
+      "id": "function:find_idx",
+      "name": "find_idx()",
+      "kind": "function",
+      "signature": "find_idx(int from_loc, bool use_max)",
+      "summary": "ms.find: the bar back to the highest high (or lowest low) since the structure point.",
+      "example": "",
+      "source": "find_idx(int from_loc, bool use_max) =>\n    min = 99999999.\n    max = 0.\n    idx = 0\n    span = (bar_index - from_loc) - 1 > 0 ? (bar_index - from_loc) - 1 : (bar_index - from_loc)\n    if use_max\n        for i = 0 to span\n            max := math.max(high[i], max)\n            min := max ==   high[i] ? low[i] : min\n            idx := max ==   high[i] ?      i : idx\n    else\n        for i = 0 to span\n            min := math.min(low[i], min)\n            max := min ==   low[i] ? high[i] : max\n            idx := min ==   low[i] ?       i : idx\n    idx",
+      "hash": "24aa9c54affb",
+      "scripts": [
+        "Smart Money Concepts.txt"
+      ],
+      "engine": true,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-13 11:14"
+    },
+    {
+      "id": "function:logistic",
+      "name": "logistic()",
+      "kind": "function",
+      "signature": "logistic(x1, x2, y0, y1, y2, logisticTimes)",
+      "summary": "Calculated in SR Logistic Regression.txt.",
+      "example": "",
+      "source": "logistic(x1, x2, y0, y1, y2, logisticTimes) =>\n    exponent = math.exp(-(y0 + y1 * x1 + y2 * x2))\n    logRtn = 1.0 / (1.0 + exponent)\n\n    logRtn",
+      "hash": "2e200e7b1740",
+      "scripts": [
+        "SR Logistic Regression.txt"
+      ],
+      "engine": true,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-13 11:15"
+    },
+    {
+      "id": "function:loss",
+      "name": "loss()",
+      "kind": "function",
+      "signature": "loss(y, p)",
+      "summary": "Calculated in SR Logistic Regression.txt.",
+      "example": "",
+      "source": "loss(y, p) =>\n    -y * math.log(p) - (1 - y) * math.log(1 - p)",
+      "hash": "3f3218e54567",
+      "scripts": [
+        "SR Logistic Regression.txt"
+      ],
+      "engine": true,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-13 11:15"
+    },
+    {
+      "id": "function:updateSRLine",
+      "name": "updateSRLine()",
+      "kind": "function",
+      "signature": "updateSRLine(srLine sr)",
+      "summary": "Calculated in SR Logistic Regression.txt.",
+      "example": "",
+      "source": "updateSRLine (srLine sr) =>\n    _retest = false\n    _break = false\n    if na(sr.endIndex)\n        if sr.isSupport\n            if low < sr.level\n                if close > sr.level\n                    if sr.detectedByRegression and bar_index > sr.latestRetestIndex + retestCooldown\n                        _retest := true\n                        sr.latestRetestIndex := bar_index\n                    sr.timesRespected += 1\n                    if sr.timesRespected == targetRespects\n                        respectedPivots.push(sr)\n                else\n                    if sr.detectedByRegression\n                        _break := true\n                    sr.endIndex := bar_index\n                    sr.endTime := time\n        else\n            if high > sr.level\n                if close < sr.level\n                    if sr.detectedByRegression and bar_index > sr.latestRetestIndex + retestCooldown\n                        _retest := true\n                        sr.latestRetestIndex := bar_index\n                    sr.timesRespected += 1\n                    if sr.timesRespected == targetRespects\n                        respectedPivots.push(sr)\n                else\n                    if sr.detectedByRegression\n                        _break := true\n                    sr.endIndex := bar_index\n                    sr.endTime := time\n    [_retest, _break]",
+      "hash": "4df493685d96",
+      "scripts": [
+        "SR Logistic Regression.txt"
+      ],
+      "engine": true,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-13 11:15",
+      "variants": [
+        {
+          "script": "SR Logistic Regression.txt",
+          "hash": "156159cdc497",
+          "source": "updateSRLine (srLine sr) =>\n    _retest = false\n    _break = false\n    if na(sr.endIndex)\n        if sr.isSupport\n            if low < sr.level\n                if close > sr.level\n                    if sr.detectedByRegression and bar_index > sr.latestRetestIndex + retestCooldown and sr.timesRespected + 1 >= targetRespects\n                        _retest := true\n                        sr.latestRetestIndex := bar_index\n                    sr.timesRespected += 1\n                    if sr.timesRespected == targetRespects\n                        respectedPivots.push(sr)\n                else\n                    if sr.detectedByRegression\n                        _break := true\n                    sr.endIndex := bar_index\n                    sr.endTime := time\n        else\n            if high > sr.level\n                if close < sr.level\n                    if sr.detectedByRegression and bar_index > sr.latestRetestIndex + retestCooldown and sr.timesRespected + 1 >= targetRespects\n                        _retest := true\n                        sr.latestRetestIndex := bar_index\n                    sr.timesRespected += 1\n                    if sr.timesRespected == targetRespects\n                        respectedPivots.push(sr)\n                else\n                    if sr.detectedByRegression\n                        _break := true\n                    sr.endIndex := bar_index\n                    sr.endTime := time\n    [_retest, _break]"
+        }
+      ]
+    },
+    {
+      "id": "function:wyStep",
+      "name": "wyStep()",
+      "kind": "function",
+      "signature": "wyStep(WyRng w, WyRng o, float pLm, float pHm)",
+      "summary": "Calculated in Structure Hunter.txt.",
+      "example": "",
+      "source": "wyStep(WyRng w, WyRng o, float pLm, float pHm) =>\n    int    s    = w.s\n    float  mL   = s == 1 ? low : -high\n    float  mH   = s == 1 ? high : -low\n    float  mC   = s * close\n    bool   nExt = s == 1 ? low <= wyLoN : high >= wyHiN\n    int    pb   = bar_index - pivLen\n\n    // \u2500\u2500 Phase A: climax (SC / BC); a deeper extreme before the AR moves the climax \u2500\u2500\n    bool oRng = o.st == 2 or o.st == 3   // opposite side has an active range\n    if (w.st == 0 and wyClx and nExt and not oRng) or (w.st == 1 and mL < w.scM)\n        w.st  := 1\n        w.scM := mL\n        w.scB := bar_index\n        w.hiM := mH\n        w.hiB := bar_index\n    else if w.st == 1\n        if mH > w.hiM\n            w.hiM := mH\n            w.hiB := bar_index\n        // AR: first confirmed swing reaction after the climax\n        if not na(pHm) and pb > w.scB and w.hiM - w.scM > wyMaxH * atr\n            // reaction too big for a range: this is the reversal itself\n            w.st := 0\n        else if not na(pHm) and pb > w.scB and w.hiM - w.scM >= wyMinH * atr and not oRng\n            if o.st == 1\n                o.st := 0   // cancel the opposite pending climax\n            w.arM    := w.hiM\n            w.arB    := w.hiB\n            w.rngB   := bar_index\n            w.st     := 2\n            w.stDone := false\n            w.spr    := false\n            w.penB   := na\n        else if bar_index - w.scB > wyArMax\n            w.st := 0\n\n    // \u2500\u2500 Phase B / C: inside the range \u2500\u2500\n    else if w.st == 2 or w.st == 3\n        float h = w.arM - w.scM\n        if mC < w.scM - wySprDep * h\n            // broke the wrong way: schematic invalid\n            w.st := 0\n        else if mC > w.arM\n            // Phase D: SOS / SOW\n            bool ok = w.spr or not wyNeedSpr\n            w.sosB := bar_index\n            w.st   := 4\n            if ok\n                w.sig := true\n        else\n            // ST: first confirmed swing near the range floor\n            if w.st == 2 and not w.stDone and not na(pLm) and pb > w.arB and pLm >= w.scM - 0.1 * h and pLm <= w.scM + 0.35 * h\n                w.stDone := true\n            // Phase C: Spring / UTAD = poke below the floor and close back inside within a few bars\n            // Phase B must last wyMinB bars; an earlier floor test is an ST\n            if w.st == 2 and bar_index - w.rngB >= wyMinB\n                if mL < w.scM\n                    if na(w.penB)\n                        w.penB  := bar_index\n                        w.penM  := mL\n                        w.penLB := bar_index\n                    else if mL < w.penM\n                        w.penM  := mL\n                        w.penLB := bar_index\n                if not na(w.penB)\n                    if mC > w.scM and w.penM >= w.scM - wySprDep * h\n                        w.spr   := true\n                        w.st    := 3\n                        w.penB  := na\n                    else if bar_index - w.penB >= wySprBars\n                        w.penB := na\n            if w.st != 0 and bar_index - w.scB > wyMaxBars\n                w.st := 0\n\n    // \u2500\u2500 Phase D/E: LPS / LPSY = pullback holding the upper half after the SOS \u2500\u2500\n    else if w.st == 4\n        float h = w.arM - w.scM\n        if not na(pLm) and pb > w.sosB and pLm > w.scM + 0.5 * h\n            w.st := 0\n        else if mC < w.scM or bar_index - w.sosB > wyArMax\n            w.st := 0\n    w.st",
+      "hash": "123b5e194a01",
+      "scripts": [
+        "Structure Hunter.txt"
+      ],
+      "engine": true,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-13 11:42"
+    },
+    {
+      "id": "section:technical_ratings_tradingview_s_published_method",
+      "name": "Technical Ratings (Tradingview'S Published Method)",
+      "kind": "script section",
+      "signature": "Technical Ratings (Tradingview'S Published Method)",
+      "summary": "A moving average votes +1 when the close is above it, -1 below, 0 on it.",
+      "example": "",
+      "source": "ma_vote(float ma) => na(ma) or na(close) ? float(na) : ma == close ? 0.0 : ma < close ? 1.0 : -1.0\n// An oscillator votes +1 on its buy condition, -1 on its sell condition, 0 otherwise.\nvote(bool buy, bool sell) => buy ? 1.0 : sell ? -1.0 : 0.0\n\ndonchian(int len) => math.avg(ta.lowest(len), ta.highest(len))\n\n// Moving averages\nfloat r_sma10  = ma_vote(ta.sma(close, 10))\nfloat r_sma20  = ma_vote(ta.sma(close, 20))\nfloat r_sma30  = ma_vote(ta.sma(close, 30))\nfloat r_sma50  = ma_vote(ta.sma(close, 50))\nfloat r_sma100 = ma_vote(ta.sma(close, 100))\nfloat r_sma200 = ma_vote(ta.sma(close, 200))\nfloat r_ema10  = ma_vote(ta.ema(close, 10))\nfloat r_ema20  = ma_vote(ta.ema(close, 20))\nfloat r_ema30  = ma_vote(ta.ema(close, 30))\nfloat r_ema50  = ma_vote(ta.ema(close, 50))\nfloat r_ema100 = ma_vote(ta.ema(close, 100))\nfloat r_ema200 = ma_vote(ta.ema(close, 200))\n\n// Ichimoku cloud (9, 26, 52)\nfloat ic_conv  = donchian(9)\nfloat ic_base  = donchian(26)\nfloat ic_lead1 = math.avg(ic_conv, ic_base)\nfloat ic_lead2 = donchian(52)\nbool ichimoku_buy  = ic_lead1 > ic_lead2 and close > ic_lead1 and close < ic_base and close[1] < ic_conv and close > ic_conv\nbool ichimoku_sell = ic_lead2 > ic_lead1 and close < ic_lead2 and close > ic_base and close[1] > ic_conv and close < ic_conv\nfloat r_ichimoku = (na(ic_lead1) or na(ic_lead2) or na(close) or na(close[1]) or na(ic_base) or na(ic_conv)) ? float(na) : vote(ichimoku_buy, ichimoku_sell)\n\nfloat r_vwma = ma_vote(ta.vwma(close, 20))\nfloat r_hma  = ma_vote(ta.hma(close, 9))\n\nfloat ma_sum = 0.0\nint   ma_n   = 0\nfor v in array.from(r_sma10, r_sma20, r_sma30, r_sma50, r_sma100, r_sma200, r_ema10, r_ema20, r_ema30, r_ema50, r_ema100, r_ema200, r_ichimoku, r_vwma, r_hma)\n    if not na(v)\n        ma_sum += v\n        ma_n += 1\nfloat ratingMA = ma_n > 0 ? ma_sum / ma_n : float(na)\n\n// Trend for the Stochastic RSI and Bull Bear Power votes\nfloat trend_ma = ta.sma(close, 50)\nbool up_trend   = close > trend_ma\nbool down_trend = close < trend_ma\n\n// RSI (14)\n// ta.rsi(close, 14) written out with TradingView's formula (Wilder's average of the gains and losses)\nfloat rsi_chg = ta.change(close)\nfloat rsi_up = ta.rma(math.max(rsi_chg, 0), 14)\nfloat rsi_dn = ta.rma(-math.min(rsi_chg, 0), 14)\nfloat rsi14 = rsi_dn == 0 ? 100.0 : rsi_up == 0 ? 0.0 : 100 - 100 / (1 + rsi_up / rsi_dn)\nfloat rsi14_prev = rsi14[1]\nbool rsi_buy  = rsi14 < 30 and rsi14_prev < rsi14\nbool rsi_sell = rsi14 > 70 and rsi14_prev > rsi14\nfloat r_rsi = na(rsi14) or na(rsi14_prev) ? float(na) : vote(rsi_buy, rsi_sell)\n\n// Stochastic (14, 3, 3)\nfloat stoch_k = ta.sma(ta.stoch(close, high, low, 14), 3)\nfloat stoch_d = ta.sma(stoch_k, 3)\nbool stoch_buy  = stoch_k < 20 and stoch_d < 20 and stoch_k > stoch_d\nbool stoch_sell = stoch_k > 80 and stoch_d > 80 and stoch_k < stoch_d\nfloat r_stoch = (na(stoch_k) or na(stoch_d)) ? float(na) : vote(stoch_buy, stoch_sell)\n\n// CCI (20)\n// ta.cci written out: (source - its 20-bar mean) / (0.015 * the mean absolute deviation)\nfloat cci_ma = ta.sma(close, 20)\nfloat cci_dev = 0.0\nfor j = 0 to 19\n    cci_dev += math.abs(close[j] - cci_ma)\ncci_dev := cci_dev / 20\nfloat cci = na(cci_ma) ? float(na) : cci_dev == 0 ? 0.0 : (close - cci_ma) / (0.015 * cci_dev)\nbool cci_buy  = cci < -100 and cci > cci[1]\nbool cci_sell = cci > 100 and cci < cci[1]\nfloat r_cci = (na(cci) or na(cci[1])) ? float(na) : vote(cci_buy, cci_sell)\n\n// ADX (14) with DI\n// ta.dmi(14, 14) written out with TradingView's formula\nfloat dm_up = ta.change(high)\nfloat dm_down = -ta.change(low)\nfloat plus_dm = na(dm_up) ? float(na) : dm_up > dm_down and dm_up > 0 ? dm_up : 0.0\nfloat minus_dm = na(dm_down) ? float(na) : dm_down > dm_up and dm_down > 0 ? dm_down : 0.0\nfloat tr_rma = ta.rma(ta.tr, 14)\nfloat di_plus = 100 * ta.rma(plus_dm, 14) / tr_rma\nfloat di_minus = 100 * ta.rma(minus_dm, 14) / tr_rma\nfloat di_sum = di_plus + di_minus\nfloat adx = 100 * ta.rma(math.abs(di_plus - di_minus) / (di_sum == 0 ? 1 : di_sum), 14)\nbool adx_buy  = adx > 20 and di_plus[1] < di_minus[1] and di_plus > di_minus\nbool adx_sell = adx > 20 and di_plus[1] > di_minus[1] and di_plus < di_minus\nfloat r_adx = (na(adx) or na(di_plus[1]) or na(di_minus[1])) ? float(na) : vote(adx_buy, adx_sell)\n\n// Awesome Oscillator\nfloat ao = ta.sma(hl2, 5) - ta.sma(hl2, 34)\nbool ao_buy  = ta.crossover(ao, 0) or (ao > 0 and ao[1] > 0 and ao > ao[1] and ao[2] > ao[1])\nbool ao_sell = ta.crossunder(ao, 0) or (ao < 0 and ao[1] < 0 and ao < ao[1] and ao[2] < ao[1])\nfloat r_ao = (na(ao) or na(ao[2])) ? float(na) : vote(ao_buy, ao_sell)\n\n// Momentum (10)\nfloat mom = close - close[10]\nbool mom_buy  = mom > mom[1]\nbool mom_sell = mom < mom[1]\nfloat r_mom = (na(mom) or na(mom[1])) ? float(na) : vote(mom_buy, mom_sell)\n\n// MACD (12, 26, 9)\n[macd_line, signal_line, macd_hist] = ta.macd(close, 12, 26, 9)\nbool macd_buy  = macd_line > signal_line\nbool macd_sell = macd_line < signal_line\nfloat r_macd = (na(macd_line) or na(signal_line)) ? float(na) : vote(macd_buy, macd_sell)\n\n// Stochastic RSI (3, 3, 14, 14)\nfloat rsi1 = ta.rsi(close, 14)\nfloat srsi_k = ta.sma(ta.stoch(rsi1, rsi1, rsi1, 14), 3)\nfloat srsi_d = ta.sma(srsi_k, 3)\nbool srsi_buy  = down_trend and srsi_k < 20 and srsi_d < 20 and srsi_k > srsi_d\nbool srsi_sell = up_trend and srsi_k > 80 and srsi_d > 80 and srsi_k < srsi_d\nfloat r_srsi = (na(srsi_k) or na(srsi_d)) ? float(na) : vote(srsi_buy, srsi_sell)\n\n// Williams %R (14)\n// ta.wpr(14) written out\nfloat wpr_hi = ta.highest(high, 14)\nfloat wpr_lo = ta.lowest(low, 14)\nfloat wpr = wpr_hi == wpr_lo ? float(na) : 100 * (close - wpr_hi) / (wpr_hi - wpr_lo)\nbool wpr_buy  = wpr < -80 and wpr > wpr[1]\nbool wpr_sell = wpr > -20 and wpr < wpr[1]\nfloat r_wpr = (na(wpr) or na(wpr[1])) ? float(na) : vote(wpr_buy, wpr_sell)\n\n// Bull Bear Power (13)\nfloat bbp_ema = ta.ema(close, 13)\nfloat bull_power = high - bbp_ema\nfloat bear_power = low - bbp_ema\nbool bbp_buy  = up_trend and bear_power < 0 and bear_power > bear_power[1]\nbool bbp_sell = down_trend and bull_power > 0 and bull_power < bull_power[1]\nfloat r_bbp = (na(bull_power) or na(bear_power) or na(bull_power[1]) or na(bear_power[1])) ? float(na) : vote(bbp_buy, bbp_sell)\n\n// Ultimate Oscillator (7, 14, 28)\nfloat bp_uo = close - math.min(low, close[1])\nfloat tr_uo = math.max(high, close[1]) - math.min(low, close[1])\nfloat avg7  = math.sum(bp_uo, 7) / math.sum(tr_uo, 7)\nfloat avg14 = math.sum(bp_uo, 14) / math.sum(tr_uo, 14)\nfloat avg28 = math.sum(bp_uo, 28) / math.sum(tr_uo, 28)\nfloat uo = 100 * (4 * avg7 + 2 * avg14 + avg28) / 7\nfloat r_uo = na\nif not na(uo)\n    r_uo := vote(uo > 70, uo < 30)\n\nfloat osc_sum = 0.0\nint   osc_n   = 0\nfor v in array.from(r_rsi, r_stoch, r_cci, r_adx, r_ao, r_mom, r_macd, r_srsi, r_wpr, r_bbp, r_uo)\n    if not na(v)\n        osc_sum += v\n        osc_n += 1\nfloat ratingOsc = osc_n > 0 ? osc_sum / osc_n : float(na)\n\nfloat ratingTotal = na(ratingMA) ? ratingOsc : na(ratingOsc) ? ratingMA : (ratingMA + ratingOsc) / 2\n\n// The selected rating, for the signals\nfloat userRating = switch ratingSignal\n    \"MAs\"         => ratingMA\n    \"Oscillators\" => ratingOsc\n    =>               ratingTotal\n\n// The indicator's \"Buy\" and \"Sell\" alerts\nbool longSignal  = ta.crossover(userRating, LEVEL_WEAK)\nbool shortSignal = ta.crossunder(userRating, -LEVEL_WEAK)\n\n// ------------------------------------------------------------------\n// STRATEGY EXECUTION\n// ------------------------------------------------------------------\n\nvar int last_exit_bar = -1000\nif strategy.closedtrades > 0 and strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1) > last_exit_bar\n    last_exit_bar := strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1)\nbool cooled_down = bar_index - last_exit_bar > cooldown_bars\n\nbool long_sig  = longSignal and in_session and cooled_down and strategy.position_size <= 0\nbool short_sig = shortSignal and in_session and cooled_down and strategy.position_size >= 0\n\nif long_sig\n    strategy.entry(\"Long\", strategy.long)\n    strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\n\nif short_sig\n    strategy.entry(\"Short\", strategy.short)\n    strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)\n\n// The indicator's own exit: the opposite alert closes the trade when the opposite entry is not taken.\nif shortSignal and strategy.position_size > 0 and not short_sig\n    strategy.close(\"Long\", comment=\"Close Long Signal\")\nif longSignal and strategy.position_size < 0 and not long_sig\n    strategy.close(\"Short\", comment=\"Close Short Signal\")\n\n// PLOT\nplot(userRating, \"Rating (chart timeframe)\", userRating > 0 ? color.blue : color.red, 1, plot.style_columns)",
+      "hash": "bd1471e272c2",
+      "scripts": [
+        "Technical Ratings.txt"
+      ],
+      "engine": true,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-13 11:59"
+    },
+    {
+      "id": "function:get_window_volume_ratio",
+      "name": "get_window_volume_ratio()",
+      "kind": "function",
+      "signature": "get_window_volume_ratio(int lookback_len)",
+      "summary": "Local Chart Volume Ratio Calculation",
+      "example": "",
+      "source": "get_window_volume_ratio(int lookback_len) =>\n    float buy_vol = 0.0\n    float sell_vol = 0.0\n    for i = 0 to lookback_len by 1\n        if close[i] >= open[i]\n            buy_vol := buy_vol + volume[i]\n        else\n            sell_vol := sell_vol + volume[i]\n    total_vol = buy_vol + sell_vol\n    float buy_pct = total_vol > 0 ? buy_vol / total_vol : 0.5\n    buy_pct",
+      "hash": "6461677f25e1",
+      "scripts": [
+        "Volume-Trend Order Block Engine.txt"
+      ],
+      "engine": true,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-13 12:04"
+    },
+    {
+      "id": "section:squeeze",
+      "name": "Squeeze",
+      "kind": "script section",
+      "signature": "Squeeze",
+      "summary": "The original indicator uses the KC multiplier for the bands too, so the signals match it.",
+      "example": "",
+      "source": "bb_basis = ta.sma(close, bb_len)\nbb_dev   = kc_mult * ta.stdev(close, bb_len)\nbb_upper = bb_basis + bb_dev\nbb_lower = bb_basis - bb_dev\n\nkc_basis = ta.sma(close, kc_len)\nkc_range = ta.sma(use_tr ? ta.tr(true) : high - low, kc_len)\nkc_upper = kc_basis + kc_range * kc_mult\nkc_lower = kc_basis - kc_range * kc_mult\n\nsqz_on  = bb_lower > kc_lower and bb_upper < kc_upper\nsqz_off = bb_lower < kc_lower and bb_upper > kc_upper",
+      "hash": "08a78f1bb900",
+      "scripts": [
+        "Squeeze Momentum + ADX + WMA 120.txt"
+      ],
+      "engine": false,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-16 08:37"
+    },
+    {
+      "id": "section:momentum_histogram",
+      "name": "Momentum Histogram",
+      "kind": "script section",
+      "signature": "Momentum Histogram",
+      "summary": "Calculated in Squeeze Momentum + ADX + WMA 120.txt.",
+      "example": "",
+      "source": "mid = math.avg(math.avg(ta.highest(high, kc_len), ta.lowest(low, kc_len)), ta.sma(close, kc_len))\nmomentum = ta.linreg(close - mid, kc_len, 0)",
+      "hash": "a83308bd87be",
+      "scripts": [
+        "Squeeze Momentum + ADX + WMA 120.txt"
+      ],
+      "engine": false,
+      "added_by": "Chart researcher",
+      "added_at": "2026-11-16 08:37"
     }
   ]
 }

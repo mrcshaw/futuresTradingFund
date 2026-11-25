@@ -83,6 +83,20 @@ def webhook_line() -> str:
     return f"TradingView price alerts: {url}/hooks/tradingview/{token}"
 
 
+def trades_hook_line() -> str:
+    """The tracking-only address for the scripts' trade alerts. Empty until the address and the token exist."""
+    url = current_url()
+    if not url:
+        return ""
+    from futuresfund.config import load_env, webhook_token
+
+    load_env()
+    token = webhook_token()
+    if not token:
+        return ""
+    return f"TradingView trade tracking (sends no orders): {url}/hooks/trades/{token}"
+
+
 def service_lines() -> list[str]:
     """The address, the TradingView alert URL, and when the next one is due."""
     lines = [line for line in (view_line(), webhook_line()) if line]

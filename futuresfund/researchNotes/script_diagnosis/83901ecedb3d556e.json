@@ -1,0 +1,141 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": -226.5,
+   "max_drawdown": 337.0,
+   "trades": 9
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 60.5,
+   "max_drawdown": 116.5,
+   "trades": 4
+  },
+  "min_delta_pct": {
+   "value": 0.75,
+   "net_profit": -47.0,
+   "max_drawdown": 101.0,
+   "trades": 3
+  },
+  "vwma_len": {
+   "value": 12,
+   "net_profit": 155.0,
+   "max_drawdown": 116.0,
+   "trades": 6
+  },
+  "vwma_slope_len": {
+   "value": 1,
+   "net_profit": -29.5,
+   "max_drawdown": 83.5,
+   "trades": 1
+  },
+  "min_slope": {
+   "value": 0.5,
+   "net_profit": 143.0,
+   "max_drawdown": 119.0,
+   "trades": 7
+  },
+  "confirm_candles": {
+   "value": 1,
+   "net_profit": -74.5,
+   "max_drawdown": 128.5,
+   "trades": 4
+  },
+  "pullback_dollars": {
+   "value": 25.0,
+   "net_profit": -194.5,
+   "max_drawdown": 248.5,
+   "trades": 2
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -191.0,
+   "max_drawdown": 368.5,
+   "trades": 5
+  },
+  "sess_start_hr": {
+   "value": 23,
+   "net_profit": -193.0,
+   "max_drawdown": 370.5,
+   "trades": 5
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -151.0,
+   "max_drawdown": 171.0,
+   "trades": 5
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "tp_dollars",
+  "cooldown_bars",
+  "use_daily_limits",
+  "daily_loss_limit",
+  "daily_profit_cap",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 3.0,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 2.0,
+   "confirm_candles": 2,
+   "cooldown_bars": 10,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "use_daily_limits": true,
+   "daily_loss_limit": 1000.0,
+   "daily_profit_cap": 6000.0
+  },
+  "net_profit": -58.5,
+  "max_drawdown": 112.5,
+  "trades": 2,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -26.5,
+  "biggest_loser": -32.0,
+  "held_loser": -32.0,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 2,
+    "pnl": -58.5,
+    "favorable": 14.25,
+    "adverse": -67.25
+   }
+  ]
+ },
+ "reviewed": [
+  "7 M2K 15m"
+ ],
+ "empty_charts": [],
+ "version": 5
+}

@@ -1,0 +1,235 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -1169.0,
+   "max_drawdown": 2755.5,
+   "trades": 49
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -1350.0,
+   "max_drawdown": 2160.5,
+   "trades": 50
+  },
+  "ema_slow": {
+   "value": 14,
+   "net_profit": -8640.0,
+   "max_drawdown": 9663.5,
+   "trades": 95
+  },
+  "ema_fast": {
+   "value": 4,
+   "net_profit": -780.0,
+   "max_drawdown": 3622.5,
+   "trades": 15
+  },
+  "ema_backcandles": {
+   "value": 20,
+   "net_profit": -1447.0,
+   "max_drawdown": 3798.5,
+   "trades": 37
+  },
+  "bb_length": {
+   "value": 8,
+   "net_profit": -2702.0,
+   "max_drawdown": 6512.5,
+   "trades": 72
+  },
+  "bb_std": {
+   "value": 0.5,
+   "net_profit": -2143.0,
+   "max_drawdown": 5167.5,
+   "trades": 63
+  },
+  "cooldown_bars": {
+   "value": 1,
+   "net_profit": -3352.0,
+   "max_drawdown": 5460.5,
+   "trades": 42
+  },
+  "use_breakeven": {
+   "value": false,
+   "net_profit": -4525.0,
+   "max_drawdown": 6456.5,
+   "trades": 45
+  },
+  "be_trigger_dollars": {
+   "value": 50.0,
+   "net_profit": -3733.0,
+   "max_drawdown": 4877.5,
+   "trades": 38
+  },
+  "rev_on_any_loss": {
+   "value": true,
+   "net_profit": -2063.0,
+   "max_drawdown": 4209.5,
+   "trades": 43
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": 1211.0,
+   "max_drawdown": 2761.5,
+   "trades": 24
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -1557.0,
+   "max_drawdown": 3720.5,
+   "trades": 17
+  }
+ },
+ "flat": [
+  "sl_atr_mult",
+  "tp_sl_ratio",
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "atr_length",
+  "use_session",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "ema_slow": 55,
+   "ema_fast": 15,
+   "ema_backcandles": 5,
+   "bb_length": 31,
+   "bb_std": 1.5,
+   "atr_length": 29,
+   "sl_atr_mult": 1.5,
+   "tp_sl_ratio": 2.5,
+   "cooldown_bars": 3,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "use_breakeven": true,
+   "be_trigger_dollars": 150.0,
+   "rev_on_any_loss": false
+  },
+  "net_profit": -3010.0,
+  "max_drawdown": 5118.5,
+  "trades": 40,
+  "win_rate": 35.0,
+  "profit_factor": 0.778,
+  "biggest_winner": 1064.0,
+  "biggest_loser": -521.0,
+  "held_loser": -521.0,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 15,
+    "pnl": -620.0,
+    "favorable": 446.5,
+    "adverse": -439.5
+   },
+   {
+    "exit": "XS",
+    "trades": 11,
+    "pnl": -1376.0,
+    "favorable": 372.23,
+    "adverse": -424.59
+   },
+   {
+    "exit": "XRS",
+    "trades": 6,
+    "pnl": 639.0,
+    "favorable": 427.83,
+    "adverse": -419.67
+   },
+   {
+    "exit": "XRL",
+    "trades": 5,
+    "pnl": -2605.0,
+    "favorable": 274.5,
+    "adverse": -515.5
+   },
+   {
+    "exit": "Desk close 16:00",
+    "trades": 3,
+    "pnl": 952.0,
+    "favorable": 612.83,
+    "adverse": -225.5
+   }
+  ]
+ },
+ "reviewed": [
+  "30 YM 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "answer": {
+  "because": "The 30-day run has $2,995 profit against the $8,077 target, and bb_length is the largest profit mover, so tighten the Bollinger length from 50 to the script\u2019s noted 20 to create more mean-reversion entries.",
+  "script": null,
+  "params": {
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "ema_slow": 179,
+   "ema_fast": 49,
+   "ema_backcandles": 5,
+   "bb_length": 20,
+   "bb_std": 1.2,
+   "atr_length": 29,
+   "sl_atr_mult": 1.5,
+   "tp_sl_ratio": 2.5,
+   "cooldown_bars": 3,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 5,
+   "sess_end_mn": 0,
+   "use_breakeven": true,
+   "be_trigger_dollars": 50.0,
+   "rev_on_any_loss": true
+  },
+  "settings": {
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "ema_slow": 179,
+   "ema_fast": 49,
+   "ema_backcandles": 5,
+   "bb_length": 50,
+   "bb_std": 1.2,
+   "atr_length": 29,
+   "sl_atr_mult": 1.5,
+   "tp_sl_ratio": 2.5,
+   "cooldown_bars": 3,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 5,
+   "sess_end_mn": 0,
+   "use_breakeven": true,
+   "be_trigger_dollars": 50.0,
+   "rev_on_any_loss": true
+  },
+  "redesign": false
+ }
+}

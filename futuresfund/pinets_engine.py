@@ -33,7 +33,10 @@ STALL_SECONDS = 300
 # The last guard, far past any real run (the slowest year runs take well under an hour).
 RUN_SECONDS = 6 * 3600
 # The Node process is started again after this many backtests, so nothing it holds grows without end.
-SERVER_RUNS = 300
+SERVER_RUNS = 50
+# It is also started again before a backtest once it holds more memory than this. 22 of them at 1 to 3.7 GB
+# each filled the desk's memory on 2026-11-10 and pushed it into swap.
+SERVER_MEMORY_MB = 2048
 # Candle windows kept in this process for the trade excursions: the stage being searched and one more.
 # Node keeps its own three.
 _KEEP_CANDLES = 2
@@ -227,6 +230,54 @@ def _candles_for(bars, key: str | None) -> list[dict]:
     return found
 
 
+# request.security on a higher timeframe reads bars that start before the backtest window, as on
+# TradingView, where the higher timeframe has its own history. A script that calls it gets this many
+# days of the chart's bars before the window. PineTS builds the higher-timeframe bars from them and
+# the window; the chart itself still runs on the window alone. 60 days warm up a 200-bar average on 240 minutes.
+LEAD_DAYS = 60
+_SECURITY = re.compile(r"request\s*\.\s*security\s*\(")
+_leads: "OrderedDict[str, list[dict]]" = OrderedDict()
+
+
+def _lead_for(bars, root: str, timeframe: str, key: str | None) -> list[dict]:
+    """The chart's candles in the LEAD_DAYS before the first bar of the window. Empty when there are none."""
+    if not bars:
+        return []
+    cache = f"{root}|{timeframe}|{int(bars[0].epoch)}|{key or ''}"
+    with _built_lock:
+        found = _leads.get(cache)
+        if found is not None:
+            _leads.move_to_end(cache)
+            return found
+    from bisect import bisect_left
+
+    from futuresfund.research_bars import research_series
+
+    first = int(bars[0].epoch)
+    try:
+        rows = research_series(root, timeframe, include_live=False)
+    except Exception:  # noqa: BLE001 - without the lead the higher timeframe starts at the window, as before
+        rows = []
+    end = bisect_left(rows, first, key=lambda row: int(row["t"]))
+    begin = bisect_left(rows, first - LEAD_DAYS * 86400, key=lambda row: int(row["t"]))
+    found = [
+        {
+            "open": float(row["o"]),
+            "high": float(row["h"]),
+            "low": float(row["l"]),
+            "close": float(row["c"]),
+            "volume": float(row.get("v") or 0),
+            "openTime": int(row["t"]) * 1000,
+        }
+        for row in rows[begin:end]
+    ]
+    with _built_lock:
+        _leads[cache] = found
+        while len(_leads) > _KEEP_CANDLES:
+            _leads.popitem(last=False)
+    return found
+
+
 def _server_wanted() -> bool:
     return os.environ.get("FUTURES_PINETS_SERVER", "1").strip().lower() not in {"0", "false", "no", "off"}
 
@@ -314,6 +365,19 @@ class _Server:
         except subprocess.TimeoutExpired:
             pass
 
+    def memory_mb(self) -> float:
+        """The Node process's resident memory in MB. 0 where /proc is not available, as on Windows."""
+        proc = self.proc
+        if proc is None:
+            return 0.0
+        try:
+            for line in Path(f"/proc/{proc.pid}/status").read_text().splitlines():
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) / 1024
+        except (OSError, ValueError, IndexError):
+            pass
+        return 0.0
+
     def _detail(self, fallback: str) -> str:
         text = "\n".join(self.errors).strip()
         return text[-500:] or fallback
@@ -355,19 +419,21 @@ class _Server:
                 continue
             return reply
 
-    def run(self, request: dict, candles: list[dict], key: str | None) -> dict:
-        if self.proc is None or self.proc.poll() is not None or self.runs >= SERVER_RUNS:
+    def run(self, request: dict, candles: list[dict], key: str | None, lead: list[dict] | None = None) -> dict:
+        if self.proc is None or self.proc.poll() is not None or self.runs >= SERVER_RUNS or self.memory_mb() > SERVER_MEMORY_MB:
             self._start()
         self.seq += 1
         message = {**request, "id": self.seq}
         if key:
             message["key"] = key
+        # The lead candles go with the window's candles, and Node keeps them together.
+        window = {"candles": candles, **({"lead": lead} if lead else {})}
         if not key or key not in self.held:
-            message["candles"] = candles
+            message.update(window)
         reply = self._ask(message)
         if reply.get("need") == "candles":
             self.held.pop(key, None)
-            reply = self._ask({**message, "candles": candles})
+            reply = self._ask({**message, **window})
         if key:
             self.held[key] = True
             self.held.move_to_end(key)
@@ -392,11 +458,11 @@ def close_server() -> None:
 atexit.register(close_server)
 
 
-def _run_private(request: dict, candles: list[dict]) -> dict:
+def _run_private(request: dict, candles: list[dict], lead: list[dict] | None = None) -> dict:
     """One backtest on a Node of its own, with the same heartbeat as the shared one, while another thread has that one."""
     server = _Server()
     try:
-        reply = server.run(request, candles, None)
+        reply = server.run(request, candles, None, lead)
     except OSError as exc:
         raise PineTSError("Node is not available, so PineTS cannot run.") from exc
     finally:
@@ -434,7 +500,7 @@ def _run_once(payload: dict) -> dict:
     return result
 
 
-def _run_served(request: dict, candles: list[dict], key: str | None) -> dict | None:
+def _run_served(request: dict, candles: list[dict], key: str | None, lead: list[dict] | None = None) -> dict | None:
     """Run on this process's Node server. None when another thread has it, so that run starts its own Node."""
     global _server
     if not _server_lock.acquire(blocking=False):
@@ -443,7 +509,7 @@ def _run_served(request: dict, candles: list[dict], key: str | None) -> dict | N
         if _server is None:
             _server = _Server()
         try:
-            reply = _server.run(request, candles, key)
+            reply = _server.run(request, candles, key, lead)
         except OSError as exc:
             _server.close()
             raise PineTSError("Node is not available, so PineTS cannot run.") from exc
@@ -473,15 +539,19 @@ def run_pinets(source: str, bars, timeframe: str = "2m", root: str = "ES", *, ca
         "pointvalue": float(POINT_VALUE.get(symbol, 50)),
         "mintick": float(TICK_SIZE.get(symbol, 0.25)),
     }
+    # A script that calls request.security gets the lead candles for its higher timeframes. Node keeps
+    # them with the window under their own key, so a window first sent without a lead is sent again.
+    lead = _lead_for(bars, symbol, str(timeframe), candles_key) if _SECURITY.search(source or "") else []
+    key = f"{candles_key}|lead" if candles_key and lead else candles_key
     result = None
     for attempt in range(2):
         try:
             if not _server_wanted():
-                result = _run_once({**request, "candles": candles})
+                result = _run_once({**request, "candles": candles, **({"lead": lead} if lead else {})})
             else:
-                result = _run_served(request, candles, candles_key)
+                result = _run_served(request, candles, key, lead)
                 if result is None:
-                    result = _run_private(request, candles)
+                    result = _run_private(request, candles, lead)
             break
         except PineTSScriptError:
             raise

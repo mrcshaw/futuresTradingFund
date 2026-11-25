@@ -6,8 +6,10 @@ the breakout of the POC zone with that delta on the same side. The chart engines
 these scripts first, and the strategy developers write only these.
 
 The goal is a delta volume breakout result that clears the acceptance on every
-instrument, on at least one of the three charts. coverage() is that scoreboard, and
-next_target() points each strategy developer at an instrument that does not have one.
+instrument (ES, GC, NQ, YM), on at least one of the two charts (5-minute, 15-minute).
+A result's trades are counted on the micro, at its solved size (micro_account.py).
+coverage() is that scoreboard, and next_target() points each strategy developer at an
+instrument that does not have one.
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ _COVERAGE_LOCK = threading.Lock()
 COVERAGE_SECONDS = 300
 _rounds: dict[str, int] = {}
 _rounds_lock = threading.Lock()
-_CHART_OFFSET = {"2m": 0, "5m": 1, "15m": 2}
+_CHART_OFFSET = {"5m": 1, "15m": 2, "1h": 3}
 
 CORE_TEXT = (
     "the delta volume breakout core of the golden strategy: a volume profile over a lookback with up volume and down volume "
@@ -71,17 +73,23 @@ def _folders() -> list[Path]:
     return [learn.LEARNING, learn.LEARNED, learn.CREATED]
 
 
-def _profit(row: dict) -> float:
+def _ratio(row: dict) -> float:
+    """Profit / drawdown, the number that ranks a result. A row without one ranks last."""
     try:
-        return float(row.get("net_profit"))
+        return float(row.get("ratio"))
     except (TypeError, ValueError):
         return float("-inf")
 
 
 def scan() -> dict[str, dict]:
-    """The best delta volume breakout run on each instrument that clears the acceptance, on any of the three charts."""
+    """The best delta volume breakout run on each instrument that clears the acceptance, on either chart.
+
+    Best is the highest profit / drawdown. Each row is read as it is judged today (micro_account.view):
+    counted on the micro, with its solved size beside it.
+    """
     from futuresfund import learn
     from futuresfund.book import strategy_acceptance
+    from futuresfund.micro_account import size_text, view
     from futuresfund.objective import acceptance_misses
 
     limits = strategy_acceptance()
@@ -101,10 +109,15 @@ def scan() -> dict[str, dict]:
                     if timeframe not in learn.RESEARCH_CHARTS or not isinstance(chart, dict):
                         continue
                     for row in chart.get("trials") or []:
-                        if not isinstance(row, dict) or acceptance_misses(row, limits=limits):
+                        if not isinstance(row, dict):
                             continue
                         key = str(root).upper()
-                        if key not in found or _profit(row) > _profit(found[key]):
+                        if not row.get("instrument"):
+                            row = {**row, "instrument": key}
+                        if acceptance_misses(row, limits=limits):
+                            continue
+                        shown = view(row, limits)
+                        if key not in found or _ratio(shown) > _ratio(found[key]):
                             found[key] = {
                                 "script": path.name,
                                 "folder": folder.name,
@@ -114,6 +127,9 @@ def scan() -> dict[str, dict]:
                                 "trades": row.get("trades"),
                                 "win_rate": row.get("win_rate"),
                                 "profit_factor": row.get("profit_factor"),
+                                "ratio": shown.get("ratio"),
+                                "size": size_text(shown, limits),
+                                "sized": shown.get("sized"),
                             }
     return found
 
@@ -151,7 +167,7 @@ def uncovered_first(roots: list[str]) -> list[str]:
 def next_target(timeframe: str) -> str:
     """The instrument this chart's strategy developer writes for next.
 
-    The developers take turns over the instruments that still need a result, and the three
+    The developers take turns over the instruments that still need a result, and the two
     charts start on different ones. When every instrument has one, they go round all of them.
     """
     from futuresfund.learn import research_instruments
@@ -173,7 +189,10 @@ def golden_numbers() -> str:
 
 
 def coverage_lines(instruments: list[str] | None = None) -> list[str]:
-    """One line per instrument: the best delta volume breakout result that clears the acceptance, or none yet."""
+    """One line per instrument: the best delta volume breakout result that clears the acceptance, or none yet.
+
+    A result counted on a micro shows its dollars at the solved size, with the size named.
+    """
     from futuresfund.learn import research_instruments
 
     roots = [str(name).upper() for name in (instruments if instruments is not None else research_instruments())]
@@ -184,8 +203,16 @@ def coverage_lines(instruments: list[str] | None = None) -> list[str]:
         if row is None:
             lines.append(f"{root}: none yet.")
             continue
+        sized = row.get("sized") if isinstance(row.get("sized"), dict) else {}
+        if row.get("size") and sized.get("net_profit") is not None:
+            money = (
+                f"signals on the {root} chart, orders on {row['size']}: profit {sized.get('net_profit')} and "
+                f"drawdown {sized.get('max_drawdown')} at that size, profit / drawdown {row.get('ratio')}"
+            )
+        else:
+            money = f"profit {row['net_profit']}, drawdown {row['max_drawdown']}"
         lines.append(
-            f"{root}: {row['script']} on {row['timeframe']}, profit {row['net_profit']}, drawdown {row['max_drawdown']}, "
+            f"{root}: {row['script']} on {row['timeframe']}, {money}, "
             f"trades {row['trades']}, win rate {row['win_rate']}, profit factor {row['profit_factor']}."
         )
     return lines

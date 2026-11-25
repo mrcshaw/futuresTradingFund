@@ -3,7 +3,7 @@
 The owner enters the idea, a Pine script that shows it, and the Strategy Tester export of
 that script. The idea and the script are the standard for the researchers and the creation
 team. The export's results are the bar: the desk is looking for a result like it on every
-instrument, on one of the three charts. The engine runs the script and compares every
+instrument, on the 5-minute or the 15-minute chart. The engine runs the script and compares every
 trade with the export, so the owner can see how closely it follows.
 
 The file is researchNotes/golden/golden.json, with each export beside it.
@@ -192,7 +192,7 @@ def standard_line(row: dict | None = None) -> str:
         return ""
     return (
         f"The golden strategy is how this desk trades: {row['idea']} "
-        "The desk is looking for results like it on every instrument, on one of the three charts."
+        "The desk is looking for results like it on every instrument, on the 5-minute or the 15-minute chart."
     )
 
 

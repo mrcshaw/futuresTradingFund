@@ -76,7 +76,7 @@ class RetryTests(unittest.TestCase):
     def test_a_stalled_run_is_tried_once_more_on_a_fresh_node(self):
         calls = []
 
-        def served(request, candles, key):
+        def served(request, candles, key, lead=None):
             calls.append(1)
             if len(calls) == 1:
                 raise pe.PineTSStalled("PineTS stopped moving.")

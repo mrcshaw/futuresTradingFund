@@ -1,0 +1,39 @@
+{
+ "reviewed": [
+  "7 ES 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run's profit of $44 and profit factor of 1.125 are too low because the entry is too restrictive, and the last change lowering i_margin from 1.25 to 1.0 moved the result closer to the goal, so continuing to lower i_margin to 0.75 loosens the breakout entry to generate more trades and profit.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 7500,
+   "sess_end_hr": 16,
+   "gather_min": 5,
+   "entry_end_hr": 10,
+   "entry_end_mn": 0,
+   "eod_hr": 8,
+   "eod_mn": 45,
+   "i_margin": 0.75,
+   "i_or_min": 0.0,
+   "max_attempts": 2,
+   "poc_filter_mode": "Off"
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "tp_dollars": 7500,
+   "sess_end_hr": 16,
+   "gather_min": 5,
+   "entry_end_hr": 10,
+   "entry_end_mn": 0,
+   "eod_hr": 8,
+   "eod_mn": 45,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "max_attempts": 2,
+   "poc_filter_mode": "Off"
+  },
+  "redesign": false
+ },
+ "version": 5
+}

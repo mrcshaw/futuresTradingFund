@@ -1,0 +1,12 @@
+FFQ-70ed6c  Squeeze Momentum + ADX + WMA 120.txt: it still does not compile
+Asked by the Creation tester at 2026-11-18 04:10:33.
+
+3 repairs did not make it compile. ta.dmi is not supported yet.
+
+The script waits in awaitingAnswerStrategies and the engine took the next script.
+
+Options:
+  1. Give the developer another round of repairs
+  2. Park it in cannotRunStrategies
+
+Answer by email, or in the awaiting node on the Research workflow page.

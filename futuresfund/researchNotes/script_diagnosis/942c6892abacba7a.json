@@ -1,0 +1,156 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 88,
+   "net_profit": -1327.5,
+   "max_drawdown": 1514.0,
+   "trades": 15
+  },
+  "tp_dollars": {
+   "value": 150,
+   "net_profit": -577.5,
+   "max_drawdown": 577.5,
+   "trades": 15
+  },
+  "use_tr": {
+   "value": false,
+   "net_profit": -7166.5,
+   "max_drawdown": 7738.0,
+   "trades": 39
+  },
+  "tr_source": {
+   "value": "MAs",
+   "net_profit": -5798.0,
+   "max_drawdown": 5798.0,
+   "trades": 18
+  },
+  "tr_level": {
+   "value": 0.025,
+   "net_profit": -5213.5,
+   "max_drawdown": 5213.5,
+   "trades": 16
+  },
+  "tr_min_aligned": {
+   "value": 1,
+   "net_profit": -6199.0,
+   "max_drawdown": 6770.5,
+   "trades": 34
+  },
+  "tr_use3": {
+   "value": false,
+   "net_profit": -5213.5,
+   "max_drawdown": 5213.5,
+   "trades": 16
+  },
+  "tr_use4": {
+   "value": false,
+   "net_profit": -5803.0,
+   "max_drawdown": 5841.0,
+   "trades": 23
+  },
+  "ema_len": {
+   "value": 5,
+   "net_profit": -2712.0,
+   "max_drawdown": 2712.0,
+   "trades": 17
+  },
+  "vwma_len": {
+   "value": 12,
+   "net_profit": -2135.5,
+   "max_drawdown": 3288.5,
+   "trades": 18
+  },
+  "sess_start_hr": {
+   "value": 23,
+   "net_profit": -5018.0,
+   "max_drawdown": 5018.0,
+   "trades": 13
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -195.5,
+   "max_drawdown": 790.0,
+   "trades": 3
+  }
+ },
+ "flat": [
+  "tr_use1",
+  "tr_use2",
+  "use_session",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 50.0,
+   "stop_dollars": 350,
+   "tp_dollars": 600,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "use_tr": true,
+   "tr_source": "All",
+   "tr_level": 0.1,
+   "tr_min_aligned": 4,
+   "tr_use1": true,
+   "tr_use2": true,
+   "tr_use3": true,
+   "tr_use4": true,
+   "ema_len": 18,
+   "vwma_len": 50
+  },
+  "net_profit": -4827.5,
+  "max_drawdown": 4827.5,
+  "trades": 15,
+  "win_rate": 6.67,
+  "profit_factor": 0.107,
+  "biggest_winner": 576.5,
+  "biggest_loser": -386.0,
+  "held_loser": -386.0,
+  "exits": [
+   {
+    "exit": "Short exit",
+    "trades": 12,
+    "pnl": -3669.5,
+    "favorable": 202.83,
+    "adverse": -350.29
+   },
+   {
+    "exit": "Long exit",
+    "trades": 3,
+    "pnl": -1158.0,
+    "favorable": 186.17,
+    "adverse": -380.5
+   }
+  ]
+ },
+ "reviewed": [
+  "30 YM 15m",
+  "7 YM 15m",
+  "90 ES 15m",
+  "90 ES 5m",
+  "90 NQ 5m",
+  "90 YM 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true
+}

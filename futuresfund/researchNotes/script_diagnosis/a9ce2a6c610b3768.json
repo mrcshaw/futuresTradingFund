@@ -1,0 +1,137 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail"
+ ],
+ "moved": {
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": -624.0,
+   "max_drawdown": 820.5,
+   "trades": 27
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": -234.5,
+   "max_drawdown": 280.0,
+   "trades": 10
+  },
+  "min_delta_pct": {
+   "value": 2.5,
+   "net_profit": -201.5,
+   "max_drawdown": 280.0,
+   "trades": 16
+  },
+  "min_slope": {
+   "value": 10.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "confirm_candles": {
+   "value": 1,
+   "net_profit": -414.0,
+   "max_drawdown": 565.0,
+   "trades": 28
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -517.5,
+   "max_drawdown": 859.0,
+   "trades": 22
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": -79.5,
+   "max_drawdown": 145.0,
+   "trades": 7
+  },
+  "sess_end_hr": {
+   "value": 2,
+   "net_profit": -42.5,
+   "max_drawdown": 62.5,
+   "trades": 3
+  },
+  "sess_end_mn": {
+   "value": 10,
+   "net_profit": -260.5,
+   "max_drawdown": 337.0,
+   "trades": 13
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "tp_dollars",
+  "ema_len",
+  "ema_slope_len",
+  "cooldown_bars",
+  "use_breakeven",
+  "be_trigger_dollars",
+  "sess_start_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope": 0.0,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "pv": 5.0,
+   "stop_dollars": 350.0,
+   "tp_dollars": 500.0,
+   "use_trail": false,
+   "use_breakeven": false,
+   "be_trigger_dollars": 150.0
+  },
+  "net_profit": -257.5,
+  "max_drawdown": 314.0,
+  "trades": 12,
+  "win_rate": 16.67,
+  "profit_factor": 0.142,
+  "biggest_winner": 25.0,
+  "biggest_loser": -66.0,
+  "held_loser": -66.0,
+  "exits": [
+   {
+    "exit": "Session Close",
+    "trades": 10,
+    "pnl": -156.0,
+    "favorable": 24.0,
+    "adverse": -30.95
+   },
+   {
+    "exit": "Short",
+    "trades": 1,
+    "pnl": -38.0,
+    "favorable": 11.5,
+    "adverse": -50.5
+   },
+   {
+    "exit": "Long",
+    "trades": 1,
+    "pnl": -63.5,
+    "favorable": 20.0,
+    "adverse": -61.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 M2K 15m",
+  "7 M2K 1h",
+  "7 MBT 15m",
+  "7 MES 15m",
+  "7 MES 1h"
+ ],
+ "empty_charts": [],
+ "version": 5
+}

@@ -558,7 +558,7 @@ def run_backtrader(bars: list[Bar] | None = None) -> list[dict]:
 
 
 def _slot_table() -> tuple[int, int, tuple, tuple, tuple]:
-    """Every slot from roster.ENGINE_DESKS: three chart engines per instrument, and the creation engine at slot 3."""
+    """Every slot from roster.ENGINE_DESKS: one chart engine for each instrument's chart, and the creation engine at slot 3."""
     from futuresfund.roster import CREATION_DEVELOPER, CREATION_ENGINE_ID, ENGINE_DESKS
 
     count_ = len(ENGINE_DESKS) + 1
@@ -572,7 +572,7 @@ def _slot_table() -> tuple[int, int, tuple, tuple, tuple]:
     return count_, creation, tuple(charts), tuple(roots), tuple(owners)
 
 
-# 22 slots today: engines 1-3 ES 2m/5m/15m, 4 creation, then 5-7 GC, 8-10 NQ, 11-13 MNQ, 14-16 MES, 17-19 M2K, 20-22 YM.
+# One slot for each chart engine in roster.ENGINE_DESKS, numbered as the roster numbers them, and engine 4 for creation.
 _ENGINE_SLOTS, _CREATION_SLOT, _CHART_FOR_SLOT, _ROOT_FOR_SLOT, _OWNER_FOR_SLOT = _slot_table()
 _ENGINE_LOCKS = [threading.Lock() for _ in range(_ENGINE_SLOTS)]
 _ENGINE_GATE = threading.Condition()
@@ -634,7 +634,7 @@ def warm_engines() -> None:
 
 
 def slot_for(timeframe: str, root: str | None = None) -> int:
-    """The slot of the chart engine for this instrument's chart. Without a root it is the ES chart (engines 1-3).
+    """The slot of the chart engine for this instrument's chart. Without a root it is the ES chart.
 
     Anything that is not a chart engine's chart is the creation engine.
     """
@@ -894,6 +894,10 @@ def record_engine_result(index: int, result: dict) -> None:
         "_instrument": str(result.get("instrument") or "ES"),
         "_timeframe": str(result.get("timeframe") or ""),
     }
+    from futuresfund.micro_account import ROW_KEYS
+
+    # A run counted on a micro says so, with its size, so the profit and drawdown above are read at the right size.
+    item.update({key: result[key] for key in ROW_KEYS if key in result})
     with _ENGINE_GATE:
         _ENGINE_RESULTS[index].append(item)
 
@@ -1192,6 +1196,10 @@ def execute_script(source: str, bars: list[dict], timeframe: str, inputs: dict |
     sessions keeps only the last that many futures sessions, for a proving stage. That run
     starts WARMUP_BARS earlier so the indicators are settled, and only trades that enter
     inside the window count.
+
+    On a full-size chart that has a micro (ES, NQ, YM, GC, RTY) every dollar of the result is for one
+    micro for each contract the script traded, and the result gains micro_account.ROW_KEYS. stop_dollars
+    stays the script's stop on the chart, in full-size dollars.
     """
     from futuresfund.pinets_engine import PineTSError, PineTSScriptError, run_pinets
 
@@ -1239,12 +1247,20 @@ def execute_script(source: str, bars: list[dict], timeframe: str, inputs: dict |
     point, tick = POINT_VALUE.get(root), TICK_SIZE.get(root)
     if point and tick and trades:
         mark_price_jumps(trades, run, point, tick, where=chart.minutes(begin, run))
-    measured = _metrics(trades)
     from futuresfund.objective import stop_in_script
 
-    # The stop the run was set to. A fill past a stop set inside the limit is not the script's fault.
+    # The stop the run was set to, in the chart's own dollars. A fill past a stop set inside the limit is not the script's fault.
     stop_root = root.upper() if root else "ES"
-    measured["stop_dollars"] = stop_in_script(as_run if stop_root == root_name else script_as_run(source, inputs, stop_root))
+    stop = stop_in_script(as_run if stop_root == root_name else script_as_run(source, inputs, stop_root))
+    from futuresfund.micro_account import price_run
+
+    # A full-size chart that has a micro is counted on one micro for each contract the script traded
+    # (owner, 2026-11-12), and every figure below is built from those trades. Any other contract keeps its own.
+    trades, gained = price_run(trades, root, stop)
+    measured = _metrics(trades)
+    measured["stop_dollars"] = stop
+    if gained:
+        measured.update(gained)
     from futuresfund.script_diagnosis import exit_summary
 
     measured["exits"] = exit_summary(trades)
@@ -1263,6 +1279,10 @@ def execute_script(source: str, bars: list[dict], timeframe: str, inputs: dict |
         measured["spans"] = trade_spans(trades, datetime.strptime(end, "%Y-%m-%d %H:%M"))
     else:
         measured["spans"] = {}
+    from futuresfund.objective import weekly_results
+
+    # Week by week over the run's own sessions, so the search can favour a year built from winning weeks.
+    measured["weekly"] = weekly_results(trades, (bar.epoch for bar in series))
     from futuresfund.tv_broker import sharpe_ratio
 
     measured["sharpe"] = sharpe_ratio(
@@ -1275,8 +1295,15 @@ def execute_script(source: str, bars: list[dict], timeframe: str, inputs: dict |
     measured["full_dataset"] = bool(full)
     measured["window"] = "five years" if full else ("one year" if sessions is None else f"{sessions} sessions")
     span = "five-year download" if full else ("one-year window" if sessions is None else f"last {sessions} sessions")
+    # The dollars of the line say their size: one micro a contract, with the chart's own contract beside them.
+    counted = ""
+    if gained:
+        counted = (
+            f"on one {gained['trades_on']} a contract  ({gained['signals_on']} at full size: "
+            f"profit {gained['full_size']['net_profit']}  drawdown {gained['full_size']['max_drawdown']})  "
+        )
     logs.append(
-        f"DONE   PineTS  {name}  profit {measured.get('net_profit')}  drawdown {measured.get('max_drawdown')}  "
+        f"DONE   PineTS  {name}  profit {measured.get('net_profit')}  drawdown {measured.get('max_drawdown')}  {counted}"
         f"profit factor {measured.get('profit_factor')}  profit ratio {measured.get('profit_ratio')}  "
         f"trades {measured.get('trades')}  win rate {measured.get('win_rate')}%  "
         f"{measured['trades_per_day'] if days else '?'} a day over {days} days  "

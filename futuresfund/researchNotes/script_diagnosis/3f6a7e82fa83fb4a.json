@@ -1,0 +1,51 @@
+{
+ "reviewed": [
+  "30 M2K 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run's $2 profit and 1.037 PF come from four Daily Limit losses of -$54 against one +$56 winner, and the $2 desk loss limit is halting after tiny losses.",
+  "script": null,
+  "params": {
+   "stop_dollars": 200,
+   "tp_dollars": 250,
+   "profile_lookback": 846,
+   "profile_rows": 18,
+   "min_delta_pct": 3.0,
+   "vwma_len": 6,
+   "vwma_slope_len": 20,
+   "min_slope": 0.24,
+   "confirm_candles": 8,
+   "cooldown_bars": 100,
+   "pullback_dollars": 100.0,
+   "use_session": false,
+   "sess_start_hr": 2,
+   "sess_end_hr": 9,
+   "daily_loss_limit": 150.0,
+   "desk_daily_loss": 150,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0
+  },
+  "settings": {
+   "stop_dollars": 200,
+   "tp_dollars": 250,
+   "profile_lookback": 846,
+   "profile_rows": 18,
+   "min_delta_pct": 3.0,
+   "vwma_len": 6,
+   "vwma_slope_len": 20,
+   "min_slope": 0.24,
+   "confirm_candles": 8,
+   "cooldown_bars": 100,
+   "pullback_dollars": 100.0,
+   "use_session": false,
+   "sess_start_hr": 2,
+   "sess_end_hr": 9,
+   "daily_loss_limit": 150.0,
+   "desk_daily_loss": 2,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

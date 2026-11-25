@@ -1,0 +1,222 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -372.0,
+   "max_drawdown": 372.0,
+   "trades": 2
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -47.0,
+   "max_drawdown": 211.0,
+   "trades": 2
+  },
+  "pivLen": {
+   "value": 2,
+   "net_profit": -2652.0,
+   "max_drawdown": 2860.5,
+   "trades": 7
+  },
+  "fmOn": {
+   "value": false,
+   "net_profit": -561.0,
+   "max_drawdown": 561.0,
+   "trades": 1
+  },
+  "fmPivIn": {
+   "value": 50,
+   "net_profit": -561.0,
+   "max_drawdown": 561.0,
+   "trades": 1
+  },
+  "fmHS": {
+   "value": false,
+   "net_profit": -561.0,
+   "max_drawdown": 561.0,
+   "trades": 1
+  },
+  "fmDbl": {
+   "value": false,
+   "net_profit": -408.0,
+   "max_drawdown": 1277.5,
+   "trades": 3
+  },
+  "fmTolPct": {
+   "value": 50.0,
+   "net_profit": -2244.0,
+   "max_drawdown": 2244.0,
+   "trades": 4
+  },
+  "fmHeadPct": {
+   "value": 40.0,
+   "net_profit": -561.0,
+   "max_drawdown": 561.0,
+   "trades": 1
+  },
+  "fmMinAtr": {
+   "value": 6.0,
+   "net_profit": -561.0,
+   "max_drawdown": 561.0,
+   "trades": 1
+  },
+  "fmSym": {
+   "value": 1.0,
+   "net_profit": -561.0,
+   "max_drawdown": 561.0,
+   "trades": 1
+  },
+  "fmTouch": {
+   "value": "4 nokta / 4 points",
+   "net_profit": -969.0,
+   "max_drawdown": 1122.0,
+   "trades": 4
+  },
+  "wyOn": {
+   "value": false,
+   "net_profit": -561.0,
+   "max_drawdown": 561.0,
+   "trades": 1
+  },
+  "wyAcc": {
+   "value": false,
+   "net_profit": -561.0,
+   "max_drawdown": 561.0,
+   "trades": 1
+  },
+  "wyClxVol": {
+   "value": 8.0,
+   "net_profit": -561.0,
+   "max_drawdown": 561.0,
+   "trades": 1
+  }
+ },
+ "flat": [
+  "waitClose",
+  "bosMode",
+  "fmMax",
+  "fmTpl",
+  "fmCup",
+  "fmTri",
+  "fmWdg",
+  "fmRect",
+  "fmChan",
+  "fmFlag",
+  "fmBroad",
+  "fmTrend",
+  "fmFlat",
+  "fmPole",
+  "fmWait",
+  "wyDist",
+  "wyTrendLen"
+ ],
+ "untested": [
+  "wyClxRng",
+  "wyMinH",
+  "wyMaxH",
+  "wyMinB",
+  "wyArMax",
+  "wyMaxBars",
+  "wySprDep",
+  "wySprBars",
+  "wyNeedSpr",
+  "cooldown_bars",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_hr",
+  "sess_end_mn"
+ ],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5000.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "waitClose": true,
+   "pivLen": 5,
+   "bosMode": "Kapan\u0131\u015f / Close",
+   "fmOn": true,
+   "fmMax": 10,
+   "fmPivIn": 0,
+   "fmHS": true,
+   "fmTpl": true,
+   "fmDbl": true,
+   "fmCup": true,
+   "fmTri": true,
+   "fmWdg": true,
+   "fmRect": true,
+   "fmChan": true,
+   "fmFlag": true,
+   "fmBroad": false,
+   "fmTolPct": 15.0,
+   "fmHeadPct": 10.0,
+   "fmMinAtr": 1.5,
+   "fmSym": 2.5,
+   "fmTrend": true,
+   "fmTouch": "5 nokta / 5 points",
+   "fmFlat": 0.25,
+   "fmPole": 2.0,
+   "fmWait": 60,
+   "wyOn": true,
+   "wyAcc": true,
+   "wyDist": true,
+   "wyTrendLen": 50,
+   "wyClxVol": 2.0,
+   "wyClxRng": 1.5,
+   "wyMinH": 2.0,
+   "wyMaxH": 8.0,
+   "wyMinB": 10,
+   "wyArMax": 30,
+   "wyMaxBars": 150,
+   "wySprDep": 0.5,
+   "wySprBars": 3,
+   "wyNeedSpr": true,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -1122.0,
+  "max_drawdown": 1122.0,
+  "trades": 2,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -561.0,
+  "biggest_loser": -561.0,
+  "held_loser": -561.0,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 2,
+    "pnl": -1122.0,
+    "favorable": 469.5,
+    "adverse": -555.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 CL 15m",
+  "7 CL 1h",
+  "7 NG 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true
+}

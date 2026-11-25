@@ -1,0 +1,45 @@
+{
+ "reviewed": [
+  "30 MES 15m"
+ ],
+ "answer": {
+  "because": "The 30-day run is $141 versus the $969 micro target, and poc_filter_mode is the largest measured mover, so set it to Confirm to require the POC/delta breakout.",
+  "script": null,
+  "params": {
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "gather_min": 22,
+   "entry_end_hr": 10,
+   "entry_end_mn": 1,
+   "eod_hr": 6,
+   "eod_mn": 22,
+   "i_margin": 0.8,
+   "i_or_min": 0.0,
+   "i_or_max": 50.0,
+   "max_attempts": 2,
+   "poc_filter_mode": "Confirm",
+   "i_trail_act": 350.0,
+   "i_be_trigger": 150.0
+  },
+  "settings": {
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "gather_min": 22,
+   "entry_end_hr": 10,
+   "entry_end_mn": 1,
+   "eod_hr": 6,
+   "eod_mn": 22,
+   "i_margin": 0.8,
+   "i_or_min": 0.0,
+   "i_or_max": 50.0,
+   "max_attempts": 2,
+   "poc_filter_mode": "Off",
+   "i_trail_act": 350.0,
+   "i_be_trigger": 150.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

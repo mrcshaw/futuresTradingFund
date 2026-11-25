@@ -24,7 +24,8 @@ HOME = Path(__file__).resolve().parent / "researchNotes" / "script_diagnosis"
 RESPONSE_SESSIONS = 21
 RESPONSE_RUNS = 40
 # An earlier test may have measured under a bug that has since been fixed. It is run again.
-RECORD_VERSION = 3
+# Version 4 (2026-11-08): a listed option of an input.string was never written into the run, so those inputs read as flat.
+RECORD_VERSION = 5
 # A loss this far past the stop means the stop does not hold. The rest is room for slippage and a gap.
 # A win past the take profit is not a fault: the target moves with the last close so winners can run.
 EXIT_SLACK = 1.5
@@ -192,8 +193,11 @@ def note_decision(source: str, why: str, reply: str) -> None:
 
 def ignored_inputs(record: dict | None) -> set[str]:
     """The inputs the search does not spend attempts on."""
+    from futuresfund.entry_filters import is_filter_input
+
     record = record or {}
-    return set(record.get("unread") or []) | set(record.get("flat") or [])
+    # A desk entry filter's value is flat while its switch is off. The search still may turn it on and move it.
+    return {name for name in set(record.get("unread") or []) | set(record.get("flat") or []) if not is_filter_input(name)}
 
 
 def exit_faults(source: str, record: dict | None) -> list[str]:

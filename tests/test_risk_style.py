@@ -39,30 +39,40 @@ RISK_BLOCK = (
 
 
 class RiskStyleTests(unittest.TestCase):
+    def setUp(self):
+        # An empty book holds the default limits, so the owner's saved boxes are not read.
+        from futuresfund import book as bookmod
+
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.object(bookmod, "BOOK_PATH", Path(folder.name) / "book.json")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_the_risk_block_compiles_and_the_dollar_stop_closes_the_trade(self):
         source = HEADER + RISK_BLOCK + 'if bar_index == 1\n    strategy.entry("Long", strategy.long)\n'
         compile_pine(source)
         held = run_pine(source, _bars([100, 100, 100, 100]), merge_risk({}, "ES"), root="ES", timeframe="2m")
         self.assertEqual(held, [])
-        # The desk stop is $700 and the target $1,500: 14 and 30 ES points from the fill.
-        stopped = run_pine(source, _bars([100, 100, 70, 70]), merge_risk({}, "ES"), root="ES", timeframe="2m")
+        # The desk stop is $500 and the target $750 on the full-size chart (owner, 2026-11-13): 10 and 15 ES points from the fill.
+        stopped = run_pine(source, _bars([100, 100, 50, 50]), merge_risk({}, "ES"), root="ES", timeframe="2m")
         self.assertEqual(len(stopped), 1)
-        self.assertGreater(stopped[0]["exit_price"], 85)
-        self.assertLess(stopped[0]["exit_price"], 87)
-        self.assertEqual(stopped[0]["pnl"], -700.0)
-        targeted = run_pine(source, _bars([100, 100, 140, 140]), merge_risk({}, "ES"), root="ES", timeframe="2m")
+        self.assertGreater(stopped[0]["exit_price"], 89)
+        self.assertLess(stopped[0]["exit_price"], 91)
+        self.assertEqual(stopped[0]["pnl"], -500.0)
+        targeted = run_pine(source, _bars([100, 100, 200, 200]), merge_risk({}, "ES"), root="ES", timeframe="2m")
         self.assertEqual(len(targeted), 1)
-        self.assertGreater(targeted[0]["exit_price"], 129)
-        self.assertLess(targeted[0]["exit_price"], 131)
+        self.assertGreater(targeted[0]["exit_price"], 114)
+        self.assertLess(targeted[0]["exit_price"], 116)
 
     def test_a_script_without_the_block_still_gets_the_dollar_stop(self):
         source = HEADER + 'if bar_index == 1\n    strategy.entry("Long", strategy.long)\n'
-        # $700 at $20 a point is 35 NQ points.
-        stopped = run_pine(source, _bars([100, 100, 40, 40]), merge_risk({}, "NQ"), root="NQ", timeframe="2m")
+        # $500 at $20 a point is 25 NQ points.
+        stopped = run_pine(source, _bars([200, 200, 80, 80]), merge_risk({}, "NQ"), root="NQ", timeframe="2m")
         self.assertEqual(len(stopped), 1)
-        self.assertGreater(stopped[0]["exit_price"], 63)
-        self.assertLess(stopped[0]["exit_price"], 66)
-        self.assertEqual(stopped[0]["pnl"], -700.0)
+        self.assertGreater(stopped[0]["exit_price"], 173)
+        self.assertLess(stopped[0]["exit_price"], 176)
+        self.assertEqual(stopped[0]["pnl"], -500.0)
 
     def test_an_atr_stop_cannot_lose_more_than_the_dollar_stop(self):
         source = (
@@ -70,9 +80,9 @@ class RiskStyleTests(unittest.TestCase):
             'strategy("Wide", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1)\n'
             'if bar_index == 1\n'
             '    strategy.entry("Long", strategy.long)\n'
-            'strategy.exit("Long", "Long", stop=close - 40, limit=close + 40)\n'
+            'strategy.exit("Long", "Long", stop=close - 80, limit=close + 80)\n'
         )
-        closes = [100, 100] + [100 - k for k in range(1, 36)]
+        closes = [100, 100] + [100 - k for k in range(1, 56)]
         bars = []
         previous = closes[0]
         for k, close in enumerate(closes):
@@ -80,10 +90,11 @@ class RiskStyleTests(unittest.TestCase):
             previous = close
         stopped = run_pine(source, bars, merge_risk({}, "ES"), root="ES", timeframe="2m")
         self.assertEqual(len(stopped), 1)
-        self.assertGreaterEqual(stopped[0]["exit_price"], 85.5)
-        self.assertLessEqual(stopped[0]["exit_price"], 86.5)
-        self.assertGreater(stopped[0]["pnl"], -900)
-        self.assertLess(stopped[0]["pnl"], -600)
+        # The desk's $500 stop is 10 ES points under the fill, well inside the script's 80.
+        self.assertGreaterEqual(stopped[0]["exit_price"], 89.5)
+        self.assertLessEqual(stopped[0]["exit_price"], 90.5)
+        self.assertGreater(stopped[0]["pnl"], -600)
+        self.assertLess(stopped[0]["pnl"], -400)
 
     def test_the_pending_stop_stays_at_the_dollar_stop_after_the_script_widens_it(self):
         source = (
@@ -91,32 +102,33 @@ class RiskStyleTests(unittest.TestCase):
             'strategy("Wide", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1)\n'
             'if bar_index == 1\n'
             '    strategy.entry("Long", strategy.long)\n'
-            'strategy.exit("Long", "Long", stop=close - 40, limit=close + 40)\n'
+            'strategy.exit("Long", "Long", stop=close - 80, limit=close + 80)\n'
         )
         state = run_pine_live(source, _bars([100, 100, 100, 100, 100]), merge_risk({}, "ES"), root="ES", timeframe="2m")
         pending = state["pending"]["exit"]
         self.assertIsNotNone(pending)
-        self.assertGreater(pending["stop"], 85)
-        self.assertLess(pending["stop"], 87)
+        self.assertGreater(pending["stop"], 89)
+        self.assertLess(pending["stop"], 91)
 
-    def test_a_stop_above_700_is_capped_and_the_target_has_no_maximum(self):
+    def test_a_stop_above_5000_is_capped_and_the_target_has_no_maximum(self):
         from futuresfund.risk_style import merge_risk
 
-        merged = merge_risk({"stop_dollars": 2200, "tp_dollars": 5000}, "ES")
-        self.assertEqual(merged["stop_dollars"], 700)
-        self.assertEqual(merged["tp_dollars"], 5000)
+        merged = merge_risk({"stop_dollars": 6400, "tp_dollars": 7000}, "ES")
+        self.assertEqual(merged["stop_dollars"], 5000)
+        self.assertEqual(merged["tp_dollars"], 7000)
         kept = merge_risk({"stop_dollars": 600, "tp_dollars": 1200}, "NQ")
         self.assertEqual(kept["stop_dollars"], 600)
         self.assertEqual(kept["tp_dollars"], 1200)
-        # A percent stop is a share of the $50,000 account, capped at 1.4 percent. The target has no cap.
+        # A percent stop is a share of the $50,000 account, capped at 10 percent. The target has no cap.
         typed = merge_risk({"stop_pct": 1.5, "tp_pct": 4}, "ES")
-        self.assertEqual(typed["stop_dollars"], 700)
+        self.assertEqual(typed["stop_dollars"], 750)
         self.assertEqual(typed["tp_dollars"], 2000)
-        capped = merge_risk({"stop_pct": 8, "tp_pct": 9}, "ES")
-        self.assertEqual(capped["stop_dollars"], 700)
-        self.assertEqual(capped["tp_dollars"], 4500)
+        capped = merge_risk({"stop_pct": 12, "tp_pct": 13}, "ES")
+        self.assertEqual(capped["stop_dollars"], 5000)
+        self.assertEqual(capped["tp_dollars"], 6500)
 
     def test_the_most_common_problem_in_the_last_hour_is_the_suggestion(self):
+        # One MES already risks more on a trade than the $500 limit, so no size fits the account.
         loss = {
             "net_profit": -4200,
             "max_drawdown": 5100,
@@ -125,6 +137,8 @@ class RiskStyleTests(unittest.TestCase):
             "biggest_loser": -2400,
             "timeframe": "5m",
             "instrument": "ES",
+            "trades_on": "MES",
+            "unit_risk": 2400.0,
         }
         often = {
             "net_profit": -800,

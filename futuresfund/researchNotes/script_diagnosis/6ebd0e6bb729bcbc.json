@@ -1,0 +1,58 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "365 GC 15m",
+  "365 NQ 15m",
+  "90 ES 15m",
+  "90 ES 5m",
+  "90 NQ 15m"
+ ],
+ "answer": {
+  "because": "The 90-day run has a 21.9% win rate (needs 40%) with profit concentrated in the late session (sess_end_hr 21->23 moved closer), so restricting entries to the late session (18:00-23:00) cuts the early losing trades and spreads the remaining trades more steadily.",
+  "script": null,
+  "params": {
+   "stop_dollars": 250,
+   "tp_dollars": 3750,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "sess_end_mn": 0,
+   "profile_lookback": 149,
+   "poc_zone_pct": 11.3281,
+   "delta_min_pct": 40.6248,
+   "pivot_len": 36,
+   "use_reversal": false,
+   "desk_daily_loss": 1,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "stop_dollars": 250,
+   "tp_dollars": 3750,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.0,
+   "use_session": true,
+   "sess_start_hr": 12,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "sess_end_mn": 0,
+   "profile_lookback": 149,
+   "poc_zone_pct": 11.3281,
+   "delta_min_pct": 40.6248,
+   "pivot_len": 36,
+   "use_reversal": false,
+   "desk_daily_loss": 1,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5
+}

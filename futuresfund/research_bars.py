@@ -17,8 +17,11 @@ from __future__ import annotations
 
 import threading
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 _WIDTH = {"1m": 60, "2m": 120, "3m": 180, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600}
+_NEW_YORK = ZoneInfo("America/New_York")
 # A Databento series is folded once and kept until a download or an export changes.
 # Every study used to fold five years of minutes again, several seconds of the desk's
 # own thread each time, while six charts did the same.
@@ -28,6 +31,15 @@ _BUILD = threading.Lock()
 # bars once at the start, so a refresh never changes the bars under a search that is running.
 LIVE_REFRESH = 900
 _LIVE_TAIL: dict[tuple, tuple] = {}
+# A chart with no TradingView export of its own is built from a finer export where one covers it (owner,
+# 2026-11-15: the 1-hour chart). The 15-minute exports carry ES, GC and NQ past the download's last day, so
+# without them the 1-hour chart would end a month before the 15-minute one.
+_FOLDED_FROM = {"1h": "15m"}
+# This many minutes with the market open and no alert candle is a hole in the alert feed, not a quiet market.
+# Research stops the alert candles at the first hole (research_series until_hole): a trade open across it
+# would fill at the first price after it, past its stop and the session close. On 2026-11-04 a 23-hour hole
+# gave YM trades about $8,600 and ES trades about $6,500 that could not have happened.
+HOLE_MINUTES = 30
 
 
 def _sources(root: str, timeframe: str) -> tuple:
@@ -36,7 +48,9 @@ def _sources(root: str, timeframe: str) -> tuple:
     from futuresfund.historical_bars import cache_path, outright_files
 
     stamp = []
-    for path in (*outright_files(root), cache_path(root), *chart_exports(root).get(timeframe, [])):
+    exports = chart_exports(root)
+    frames = (timeframe, _FOLDED_FROM.get(timeframe)) if timeframe in _FOLDED_FROM else (timeframe,)
+    for path in (*outright_files(root), cache_path(root), *(item for frame in frames if frame for item in exports.get(frame, []))):
         try:
             info = path.stat()
         except OSError:
@@ -45,12 +59,14 @@ def _sources(root: str, timeframe: str) -> tuple:
     return tuple(stamp)
 
 
-def research_series(root: str, timeframe: str, *, include_live: bool = True) -> list[dict]:
+def research_series(root: str, timeframe: str, *, include_live: bool = True, until_hole: bool = False) -> list[dict]:
     """Bars for one chart, oldest first, as {t, o, h, l, c, v, source} with t in epoch seconds.
 
     include_live adds the alert candles after a TradingView export. A Strategy
     Tester comparison leaves them out, because those minutes are not the chart
-    the backtest ran on. The bar dicts are shared between callers; the list is a copy.
+    the backtest ran on. until_hole stops the alert candles at the first hole in the
+    alert feed (HOLE_MINUTES), so no backtest trade fills across it; research asks for
+    that, live trading does not. The bar dicts are shared between callers; the list is a copy.
     """
     width = _WIDTH.get(timeframe)
     if width is None:
@@ -59,26 +75,28 @@ def research_series(root: str, timeframe: str, *, include_live: bool = True) -> 
     stamp = _sources(root, timeframe)
     kept = _SERIES.get(key)
     if kept is not None and kept[0] == stamp:
-        return _with_live_tail(root, timeframe, width, kept[1]) if include_live else list(kept[1])
+        return _with_live_tail(root, timeframe, width, kept[1], until_hole) if include_live else list(kept[1])
     with _BUILD:
         kept = _SERIES.get(key)
         if kept is not None and kept[0] == stamp:
-            return _with_live_tail(root, timeframe, width, kept[1]) if include_live else list(kept[1])
+            return _with_live_tail(root, timeframe, width, kept[1], until_hole) if include_live else list(kept[1])
         historical = _historical(root)
         if historical:
             rows = _databento_series(root, timeframe, width, historical)
             _SERIES[key] = (_sources(root, timeframe), rows)
-            return _with_live_tail(root, timeframe, width, rows) if include_live else list(rows)
-    return _export_series(root, timeframe, width, include_live)
+            return _with_live_tail(root, timeframe, width, rows, until_hole) if include_live else list(rows)
+    return _export_series(root, timeframe, width, include_live, until_hole)
 
 
-def _with_live_tail(root: str, timeframe: str, width: int, rows: list[dict]) -> list[dict]:
+def _with_live_tail(root: str, timeframe: str, width: int, rows: list[dict], until_hole: bool = False) -> list[dict]:
     """The download, then the TradingView alert candles that came in after its last bar.
 
     The download stops on the day it was taken. The alerts keep arriving each minute, so
     without them the 7-day stage tests the same old week until someone downloads again.
     Only minutes after the download's last bar are added, so no alert minute replaces a
-    download or export bar. The bar still forming is left out.
+    download or export bar. The bar still forming is left out. With until_hole the candles
+    stop where the alert feed has its first hole; a gap between the download and the
+    first alert candle is a hole too, and then no alert candle is added.
     """
     if not rows:
         return []
@@ -97,9 +115,56 @@ def _with_live_tail(root: str, timeframe: str, width: int, rows: list[dict]) -> 
             for epoch, row in sorted(_fold(minutes, width, partial=True).items())
             if epoch + width <= now
         ]
-        kept = (bucket, tail)
+        kept = (bucket, tail, _hole_at(after, sorted(minutes)))
         _LIVE_TAIL[key] = kept
-    return list(rows) + list(kept[1])
+    tail = kept[1]
+    if until_hole and kept[2] is not None:
+        tail = [bar for bar in tail if int(bar["t"]) < kept[2]]
+    return list(rows) + list(tail)
+
+
+def _market_open(epoch: int) -> bool:
+    """CME Globex hours in New York time: Sunday 18:00 to Friday 17:00, halted 17:00 to 18:00 each day."""
+    moment = datetime.fromtimestamp(epoch, _NEW_YORK)
+    day, hour = moment.weekday(), moment.hour
+    if day == 5 or (day == 6 and hour < 18) or (day == 4 and hour >= 17):
+        return False
+    return hour != 17
+
+
+def _is_hole(start: int, end: int) -> bool:
+    """True when the market was open HOLE_MINUTES or more between start and end and no candle came in.
+
+    A stretch that ends at the 18:00 session open is an exchange closure, such as a holiday's early
+    close or a closed day, and not a hole: nothing fills while the exchange is shut, and the desk keeps
+    no holiday calendar to tell those apart from the clock.
+    """
+    limit = HOLE_MINUTES * 60
+    if end - start < limit:
+        return False
+    reopen = datetime.fromtimestamp(end, _NEW_YORK)
+    if reopen.hour == 18 and reopen.minute == 0:
+        return False
+    missing = 0
+    for minute in range(start - start % 60, end, 60):
+        if _market_open(minute):
+            missing += 60
+            if missing >= limit:
+                return True
+    return False
+
+
+def _hole_at(after: int, stamps: list[int]) -> int | None:
+    """Where the alert feed stopped before its first hole, as an epoch, or None when it has none.
+
+    after is where the bars before the alert minutes end; stamps are the alert minutes, oldest first.
+    """
+    end = after
+    for stamp in stamps:
+        if _is_hole(end, stamp):
+            return end
+        end = stamp + 60
+    return None
 
 
 def _databento_series(root: str, timeframe: str, width: int, historical: dict[int, tuple]) -> list[dict]:
@@ -107,7 +172,7 @@ def _databento_series(root: str, timeframe: str, width: int, historical: dict[in
     source = {epoch: "databento" for epoch in folded}
     # A TradingView export is the chart the Strategy Tester used. Where it
     # covers a bar, that price replaces the front-month series.
-    for epoch, row in _export(root, timeframe, width).items():
+    for epoch, row in _export_or_folded(root, timeframe, width).items():
         folded[epoch] = row
         source[epoch] = "tradingview"
     return [
@@ -116,13 +181,27 @@ def _databento_series(root: str, timeframe: str, width: int, historical: dict[in
     ]
 
 
-def _export_series(root: str, timeframe: str, width: int, include_live: bool) -> list[dict]:
-    """Without a Databento download: the TradingView exports, filled from 1-minute candles."""
+def _export_series(root: str, timeframe: str, width: int, include_live: bool, until_hole: bool = False) -> list[dict]:
+    """Without a Databento download: the TradingView exports, filled from 1-minute candles.
+
+    With until_hole the alert minutes after the exports stop at the first hole in the alert feed.
+    """
     minutes = _export(root, "1m", 60)
+    exported = dict(_export_or_folded(root, timeframe, width)) if timeframe != "1m" else {}
+    hole = None
     if include_live:
-        for epoch, row in _live(root).items():
+        live = _live(root)
+        if until_hole:
+            ends = [max(minutes) + 60] if minutes else []
+            ends += [max(exported) + width] if exported else []
+            if ends:
+                covered = max(ends)
+                hole = _hole_at(covered, sorted(epoch for epoch in live if epoch >= covered))
+        for epoch, row in live.items():
+            if hole is not None and epoch >= hole:
+                continue
             minutes.setdefault(epoch, row)
-    bars = dict(_export(root, timeframe, width)) if timeframe != "1m" else {}
+    bars = exported
     source = {epoch: "tradingview" for epoch in bars}
     for epoch, row in _fold(minutes, width).items():
         if epoch in bars:
@@ -156,6 +235,32 @@ def _historical(root: str) -> dict[int, tuple] | None:
     return load_minutes(root)
 
 
+def _export_or_folded(root: str, timeframe: str, width: int) -> dict[int, tuple]:
+    """The timeframe's own exports, or else its finer export folded up (_FOLDED_FROM).
+
+    A folded bar is kept only when every finer bar of it is in the export, so a bar the export starts or
+    ends inside is left to the download.
+    """
+    own = _export(root, timeframe, width)
+    finer = _FOLDED_FROM.get(timeframe)
+    if own or not finer:
+        return own
+    step = _WIDTH[finer]
+    rows = _export(root, finer, step)
+    groups: dict[int, list[int]] = {}
+    for epoch in rows:
+        groups.setdefault(epoch - epoch % width, []).append(epoch)
+    need = width // step
+    found = {}
+    for bucket, stamps in groups.items():
+        if len(stamps) < need:
+            continue
+        stamps.sort()
+        parts = [rows[stamp] for stamp in stamps]
+        found[bucket] = (parts[0][0], max(part[1] for part in parts), min(part[2] for part in parts), parts[-1][3], sum(part[4] for part in parts))
+    return found
+
+
 def _export(root: str, timeframe: str, width: int) -> dict[int, tuple]:
     """Every TradingView export for that timeframe. A newer file wins where two cover the same bar.
 
@@ -185,12 +290,18 @@ def _export(root: str, timeframe: str, width: int) -> dict[int, tuple]:
     return found
 
 
+# A contract quoted at the same price as the chart's own can carry its live candles (owner, 2026-11-19: the silver
+# alert is on SIL, micro silver, quoted per ounce like SI). The chart's own candles win any minute both have.
+SAME_PRICE = {"SI": ("SIL",)}
+
+
 def _live(root: str) -> dict[int, tuple]:
     """Ingestion's 1-minute alert candles: the archive, then the newest file over it."""
     from futuresfund.chart_feed import archived_bars, live_bars
 
     found = {}
-    for row in archived_bars(root) + live_bars(root):
+    names = (*SAME_PRICE.get(str(root or "").upper(), ()), root)
+    for row in [item for name in names for item in archived_bars(name) + live_bars(name)]:
         if row.get("timeframe") != "1m" or not row.get("epoch"):
             continue
         epoch = int(row["epoch"]) // 1000

@@ -1,0 +1,36 @@
+{
+ "reviewed": [
+  "30 ES 15m",
+  "90 ES 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run is short on profit ($2,419.5 vs $9,692) and all 13 trades closed by the $18 daily profit limit, so raise desk_daily_profit to $300 to let winning days run.",
+  "script": null,
+  "params": {
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "cooldown_bars": 13,
+   "use_session": true,
+   "sess_start_hr": 6,
+   "sess_start_mn": 1,
+   "sess_end_hr": 10,
+   "desk_daily_loss": 16,
+   "desk_daily_profit": 300,
+   "desk_max_trades_day": 0
+  },
+  "settings": {
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "cooldown_bars": 13,
+   "use_session": true,
+   "sess_start_hr": 6,
+   "sess_start_mn": 1,
+   "sess_end_hr": 10,
+   "desk_daily_loss": 16,
+   "desk_daily_profit": 18,
+   "desk_max_trades_day": 0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

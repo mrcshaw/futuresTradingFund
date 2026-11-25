@@ -1,0 +1,77 @@
+{
+ "sessions": 21,
+ "unread": [
+  "lookback"
+ ],
+ "moved": {
+  "tp_dollars": {
+   "value": 50,
+   "net_profit": 66.0,
+   "max_drawdown": 46.5,
+   "trades": 2
+  },
+  "rsi_len": {
+   "value": 5,
+   "net_profit": 46.0,
+   "max_drawdown": 46.5,
+   "trades": 1
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "cooldown_bars",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 50,
+   "tp_dollars": 75,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "lookback": 60,
+   "rsi_len": 14,
+   "cooldown_bars": 3
+  },
+  "net_profit": 63.0,
+  "max_drawdown": 46.5,
+  "trades": 2,
+  "win_rate": 100.0,
+  "profit_factor": null,
+  "biggest_winner": 46.0,
+  "biggest_loser": 17.0,
+  "held_loser": 17.0,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 2,
+    "pnl": 63.0,
+    "favorable": 55.0,
+    "adverse": -27.75
+   }
+  ]
+ },
+ "reviewed": [
+  "30 MES 5m",
+  "7 MES 1h",
+  "7 MNQ 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true
+}

@@ -1,13 +1,21 @@
 //@version=5
+// How this script works
+// The script builds a volume-profile POC and uses its delta imbalance, VWMA slope, and confirmation candles to define a directional setup.
+// The entry is a delta-volume/pullback entry.
+// A trade opens when the POC delta confirms direction, the VWMA trend and confirmation candles align, price pulls back into the VWMA touch zone, and the session, skip-window, and cooldown filters allow it.
+// The visible entry call is strategy.entry("Short", strategy.short), with the long side mirrored by the long signal variables.
+// The stop is the Stop ($) input converted to points by Point Value, attached as the strategy.exit stop and also used to close if open P&L reaches that loss.
+
 strategy("Day Shift Delta Volume Breakout", overlay=true,
   initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
   slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
   max_bars_back=5000, max_boxes_count=500)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
 // ===== RISK =====
 pv                = input.float(50, "Point Value ($)")
-stop_dollars      = input.int(700, "Stop ($)", minval=50, maxval=700)
-tp_dollars        = input.int(750, "Take Profit ($)", minval=50)
+stop_dollars      = input.int(1000, "Stop ($)", minval=50, maxval=5000)
+tp_dollars        = input.int(1250, "Take Profit ($)", minval=50)
 use_trail         = input.bool(false, "Enable Trailing Stop")
 trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
 trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
@@ -20,36 +28,40 @@ short_limit = close - tp_dollars / pv
 if strategy.position_size != 0 and not na(stop_dollars)
     if strategy.openprofit <= -stop_dollars
         strategy.close_all(comment="Open P&L > SL Risk")
+if strategy.position_size > 0
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+else if strategy.position_size < 0
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
 
 // ===== VOLUME PROFILE =====
 profile_lookback = input.int(20, "Profile Lookback (bars)", minval=20, maxval=2000, step=10)
-profile_rows     = input.int(5, "Price Levels (rows)", minval=5, maxval=100, step=5, tooltip="More rows = finer resolution but slower.")
+profile_rows     = input.int(18, "Price Levels (rows)", minval=5, maxval=100, step=5, tooltip="More rows = finer resolution but slower.")
 
 // ===== DELTA VOLUME =====
-min_delta_pct = input.float(5.12, "Min Delta Imbalance (%)", minval=0, maxval=80, step=5, tooltip="Net delta at POC must exceed this % of total POC volume to confirm direction. 0 = disabled.")
+min_delta_pct = input.float(8, "Min Delta Imbalance (%)", minval=0, maxval=80, step=5, tooltip="Net delta at POC must exceed this % of total POC volume to confirm direction. 0 = disabled.")
 
 // ===== TREND FILTER =====
-vwma_len       = input.int(6, "50 VWMA Length", minval=1)
+vwma_len       = input.int(27, "50 VWMA Length", minval=1)
 vwma_slope_len = input.int(5, "VWMA Slope Lookback (bars)", minval=1)
-min_slope      = input.float(0.4,"Min VWMA Slope (pts)", minval=0.0, tooltip="0 = disabled.")
+min_slope      = input.float(0.5,"Min VWMA Slope (pts)", minval=0.0, tooltip="0 = disabled.")
 
 // ===== ENTRY =====
-confirm_candles  = input.int(1, "Confirmation Candles", minval=1, maxval=10, step=1, tooltip="Number of consecutive bars with rising (long) or falling (short) closes.")
+confirm_candles  = input.int(2, "Confirmation Candles", minval=1, maxval=10, step=1, tooltip="Number of consecutive bars with rising (long) or falling (short) closes.")
 cooldown_bars    = input.int(10, "Cooldown (bars)", minval=0, maxval=100, step=1)
-pullback_dollars = input.float(25, "50 VWMA Touch Zone ($)", minval=0, tooltip="Enter when price returns within this distance of the 50 VWMA. One touch per cycle.")
+pullback_dollars = input.float(30, "50 VWMA Touch Zone ($)", minval=0, tooltip="Enter when price returns within this distance of the 50 VWMA. One touch per cycle.")
 
 // ===== SESSION =====
 use_session   = input.bool(true, "Use Session Filter")
 sess_start_hr = input.int(18, "Session Start Hour (ET)")
 sess_start_mn = input.int(0,  "Session Start Minute")
-sess_end_hr   = input.int(8,  "Session End Hour (ET)")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
 sess_end_mn   = input.int(0,  "Session End Minute")
 
 // ===== SKIP WINDOW (a time of day that keeps losing) =====
-use_skip      = input.bool(true, "Skip This Time Of Day", group="Skip Window", tooltip="No trade opens inside this window, and an open trade is closed when it starts.")
-skip_start_hr = input.int(18, "Skip Start Hour (ET)", minval=0, maxval=23, group="Skip Window")
+use_skip      = input.bool(false, "Skip This Time Of Day", group="Skip Window", tooltip="No trade opens inside this window, and an open trade is closed when it starts.")
+skip_start_hr = input.int(23, "Skip Start Hour (ET)", minval=0, maxval=23, group="Skip Window")
 skip_start_mn = input.int(0, "Skip Start Minute", minval=0, maxval=59, group="Skip Window")
-skip_end_hr   = input.int(19, "Skip End Hour (ET)", minval=0, maxval=23, group="Skip Window")
+skip_end_hr   = input.int(18, "Skip End Hour (ET)", minval=0, maxval=23, group="Skip Window")
 skip_end_mn   = input.int(30, "Skip End Minute", minval=0, maxval=59, group="Skip Window")
 skip_bar_t = hour(time, "America/New_York") * 100 + minute(time, "America/New_York")
 skip_from = skip_start_hr * 100 + skip_start_mn
@@ -64,7 +76,7 @@ if in_skip_window and strategy.position_size != 0
 // ===== DAILY LIMITS =====
 use_daily_limits  = input.bool(true, "Enable Daily Limits")
 daily_loss_limit  = input.float(0, "Daily Loss Limit ($)", minval=0)
-daily_profit_cap  = input.float(0, "Daily Profit Cap ($)", minval=0)
+daily_profit_cap  = input.float(2000, "Daily Profit Cap ($)", minval=0)
 
 // ===== COMPUTED =====
 float stop_pts     = stop_dollars / pv
@@ -361,3 +373,10 @@ if confirmed_long or confirmed_short
     if array.size(confirm_boxes) > 50
         box.delete(array.shift(confirm_boxes))
 bgcolor(daily_locked ? color.new(color.red, 85) : na)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

@@ -1,0 +1,47 @@
+{
+ "reviewed": [
+  "7 M2K 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run fails only because the biggest loss (-$86) exceeds the biggest win ($38), and raising the take profit to the measured value of 125 gives winners the room to exceed the loss while keeping the stop fixed.",
+  "script": null,
+  "params": {
+   "tp_dollars": 125,
+   "sensitivity": 1,
+   "min_score": 1,
+   "ema_len": 400,
+   "ema_slope_len": 20,
+   "min_slope": 0.2,
+   "pullback_dollars": 190.7349,
+   "use_session": true,
+   "sess_start_hr": 6,
+   "sess_end_hr": 1,
+   "sess_end_mn": 1,
+   "use_skip": true,
+   "skip_start_hr": 19,
+   "skip_start_mn": 30,
+   "skip_end_hr": 21,
+   "skip_end_mn": 30
+  },
+  "settings": {
+   "tp_dollars": 50,
+   "sensitivity": 1,
+   "min_score": 1,
+   "ema_len": 400,
+   "ema_slope_len": 20,
+   "min_slope": 0.2,
+   "pullback_dollars": 190.7349,
+   "use_session": true,
+   "sess_start_hr": 6,
+   "sess_end_hr": 1,
+   "sess_end_mn": 1,
+   "use_skip": true,
+   "skip_start_hr": 19,
+   "skip_start_mn": 30,
+   "skip_end_hr": 21,
+   "skip_end_mn": 30
+  },
+  "redesign": false
+ },
+ "version": 5
+}

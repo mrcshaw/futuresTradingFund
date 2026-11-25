@@ -1,0 +1,39 @@
+{
+ "reviewed": [
+  "90 M2K 15m"
+ ],
+ "answer": {
+  "because": "the 90-day run is 12 trades and $572, so it misses the 13-trade and $2,954 gates; the measured use_session=True attempt made 21 trades and kept profit near the best, so re-enable the session filter to make the session-end input active again.",
+  "script": null,
+  "params": {
+   "sensitivity": 14,
+   "min_score": 1,
+   "ema_len": 850,
+   "ema_slope_len": 120,
+   "min_slope": 0.8,
+   "pullback_dollars": 62.5,
+   "use_session": true,
+   "sess_start_hr": 2,
+   "sess_end_hr": 1,
+   "sess_end_mn": 1,
+   "stop_dollars": 75.0,
+   "trail_min_dollars": 200.0
+  },
+  "settings": {
+   "sensitivity": 14,
+   "min_score": 1,
+   "ema_len": 850,
+   "ema_slope_len": 120,
+   "min_slope": 0.8,
+   "pullback_dollars": 62.5,
+   "use_session": false,
+   "sess_start_hr": 2,
+   "sess_end_hr": 1,
+   "sess_end_mn": 1,
+   "stop_dollars": 75.0,
+   "trail_min_dollars": 200.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

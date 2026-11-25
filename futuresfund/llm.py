@@ -51,6 +51,9 @@ _DESK_ALIASES = (
     "desk-developer",
     "desk-developer-2",
     "desk-developer-15",
+    "desk-developer-1h",
+    "desk-blend-researcher",
+    "desk-evaluation-researcher",
     "desk-systems",
     "desk-compliance",
 )
@@ -276,7 +279,7 @@ def _system(agent: str) -> str:
         "You can talk about this desk: the charts, research, the strategy library, meetings, orders, and the open trade. "
         "You speak only for this desk. Another desk has its own instance and its own log. "
         "Guideline 1: flatten every open trade at 16:45 New York with strategy.close_all. A trade left open after 16:45 can liquidate the account. "
-        + f"{acceptance_line()} {account_line()} {goal_line()} The take profit is larger than the stop. A strategy with one trade down more than $750 is not included. "
+        + f"{acceptance_line()} {account_line()} {goal_line()} The take profit is larger than the stop. "
         + "Do not invent a profit, a drawdown, or a trade count. "
         f"Desk clock: {clock}. {meeting_note()} Do not hold a meeting outside those times. "
         "Strategy notes already learned, use these before any other source:\n"
@@ -306,7 +309,7 @@ def _chat_system(agent: str) -> str:
         "The Portfolio Manager may also reply TOOL task: and the task in plain words. "
         "No desk places an order from chat. "
         "Guideline 1: flatten every open trade at 16:45 New York with strategy.close_all. A trade left open after 16:45 can liquidate the account. "
-        + f"{acceptance_line()} {account_line()} {goal_line()} The take profit is larger than the stop. A strategy with one trade down more than $750 is not included. "
+        + f"{acceptance_line()} {account_line()} {goal_line()} The take profit is larger than the stop. "
         + "Do not invent a profit, a drawdown, or a trade count. The engine's backtest is the fact. "
         f"{indicator_catalog(600)} "
         "A person is talking with you about this application. "
@@ -370,8 +373,10 @@ def _instance_line() -> str:
 # Extra-high thinking. This Qwen build rejects "xhigh". Ollama's highest
 # accepted level is max (above high, medium, and low).
 THINK_LEVEL = "max"
-# A max thinking pass runs for minutes, and it waits behind other desks on the one model.
-THINK_TIMEOUT = 300
+# A max thinking pass runs for minutes, and it waits behind other desks on the one model. Ten minutes
+# (2026-11-20): at five, most script writes and compile repairs were cut off with an empty reply (1,027 of 1,771
+# model calls on Nov 20, the successful ones taking 4 to 4.5 minutes), and research ran out of runnable scripts.
+THINK_TIMEOUT = 600
 # The chart researcher's decisions go first. Other thinking passes hold back this long at most.
 URGENT_HOLD = 300
 _urgent = threading.Condition()

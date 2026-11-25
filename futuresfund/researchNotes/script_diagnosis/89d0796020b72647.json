@@ -1,0 +1,224 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": 446.0,
+   "max_drawdown": 689.5,
+   "trades": 9
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -300.0,
+   "max_drawdown": 603.5,
+   "trades": 10
+  },
+  "atrPeriod": {
+   "value": 2,
+   "net_profit": -403.0,
+   "max_drawdown": 2710.5,
+   "trades": 8
+  },
+  "factor": {
+   "value": 0.5,
+   "net_profit": 137.0,
+   "max_drawdown": 2967.5,
+   "trades": 13
+  },
+  "k_neighbors": {
+   "value": 2,
+   "net_profit": 1262.0,
+   "max_drawdown": 2934.5,
+   "trades": 18
+  },
+  "sampling_window_size": {
+   "value": 250,
+   "net_profit": -133.0,
+   "max_drawdown": 952.5,
+   "trades": 3
+  },
+  "momentum_window": {
+   "value": 2,
+   "net_profit": -871.0,
+   "max_drawdown": 3306.5,
+   "trades": 16
+  },
+  "prob_threshold": {
+   "value": 0.225,
+   "net_profit": -2583.0,
+   "max_drawdown": 2782.0,
+   "trades": 13
+  },
+  "feat_ma_type": {
+   "value": "EMA",
+   "net_profit": 1282.0,
+   "max_drawdown": 1858.5,
+   "trades": 8
+  },
+  "rsi_len": {
+   "value": 5,
+   "net_profit": 1342.0,
+   "max_drawdown": 1347.5,
+   "trades": 8
+  },
+  "ma_len": {
+   "value": 5,
+   "net_profit": -832.0,
+   "max_drawdown": 1566.0,
+   "trades": 7
+  },
+  "signal_len": {
+   "value": 2,
+   "net_profit": -2409.0,
+   "max_drawdown": 2409.0,
+   "trades": 9
+  },
+  "chop_len": {
+   "value": 4,
+   "net_profit": 554.0,
+   "max_drawdown": 1558.5,
+   "trades": 11
+  },
+  "window_size": {
+   "value": 250,
+   "net_profit": -223.0,
+   "max_drawdown": 1944.5,
+   "trades": 8
+  },
+  "p_param": {
+   "value": 0.5,
+   "net_profit": 2633.0,
+   "max_drawdown": 706.5,
+   "trades": 7
+  },
+  "w_param": {
+   "value": 8.0,
+   "net_profit": 1374.0,
+   "max_drawdown": 1862.5,
+   "trades": 16
+  },
+  "use_pca": {
+   "value": false,
+   "net_profit": 1218.0,
+   "max_drawdown": 921.5,
+   "trades": 7
+  },
+  "cooldown_bars": {
+   "value": 1,
+   "net_profit": 240.0,
+   "max_drawdown": 1432.5,
+   "trades": 10
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": 3175.0,
+   "max_drawdown": 2213.5,
+   "trades": 25
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": 2984.0,
+   "max_drawdown": 1709.5,
+   "trades": 16
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -502.0,
+   "max_drawdown": 3782.5,
+   "trades": 22
+  }
+ },
+ "flat": [
+  "use_bar_color",
+  "use_st_exit",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "atrPeriod": 10,
+   "factor": 2.0,
+   "k_neighbors": 10,
+   "sampling_window_size": 1000,
+   "momentum_window": 10,
+   "prob_threshold": 0.9,
+   "feat_ma_type": "SMA",
+   "rsi_len": 20,
+   "ma_len": 20,
+   "signal_len": 10,
+   "chop_len": 14,
+   "window_size": 1000,
+   "p_param": 2.0,
+   "w_param": 2.0,
+   "use_pca": true,
+   "use_bar_color": true,
+   "cooldown_bars": 5,
+   "use_st_exit": true,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -494.0,
+  "max_drawdown": 2166.5,
+  "trades": 9,
+  "win_rate": 33.33,
+  "profit_factor": 0.817,
+  "biggest_winner": 734.0,
+  "biggest_loser": -521.0,
+  "held_loser": -521.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 7,
+    "pnl": 118.0,
+    "favorable": 379.5,
+    "adverse": -381.21
+   },
+   {
+    "exit": "XL",
+    "trades": 1,
+    "pnl": -521.0,
+    "favorable": 524.5,
+    "adverse": -515.5
+   },
+   {
+    "exit": "Desk close 16:00",
+    "trades": 1,
+    "pnl": -91.0,
+    "favorable": 244.5,
+    "adverse": -295.5
+   }
+  ]
+ },
+ "reviewed": [
+  "30 ES 15m",
+  "30 YM 15m",
+  "7 ES 5m",
+  "7 YM 15m",
+  "90 ES 15m",
+  "90 ES 5m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true
+}

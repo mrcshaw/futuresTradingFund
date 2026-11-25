@@ -188,9 +188,11 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(live.front_month("QO", date(2026, 10, 3)), "")
 
 
+# These three declare no costs, so the stop arithmetic below is exact. A script that declares none pays
+# the desk's standard costs (test_a_script_without_costs_pays_the_desk_costs_live).
 # Research keeps this exit as written: its stop is a price the script works out from stop_dollars.
 OWN_STOP = '''//@version=5
-strategy("Own Stop", overlay=true, process_orders_on_close=true)
+strategy("Own Stop", overlay=true, process_orders_on_close=true, commission_value=0, slippage=0)
 stop_dollars = input.float(250, "Stop $")
 long_sl = close - stop_dollars / syminfo.pointvalue
 if bar_index == 1
@@ -200,7 +202,7 @@ if bar_index == 1
 
 # Research writes the desk's risk block over this exit, with the block's $250 stop.
 LOSS_TICKS = '''//@version=5
-strategy("Loss Ticks", overlay=true, process_orders_on_close=true)
+strategy("Loss Ticks", overlay=true, process_orders_on_close=true, commission_value=0, slippage=0)
 stop_dollars = input.float(400, "Stop $")
 if bar_index == 1
     strategy.entry("Long", strategy.long)
@@ -208,7 +210,7 @@ strategy.exit("Exit", "Long", loss=stop_dollars / syminfo.pointvalue / syminfo.m
 '''
 
 NO_STOP = '''//@version=5
-strategy("No Stop", overlay=true, process_orders_on_close=true)
+strategy("No Stop", overlay=true, process_orders_on_close=true, commission_value=0, slippage=0)
 if bar_index == 1
     strategy.entry("Long", strategy.long)
 '''
@@ -261,6 +263,12 @@ class ScriptRiskTests(unittest.TestCase):
         self.assertAlmostEqual(self._loss(state), 250.0)
         self.assertEqual(state["cap"], 700.0)
 
+    def test_a_script_without_costs_pays_the_desk_costs_live(self):
+        # ES: $5.50 a side twice, and a $12.50 tick on the entry and on the stop.
+        source = OWN_STOP.replace(", commission_value=0, slippage=0", "")
+        self.assertIn("commission_value=5.50, slippage=1", live.live_script(source, "ES"))
+        self.assertAlmostEqual(self._loss(self._run(source)), 250.0 + 2 * 5.5 + 2 * 12.5)
+
     def test_a_declared_stop_past_the_cap_is_held_at_700_live(self):
         for value in ("1500", "736"):
             with self.subTest(stop=value):
@@ -285,8 +293,14 @@ class ScriptRiskTests(unittest.TestCase):
                 self.assertIsNone(state["open"])
 
     def test_the_live_loss_is_the_research_loss_and_never_past_700(self):
-        from futuresfund.backtrader_engine import script_as_run
+        from futuresfund.backtrader_engine import script_as_run as research_copy
         from futuresfund.pine_runtime import run_pine
+        from futuresfund.risk_style import live_copy
+
+        def script_as_run(*args, **kwargs):
+            # The traders run the copy built with the live values (risk_style.live_copy), not research's.
+            with live_copy():
+                return research_copy(*args, **kwargs)
 
         rows = [
             Bar(START, 100.0, 100.25, 99.75, 100.0, 10),
@@ -337,8 +351,8 @@ if strategy.position_size > 0 and close > strategy.position_avg_price + 2
         from futuresfund.objective import account_trade_loss_cap
 
         costly = NO_STOP.replace(
-            "process_orders_on_close=true)",
-            "process_orders_on_close=true, slippage=1, commission_type=strategy.commission.cash_per_contract, commission_value=5.5)",
+            "commission_value=0, slippage=0)",
+            "slippage=1, commission_type=strategy.commission.cash_per_contract, commission_value=5.5)",
         )
         rows = [
             {"t": START, "o": 100.0, "h": 100.25, "l": 99.75, "c": 100.0, "v": 10},
@@ -617,14 +631,16 @@ class DeskTests(unittest.TestCase):
         self.assertEqual(view["positions"], [])
         self.assertEqual({row["id"]: row["text"] for row in view["active_strategies"]}, {"poc-floor": POC_MOMENTUM, "poc-quant": POC_MOMENTUM})
         running = {row["trader"]: row for row in view["executing"]}
+        net = round(pnl - 2 * 5.5 * int(trade["size"]), 2)
         for name in ("Floor Trader", "Quantitative Trader"):
             slot = running[name]
             self.assertIsNone(slot["position"])
-            self.assertEqual((slot["trades"], slot["wins"], slot["realized"]), (1, 1, pnl))
+            # The script declares no costs, so the book is charged the desk's $5.50 a side.
+            self.assertEqual((slot["trades"], slot["wins"], slot["realized"]), (1, 1, net))
         paper = next(row for row in view["accounts"] if row["account"] == "paper")
         self.assertEqual(paper["active_pnl"], 0)
-        self.assertEqual(paper["realized"], round(pnl * 2, 2))
-        self.assertEqual(paper["pnl"], round(pnl * 2, 2))
+        self.assertEqual(paper["realized"], round(net * 2, 2))
+        self.assertEqual(paper["pnl"], round(net * 2, 2))
         self.assertEqual(len(view["trades"]), 2)
         self.assertEqual({row["trader"] for row in view["trades"]}, {"Floor Trader", "Quantitative Trader"})
         for row in view["trades"]:
@@ -635,7 +651,7 @@ class DeskTests(unittest.TestCase):
             self.assertEqual(row["qty"], 1)
             self.assertEqual(row["entry"], float(trade["entry_price"]))
             self.assertEqual(row["exit"], float(trade["exit_price"]))
-            self.assertEqual(row["pnl"], pnl)
+            self.assertEqual(row["pnl"], net)
 
 
 def momentum_bars():

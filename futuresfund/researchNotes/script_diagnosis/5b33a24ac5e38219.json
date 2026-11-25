@@ -1,0 +1,36 @@
+{
+ "reviewed": [
+  "365 SI 5m",
+  "7 NG 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run made only $72 against the target, and sess_start_hr is the largest measured mover; the current 8:00 start is not the desk's overnight window, so set it to 18:00.",
+  "script": null,
+  "params": {
+   "stop_dollars": 100,
+   "tp_dollars": 750,
+   "cooldown_bars": 20,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 37,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 0
+  },
+  "settings": {
+   "stop_dollars": 100,
+   "tp_dollars": 750,
+   "cooldown_bars": 20,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 37,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

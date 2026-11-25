@@ -1,0 +1,50 @@
+{
+ "reviewed": [
+  "30 SI 1h",
+  "365 SI 1h",
+  "365 SI 5m",
+  "7 SI 1h",
+  "90 SI 1h",
+  "90 SI 5m"
+ ],
+ "answer": {
+  "because": "The last run missed the 7-day profit target with a 25% win rate driven by a single large winner, and min_slope is the input that moved profit the most over the search, so raising it filters out weak trend entries to improve consistency.",
+  "script": null,
+  "params": {
+   "stop_dollars": 100,
+   "tp_dollars": 1250,
+   "min_slope": 1.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 10,
+   "profile_lookback": 150,
+   "poc_zone_pct": 10.0,
+   "delta_min_pct": 40.6248,
+   "pivot_len": 33,
+   "use_reversal": false,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "stop_dollars": 100,
+   "tp_dollars": 1250,
+   "min_slope": 0.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 10,
+   "profile_lookback": 150,
+   "poc_zone_pct": 10.0,
+   "delta_min_pct": 40.6248,
+   "pivot_len": 33,
+   "use_reversal": false,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5
+}

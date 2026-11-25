@@ -446,7 +446,7 @@ def answer_engines(board, message: str, *, apply: bool) -> str | None:
     from futuresfund.mailer import send_report
 
     engines = engine_status()
-    # Every engine: the 21 chart engines and the creation engine.
+    # Every engine: the chart engines and the creation engine.
     ids = [int(row.get("id") or 0) for row in engines if row.get("id")] or list(range(1, _engine_count() + 1))
     if _engine_threads:
         threads = {

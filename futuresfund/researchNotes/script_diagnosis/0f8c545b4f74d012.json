@@ -1,0 +1,46 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "30 GC 15m",
+  "30 YM 5m",
+  "90 NQ 5m"
+ ],
+ "answer": {
+  "because": "The best 30-day run made only $10.5 with profit factor 1.029 because 5 of its 7 trades closed by Daily Limit for -$367.5 under desk_daily_loss=1. Turning that $1 daily loss limit off lets the existing stop/TP pair decide the exit instead of the desk halt.",
+  "script": null,
+  "params": {
+   "sensitivity": 9,
+   "min_score": 2,
+   "ema_len": 100,
+   "ema_slope_len": 10,
+   "min_slope": 0.5,
+   "pullback_dollars": 100.0,
+   "sess_start_hr": 18,
+   "sess_end_hr": 9,
+   "stop_dollars": 2000.0,
+   "tp_dollars": 2500.0,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 1,
+   "desk_cooldown_bars": 5
+  },
+  "settings": {
+   "sensitivity": 9,
+   "min_score": 2,
+   "ema_len": 100,
+   "ema_slope_len": 10,
+   "min_slope": 0.5,
+   "pullback_dollars": 100.0,
+   "sess_start_hr": 18,
+   "sess_end_hr": 9,
+   "stop_dollars": 2000.0,
+   "tp_dollars": 2500.0,
+   "desk_daily_loss": 1,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 1,
+   "desk_cooldown_bars": 5
+  },
+  "redesign": false
+ },
+ "version": 5
+}

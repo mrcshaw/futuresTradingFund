@@ -10,25 +10,80 @@ the research guide. Deny leaves the guide as it is.
 
 from __future__ import annotations
 
+import contextvars
 import json
 import re
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
+# Dollars on the full-size chart, where the script runs. The trades are counted on the micro, a tenth of them.
 RISK_DEFAULTS = {
-    "stop_dollars": 700.0,
-    "tp_dollars": 1500.0,
+    "stop_dollars": 500.0,
+    "tp_dollars": 750.0,
     "use_trail": False,
     "trail_pct": 50.0,
     "trail_step_amt": 500.0,
     "trail_step_pct": 50.0,
     "trail_min_dollars": 1000.0,
 }
-STOP_PCT_CAP = 1.4
+STOP_PCT_CAP = 10.0   # STOP_CAP as a percent of the $50,000 account
 TP_PCT_CAP = float("inf")  # there is no maximum on the profit
-STOP_CAP = 700.0   # costs add up to $36 a trade, so a stop here stays inside the $750 limit on one trade
+STOP_CAP = 5000.0   # the largest stop on the full-size chart (owner, 2026-11-12): $500 on one micro
 TP_CAP = float("inf")
+# The desk stop under every live trade, in dollars a contract. The traders still send full-size orders,
+# so it does not follow the research cap (owner, 2026-11-12).
+LIVE_STOP_CAP = 700.0
+# The copy the desk's own traders run (live_trading.live_script) keeps the values it traded before the
+# micro workflow: a $700 cap, a $700 stop and $1,500 take profit where the script sets none, and the
+# old $250 and $500 opening of a converted or added exit. Research uses the values above.
+LIVE_RISK_DEFAULTS = {**RISK_DEFAULTS, "stop_dollars": 700.0, "tp_dollars": 1500.0}
+LIVE_STOP_PCT_CAP = 1.4
+LIVE_OPENING = (250, 500)
+_LIVE = contextvars.ContextVar("risk_style_live_copy", default=False)
+
+
+@contextmanager
+def live_copy():
+    """Inside this block the run copy is built with the live values, not the research ones."""
+    token = _LIVE.set(True)
+    try:
+        yield
+    finally:
+        _LIVE.reset(token)
+
+
+def is_live() -> bool:
+    return _LIVE.get()
+
+
+def stop_cap(root: str | None = None) -> float:
+    """The largest dollar stop: STOP_CAP for research ($10,000 on CL, research_rules.WIDE_STOP_CAPS),
+    LIVE_STOP_CAP inside live_copy(). With no root, the contract of the search that is running."""
+    if _LIVE.get():
+        return LIVE_STOP_CAP
+    from futuresfund.research_rules import wide_stop_cap
+
+    return wide_stop_cap(root) or STOP_CAP
+
+
+def stop_pct_cap() -> float:
+    return LIVE_STOP_PCT_CAP if _LIVE.get() else STOP_PCT_CAP
+
+
+def risk_defaults() -> dict:
+    """The stop and take profit filled in where a script sets none: RISK_DEFAULTS, or the live ones.
+
+    On a micro chart the research dollars are a tenth (owner, 2026-11-14), to fit that chart's scale."""
+    if _LIVE.get():
+        return LIVE_RISK_DEFAULTS
+    from futuresfund.research_rules import MICRO_SCALE, is_micro
+
+    if not is_micro():
+        return RISK_DEFAULTS
+    dollars = ("stop_dollars", "tp_dollars", "trail_step_amt", "trail_min_dollars")
+    return {key: (round(value * MICRO_SCALE, 2) if key in dollars else value) for key, value in RISK_DEFAULTS.items()}
 
 GUIDE_PATH = Path(__file__).resolve().parent / "researchNotes" / "how_to_research.md"
 SUGGESTIONS_PATH = Path(__file__).resolve().parent / "researchNotes" / "risk_suggestions.json"
@@ -38,23 +93,25 @@ _ISSUE_ORDER = ("loss-past-stop", "drawdown-before-profit", "losing-and-too-many
 _PROPOSED = {
     "loss-past-stop": (
         "Do not raise the stop to cover a fill that went past it. "
-        "A stop set above 1.5 percent of the account stays off the list. A fill past a stop set inside it is fine. "
-        "The stop starts at $50 and rises by $100 up to $700."
+        "A result whose risk on one trade is above the limit on the strategy library page stays off the list. "
+        "A fill past a stop set inside it is fine. "
+        f"On the full-size chart the stop starts at ${RISK_DEFAULTS['stop_dollars']:,.0f} and rises to ${STOP_CAP:,.0f}."
     ),
     "drawdown-before-profit": (
-        "When a run draws down past the pro account rule, try the trail before raising the stop. "
+        "When a run's drawdown goes past the limit on the strategy library page, try the trail before raising the stop. "
         "use_trail true keeps 50 percent of the peak, starts after 2 percent of the account, "
         "and tightens by 50 percent every 1 percent of the account. "
-        "The stop caps at 1.4 percent of the account and the take profit has no maximum."
+        f"The stop on the full-size chart caps at ${STOP_CAP:,.0f} and the take profit has no maximum."
     ),
     "losing-and-too-many-trades": (
         "On a losing script with more than 600 trades a year, tighten the entry before moving the stop "
-        "or the take profit. The stop starts at $50 and the take profit starts at $500."
+        f"or the take profit. On the full-size chart the stop starts at ${RISK_DEFAULTS['stop_dollars']:,.0f} "
+        "and the take profit starts above it."
     ),
 }
 _REASON = {
-    "loss-past-stop": "The stop was set above 1.5 percent of the account.",
-    "drawdown-before-profit": "Drawdown passed the pro account rule.",
+    "loss-past-stop": "The risk on one trade was above the limit on the strategy library page.",
+    "drawdown-before-profit": "The drawdown went past the limit on the strategy library page.",
     "losing-and-too-many-trades": "The run lost money and traded more than 600 times a year.",
 }
 
@@ -74,7 +131,7 @@ def merge_risk(inputs: dict | None, root: str, source: str | None = None) -> dic
     """
     merged = dict(inputs or {})
     declared = declared_inputs(source)
-    for key, value in RISK_DEFAULTS.items():
+    for key, value in risk_defaults().items():
         if merged.get(key) in (None, "") and key not in declared:
             merged[key] = value
     merged["pv"] = point_value(root)
@@ -83,15 +140,15 @@ def merge_risk(inputs: dict | None, root: str, source: str | None = None) -> dic
     stop_pct = _number(given.get("stop_pct"))
     target_pct = _number(given.get("tp_pct"))
     if stop_pct is not None:
-        merged["stop_pct"] = min(float(stop_pct), STOP_PCT_CAP)
+        merged["stop_pct"] = min(float(stop_pct), stop_pct_cap())
         merged["stop_dollars"] = _account_size() * merged["stop_pct"] / 100.0
     if target_pct is not None:
         merged["tp_pct"] = min(float(target_pct), TP_PCT_CAP)
         merged["tp_dollars"] = _account_size() * merged["tp_pct"] / 100.0
     stop = _number(merged.get("stop_dollars"))
     target = _number(merged.get("tp_dollars"))
-    if stop_pct is None and stop is not None and stop > STOP_CAP:
-        merged["stop_dollars"] = STOP_CAP
+    if stop_pct is None and stop is not None and stop > stop_cap():
+        merged["stop_dollars"] = stop_cap()
     if target_pct is None and target is not None and target > TP_CAP:
         merged["tp_dollars"] = TP_CAP
     return merged
@@ -220,25 +277,30 @@ def _review(data: dict, now: float) -> tuple[str | None, bool]:
 
 
 def _trade_loss_cap() -> float:
-    from futuresfund.objective import account_trade_loss_cap
+    """The most one trade may be set to lose at the solved size: the box on the strategy library page."""
+    from futuresfund.micro_account import settings
 
-    return account_trade_loss_cap()
+    return float(settings()["risk_cap"])
 
 
 def _drawdown_allowance(profit: float) -> float:
-    from futuresfund.objective import drawdown_allowance
+    """The deepest drawdown a script may have at its solved size: the box on the strategy library page."""
+    from futuresfund.micro_account import settings
 
-    return drawdown_allowance(profit)
+    return float(settings()["max_fall"])
 
 
 def _issues(stats: dict) -> list[str]:
     found = []
+    from futuresfund.micro_account import account_dollars, view
     from futuresfund.objective import trade_loss_ok
 
-    if not trade_loss_ok(stats, _trade_loss_cap()):
+    # Judged as the acceptance judges it: on the micro, at the solved size.
+    shown = view(stats)
+    if not trade_loss_ok(shown, _trade_loss_cap()):
         found.append("loss-past-stop")
     profit = _number(stats.get("net_profit"))
-    drawdown = _number(stats.get("max_drawdown"))
+    drawdown = _number(account_dollars(shown, "max_drawdown"))
     if drawdown is not None and drawdown > _drawdown_allowance(profit or 0.0):
         found.append("drawdown-before-profit")
     yearly = stats.get("trades_per_year")
@@ -267,7 +329,7 @@ def _proposed(issue: str) -> str:
             f"When a run draws down past {share}, try the trail before raising the stop. "
             "use_trail true keeps 50 percent of the peak, starts after 2 percent of the account, "
             "and tightens by 50 percent every 1 percent of the account. "
-            "The stop caps at 1.4 percent of the account and the take profit has no maximum."
+            f"The stop on the full-size chart caps at ${STOP_CAP:,.0f} and the take profit has no maximum."
         )
     return _PROPOSED.get(issue, "")
 
@@ -336,6 +398,8 @@ def _hour_stats(runs: list[dict], hour_count: int) -> dict:
     for key in ("script", "file", "timeframe", "instrument", "trades", "win_rate", "profit_factor"):
         if sample.get(key) is not None:
             stats[key] = sample[key]
+    if any(row.get("trades_on") for row in rows):
+        stats["one_micro"] = True
     names = []
     for row in rows:
         name = row.get("script")
@@ -368,6 +432,8 @@ def _because(stats: dict, reason: str) -> str:
     ):
         if stats.get(key) is not None:
             parts.append(f"{label} {stats[key]}")
+    if stats.get("one_micro"):
+        parts.append("The dollars are for one micro for each contract the script trades")
     return ". ".join(str(part) for part in parts) + "."
 
 
@@ -379,10 +445,11 @@ def _find(data: dict, suggestion_id: str) -> dict:
 
 
 def _stats(row: dict, filename: str, title: str) -> dict:
+    from futuresfund.micro_account import ROW_KEYS
     from futuresfund.objective import trades_per_year
 
     stats = {"script": title or filename, "file": filename}
-    for key in ("timeframe", "instrument", "net_profit", "max_drawdown", "trades", "win_rate", "profit_factor", "biggest_loser", "held_loser", "stop_dollars", "days"):
+    for key in ("timeframe", "instrument", "net_profit", "max_drawdown", "trades", "win_rate", "profit_factor", "biggest_loser", "held_loser", "stop_dollars", "days", *ROW_KEYS):
         if row.get(key) is not None:
             stats[key] = row.get(key)
     yearly = trades_per_year(row)

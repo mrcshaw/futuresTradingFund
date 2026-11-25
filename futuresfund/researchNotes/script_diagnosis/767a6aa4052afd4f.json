@@ -1,0 +1,50 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "90 GC 5m"
+ ],
+ "answer": {
+  "because": "The 90-day run misses the $1,000 drawdown limit with $1,552 drawdown, the $738 profit limit with -$23 profit, and the 1.1 profit-factor limit with 0.992. The measured trail_step_amt 125.0 endpoint has $965 drawdown and $1,743 profit, so tighten the trail step.",
+  "script": null,
+  "params": {
+   "profile_lookback": 20,
+   "profile_rows": 7,
+   "min_delta_pct": 2.5,
+   "ema_len": 20,
+   "ema_slope_len": 5,
+   "confirm_candles": 6,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 1,
+   "stop_dollars": 375.0,
+   "use_trail": true,
+   "trail_pct": 75.0,
+   "trail_step_amt": 125.0,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 450.0,
+   "daily_loss_limit": 0.0
+  },
+  "settings": {
+   "profile_lookback": 20,
+   "profile_rows": 7,
+   "min_delta_pct": 2.5,
+   "ema_len": 20,
+   "ema_slope_len": 5,
+   "confirm_candles": 6,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 1,
+   "stop_dollars": 375.0,
+   "use_trail": true,
+   "trail_pct": 75.0,
+   "trail_step_amt": 500.0,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 450.0,
+   "daily_loss_limit": 0.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

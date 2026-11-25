@@ -1,0 +1,43 @@
+{
+ "reviewed": [
+  "30 YM 5m"
+ ],
+ "answer": {
+  "because": "the 30-day run has only 4 trades and $596 profit, below the 5-trade and $969 minimums, so loosen the AI score filter from 4 to 3 to admit more qualifying pullback entries.",
+  "script": null,
+  "params": {
+   "sensitivity": 12,
+   "min_score": 3,
+   "ema_len": 450,
+   "ema_slope_len": 32,
+   "pullback_dollars": 50.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "stop_dollars": 750.0,
+   "tp_dollars": 1000.0,
+   "use_trail": true,
+   "trail_pct": 75.0,
+   "trail_step_amt": 600.0,
+   "trail_min_dollars": 200.0
+  },
+  "settings": {
+   "sensitivity": 12,
+   "min_score": 4,
+   "ema_len": 450,
+   "ema_slope_len": 32,
+   "pullback_dollars": 50.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "stop_dollars": 750.0,
+   "tp_dollars": 1000.0,
+   "use_trail": true,
+   "trail_pct": 75.0,
+   "trail_step_amt": 600.0,
+   "trail_min_dollars": 200.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

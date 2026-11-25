@@ -3,40 +3,10 @@
 // Combines: ORB breakout + FVG (optional) + POC directional filter + Delta confirmation
 // More trades, wider TP, trailing stop
 strategy("ICT Unicorn + POC [Profit]", overlay=true,
-  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
+  initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
   slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
   max_bars_back=5000)
-// ===== RISK =====
-pv                = input.float(20, "Point Value ($)")
-stop_dollars      = input.int(250, "Stop ($)", minval=50, maxval=700)
-tp_dollars        = input.int(500, "Take Profit ($)", minval=50)
-use_trail         = input.bool(false, "Enable Trailing Stop")
-trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
-trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
-trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
-trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
-long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
-long_limit = close + tp_dollars / pv
-short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
-short_limit = close - tp_dollars / pv
-if strategy.position_size != 0 and not na(stop_dollars)
-    if strategy.openprofit <= -stop_dollars
-        strategy.close_all(comment="Open P&L > SL Risk")
-// ===== SESSION =====
-use_session   = input.bool(true, "Use Session Filter")
-sess_start_hr = input.int(18, "Session Start Hour (ET)")
-sess_start_mn = input.int(0,  "Session Start Minute")
-sess_end_hr   = input.int(16,  "Session End Hour (ET)")
-sess_end_mn   = input.int(0,  "Session End Minute")
-sess_bar_hr = hour(time, "America/New_York")
-sess_bar_mn = minute(time, "America/New_York")
-sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
-sess_clock_start = sess_start_hr * 100 + sess_start_mn
-sess_clock_end = sess_end_hr * 100 + sess_end_mn
-in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
-if not in_session
-    strategy.close_all(comment="Session")
 
 // ===== ORB (ICT Unicorn) =====
 gather_min   = input.int(15, "ORB Gather Minutes", minval=5, maxval=60, step=5, group="ORB")
@@ -65,13 +35,13 @@ min_slope        = input.float(0.0, "Min EMA Slope (pts)", minval=0.0, group="PO
 // ===== POC FILTER =====
 poc_filter_mode = input.string("Off", "POC Filter Mode", options=["Off","Reject","Confirm"], group="POC", tooltip="Off: pure ICT. Reject: skip when POC contradicts. Confirm: require POC+delta+EMA align.")
 
+// ===== RISK =====
+pv           = input.float(50.0, "Point Value ($)", group="Risk")
 i_tp         = input.float(1000.0, "Take Profit ($)", group="Risk")
 i_trail_act  = input.float(350.0, "Trail Activate ($)", group="Risk")
 i_trail_pct  = input.float(45.0, "Trail Keep %", group="Risk")
 i_be_trigger = input.float(150.0, "Breakeven Trigger ($)", minval=0, step=50, group="Risk", tooltip="0 = disabled. Move stop to entry after this much profit.")
 max_stop     = input.float(750.0, "Max Stop Cap ($)", minval=0, step=50, group="Risk")
-
-float eff_stop = max_stop > 0 ? math.min(stop_dollars, max_stop) : stop_dollars
 
 float tp_pts        = i_tp / pv
 float trail_act_pts = i_trail_act / pv
@@ -258,29 +228,59 @@ if long_sig and entry_ok
     peak_profit   := 0.0
     current_stop  := or_low
     close_pending := false
-    entry_stop_px := close - stop_dollars / pv
-    if in_session
-        strategy.entry("Long", strategy.long)
-        strategy.exit("Long Exit", "Long", stop=long_stop, limit=long_limit)
+    entry_stop_px := (max_stop_pts > 0 and (close - or_low) > max_stop_pts) ? (close - max_stop_pts) : or_low
+    strategy.entry("Long", strategy.long)
 else if short_sig and entry_ok
     day_attempts += 1
     peak_profit   := 0.0
     current_stop  := or_high
     close_pending := false
-    entry_stop_px := close + stop_dollars / pv
-    if in_session
-        strategy.entry("Short", strategy.short)
-        strategy.exit("Short Exit", "Short", stop=short_stop, limit=short_limit)
+    entry_stop_px := (max_stop_pts > 0 and (or_high - close) > max_stop_pts) ? (close + max_stop_pts) : or_high
+    strategy.entry("Short", strategy.short)
 else if strategy.position_size > 0
-    plot_stop := long_stop
-    if i_be_trigger > 0 and strategy.openprofit >= i_be_trigger
-        long_stop := strategy.position_avg_price
-    strategy.exit("Long Exit", "Long", stop=long_stop, limit=long_limit)
+    float avg = strategy.position_avg_price
+    float tp_price = avg + tp_pts
+    float profit_now = high - avg
+    if profit_now > peak_profit
+        peak_profit := profit_now
+    if be_trigger_pts > 0 and profit_now >= be_trigger_pts and (na(current_stop) or current_stop < avg)
+        current_stop := avg
+    if peak_profit >= trail_act_pts
+        float lock = peak_profit * (i_trail_pct / 100.0)
+        float ns = avg + lock
+        if ns > current_stop
+            current_stop := ns
+    float eff_stop = math.max(nz(entry_stop_px), current_stop)
+    plot_stop := eff_stop
+    if not close_pending
+        if low <= eff_stop
+            close_pending := true
+            strategy.close("Long", comment="SL")
+        else if high >= tp_price
+            close_pending := true
+            strategy.close("Long", comment="TP")
 else if strategy.position_size < 0
-    plot_stop := short_stop
-    if i_be_trigger > 0 and strategy.openprofit >= i_be_trigger
-        short_stop := strategy.position_avg_price
-    strategy.exit("Short Exit", "Short", stop=short_stop, limit=short_limit)
+    float avg = strategy.position_avg_price
+    float tp_price = avg - tp_pts
+    float profit_now = avg - low
+    if profit_now > peak_profit
+        peak_profit := profit_now
+    if be_trigger_pts > 0 and profit_now >= be_trigger_pts and (na(current_stop) or current_stop > avg)
+        current_stop := avg
+    if peak_profit >= trail_act_pts
+        float lock = peak_profit * (i_trail_pct / 100.0)
+        float ns = avg - lock
+        if ns < current_stop
+            current_stop := ns
+    float eff_stop = math.min(nz(entry_stop_px), current_stop)
+    plot_stop := eff_stop
+    if not close_pending
+        if high >= eff_stop
+            close_pending := true
+            strategy.close("Short", comment="SL")
+        else if low <= tp_price
+            close_pending := true
+            strategy.close("Short", comment="TP")
 
 if strategy.position_size == 0 and strategy.position_size[1] != 0
     peak_profit   := 0.0

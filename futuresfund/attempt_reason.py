@@ -116,12 +116,13 @@ def _write_redesign(script: str, plan: str, because: str) -> str | None:
                 "The old script is there to read. Change anything the plan changes: the entries, the filters, the sessions, the exits, and the inputs. Leave out whatever the plan drops. "
                 "Reply with the whole script after a line that says SCRIPT:, closed by a line that says END. Never leave part of it out or write a placeholder. "
                 "Keep these risk rules. "
-                'Stop and take profit are dollar inputs: stop_dollars = input.int(500, "Stop ($)", minval=50, maxval=700) and tp_dollars = input.int(1000, "Take Profit ($)", minval=50), with the take profit larger than the stop. '
+                'Stop and take profit are dollar inputs: stop_dollars = input.int(500, "Stop ($)", minval=10, maxval=700) and tp_dollars = input.int(1000, "Take Profit ($)", minval=10), with the take profit larger than the stop. '
                 "The stop holds at the entry price for the whole trade: long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv, and the same for the short side. "
                 "The take profit reads the last close: long_limit = close + tp_dollars / pv and short_limit = close - tp_dollars / pv. Every entry has a strategy.exit with stop= and limit=. "
                 "Set the stop and the target in dollars, not with ATR. An ATR stop or target is converted to the dollar stop before the backtest, so its multiplier is removed. "
                 "Every trade is closed with strategy.close_all when the session ends at 16:00 New York. "
                 "Give each new input a default, a minval, and a maxval, so the search can move it. "
+                "TradingView looks back at most 5,000 bars: no length, period or lookback input above 5,000 (maxval=5000), and no history reference x[n] past 5,000 bars. "
                 "TradingView has to compile it: plot, plotshape, bgcolor, fill, hline, and input calls stay at the left margin, never inside an if, a for, or a function. "
                 "Declare a name above its first use and only once in a block. Change it with :=. Do not name anything range. "
                 'time(timeframe.period, session) takes a session such as "0930-1600", not an hour or a timezone alone.'
@@ -385,6 +386,28 @@ def _typed(current, raw: str, options: list):
     return None
 
 
+def _roots_line() -> str:
+    """The charts the desk studies and their point values, in one sentence."""
+    from futuresfund.contracts import POINT_VALUE
+    from futuresfund.roster import ENGINE_ROOTS
+
+    roots = ", ".join(ENGINE_ROOTS[:-1]) + f", and {ENGINE_ROOTS[-1]}"
+    points = " ".join(f"{root} is ${POINT_VALUE[root]:g} a point." for root in ENGINE_ROOTS)
+    return f"The instrument roots are {roots}. {points} Gold is GC. Never write GOLD."
+
+
+def _ladder_line() -> str:
+    """Where the stop opens on the full-size chart and the stops the search measures, in one sentence."""
+    from futuresfund.research_rules import STOP_LADDER, dollar_list
+    from futuresfund.risk_style import STOP_CAP
+
+    return (
+        f"On the full-size chart every dollar stop starts at ${STOP_LADDER[0]:,.0f}, whatever the script wrote. "
+        f"The stop rises through {dollar_list(STOP_LADDER)}, the largest stop (maxval={STOP_CAP:.0f}), then the take profit rises with no maximum. "
+        f"The trades are counted on the micro, so those stops are {dollar_list([rung / 10 for rung in STOP_LADDER])} on one micro, plus the commission. "
+    )
+
+
 def _ask(prompt: str) -> str:
     from futuresfund.llm import decision_reply, model_name
 
@@ -401,18 +424,17 @@ def _ask(prompt: str) -> str:
                 "The scale in the user message says whether the last change moved closer to the goal or farther from it. Do not repeat a change that moved farther. "
                 "Reply with a BECAUSE line, then exactly one of a SETTING line, an INDICATOR line, a REWRITE block closed by a line that says END, or a line that says KEEP. "
                 "KEEP means the script is sound and the search should carry on. "
-                "A SETTING changes one existing input. The search starts at a $250 stop and a $500 take profit. "
-                "The stop rises through $250, $500, and $700, then the take profit rises with no maximum. "
-                "On a micro contract (MES, MNQ, M2K, MYM, MGC, MCL) the search starts at a stop of $50, a take profit of $100, and the stop rises through $50, $100, and $150. "
-                "Indicator changes start from the most profitable pair. Do not move the stop or the take profit away from that pair. "
-                "A win rate under the line can shorten a length. "
+                "A SETTING changes one existing input. The script runs on the full-size chart and its trades are counted on the micro. "
+                "The size is solved from the limits. It is not an input, so do not change the contract count. "
+                + _ladder_line() +
+                "Indicator changes start from the stop and take profit pair with the highest profit / drawdown. Do not move the stop or the take profit away from that pair. "
                 "Read the comment that starts How this script works and follow that description of this script. "
                 "A small stop needs a short trade only when that description says the entry is an average cross. "
                 "Then a smaller length tracks price more closely and crosses sooner, so the trade can finish before that stop. "
                 "An INDICATOR adds one indicator from the library, for example INDICATOR: ta.ema 20. That is not a new input. "
                 "A REWRITE is for when the script's logic is why the result missed. It says exactly which lines change and how. Another pass writes the script from it, so do not write out the script, in your reply or in your thinking. It cannot add an input the script does not already have. "
                 "When the user message says a REDESIGN is open, you may reply with a REDESIGN block closed by a line that says END instead. Another pass writes that script too, so do not write it out. "
-                "Do not change the point value. The instrument roots are ES, GC, NQ, MNQ, MES, M2K, and YM. MNQ is $2 a point. MES, M2K, and YM are $5 a point. Gold is GC. Never write GOLD."
+                "Do not change the point value. " + _roots_line()
             ),
         },
         {"role": "user", "content": prompt},
@@ -439,24 +461,34 @@ def _redesign_lines() -> list[str]:
 
 
 def _brief(script: str, trials: list[dict], current: dict, why: str = "", response: dict | None = None, redesign: bool = False) -> str:
-    from futuresfund.objective import acceptance_line
+    from futuresfund.micro_account import settings
+    from futuresfund.objective import TRADE_SAVE_MAX, acceptance_line, stage_bars
+    from futuresfund.research_rules import LOOKBACK_RULE
+    from futuresfund.risk_style import STOP_CAP
     from futuresfund.script_diagnosis import response_lines
 
     last = trials[-1]
+    sizing = settings()
     lines = [
         why,
         acceptance_line(),
-        "A trade down more than $750 stays off. The dollar stop stays at or under $700, and the take profit stays larger than the stop with no maximum.",
+        f"A result whose risk on one trade is above ${sizing['risk_cap']:,.0f} at one micro stays off. "
+        f"The dollar stop on the full-size chart stays at or under ${STOP_CAP:,.0f} (maxval={STOP_CAP:.0f}), and the take profit stays larger than the stop with no maximum.",
+        "The stop and the take profit in the settings are dollars on the full-size chart. Each attempt's profit, drawdown and largest loss "
+        "are for one micro for each contract the script trades, and the solved size is named beside them.",
         "The stop holds at the entry price for the whole trade. Never move it with the close, and never let it move away from a losing trade. If a loss runs past the stop, repair that.",
         "The take profit moving with the last close is on purpose: it lets winners run past the take profit input. A win larger than the take profit is not a fault. Do not lock the take profit to the entry price, and do not call this broken.",
         "Flatten when the session ends at 16:00 New York. Do not move that close to add trades.",
-        "More than 600 trades a year stays off the list.",
-        "Change one thing. If an input or an exit is not connected, repair that first. If the last run took no trades, or the win rate and the profit factor cannot move by another length, replace the entry. Otherwise change the one input that the last result says is the miss.",
-        "The stop starts at $250 and the take profit at $500. A profitable opening is kept. A losing opening raises the stop through $500 and $700, then raises the take profit. Indicator changes start from the most profitable pair.",
-        "On a micro contract (MES, MNQ, M2K, MYM, MGC, MCL) the stop starts at $50 and the take profit at $100, and a losing opening raises the stop through $100 and $150.",
-        "A win rate under the line can shorten a length.",
+        LOOKBACK_RULE,
+        f"A run with more than {TRADE_SAVE_MAX} trades is never filed.",
+        "Change one thing. If an input or an exit is not connected, repair that first. If the last run took no trades, or profit / drawdown and the profit factor cannot move by another length, replace the entry. Otherwise change the one input that the last result says is the miss.",
+        _ladder_line() + "A profitable opening is kept. Indicator changes start from the stop and take profit pair with the highest profit / drawdown.",
+        "The size is solved from the limits: the most micros that keep the risk on one trade and the drawdown inside them. It is not an input, so do not change the contract count.",
+        "Aim for a year that builds week by week from winning trades. The search ranks results by profit / drawdown, "
+        f"and a year is filed only when it loses money in at most {stage_bars()['weeks_down_max']:g} percent of its weeks. When the weeks are uneven, prefer a change that "
+        "takes profit more steadily (a nearer take profit, a trade-count or session value that spreads the trades) over one that adds a large win.",
         "Read the comment that starts How this script works and follow that description of this script. A small stop needs a short trade only when that description says the entry is an average cross. Then a smaller length tracks price more closely and crosses sooner, so the trade can finish before that stop.",
-        "Do not invent an input, unless this is a REDESIGN. Do not change the point value. The instrument roots are ES, GC, NQ, MNQ, MES, M2K, and YM. MNQ is $2 a point. MES, M2K, and YM are $5 a point. Gold is GC. Never write GOLD.",
+        "Do not invent an input, unless this is a REDESIGN. Do not change the point value. " + _roots_line(),
         *(_redesign_lines() if redesign else []),
         _library_line(),
         _golden_line(),
@@ -532,10 +564,16 @@ def _attempt_line(row: dict) -> str:
     closed = exits_line(row.get("exits"))
     held = row.get("held_loser")
     jumped = f" ({held} without the price jump past the stop)" if held is not None and held != row.get("biggest_loser") else ""
+    from futuresfund.objective import weekly_text
+
+    weeks = weekly_text(row)
+    # On a full-size chart the dollars are for one micro a contract, and the solved size is what the account trades.
+    counted = f" on one {row['trades_on']} (solved size {row.get('micros')} {row['trades_on']})" if row.get("trades_on") else ""
+    ratio = f"profit / drawdown {row.get('ratio')}, " if row.get("ratio") is not None else ""
     return (
-        f"- {change}: profit {row.get('net_profit')}, drawdown {row.get('max_drawdown')}, "
+        f"- {change}: profit {row.get('net_profit')}, drawdown {row.get('max_drawdown')}{counted}, {ratio}"
         f"trades {row.get('trades')}, win rate {row.get('win_rate')}, profit factor {row.get('profit_factor')}, "
-        f"largest loss {row.get('biggest_loser')}{jumped}" + (f". Closed by: {closed}" if closed else "")
+        f"largest loss {row.get('biggest_loser')}{jumped}" + (f", {weeks}" if weeks else "") + (f". Closed by: {closed}" if closed else "")
     )
 
 
@@ -548,12 +586,17 @@ def _miss(row: dict) -> str:
     if count == 0:
         return "The last run took no trades. The entry did not pass. Change the entry, not another length."
     parts = []
-    if row.get("win_rate") is not None:
-        parts.append(f"win rate {row.get('win_rate')}")
+    from futuresfund.objective import weekly_text
+
+    weeks = weekly_text(row)
+    if weeks:
+        parts.append(weeks)
+    if row.get("ratio") is not None:
+        parts.append(f"profit / drawdown {row.get('ratio')}")
     if row.get("profit_factor") is not None:
         parts.append(f"profit factor {row.get('profit_factor')}")
     if row.get("net_profit") is not None:
-        parts.append(f"profit {row.get('net_profit')}")
+        parts.append(f"profit {row.get('net_profit')}" + (f" on one {row['trades_on']}" if row.get("trades_on") else ""))
     if not parts:
         return "The last run is the result to learn from."
     return "The last run measured " + ", ".join(parts) + "."

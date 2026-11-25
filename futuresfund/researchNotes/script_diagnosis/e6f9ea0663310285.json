@@ -1,0 +1,130 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "stop_dollars": {
+   "value": 62.5,
+   "net_profit": -623.0,
+   "max_drawdown": 918.5,
+   "trades": 7
+  },
+  "ema_min_angle": {
+   "value": 24.0,
+   "net_profit": -806.0,
+   "max_drawdown": 1101.5,
+   "trades": 4
+  },
+  "lookback": {
+   "value": 75,
+   "net_profit": -1294.0,
+   "max_drawdown": 1294.0,
+   "trades": 6
+  },
+  "use_trail": {
+   "value": false,
+   "net_profit": -588.0,
+   "max_drawdown": 588.0,
+   "trades": 2
+  },
+  "trail_min_pts": {
+   "value": 1.25,
+   "net_profit": -228.0,
+   "max_drawdown": 423.5,
+   "trades": 2
+  },
+  "hard_tp_dollars": {
+   "value": 10.0,
+   "net_profit": 252.0,
+   "max_drawdown": 164.5,
+   "trades": 2
+  },
+  "use_fut_sess": {
+   "value": false,
+   "net_profit": -447.0,
+   "max_drawdown": 742.5,
+   "trades": 3
+  },
+  "fut_end_hr": {
+   "value": 2,
+   "net_profit": 221.0,
+   "max_drawdown": 164.5,
+   "trades": 1
+  }
+ },
+ "flat": [
+  "ema_len",
+  "ema_slope_bars",
+  "break_buffer",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "ny_start_hr",
+  "ny_start_mn",
+  "ny_end_hr",
+  "ny_end_mn",
+  "fut_start_hr",
+  "max_trades_day",
+  "cool_bars",
+  "loss_cool_bars",
+  "daily_loss_lim"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "ema_len": 200,
+   "ema_slope_bars": 10,
+   "ema_min_angle": 6.0,
+   "lookback": 300,
+   "break_buffer": 0.75,
+   "pv": 100.0,
+   "stop_dollars": 250.0,
+   "use_trail": true,
+   "trail_pct": 45.0,
+   "trail_step_amt": 1000.0,
+   "trail_step_pct": 10.0,
+   "trail_min_pts": 5.0,
+   "hard_tp_dollars": 0.0,
+   "ny_start_hr": 9,
+   "ny_start_mn": 0,
+   "ny_end_hr": 13,
+   "ny_end_mn": 0,
+   "use_fut_sess": true,
+   "fut_start_hr": 20,
+   "fut_end_hr": 8,
+   "max_trades_day": 3,
+   "cool_bars": 3,
+   "loss_cool_bars": 30,
+   "daily_loss_lim": 500.0
+  },
+  "net_profit": -38.0,
+  "max_drawdown": 423.5,
+  "trades": 2,
+  "win_rate": 50.0,
+  "profit_factor": 0.853,
+  "biggest_winner": 221.0,
+  "biggest_loser": -259.0,
+  "held_loser": -259.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 2,
+    "pnl": -38.0,
+    "favorable": 1310.5,
+    "adverse": -209.5
+   }
+  ]
+ },
+ "reviewed": [
+  "30 YM 5m",
+  "7 ES 5m",
+  "7 GC 15m",
+  "7 GC 5m",
+  "7 NQ 15m",
+  "7 YM 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true
+}

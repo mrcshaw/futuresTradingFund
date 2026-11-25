@@ -1,0 +1,124 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -881.0,
+   "max_drawdown": 966.0,
+   "trades": 11
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -591.0,
+   "max_drawdown": 760.0,
+   "trades": 11
+  },
+  "cooldown_bars": {
+   "value": 1,
+   "net_profit": -1308.0,
+   "max_drawdown": 2994.5,
+   "trades": 18
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": 3418.0,
+   "max_drawdown": 2757.5,
+   "trades": 32
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": 1251.0,
+   "max_drawdown": 2189.5,
+   "trades": 19
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": 99.0,
+   "max_drawdown": 1860.5,
+   "trades": 11
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 1600.0,
+   "max_drawdown": 3248.5,
+   "trades": 30
+  }
+ },
+ "flat": [
+  "ratingSignal",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 1000.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "ratingSignal": "All",
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -432.0,
+  "max_drawdown": 2051.5,
+  "trades": 12,
+  "win_rate": 41.67,
+  "profit_factor": 0.88,
+  "biggest_winner": 729.0,
+  "biggest_loser": -531.0,
+  "held_loser": -531.0,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 6,
+    "pnl": -666.0,
+    "favorable": 379.5,
+    "adverse": -455.5
+   },
+   {
+    "exit": "XS",
+    "trades": 4,
+    "pnl": 396.0,
+    "favorable": 387.0,
+    "adverse": -308.0
+   },
+   {
+    "exit": "Long",
+    "trades": 1,
+    "pnl": -401.0,
+    "favorable": -5.5,
+    "adverse": -455.5
+   },
+   {
+    "exit": "Desk close 16:00",
+    "trades": 1,
+    "pnl": 239.0,
+    "favorable": 284.5,
+    "adverse": -255.5
+   }
+  ]
+ },
+ "reviewed": [
+  "30 CL 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": false
+}

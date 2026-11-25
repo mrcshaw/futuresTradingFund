@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import glob
 import importlib.util
 import itertools
 import json
@@ -30,13 +31,15 @@ AWAITING = ROOT.parent / "awaitingAnswerStrategies"
 NOTES = ROOT / "researchNotes"
 ENGINE_ROOT = ROOT.parent.parent / "tradingEngine"
 ENGINE_CHART = "5m"
-RESEARCH_CHARTS = ("5m", "2m", "15m")
+# A script is studied on the 5-minute and 15-minute charts of each research instrument (owner, 2026-11-12),
+# and on the 1-hour chart (owner, 2026-11-15), which engines 16-22 run (roster.ENGINE_LATER_TIMEFRAMES).
+RESEARCH_CHARTS = ("5m", "15m", "1h")
 ATTEMPT_LIMIT = 300       # different results the one-year search gets on one chart (learn.stage_attempts(None))
 LOSS_LOOK = 40           # chart engines leave a script whose best result is still a loss after this many different results
 CREATED_PROFIT_ATTEMPTS = 20  # the researcher who wrote a script scraps it after this many results with no profit
-SUCCESS_COUNT = 10        # stop after this many counted runs: a profit with the drawdown inside the pro account rule
+SUCCESS_COUNT = 10        # counted runs shown on the engine card: a year run counts when it passes acceptance
 FLAT_RUNS = 20            # this many no-profit, no-trade results in a row, and the researcher asks the owner (awaitingAnswerStrategies)
-IMPACT_PERCENT = 0.05     # a profit drop of this share, or more, ends a climb on that input
+IMPACT_PERCENT = 0.05     # a fall of the profit / drawdown ratio by this share, or more, ends a climb on that input
 ACCOUNT_SIZE = 50000
 PROFIT_TARGET = 3000.0
 HOLD_PATH = Path.home() / ".futuresfund" / "hold_new.json"
@@ -52,6 +55,8 @@ FROZEN = {
     "pyramiding",
     "trailing_drawdown_limit",
     "profit_target",
+    # The contract count is not searched: a script keeps its own count, and the size is solved in micros (micro_account).
+    "trade_contracts",
 }
 _FILTERS: dict = {}
 _notes_lock = threading.Lock()
@@ -149,24 +154,23 @@ def ready_to_file(notes: dict, instruments: list[str] | None = None) -> bool:
 
 
 def research_instruments() -> list[str]:
-    """ES, gold, Nasdaq, Micro Nasdaq, and Micro S&P, then every other chart folder, such as M2K and YM.
+    """ES, gold (GC), Nasdaq (NQ), the Dow (YM), and the micro charts MNQ, MES and M2K (roster.ENGINE_ROOTS).
 
-    Gold is GC at $100 a point when that download is on disk, and QO at $50
-    when it is not. MNQ is $2 a point and joins once its minute file is on disk.
-    MES, M2K, and YM are $5 a point. NQ stays in the list even before its download arrives.
+    A micro chart is studied on its own chart data, with a tenth of the full-size stop and take profit
+    dollars (owner, 2026-11-14). One is listed once its chart folder is on disk. NQ stays in the list even
+    before its download arrives. An instrument the owner paused (research_pause) is left out until it is resumed.
     """
     from futuresfund.charts import chart_roots
+    from futuresfund.research_pause import paused
+    from futuresfund.roster import ENGINE_ROOTS
 
     present = chart_roots()
-    gold = "GC" if "GC" in present else "QO"
-    ordered = [name for name in ("ES", gold, "NQ", "MNQ", "MES") if name in present or name == "NQ"]
-    skip = {"QO", "MGC"} if gold == "GC" else set()
-    ordered.extend(name for name in present if name not in ordered and name not in skip)
-    return ordered
+    held = paused()
+    return [name for name in ENGINE_ROOTS if (name in present or name == "NQ") and name not in held]
 
 
 def _instrument_finished(record) -> bool:
-    """An instrument is finished when the 2-minute, 5-minute, and 15-minute charts have each been run."""
+    """An instrument is finished when each of RESEARCH_CHARTS, the 5-minute, 15-minute and 1-hour charts, has been run."""
     if not isinstance(record, dict):
         return False
     charts = record.get("charts")
@@ -700,7 +704,7 @@ def _repair_jobs(developer: str, slot: int | None = None) -> list[tuple[str, dic
 def collect_validated(developer: str, slot: int | None = None):
     """The validated script after the next backtest. Pending while the tester is still checking.
 
-    A repair is the file's, not one engine's. Each chart developer owns seven engines, so slot
+    A repair is the file's, not one engine's. Each chart developer owns one engine for every instrument, so slot
     narrows it to the repairs this engine started.
     """
     jobs = _repair_jobs(developer, slot)
@@ -1230,7 +1234,7 @@ def _folder_counts(skip_volume: bool, by_root: bool) -> tuple[list[dict], list[d
     rows = []
     open_learning = {}
     open_created = {}
-    for timeframe in ("2m", "5m", "15m"):
+    for timeframe in RESEARCH_CHARTS:
         open_learning[timeframe] = [_open_from_notes(path, timeframe, notes, learning_views) for path, notes in learning]
         open_created[timeframe] = [_open_from_notes(path, timeframe, notes, created_views) for path, notes in created]
         rows.append({
@@ -1495,6 +1499,8 @@ _job_take = None
 _job_release = None
 _engine_threads: dict[int, threading.Thread] = {}
 _engine_starters: dict[int, object] = {}
+# Held while an engine thread is checked and started, so a restart and the run's own check never start it twice.
+_engine_start_lock = threading.Lock()
 _engine4_learning = False
 _learning_lock = threading.Lock()
 _flat_lock = threading.Lock()
@@ -1543,10 +1549,12 @@ def _save_hold(held: bool) -> None:
 
 def hold_chart_research(board) -> dict:
     """Stop the strategy team from writing another script. The chart engines keep backtesting the learning folder."""
+    from futuresfund.roster import CHART_DESKS
+
     board.set_hold_new(True)
     _save_hold(True)
     board.post(
-        "2min strategy developer",
+        CHART_DESKS[0]["strategy_developer"],
         "The strategy team is not writing a new strategy. Each chart finishes the learning folder, then studies createdStrategies.",
         kind="report",
         channel="headquarters",
@@ -1557,11 +1565,13 @@ def hold_chart_research(board) -> dict:
 def release_chart_research(board) -> dict:
     """Let the strategy team write scripts again."""
     global _engine4_learning
+    from futuresfund.roster import CHART_DESKS
+
     _engine4_learning = False
     board.set_hold_new(False)
     _save_hold(False)
     board.post(
-        "2min strategy developer",
+        CHART_DESKS[0]["strategy_developer"],
         "The strategy team is writing strategies again.",
         kind="report",
         channel="headquarters",
@@ -1575,16 +1585,16 @@ def engine4_should_study_learning() -> bool:
 
 
 def _spare_charts() -> list[tuple[str, dict]]:
-    """Every (instrument, chart) engine 4 may help with: each research instrument's three charts.
+    """Every (instrument, chart) engine 4 may help with: each research instrument on each of RESEARCH_CHARTS.
 
-    An instrument in research_instruments() that has no chart engines of its own (a new chart
-    folder) comes first, since no other engine studies it.
+    An instrument in research_instruments() that has no chart engines of its own comes first, since
+    no other engine studies it. A chart desk outside RESEARCH_CHARTS is left out, so no other chart is studied.
     """
     from futuresfund.roster import CHART_DESKS, ENGINE_ROOTS
 
     roots = [str(root).upper() for root in research_instruments()]
     ordered = [root for root in roots if root not in ENGINE_ROOTS] + [root for root in roots if root in ENGINE_ROOTS]
-    return [(root, desk) for root in ordered for desk in CHART_DESKS]
+    return [(root, desk) for root in ordered for desk in CHART_DESKS if desk["timeframe"] in RESEARCH_CHARTS]
 
 
 def study_learning_on_engine_4(board, pause) -> str:
@@ -1684,12 +1694,13 @@ def restart_research_engine(engine_id: int, board) -> dict:
                 channel=desk["developer"],
             )
     starter = _engine_starters.get(engine_id)
-    thread = _engine_threads.get(engine_id)
-    if starter is not None and (thread is None or not thread.is_alive()):
-        replacement = starter()
-        replacement.start()
-        _engine_threads[engine_id] = replacement
-        result["thread_started"] = True
+    with _engine_start_lock:
+        thread = _engine_threads.get(engine_id)
+        if starter is not None and (thread is None or not thread.is_alive()):
+            replacement = starter()
+            replacement.start()
+            _engine_threads[engine_id] = replacement
+            result["thread_started"] = True
     return result
 
 
@@ -1745,7 +1756,7 @@ def _run_learning(board) -> None:
         traceback.print_exc()
     from futuresfund.session import learning_pause
     from futuresfund.backtrader_engine import warm_engines
-    from futuresfund.roster import CHART_DESKS, CREATION_ENGINE_ID, ENGINE_DESKS, engine_layout, engines_of
+    from futuresfund.roster import CHART_DESKS, CREATION_ENGINE_ID, ENGINE_DESKS, _and, creation_desks, engine_layout, engines_of
 
     LEARNED.mkdir(parents=True, exist_ok=True)
     NOTES.mkdir(parents=True, exist_ok=True)
@@ -1802,18 +1813,21 @@ def _run_learning(board) -> None:
 
     absorb_research_notes()
     from futuresfund.objective import acceptance_line, goal_line
+    from futuresfund.risk_style import STOP_CAP
 
     loaded = ", ".join(f"{name} {len(rows)} bars" for name, rows in frames.items())
+    chart_names = _and([desk["label"] for desk in CHART_DESKS])
     intro = (
-        "The learning folder is only the starting point. Each chart stops after 10 successful runs. A run counts when it passes acceptance. "
+        "The learning folder is only the starting point. "
         "On the full chart the search does not use the headquarters profit target or the trailing drawdown cap. "
-        f"{acceptance_line()} That is the bar for every agent on this desk. Move the next input toward those four numbers. "
+        f"{acceptance_line()} That is the bar for every agent on this desk. Move the next input toward a higher profit / drawdown inside those rules. "
         "Two or three trades is not a strategy. "
-        f"{goal_line()} The take profit is larger than the stop. Set the stop at no more than 1.5 percent of the account. A fill past a stop set there does not fail the run. "
+        f"{goal_line()} The take profit is larger than the stop. The stop on the full-size chart may go up to ${STOP_CAP:,.0f}, which is a tenth of that on one micro. A fill past the stop does not fail the run. "
         f"{engine_layout()} Each engine studies only its own instrument's chart, so two instruments can test the same script at once. "
         f"The backtests run on {pool} PineTS worker processes at once; an engine waits for a free worker. "
         f"The strategy developers write new scripts from scratch at all times, and engine {CREATION_ENGINE_ID} develops each one. "
-        "A new strategy in the library is read before the next script. A profitable run inside the one-year drawdown cap is filed for the chart engines so the next script can improve on it. "
+        "A new strategy in the library is read before the next script. A year that passes acceptance is filed on the Not tested list. "
+        "One version of a script name stays on a contract and chart: a run that passes ahead of one that fails, then the higher profit / drawdown. "
         "Each chart studies on its own thread. It does not wait while another chart writes a rule or runs a backtest. "
         "A script the engine cannot run is not parked by the desk. The chart researcher asks the owner by email, the script waits in "
         "awaitingAnswerStrategies at the project root, and the engine takes the next script. Only the owner's park answer moves a script to cannotRunStrategies. "
@@ -1821,19 +1835,19 @@ def _run_learning(board) -> None:
         "A backtest uses a year of the chart, the last 260 futures sessions. The Databento file on disk is the five years from 2021-10-04 through 2026-10-03, and TradingView exports in each chart folder continue it. "
         "The chart teams stay on that one-year chart. They do not switch it to the five-year download. "
         "When a script's entry is not already on the engine, the chart developer adds that rule before the attempts. "
-        f"Each script is tested once on every instrument ({instruments}) and on each of the three charts. It moves to the learned folder only after those charts are done. "
+        f"Each script is tested once on every instrument ({instruments}) and on each of the {chart_names} charts. It moves to the learned folder only after those charts are done. "
         f"Loaded {loaded}. "
         "Every attempt changes one thing and records how that change moved the result. The research guide is guidance, not a requirement. "
-        "A result under the acceptance line is not filed. The researcher reads that script and changes one input toward the four numbers on the strategy library page. The guideline is researchNotes/how_to_research.md. "
-        "A result that already clears that line still moves one input. A change that ranks lower under the objective is reversed, and a change that ranks higher is continued. "
+        "A result under the acceptance line is not filed. The researcher reads that script and changes one input toward the rules saved on the strategy library page. The guideline is researchNotes/how_to_research.md. "
+        "A result that already clears that line still moves one input. A change that lowers the profit / drawdown is reversed, and a change that raises it is continued. "
         "A run that repeats an earlier profit, drawdown, and trade count is not counted. "
         f"On a chart engine, three of those in a row ends that chart and the next script is taken. Engine {CREATION_ENGINE_ID} keeps searching. "
         "A second copy of a script this chart already finished is skipped. "
-        "The next setting starts from the best result so far. A higher win rate is kept when the profit factor stays above the profit factor on the strategy library page and no trade loses more than 1.5 percent of the account. "
+        "The next setting starts from the best result so far: a run that passes acceptance for its window first, then the higher profit / drawdown. "
         "A research report is emailed when that chart finishes, after its successful runs or after all of its different results. "
         f"Each chart proves a script in stages: the last 7 days gets up to {STAGE_7_ATTEMPTS} different results, 30 days {STAGE_30_ATTEMPTS}, "
         f"90 days {STAGE_90_ATTEMPTS}, and the year {ATTEMPT_LIMIT}. "
-        "A stage does not stop at its first pass. It keeps searching for more profit with less drawdown, "
+        "A stage does not stop at its first pass. It keeps searching for a higher profit / drawdown, "
         f"and stops when its attempts are spent or {STAGE_PATIENCE} attempts in a row found no better pass. "
         "The next stage starts from the best pass. A stage with no pass spends all of its attempts. "
         "The year search does not stop at 10 successful runs. A run counts when it passes acceptance. "
@@ -1868,14 +1882,16 @@ def _run_learning(board) -> None:
         developer = desk["developer"]
         researcher = desk["researcher"]
         timeframe = desk["timeframe"]
-        root = desk["root"]
+        home = desk["root"]
+        root = home
         engine = desk["engine"]
         index = engine - 1
-        # "Engine 8 (NQ 2-minute)": every post names the engine and its instrument.
+        # "Engine 6 (NQ 5-minute)": every post names the engine and its instrument.
         where = f"the {root} {desk['label']} chart"
         name = f"Engine {engine} ({root} {desk['label']})"
         announced = False
         waiting_repair = False
+        paused_said = False
         while not board.cancel.is_set():
             if not _wait(board, learning_pause):
                 return
@@ -1888,7 +1904,39 @@ def _run_learning(board) -> None:
                 )
             # At most once a minute across every engine, not once per engine per pass.
             file_completed_soon(board)
-            path = take_job(root, timeframe)
+            from futuresfund.research_pause import is_paused
+
+            if is_paused(home):
+                # The owner paused this engine's instrument: it studies the same chart of an instrument
+                # still in research, so the paused instrument's engines help the others.
+                path = None
+                for other in research_instruments():
+                    path = take_job(other, timeframe)
+                    if path is not None:
+                        root = other
+                        break
+                if path is None:
+                    if not paused_said:
+                        board.post(
+                            developer,
+                            f"Engine {engine} ({home} {desk['label']}): {home} research is paused. "
+                            f"No {desk['label']} script of the other instruments is waiting for it.",
+                            kind="log",
+                            channel=developer,
+                        )
+                        paused_said = True
+                    if not _sleep(board, learning_pause, 20):
+                        return
+                    continue
+                paused_said = False
+                where = f"the {root} {desk['label']} chart"
+                name = f"Engine {engine} ({home} {desk['label']}, {home} paused, helping {root})"
+            else:
+                if root != home:
+                    root = home
+                    where = f"the {root} {desk['label']} chart"
+                    name = f"Engine {engine} ({root} {desk['label']})"
+                path = take_job(root, timeframe)
             if path is None:
                 if waiting_repair:
                     follow = pickup_validated(board, developer, frames, learning_pause, index, root=root)
@@ -1902,6 +1950,13 @@ def _run_learning(board) -> None:
                     if not _sleep(board, learning_pause, 5):
                         return
                     continue
+                try:
+                    # One email across every engine when no learning script is left to run (owner, 2026-11-19).
+                    from futuresfund.learning_supply import check as check_supply
+
+                    check_supply(board)
+                except Exception:
+                    traceback.print_exc()
                 if not announced:
                     if board.holding_new_scripts():
                         waiting = (
@@ -2026,20 +2081,74 @@ def _run_learning(board) -> None:
         _engine_threads[CREATION_ENGINE_ID] = thread
         return thread
 
-    # One developer loop per chart engine: three per instrument. Each developer owns seven of them.
+    # One developer loop per chart engine: three per instrument, its 5-minute, 15-minute and 1-hour charts.
+    # Only the 5- and 15-minute desks write new scripts (roster.creation_desks).
     chart_desks = ENGINE_DESKS
     _engine_starters = {desk["engine"]: (lambda desk=desk: start_chart(desk)) for desk in chart_desks}
     _engine_starters[CREATION_ENGINE_ID] = start_creation
+    writers = {
+        desk["strategy_developer"]: (
+            lambda desk=desk: threading.Thread(target=run_chart_creation, args=(board, learning_pause, desk), daemon=True, name=desk["strategy_developer"])
+        )
+        for desk in creation_desks()
+    }
     workers = [start_chart(desk) for desk in chart_desks]
-    workers.extend(
-        threading.Thread(target=run_chart_creation, args=(board, learning_pause, desk), daemon=True, name=desk["strategy_developer"])
-        for desk in CHART_DESKS
-    )
+    writer_threads = {name: make() for name, make in writers.items()}
+    workers.extend(writer_threads.values())
     workers.append(start_creation())
     for worker in workers:
         worker.start()
-    for worker in workers:
-        worker.join()
+    keep_engines_running(board, writers, writer_threads)
+
+
+# How often the run checks that every engine thread is still going.
+ENGINE_CHECK_SECONDS = 5
+
+
+def keep_engines_running(board, writers: dict, writer_threads: dict, every: float = ENGINE_CHECK_SECONDS) -> None:
+    """Wait for the run's threads, and start again any that ended while research is on.
+
+    An engine ends only on Stop. Start pressed while that Stop was still finishing cleared it, so the
+    strategy developers, still writing, kept going, while the chart engines that had already ended never
+    came back, and this run waited on the writers forever (owner, 2026-11-21: Stop at 03:26 and Start 40
+    seconds later left every chart engine idle, and the stall emails were right). Returns once Stop has
+    ended every thread.
+    """
+    while True:
+        threads = [thread for thread in _engine_threads.values() if thread is not None] + list(writer_threads.values())
+        if board.cancel.is_set():
+            if not any(thread.is_alive() for thread in threads):
+                return
+            time.sleep(every)
+            continue
+        revived = []
+        for engine_id in list(_engine_threads):
+            starter = _engine_starters.get(engine_id)
+            with _engine_start_lock:
+                thread = _engine_threads.get(engine_id)
+                if starter is None or (thread is not None and thread.is_alive()) or board.cancel.is_set():
+                    continue
+                fresh = starter()
+                fresh.start()
+                _engine_threads[engine_id] = fresh
+            revived.append(f"engine {engine_id}")
+        for name, thread in list(writer_threads.items()):
+            if thread.is_alive() or board.cancel.is_set():
+                continue
+            fresh = writers[name]()
+            fresh.start()
+            writer_threads[name] = fresh
+            revived.append(name)
+        if revived:
+            from futuresfund.roster import _and
+
+            board.post(
+                "System",
+                f"Research is on, so {_and(revived)} started again after {'it' if len(revived) == 1 else 'they'} had stopped.",
+                kind="log",
+                channel="headquarters",
+            )
+        time.sleep(every)
 
 
 class JobClaims:
@@ -2064,7 +2173,7 @@ class JobClaims:
             # A script held out, or already open on this chart's engine, does not keep this engine from createdStrategies.
             busy = held | {key for key in self.claimed if key[2] == root}
         # The folder scan stats every file, which is slow on the desk's bind mount, so it runs outside the
-        # lock: 22 engines would otherwise queue behind each other's scans. The claim is checked again under it.
+        # lock: the engines would otherwise queue behind each other's scans. The claim is checked again under it.
         candidates = [path for path in jobs_for_chart(timeframe, skip_volume=self.skip_volume, held=busy, root=root)
                       if not is_held(held, path, timeframe, root)]
         with self.lock:
@@ -2082,7 +2191,7 @@ class JobClaims:
 
 
 def study_parameters(base: dict, execute, account_size: float = ACCOUNT_SIZE, limit: int = ATTEMPT_LIMIT) -> list[dict]:
-    """Build off the best result so far: the lower drawdown first, then the larger profit."""
+    """Build off the best result so far: one that passes acceptance first, then the higher profit / drawdown."""
     return _search(base, execute, account_size, limit, None, None, None)
 
 
@@ -2129,17 +2238,17 @@ def _same_direction(old, new, proposed) -> bool | None:
 
 
 def _closest_row(trials: list[dict], account_size: float) -> dict:
-    from futuresfund.objective import goal_distance
-
+    """The run the next input starts from: one that passes acceptance for its window first, then the
+    highest profit / drawdown ratio (_steer). A run that never entered is not chosen over one that traded."""
     chosen = trials[-1]
-    best = goal_distance(chosen, account_size)
+    best = _steer(chosen) if _traded(chosen) else None
     for row in trials:
-        distance = goal_distance(row, account_size)
-        if distance is None:
+        if not _traded(row):
             continue
-        if best is None or distance > best:
+        key = _steer(row)
+        if best is None or key > best:
             chosen = row
-            best = distance
+            best = key
     return chosen
 
 
@@ -2189,10 +2298,8 @@ def _open_name(params: dict, choices: dict | None, done: set[str]) -> str | None
 
 
 def _exit_is_profitable(row: dict) -> bool:
-    """A stop or take profit may grow only after a profit that stays under the drawdown line."""
-    from futuresfund.objective import account_survives
-
-    return _profit(row) > 0 and account_survives(row)
+    """A stop or take profit may grow only after a profit whose drawdown, at the solved size, stays inside the drawdown limit."""
+    return _profit(row) > 0 and not _past_drawdown_limit(row)
 
 
 def _lower_exit(anchor: dict, name: str, seen: set[str]) -> dict | None:
@@ -2284,22 +2391,30 @@ SWEEP_DOLLARS = 100.0
 
 
 def _meets_profit_acceptance(row: dict) -> bool:
-    """The profit number on the strategy library page. A smaller profit does not count."""
+    """The profit asked for the row's own window (objective.stage_bars), met at the solved size.
+
+    The window is the row's proving stage, or the year for a row with none. The profit compared is the
+    account's, at the micros solved for the row (micro_account.account_dollars), not one micro's.
+    A smaller profit does not count, and neither does any profit while the profit box is off.
+    """
     from futuresfund.book import strategy_acceptance
+    from futuresfund.micro_account import account_dollars
+    from futuresfund.objective import stage_bars
 
     limits = strategy_acceptance()
-    if not limits.get("use_profit"):
+    bars = stage_bars(row.get("stage_days") or None, limits)
+    if not bars.get("use_profit"):
         return False
     try:
-        profit = float(row.get("net_profit"))
-        floor = float(limits.get("min_profit"))
+        profit = float(account_dollars(row, "net_profit", limits))
+        floor = float(bars.get("profit"))
     except (TypeError, ValueError):
         return False
     return profit > floor
 
 
 def _opening_is_best(trials: list[dict]) -> bool:
-    """The opening stop and take profit already clear the library profit. That pair stays."""
+    """The opening stop and take profit already make the profit asked for their window. That pair stays."""
     if not trials or not _meets_profit_acceptance(trials[0]):
         return False
     params = trials[0].get("params") or {}
@@ -2334,7 +2449,12 @@ def _typed_exit(current, nxt: float, step: float):
 
 
 def _start_on_the_ladder(params: dict, account_size: float = ACCOUNT_SIZE) -> dict:
-    """A script written with only a $1,000 stop and a $1,500 target starts at $250 and $500. A micro starts at $50 and $100."""
+    """Open every stop and take profit where research_rules.opening_stop_value puts it.
+
+    On a full-size chart a dollar stop opens at the first rung of the stop ladder, whatever the script
+    wrote, and a percent stop at the same dollars as a share of the account; a micro chart opens on
+    its own ladders. The rungs are research_rules'. The take profit stays larger than the stop.
+    """
     from futuresfund.research_rules import hold_reward, opening_stop_value
 
     updated = dict(params or {})
@@ -2346,7 +2466,7 @@ def _start_on_the_ladder(params: dict, account_size: float = ACCOUNT_SIZE) -> di
 
 
 def _raise_stop_hundred(anchor: dict, name: str, seen: set[str], account_size: float) -> dict | None:
-    """Raise one stop to the next of $250, $500, and $700, or of $50, $100, and $150 on a micro."""
+    """Raise one stop to the next rung of its ladder (research_rules.next_rung), never past the stop cap."""
     from futuresfund.research_rules import exit_cap, exit_step, hold_reward, next_rung
 
     if not _is_stop_name(name):
@@ -2377,7 +2497,7 @@ def _raise_stop_hundred(anchor: dict, name: str, seen: set[str], account_size: f
 
 
 def _raise_target_hundred(anchor: dict, name: str, seen: set[str], account_size: float) -> dict | None:
-    """Raise one take profit by $250, through $2,000. It stays larger than the stop."""
+    """Raise one take profit to the next rung of its ladder (research_rules.next_rung). It stays larger than the stop."""
     from futuresfund.research_rules import exit_cap, exit_step, hold_reward, next_rung, reward_pair
 
     if not _is_target_name(name):
@@ -2412,7 +2532,7 @@ def _raise_target_hundred(anchor: dict, name: str, seen: set[str], account_size:
 
 
 def _next_sweep(current: dict, seen: set[str], choices: dict | None, account_size: float) -> dict | None:
-    """Raise the stop through $250, $500, and $700, then raise the take profit, which has no maximum."""
+    """Raise the stop one rung at a time up its ladder, then raise the take profit, which has no maximum."""
     for name in _adjustment_order(current, choices):
         if _is_stop_name(name):
             plan = _raise_stop_hundred(current, name, seen, account_size)
@@ -2427,20 +2547,13 @@ def _next_sweep(current: dict, seen: set[str], choices: dict | None, account_siz
 
 
 def _richest(trials: list[dict]) -> dict:
-    """The highest profit in the exit set. A tie keeps the smaller drawdown."""
-
-    def rank(row: dict) -> tuple[float, float]:
-        try:
-            drawdown = float(row.get("max_drawdown") or 0)
-        except (TypeError, ValueError):
-            drawdown = 0.0
-        return (_profit(row), -drawdown)
-
-    return max(trials, key=rank)
+    """The best run of the exit set: one that passes acceptance for its window first, then the highest
+    profit / drawdown ratio (_steer). A tie keeps the earlier run."""
+    return max(trials, key=_steer)
 
 
 def _indicator_from_best(trials: list[dict], seen: set[str], choices: dict | None, seeds: dict | None) -> dict | None:
-    """Change one indicator input on the most profitable stop and take profit."""
+    """Change one indicator input on the stop and take profit with the best profit / drawdown (_richest)."""
     best = _richest(trials)
     anchor = dict(best.get("params") or {})
     blocked = {name for name in _adjustment_order(anchor, choices) if _is_exit_name(name) or "trail" in str(name).lower()}
@@ -2451,7 +2564,10 @@ def _indicator_from_best(trials: list[dict], seen: set[str], choices: dict | Non
 
 
 def _exit_phase_plan(trials: list[dict], seen: set[str], choices: dict | None, seeds: dict | None, account_size: float) -> dict | None:
-    """A losing open walks the stop, then the take profit. The best pair is kept for the indicators."""
+    """An open under the profit asked for its window walks the stop up its ladder, then the take profit.
+
+    Every rung is measured. The pair with the best profit / drawdown (_richest) is kept for the indicators.
+    """
     if not trials or _opening_is_best(trials) or _indicator_started(trials):
         return None
     current = dict((trials[-1].get("params") or {}))
@@ -2472,19 +2588,19 @@ def _exit_phase_reason(trials: list[dict], plan: dict) -> str:
         from futuresfund.research_rules import dollar_list, stop_ladder
 
         return (
-            f"The opening run is under the library profit. The stop rises through {dollar_list(stop_ladder())}. "
+            f"The opening run is under the profit asked for this window. The stop rises through {dollar_list(stop_ladder())}. "
             "The take profit stays larger than the stop."
         )
     if name and _is_target_name(name):
         return (
-            "The stop is at its cap. The take profit keeps rising. It has no maximum. "
-            "The most profitable pair in this set is the one the indicators start from."
+            "The stop is at the top of its ladder. The take profit keeps rising. It has no maximum. "
+            "The pair with the highest profit / drawdown in this set is the one the indicators start from."
         )
     best = _richest(trials) if trials else {}
     params = best.get("params") or {}
     return (
-        "This stop and take profit made the most profit in the set. "
-        f"The next change is an indicator, starting from profit {best.get('net_profit')}."
+        "This stop and take profit had the highest profit / drawdown in the set. "
+        f"The next change is an indicator, starting from a profit / drawdown of {_ratio(best):g}."
         if params else
         "The next change is an indicator."
     )
@@ -2493,7 +2609,9 @@ def _exit_phase_reason(trials: list[dict], plan: dict) -> str:
 def _scale_plan(base: dict, trials: list[dict], seen: set[str], choices: dict | None, seeds: dict | None, account_size: float) -> dict | None:
     """One script input after the stop and take profit have been measured.
 
-    A profitable opening is not changed. A losing opening walks the stop by $100, then the take profit by $100.
+    An opening that makes the profit asked for its window keeps its stop and take profit. Any other
+    opening walks the stop up its ladder first, then the take profit (_exit_phase_plan). The direction
+    of a step is objective.scale_move, and a new input starts from the best run so far (_closest_row).
     """
     from futuresfund.objective import scale_move
 
@@ -2548,9 +2666,10 @@ def _scale_plan(base: dict, trials: list[dict], seen: set[str], choices: dict | 
 
 
 def _plan_inside_trade_loss(trials: list[dict], seen: set[str], choices: dict | None, seeds: dict | None) -> dict | None:
-    """Step back from a change that let one trade lose more than $750.
+    """Step back from a change that put the risk on one trade over the risk cap (objective.trade_loss_ok).
 
-    A wider stop can raise the profit and still be unfileable. The next attempt
+    The size is solved to stay inside the cap, so this happens only when one micro already risks more
+    than the cap. A wider stop can raise the profit and still be unfileable. The next attempt
     undoes that change instead of taking another step in the same direction.
     """
     from futuresfund.objective import trade_loss_ok
@@ -2678,7 +2797,7 @@ class _Trials(list):
     """The different results, plus how many times the engine actually ran.
 
     attempt_budget is the limit the search had. A stage search also keeps best_pass, its passing run
-    with the most profit after drawdown, and patience_stop when it ended for finding no better pass.
+    with the highest profit / drawdown ratio, and patience_stop when it ended for finding no better pass.
     """
 
     engine_runs = 0
@@ -2695,8 +2814,8 @@ def _from_best(trials: list, bounds: dict, seen: set, choices: dict | None = Non
     """One unused setting on the best result so far, closest values first.
 
     The local step can run out while the input limits still have room. The next
-    run keeps the settings that ranked highest, which is how a lower drawdown
-    stays in place, and moves one input that has not been tried.
+    run keeps the settings that ranked highest (_rank: a pass first, then the higher
+    profit / drawdown), and moves one input that has not been tried.
     """
     if not trials:
         return None
@@ -2957,7 +3076,7 @@ def _plan_mark(raw: dict, bounds: dict, execute) -> str:
     return key if stamp == 0 else f"{stamp}:{key}"
 
 
-def _search(base, execute, account_size, limit, board, path, pause, facts=None, extras: bool = True, developer: str = "2min chart developer", researcher: str = "Chart researcher", until_profitable: bool = False, accept=None, slot: int | None = None, source: str = "", stage_days: int | None = None, year: bool = False):
+def _search(base, execute, account_size, limit, board, path, pause, facts=None, extras: bool = True, developer: str = "5 min chart developer", researcher: str = "Chart researcher", until_profitable: bool = False, accept=None, slot: int | None = None, source: str = "", stage_days: int | None = None, year: bool = False):
     """The search below, with a record of what each input did.
 
     An input whose moves changed nothing is taken out of this search (input_effects), and what every
@@ -3008,6 +3127,17 @@ def _search(base, execute, account_size, limit, board, path, pause, facts=None, 
 
 
 PROGRESS_DIR = NOTES / "proving" / "progress"
+# Touched after every recorded attempt, so the research watch sees a search move even after its progress file is
+# cleared at the end (2026-11-20: only Nov 15 leftovers remained, and the stall alarm could not see real stalls).
+HEARTBEAT = PROGRESS_DIR / "_heartbeat"
+
+
+def beat() -> None:
+    try:
+        HEARTBEAT.parent.mkdir(parents=True, exist_ok=True)
+        HEARTBEAT.touch()
+    except OSError:
+        pass
 # A kept search older than this is from a stage that was dropped or finished another way.
 PROGRESS_KEEP_SECONDS = 14 * 86400
 
@@ -3072,11 +3202,12 @@ class _Progress:
 
     @staticmethod
     def _score(row: dict, passed: bool) -> tuple | None:
+        """A pass (for the search's own window) beats any failing run; then the higher profit / drawdown ratio."""
         if row.get("error") or row.get("over_cap") or not int(row.get("trades") or 0):
             return None
         if passed:
             return (1.0, *[float(part) for part in _pass_score(row)])
-        return (0.0, float(row.get("net_profit") or 0))
+        return (0.0, _ratio(row))
 
     def record(self, mark: str, row: dict, done: int, *, passed: bool = False) -> None:
         if mark not in self.tried:
@@ -3109,6 +3240,7 @@ class _Progress:
                     time.sleep(0.05 * (attempt + 1))
         except OSError:
             traceback.print_exc()
+        beat()
 
     def clear(self) -> None:
         try:
@@ -3119,17 +3251,29 @@ class _Progress:
             traceback.print_exc()
 
 
-def _search_inputs(base, execute, account_size, limit, board, path, pause, facts=None, extras: bool = True, developer: str = "2min chart developer", researcher: str = "Chart researcher", until_profitable: bool = False, accept=None, slot: int | None = None, source: str = "", stage_days: int | None = None, year: bool = False):
+def _search_inputs(*args, **kwargs):
+    """The input search, with the book read once per attempt instead of on every rule check (book.held_reads)."""
+    from futuresfund.book import held_reads
+
+    with held_reads():
+        return _search_inputs_run(*args, **kwargs)
+
+
+def _search_inputs_run(base, execute, account_size, limit, board, path, pause, facts=None, extras: bool = True, developer: str = "5 min chart developer", researcher: str = "Chart researcher", until_profitable: bool = False, accept=None, slot: int | None = None, source: str = "", stage_days: int | None = None, year: bool = False):
     """Move one input at a time. `accept` is the result the search stops at; `until_profitable` stops at the first profit.
 
     stage_days is a proving stage on the last that many days. A run that passes objective.stage_passed
-    does not end it: the stage keeps searching for a pass with more profit and less drawdown
+    does not end it: the stage keeps searching for a pass with a higher profit / drawdown ratio
     (_pass_score), and stops when its `limit` is spent or STAGE_PATIENCE runs in a row found no better
     pass. trials.best_pass is that pass. A stage that never passes spends its whole limit. A stage run
     is not documented, counted, or offered to the library: those read a one-year result.
 
     year marks the chart's one-year search. Only that search leaves a script that is still a loss
     after LOSS_LOOK results, whatever the limit is set to.
+
+    Every row's "passed" says it misses nothing on acceptance for this search's own window (_passed).
+    The first search of a study opens its stop on the ladder (_start_on_the_ladder); a search that
+    starts from a passed stage's settings keeps that stage's stop.
     """
     if accept is None and until_profitable:
         accept = _row_profitable
@@ -3158,7 +3302,10 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
     # A daily limit the trade cut turned on stays on: zeroing it would bring the trades back.
     kept_daily = dict(original_daily) if cut.get("touched") else {}
     base = {**prepare_research(base), **kept_daily}
-    base = _start_on_the_ladder(base, account_size)
+    # A stage that passed already measured its stop, so the search that starts from its settings keeps
+    # that stop. Only a search with no passed stage behind it opens on the ladder.
+    if not (isinstance(holder_start, dict) and holder_start.get("stage_runs")):
+        base = _start_on_the_ladder(base, account_size)
     # The owner's emailed answers (questions.owner_settings) start every chart's search, after prepare_research,
     # so a daily limit the owner turned on is not zeroed. Applied once per chart study, not again at each stage.
     base, facts, source = _with_owner_answers(base, execute, path, facts, source, cut, board, researcher)
@@ -3206,6 +3353,8 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
     dead_edges: dict[str, list[tuple]] = {}
     repeats = 0
     runs = 0
+    # Finished runs in a row on a proving stage that took no trades. Repeats count too, unlike `repeats`.
+    stage_flat = 0
     bounds = _input_bounds(facts)
     script = source or ""
     if not script and path is not None:
@@ -3232,6 +3381,9 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
     while (runs if stage_days else len(trials)) < limit:
         if board is not None and board.cancel.is_set():
             break
+        from futuresfund.book import refresh_held
+
+        refresh_held()
         if slot is not None:
             from futuresfund.backtrader_engine import clear_skip, skipped
 
@@ -3471,6 +3623,33 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
         runs += 1
         if _no_trades(measured):
             _record_dead_edges(dead_edges, plan, trials)
+        if stage_days:
+            stage_flat = stage_flat + 1 if _no_trades(measured) else 0
+            # The chart's count outlives this search: a stage that is cut off and resumes keeps counting,
+            # where the search's own count starts again. Without a file the search's count is used.
+            kept = _zero_streak(path, measured, chart_key) if path is not None else stage_flat
+            if max(stage_flat, kept) >= FLAT_RUNS and trials and not any(_traded(row) for row in trials):
+                if path is not None:
+                    with _flat_lock:
+                        _flat_runs.pop(_flat_key(path, chart_key), None)
+                # Owner, 2026-11-16: a stage on a chart where no run has entered leaves that chart after
+                # FLAT_RUNS such runs in a row, as the year search does. A script tied to a clock time this
+                # chart's bars never start on (a 9:30 opening range on 1h) cannot enter there. The stage
+                # fails on this chart only and the file stays for the other charts.
+                trials.stop_reason = f"It took no trades {FLAT_RUNS} times in a row on this chart."
+                trials[-1]["note"] = f"{label} took no trades {FLAT_RUNS} times in a row on the {stage_days}-day stage."
+                # As when no new setting is left: a chart that never entered is finished only when its row says
+                # skipped (_attempted). Without it the chart takes this script again and the stage repeats.
+                trials[-1]["skipped"] = True
+                if board is not None and path is not None:
+                    board.post(
+                        developer,
+                        f"{label} took no trades {FLAT_RUNS} times in a row on the {stage_days}-day stage, and no run on this chart has entered. "
+                        "This chart leaves the script. The script stays for the other charts.",
+                        kind="log",
+                        channel=developer,
+                    )
+                break
         learned = tracker.observe(stamp, plan, measured) if tracker is not None else []
         if not stage_days and _zero_streak(path, measured, chart_key) >= FLAT_RUNS:
             if any(_traded(row) for row in trials) or (isinstance(holder, dict) and holder.get("stage_runs")):
@@ -3597,12 +3776,22 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
             "spans": measured.get("spans") or {},
             "exits": measured.get("exits") or [],
             "clock": measured.get("clock") or {},
+            # Week by week, so the weekly filing rules, the search order and the researcher's text see it.
+            # It was measured from 2026-11-09 but never kept on the row until 2026-11-11.
+            "weekly": measured.get("weekly") or {},
         }
+        # What the engine adds for a full-size chart whose trades are counted on its micro: the two
+        # contracts, the one-micro risk, the solved size, the full-size figures and the ratio the search
+        # steers by. A run on its own contract has none of them.
+        from futuresfund.micro_account import ROW_KEYS
+
+        row.update({key: measured[key] for key in ROW_KEYS if key in measured})
         if path is not None and isinstance(holder, dict) and float(row.get("net_profit") or 0) > 0:
             from futuresfund.attempt_reason import keep_version
 
             row["source_sha"] = keep_version(path, str(holder.get("text") or ""))
-        row["passed"] = _passed(row, account_size)
+        # Passed means: misses nothing on acceptance for this search's window, the stage's days or the year.
+        row["passed"] = _passed(row, account_size, stage_days)
         if over:
             # Kept so the cut starts from these settings, but a run over the trade cap never passes or is filed.
             row["over_cap"] = True
@@ -3616,16 +3805,23 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
         if measured.get("note"):
             row["note"] = measured["note"]
         trials.append(row)
+        if slot is not None and board is not None and path is not None and not (row.get("fatal") or row.get("stopped")):
+            # The consistency ledger (an engine's search, not a test's): this attempt's stop, weeks and pass, across every script (owner, 2026-11-11).
+            # Its pass is the row's: acceptance for the window the attempt ran on, never for a run over the trade cap.
+            from futuresfund import consistency_track
+
+            consistency_track.record(
+                row,
+                file=path.name,
+                root=str((holder.get("root") if isinstance(holder, dict) else None) or row.get("instrument") or ""),
+                timeframe=str(row.get("timeframe") or ""),
+                stage_days=stage_days,
+                passed=bool(row.get("passed")),
+            )
         if progress is not None and not (row.get("fatal") or row.get("stopped")):
             # A run the engine cut short is not kept as done: the resumed search runs it again.
-            # A stage's best is its best stage pass (objective.stage_passed), the year's its best passing run.
-            from futuresfund.objective import stage_passed as _stage_ok
-
-            kept_pass = (
-                bool(_stage_ok(row, stage_days, account_size)) and not row.get("over_cap") if stage_days
-                else bool(row.get("passed"))
-            )
-            progress.record(mark, row, trials.resumed_attempts + (runs if stage_days else len(trials)), passed=kept_pass)
+            # A stage's best is its best pass of the stage's bars, the year's its best run that passes acceptance.
+            progress.record(mark, row, trials.resumed_attempts + (runs if stage_days else len(trials)), passed=bool(row.get("passed")))
         if slot is not None:
             from futuresfund.objective import scale_move, walk_scale
 
@@ -3657,13 +3853,13 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
             break
         if row.get("stopped"):
             break
-        from futuresfund.objective import counted_success, drawdown_share_text, stage_passed
+        from futuresfund.objective import counted_success, stage_passed
 
         if stage_days:
             row["stage_days"] = int(stage_days)
             passed = stage_passed(row, stage_days, account_size) and not row.get("over_cap")
             row["stage_passed"] = passed
-            # A pass does not end the stage. It keeps searching for more profit with less drawdown.
+            # A pass does not end the stage. It keeps searching for a pass with a higher profit / drawdown ratio.
             first_pass = passed and best_pass is None
             better = passed and (best_pass is None or _pass_score(row) > _pass_score(best_pass))
             if better:
@@ -3681,11 +3877,11 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
                 bar_text = "" if passed else " ".join(stage_miss_lines(row, stage_days))
                 if first_pass:
                     after = (
-                        f"The stage keeps searching for more profit with less drawdown. It stops after {STAGE_PATIENCE} "
+                        f"The stage keeps searching for a higher profit / drawdown. It stops after {STAGE_PATIENCE} "
                         f"attempts in a row without a better pass, or at {limit} attempts."
                     )
                 elif better:
-                    after = "This is the best pass so far: more profit after its drawdown than any pass before it."
+                    after = "This is the best pass so far: a higher profit / drawdown than any pass before it."
                 elif best_pass is not None:
                     after = (
                         f"The best pass is still attempt {_attempt_number(trials, best_pass)} ({_pass_text(best_pass)}). "
@@ -3694,8 +3890,8 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
                 else:
                     after = ""
                 head = (
-                    f"{label} {verdict} the {stage_days}-day stage on attempt {len(trials)} of {limit}. Profit {row.get('net_profit')}, "
-                    f"drawdown {row.get('max_drawdown')}, trades {row.get('trades')}."
+                    f"{label} {verdict} the {stage_days}-day stage on attempt {len(trials)} of {limit}. "
+                    f"{_result_text(row, tester=False)}"
                 )
                 board.post(
                     researcher,
@@ -3717,10 +3913,9 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
 
                 record_success(slot)
             if board is not None and path is not None:
-                detail = f"Drawdown {row.get('max_drawdown')} is inside the pro account rule, {drawdown_share_text()}."
                 board.post(
                     researcher,
-                    f"Successful run {won} of {SUCCESS_COUNT} on {label}. Profit {row.get('net_profit')}. {detail}",
+                    f"Successful run {won} of {SUCCESS_COUNT} on {label}: it passes acceptance. {_result_text(row, tester=False)}",
                     kind="log",
                     channel=researcher,
                 )
@@ -3736,8 +3931,7 @@ def _search_inputs(base, execute, account_size, limit, board, path, pause, facts
             if board is not None and path is not None:
                 board.post(
                     developer,
-                    f"{path.name} met the target on this engine. Profit {row.get('net_profit')}, drawdown {row.get('max_drawdown')}, "
-                    f"trades {row.get('trades')}. The search stops.",
+                    f"{path.name} met the target on this engine. {_result_text(row, tester=False)} The search stops.",
                     kind="report",
                     channel=developer,
                 )
@@ -3924,13 +4118,42 @@ def _next_cut(cut: dict, anchor: dict, script: str, bounds: dict, seen: set, see
     return None
 
 
+def _over_trade_cap(row: dict | None, stage_days=None) -> bool:
+    """Too many trades to file: more than TRADE_SAVE_MAX in the run, or on a proving stage that many
+    pro-rated to the stage's share of a year (objective.trade_pace). The 600-a-year pace is not a rule."""
+    from futuresfund.objective import TRADE_SAVE_MAX, too_many_to_save, trade_pace
+
+    if too_many_to_save(row):
+        return True
+    if not stage_days:
+        return False
+    yearly = trade_pace(row, stage_days)
+    return yearly is not None and yearly > TRADE_SAVE_MAX
+
+
+def _trade_cap_text(row: dict | None, stage_days=None) -> str:
+    """Why a run is over the trade cap, in one plain sentence."""
+    from futuresfund.objective import TRADE_SAVE_MAX, too_many_to_save, trade_cap_text, trade_pace
+
+    if not stage_days or too_many_to_save(row):
+        return trade_cap_text(row)
+    try:
+        count = int(float((row or {}).get("trades") or 0))
+    except (TypeError, ValueError):
+        count = 0
+    return (
+        f"took {count:,} trades in the {stage_days}-day test, about {trade_pace(row, stage_days) or 0.0:,.0f} a year. "
+        f"A run with more than {TRADE_SAVE_MAX:,} trades a year is never filed"
+    )
+
+
 def _track_trade_cut(cut: dict, measured: dict, plan: dict, stage_days, cut_attempt: bool, board, path, researcher: str, label: str, chart_key: str) -> bool:
-    """Count one run toward this chart's trade cut. True when the run is over the trade cap."""
-    from futuresfund.objective import TRADE_SAVE_MAX, over_trade_cap, trade_cap_text
+    """Count one run toward this chart's trade cut. True when the run is over the trade cap (_over_trade_cap)."""
+    from futuresfund.objective import TRADE_SAVE_MAX
 
     if measured.get("error") or measured.get("fatal") or measured.get("stopped"):
         return False
-    over = over_trade_cap(measured, stage_days)
+    over = _over_trade_cap(measured, stage_days)
     count = int(measured.get("trades") or 0)
     if over:
         cut["anchor"] = dict(plan)
@@ -3944,7 +4167,7 @@ def _track_trade_cut(cut: dict, measured: dict, plan: dict, stage_days, cut_atte
             cut["used"] = 0
             _post_cut(
                 board, path, researcher,
-                f"{label[:1].upper()}{label[1:]} {trade_cap_text(measured, stage_days)}. I am cutting its trades on this chart, one step per attempt: "
+                f"{label[:1].upper()}{label[1:]} {_trade_cap_text(measured, stage_days)}. I am cutting its trades on this chart, one step per attempt: "
                 "its own daily limits on, a longer cooldown, the desk daily loss and profit limits, then most trades a day. "
                 f"After {TRADE_CUT_ATTEMPTS} attempts still over the cap I ask the owner.",
             )
@@ -3973,15 +4196,13 @@ def _over_after_pass(measured: dict, stage_days, board, path, researcher: str, l
     The trade cut is not started: the stage keeps its best pass, the run counts toward the stage's
     patience, and the next attempt starts from the best pass's settings.
     """
-    from futuresfund.objective import over_trade_cap, trade_cap_text
-
     if measured.get("error") or measured.get("fatal") or measured.get("stopped"):
         return False
-    if not over_trade_cap(measured, stage_days):
+    if not _over_trade_cap(measured, stage_days):
         return False
     _post_cut(
         board, path, researcher,
-        f"{label[:1].upper()}{label[1:]} {trade_cap_text(measured, stage_days)}. The stage already passed, so I am not cutting "
+        f"{label[:1].upper()}{label[1:]} {_trade_cap_text(measured, stage_days)}. The stage already passed, so I am not cutting "
         f"its trades. It keeps its best pass, attempt {_attempt_number(trials, best_pass)}, and the next attempt starts from those settings.",
     )
     return True
@@ -3996,7 +4217,7 @@ def _post_cut(board, path, researcher: str, text: str, kind: str = "log") -> Non
 
 def _over_trades_question(label: str, cut: dict, stage_days, source, spent_steps: bool = False) -> str:
     """The chart researcher's question for the owner when the trade cut did not get under the cap."""
-    from futuresfund.objective import TRADE_SAVE_MAX, TRADES_YEAR_MAX
+    from futuresfund.objective import TRADE_SAVE_MAX
 
     chart = ""
     if isinstance(source, dict) and (source.get("root") or source.get("timeframe")):
@@ -4007,7 +4228,7 @@ def _over_trades_question(label: str, cut: dict, stage_days, source, spent_steps
     count = int(cut.get("count") or 0)
     return (
         f"{label[:1].upper()}{label[1:]} still takes too many trades{chart}: {count:,} in {window}. A run is filed only with at most "
-        f"{TRADE_SAVE_MAX:,} trades and {TRADES_YEAR_MAX:,} a year. I tried: {tried}. {why}. "
+        f"{TRADE_SAVE_MAX:,} trades a year. I tried: {tried}. {why}. "
         "What should the desk do? Reply with settings such as desk_max_trades_day = 2 or desk_daily_loss = 300, "
         "or park, or retry."
     )
@@ -4281,10 +4502,10 @@ def adjustment_notes(trials: list[dict]) -> tuple[str, str]:
     loser = min(lost, key=lambda row: float(row["net_profit"])) if lost else None
     lines = [
         "Attempt results. Each row builds on the prior result, not a fresh copy of the original script. "
-        "Rows are in search order: 130 to 600 trades a year first (an aim of the search, not a pass rule), then the drawdown rule, then the win rate, the profit factor, and the profit. "
-        "Acceptance needs the library trade count, pro-rated to each test, and no more than 600 trades a year.",
+        "Rows are in search order: a run that passes acceptance for its window first, then the higher profit / drawdown. "
+        "On a full-size chart the profit and the drawdown are for one micro. The last column says whether the run passed acceptance.",
         "",
-        f"{'Change':<44} {'Profit':>14} {'Drawdown':>14} {'Trades':>8} {'Trail':>7}",
+        f"{'Change':<44} {'Profit':>14} {'Drawdown':>14} {'Trades':>8} {'Passed':>7}",
         f"{'-' * 44} {'-' * 14} {'-' * 14} {'-' * 8} {'-' * 7}",
         _note_row("Original", origin),
     ]
@@ -4293,7 +4514,7 @@ def adjustment_notes(trials: list[dict]) -> tuple[str, str]:
             continue
         lines.append(_note_row(_change_label(origin, row), row))
     lines.append("")
-    lines.append("Best change under the objective (130 to 600 trades a year, then the lowest drawdown, then the larger profit)")
+    lines.append("Best change under the objective (passes acceptance first, then the higher profit / drawdown)")
     lines.append(_note_row(_change_label(origin, by_objective[0]), by_objective[0]))
     lines.append("")
     lines.append("Most profitable change")
@@ -4311,10 +4532,10 @@ def adjustment_notes(trials: list[dict]) -> tuple[str, str]:
     added = best_params.get("added_indicator")
     extra = f" The best version adds a {added} filter on new entries." if added else ""
     indicator = (
-        "The next setting follows the last result. A change that raises profit, without a higher drawdown, is increased again until the drawdown rises or the profit falls by 5 percent. "
+        f"The next setting follows the last result. A change that raises the profit / drawdown ratio is increased again until that ratio falls by {IMPACT_PERCENT * 100:g} percent. "
         "The stop and the take profit are inputs and are moved along with every other input. One input changes per run, and that change is the label on the result. "
         f"{acceptance_line()} Two or three trades is not a strategy. "
-        "Among the stored runs, the lower drawdown still ranks first and the larger profit after that. "
+        "Among the stored runs, one that passes acceptance ranks first and the higher profit / drawdown after that. "
         f"The best version uses {_short_params(best_params)}.{extra} "
         f"Attempts recorded: {len(trials)}."
     )
@@ -4322,6 +4543,7 @@ def adjustment_notes(trials: list[dict]) -> tuple[str, str]:
 
 
 def _note_row(label: str, row: dict) -> str:
+    """One table row. The last column is the row's pass: nothing missed on acceptance for its window."""
     trail = "yes" if row.get("passed") else "no"
     return (
         f"{label:<44} {_money(row.get('net_profit')):>14} {_money(row.get('max_drawdown')):>14} "
@@ -4460,7 +4682,7 @@ def _lesson_chart(result: dict) -> str:
         return named
     timeframe = str(result.get("timeframe") or "").strip()
     instrument = str(result.get("instrument") or result.get("contract") or "").strip()
-    names = {"1m": "1-minute", "2m": "2-minute", "5m": "5-minute", "15m": "15-minute"}
+    names = {"1m": "1-minute", "2m": "2-minute", "5m": "5-minute", "15m": "15-minute", "1h": "1-hour"}
     frame = names.get(timeframe, timeframe)
     return f"{frame} {instrument}".strip()
 
@@ -4614,25 +4836,17 @@ def _brief_lesson(line: str, change: str) -> str:
 
 
 def _beating_change(trials: list) -> str:
-    """The single change whose profit beat the original. A table is not included."""
+    """The single change that beat the original the most: a pass first, then the higher profit / drawdown (_steer).
+
+    A table is not included.
+    """
     if not trials:
         return ""
     origin = trials[0]
-    try:
-        origin_profit = float(origin.get("net_profit") or 0)
-    except (TypeError, ValueError):
-        origin_profit = 0.0
-    winners = []
-    for row in trials[1:]:
-        try:
-            profit = float(row.get("net_profit") or 0)
-        except (TypeError, ValueError):
-            continue
-        if profit > origin_profit:
-            winners.append(row)
+    winners = [row for row in trials[1:] if isinstance(row, dict) and _steer(row) > _steer(origin)]
     if not winners:
         return ""
-    best = max(winners, key=lambda row: float(row.get("net_profit") or 0))
+    best = max(winners, key=_steer)
     label = _change_label(origin, best)
     if not label or label == "Original":
         return ""
@@ -4708,10 +4922,10 @@ VALUES_ONLY_LINE = (
 STAGE_7_ATTEMPTS = 100
 STAGE_30_ATTEMPTS = 150
 STAGE_90_ATTEMPTS = 200
-# A stage keeps searching after its first pass for more profit with less drawdown. It stops when this many
+# A stage keeps searching after its first pass for a higher profit / drawdown ratio. It stops when this many
 # runs in a row, repeats included, found no better pass, or when its attempts are spent.
 STAGE_PATIENCE = 25
-# A run over the trade cap (objective.over_trade_cap) starts the trade cut on that chart. After this many cut
+# A run over the trade cap (_over_trade_cap: 900 trades a year, pro-rated on a stage) starts the trade cut on that chart. After this many cut
 # attempts in a row still over the cap, the chart researcher asks the owner (kind over_trades).
 TRADE_CUT_ATTEMPTS = 12
 STAGE_REVIEWS = 6       # failed charts the researcher reviews on one script
@@ -4765,20 +4979,19 @@ def stage_attempts(days: int | None) -> int:
 
 
 def _pass_score(row: dict) -> tuple:
-    """How good a passing stage run is: the profit minus the largest drawdown, then the lower drawdown."""
+    """How good a passing run is: its profit / drawdown ratio (_ratio), then the larger profit.
+
+    The profit is the row's own (one micro on a full-size chart) and only separates two passes with the same ratio.
+    """
     try:
         profit = float(row.get("net_profit") or 0)
     except (TypeError, ValueError):
         profit = 0.0
-    try:
-        drawdown = abs(float(row.get("max_drawdown") or 0))
-    except (TypeError, ValueError):
-        drawdown = 0.0
-    return (round(profit - drawdown, 6), -drawdown)
+    return (_ratio(row), profit)
 
 
 def _best_pass(trials) -> dict | None:
-    """The passing stage run with the most profit and the least drawdown. A tie keeps the earlier run."""
+    """The passing stage run with the highest profit / drawdown ratio (_pass_score). A tie keeps the earlier run."""
     best = None
     for row in trials or ():
         if isinstance(row, dict) and row.get("stage_passed") and (best is None or _pass_score(row) > _pass_score(best)):
@@ -4787,13 +5000,20 @@ def _best_pass(trials) -> dict | None:
 
 
 def _pass_text(row: dict) -> str:
-    return f"profit {row.get('net_profit')}, drawdown {row.get('max_drawdown')}, trades {row.get('trades')}"
+    """A pass in a few words, for the middle of a post: where it trades and its dollars at the solved size, then its trades."""
+    size = _size_line(row).rstrip(".")
+    if not size:
+        return f"trades {row.get('trades')}"
+    return f"{size[:1].lower()}{size[1:]}, trades {row.get('trades')}"
 
 
 def _response_names(params: dict, facts: dict) -> list[str]:
     """The inputs worth moving, exits first. The session stays where it is, so its inputs go last."""
+    from futuresfund.entry_filters import is_filter_input
+
     choices = _input_choices(facts)
-    names = [key for key, value in params.items() if _searchable(key, value, choices)]
+    # The desk entry filters are off when a script is measured, so moving their values would show nothing.
+    names = [key for key, value in params.items() if _searchable(key, value, choices) and not is_filter_input(key)]
 
     def order(name: str) -> int:
         if _is_exit_name(name):
@@ -5259,9 +5479,9 @@ def _prove_stages(base, execute, board, path, pause, facts, developer, researche
     """Search the last 7 days, then 30, then 90, each from the settings of the best pass of the stage before.
 
     A stage passes on objective.stage_passed. It keeps searching after its first pass and ends with
-    its best pass, the most profit after drawdown (_pass_score), when its attempts (stage_attempts)
+    its best pass, the highest profit / drawdown ratio (_pass_score), when its attempts (stage_attempts)
     are spent or STAGE_PATIENCE runs in a row found no better pass. The best pass of each stage starts
-    the next stage, and the settings that pass all three start the one-year search. Returns those
+    the next stage, stop included, and the settings that pass all three start the one-year search. Returns those
     settings and None, or None and the trials of the stage the script stopped at, marked with
     stage_failed. An executor without a window (a test double) skips the stages. The best pass of
     each stage is kept in execute.source["stage_runs"], so the end of the study can read the time of
@@ -5533,7 +5753,7 @@ _END_REASONS = {
 _RESUME_OUTCOMES = frozenset({"restarted", "engine"})
 
 
-def _study(board, path: Path, frames: dict, pause, developer: str = "2min chart developer", timeframe: str = "2m", researcher: str = "Chart researcher", engine_slot: int | None = None, *, root: str | None = None):
+def _study(board, path: Path, frames: dict, pause, developer: str = "5 min chart developer", timeframe: str = "5m", researcher: str = "Chart researcher", engine_slot: int | None = None, *, root: str | None = None):
     """Study one script on one chart. A stage still testing when the study returns is marked stopped, with why.
 
     root is the instrument of the engine that took the script. Only that instrument's stages are
@@ -5583,7 +5803,7 @@ def _study(board, path: Path, frames: dict, pause, developer: str = "2min chart 
             _end_resuming(path.name, studied_root, timeframe)
 
 
-def _study_chart(board, path: Path, frames: dict, pause, developer: str = "2min chart developer", timeframe: str = "2m", researcher: str = "Chart researcher", engine_slot: int | None = None, *, root: str | None = None) -> None:
+def _study_chart(board, path: Path, frames: dict, pause, developer: str = "5 min chart developer", timeframe: str = "5m", researcher: str = "Chart researcher", engine_slot: int | None = None, *, root: str | None = None) -> None:
     """Study one script on one instrument's chart. root is the engine's instrument; without one the first pending instrument.
 
     A root that is no longer pending (another copy or another run finished it) returns at once.
@@ -5770,7 +5990,7 @@ def _study_chart(board, path: Path, frames: dict, pause, developer: str = "2min 
                 except Exception:
                     traceback.print_exc()
         # Prove in stages: the last 7 days, then 30, then 90, each from the best pass of the stage before.
-        # Each stage keeps searching after its first pass for more profit with less drawdown.
+        # Each stage keeps searching after its first pass for a higher profit / drawdown ratio.
         # The year is searched only after all three pass, starting from those settings.
         proven, stopped = _prove_stages(
             settings, execute, board, path, pause, facts, developer, researcher, slot,
@@ -5955,7 +6175,7 @@ _file_completed_at = 0.0
 
 
 def file_completed_soon(board) -> bool:
-    """file_completed_scripts, at most once every FILE_COMPLETED_EVERY seconds for all 21 engine loops together.
+    """file_completed_scripts, at most once every FILE_COMPLETED_EVERY seconds for all the engine loops together.
 
     Each pass reads every learning script's notes, so it is shared instead of run on every
     engine's every pass. An engine that finds a pass already running does not wait for it.
@@ -5976,13 +6196,149 @@ def file_completed_soon(board) -> bool:
 
 
 def file_completed_scripts(board) -> None:
-    """File a script that already finished every chart. An engine will not open it again."""
+    """File a script that already finished every chart. An engine will not open it again.
+
+    A script that was filed and is put back in the learning folder is studied again (owner, 2026-11-21).
+    """
     for path in list(queue()):
         if not _in_learning(path):
             continue
         notes = _read_notes(path)
-        if ready_to_file(notes):
+        if workflow_stale(notes):
+            _restudy_for_workflow(board, path)
+            continue
+        if not ready_to_file(notes):
+            continue
+        if _filed_before(path, notes):
+            _reload_returned(board, path)
+        else:
             _file_ready(board, path, notes)
+
+
+# Folders a studied script leaves the learning folder for. A copy there means the script was filed before.
+def _filed_homes() -> tuple[Path, ...]:
+    return (LEARNED, UNPROVEN, CANNOT_RUN)
+
+
+def _filed_before(path: Path, notes: dict) -> bool:
+    """True when this finished script was filed once and is back in the learning folder.
+
+    The note's filed_at says so. A note from before filed_at was recorded counts a copy of the script in
+    learned, unproven or cannot-run as filed, until it is reloaded once (reloaded_at).
+    """
+    if notes.get("filed_at"):
+        return True
+    if notes.get("reloaded_at") or notes.get("workflow"):
+        # A note written since filed_at was recorded says by itself whether the script was filed.
+        return False
+    pattern = f"{glob.escape(path.stem)}_[0-9]*{glob.escape(path.suffix)}"
+    for folder in _filed_homes():
+        try:
+            if (folder / path.name).is_file() or any(folder.glob(pattern)):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+RELOADED_NOTES = "before_reload"
+WORKFLOW_NOTES = "before_workflow"
+# The research workflow these results were measured under (owner, 2026-11-21). A learning script whose note
+# was written under an earlier workflow runs every chart again. Change this when the workflow changes and the
+# learning folder should be measured again.
+WORKFLOW_VERSION = "2026-11-21"
+# Note fields a chart's save carries over, so a reload or a workflow restart is remembered between charts.
+_CARRIED = ("reloaded", "reloaded_at", "filed_at", "workflow")
+_RESULTS = {"instruments", "trials", "best", "over_trade_charts", "over_trade_cap"}
+
+
+def _has_results(notes: dict) -> bool:
+    return bool(isinstance(notes, dict) and (notes.get("instruments") or notes.get("trials") or (isinstance(notes.get("best"), dict) and notes.get("best"))))
+
+
+def workflow_stale(notes: dict) -> bool:
+    """True when the note holds results measured under an earlier research workflow."""
+    return _has_results(notes) and str(notes.get("workflow") or "") != WORKFLOW_VERSION
+
+
+def _set_aside(path: Path, notes: dict, folder: str) -> dict:
+    """Keep the note in researchNotes/<folder> and return it without its results. Call under _notes_lock."""
+    slug = path.stem.replace(" ", "_")
+    keep = NOTES / folder
+    keep.mkdir(parents=True, exist_ok=True)
+    number = len(list(keep.glob(f"{glob.escape(slug)}_*.json"))) + 1
+    (keep / f"{slug}_{number}.json").write_text(_notes_json(notes), encoding="utf-8")
+    fresh = {key: value for key, value in notes.items() if key not in _RESULTS and key != "filed_at"}
+    fresh["workflow"] = WORKFLOW_VERSION
+    return fresh
+
+
+def _restudy_for_workflow(board, path: Path) -> bool:
+    """A learning script measured under an earlier workflow runs every chart again from the 7-day stage."""
+    if _resume_pending(path):
+        return False
+    with _notes_lock:
+        if not path.is_file():
+            return False
+        notes = _read_notes(path)
+        if not workflow_stale(notes):
+            return False
+        fresh = _set_aside(path, notes, WORKFLOW_NOTES)
+        (NOTES / f"{path.stem.replace(' ', '_')}.json").write_text(_notes_json(fresh), encoding="utf-8")
+    _forget_resume(path)
+    if board is not None:
+        board.post(
+            "Chart researcher",
+            f"{path.name} was measured under an earlier research workflow, so every chart studies it again from the 7-day stage. "
+            f"The earlier results are kept in researchNotes/{WORKFLOW_NOTES}.",
+            kind="report",
+            channel="headquarters",
+        )
+    return True
+
+
+def _reload_returned(board, path: Path) -> bool:
+    """A filed script put back in the learning folder runs every chart again from the 7-day stage.
+
+    The workflow changes between runs, so a reloaded script is measured again rather than filed on its old
+    results. The old note is kept in researchNotes/before_reload, and the stopped stages are forgotten.
+    """
+    if _resume_pending(path):
+        return False
+    with _notes_lock:
+        if not path.is_file():
+            return False
+        notes = _read_notes(path)
+        if not ready_to_file(notes) or not _filed_before(path, notes):
+            return False
+        fresh = _set_aside(path, notes, RELOADED_NOTES)
+        fresh["reloaded"] = int(notes.get("reloaded") or 0) + 1
+        fresh["reloaded_at"] = time.time()
+        (NOTES / f"{path.stem.replace(' ', '_')}.json").write_text(_notes_json(fresh), encoding="utf-8")
+    _forget_resume(path)
+    if board is not None:
+        board.post(
+            "Chart researcher",
+            f"{path.name} was put back in the learning folder, so every chart studies it again from the 7-day stage. "
+            f"The earlier results are kept in researchNotes/{RELOADED_NOTES}.",
+            kind="report",
+            channel="headquarters",
+        )
+    return True
+
+
+def _mark_filed(path: Path) -> None:
+    """Record on the script's note that it was filed, so a copy put back in the learning folder runs again."""
+    slug = path.stem.replace(" ", "_")
+    file = NOTES / f"{slug}.json"
+    notes = _read_notes(path)
+    if not notes:
+        return
+    notes["filed_at"] = time.time()
+    try:
+        file.write_text(_notes_json(notes), encoding="utf-8")
+    except OSError:
+        pass
 
 
 def _file_ready(board, path: Path, notes: dict) -> None:
@@ -5994,6 +6350,8 @@ def _file_ready(board, path: Path, notes: dict) -> None:
             return
         names = ", ".join(sorted(tested_instruments(notes)))
         _file_away(path, None)
+        if not path.is_file():
+            _mark_filed(path)
     board.post(
         "Chart researcher",
         f"Filed {path.name} after it was tested on {names}. It is not tested on those instruments again.",
@@ -6126,7 +6484,7 @@ def _input_overrides(facts: dict, params: dict) -> dict:
     return overrides
 
 
-def _engine_execute(text: str, frames: dict, facts: dict, board, instrument: str = "ES", developer: str = "2min chart developer", timeframe: str = "2m", slot: int | None = None, full: bool = False):
+def _engine_execute(text: str, frames: dict, facts: dict, board, instrument: str = "ES", developer: str = "5 min chart developer", timeframe: str = "5m", slot: int | None = None, full: bool = False):
     from futuresfund.backtrader_engine import run_script
     from futuresfund.roster import chart_desk
 
@@ -6183,7 +6541,11 @@ def _engine_execute(text: str, frames: dict, facts: dict, board, instrument: str
         measured["timeframe"] = timeframe
         measured["instrument"] = instrument
         measured["contract"] = shelf
-        measured["passed"] = _passed(measured, ACCOUNT_SIZE)
+        # Passed is acceptance for the window this run covered: the proving stage whose sessions are set, or the year.
+        from futuresfund.objective import PROVING_STAGES
+
+        stage = next((days for days, sessions in PROVING_STAGES if sessions == current.get("sessions")), None)
+        measured["passed"] = _passed(measured, ACCOUNT_SIZE, stage)
         measured["take_profit"] = params.get("tp_dollars") or facts.get("target")
         measured["frames"] = [{
             "timeframe": timeframe,
@@ -6194,7 +6556,7 @@ def _engine_execute(text: str, frames: dict, facts: dict, board, instrument: str
         }]
         if board is not None:
             detail = measured.get("error") or (
-                f"profit {measured.get('net_profit')}, drawdown {measured.get('max_drawdown')}, trades {measured.get('trades')}"
+                f"profit {measured.get('net_profit')}, drawdown {measured.get('max_drawdown')}, trades {measured.get('trades')}{_unit_words(measured)}"
             )
             board.post(
                 developer,
@@ -6208,13 +6570,14 @@ def _engine_execute(text: str, frames: dict, facts: dict, board, instrument: str
     return execute
 
 
-def _chart_blurb(frames) -> str:
+def _chart_blurb(frames, unit: str = "") -> str:
+    """Each chart's own figures as the engine measured them. unit says which size those dollars are at (_unit_words)."""
     if not frames:
         return ""
-    names = {"5m": "5-minute", "2m": "2-minute", "15m": "15-minute"}
+    names = {"5m": "5-minute", "15m": "15-minute", "1h": "1-hour"}
     parts = [
         f"{names.get(item.get('timeframe'), item.get('timeframe'))} profit {item.get('net_profit')} "
-        f"drawdown {item.get('max_drawdown')} trades {item.get('trades')}"
+        f"drawdown {item.get('max_drawdown')} trades {item.get('trades')}{unit}"
         for item in frames
     ]
     return " Charts: " + "; ".join(parts) + "."
@@ -6230,9 +6593,9 @@ def file_indicators(board, script: str, text: str, by: str) -> list[dict]:
         note = f"Added {len(added)} indicator{'s' if len(added) != 1 else ''} from {script} to the indicator library: {names}."
         board.post(by, note, kind="report", channel=by)
         board.post("Card keeper", note, kind="log", channel="Card keeper")
-        from futuresfund.roster import CHART_DESKS
+        from futuresfund.roster import creation_desks
 
-        for desk in CHART_DESKS:
+        for desk in creation_desks():
             board.post(desk["strategy_developer"], note, kind="log", channel=desk["strategy_developer"])
     return added
 
@@ -6240,17 +6603,20 @@ def file_indicators(board, script: str, text: str, by: str) -> list[dict]:
 def _load_frames(root: str = "ES", *, timeframes=None) -> dict[str, list]:
     """TradingView's exports and the alert candles. Yahoo is not part of a backtest.
 
-    timeframes narrows it to those charts: a chart engine studies one chart, so it builds only that one.
+    Only the research charts (RESEARCH_CHARTS, 5-minute, 15-minute and 1-hour) are built: any other chart asked
+    for comes back missing, so it is not studied. timeframes narrows it to those charts: a chart engine
+    studies one chart, so it builds only that one.
     """
     from futuresfund.research_bars import research_series
 
     names = [name for name in RESEARCH_CHARTS if timeframes is None or name in timeframes]
     # USE_ALERT_BARS off leaves out the alert candles, so a study runs on the downloaded and exported bars only.
-    return {name: research_series(root, name, include_live=USE_ALERT_BARS) for name in names}
+    # The alert candles stop at the first hole in the alert feed, so no trade fills across it (research_bars.HOLE_MINUTES).
+    return {name: research_series(root, name, include_live=USE_ALERT_BARS, until_hole=True) for name in names}
 
 
 def _across_charts(path: Path | None, frames: dict, facts: dict):
-    """One attempt runs on the 5-minute engine chart and on the 2-minute and 15-minute charts."""
+    """One attempt runs on each of RESEARCH_CHARTS, the 5-minute engine chart and the 15-minute chart."""
     runners = {}
     base = None
     for name in RESEARCH_CHARTS:
@@ -6263,7 +6629,7 @@ def _across_charts(path: Path | None, frames: dict, facts: dict):
         if base is None:
             base = found
     if base is None:
-        raise ValueError("The 2-minute, 5-minute, and 15-minute charts could not be loaded.")
+        raise ValueError("The 5-minute, 15-minute and 1-hour charts could not be loaded.")
 
     def execute(params: dict) -> dict:
         rows = []
@@ -6580,8 +6946,11 @@ def _remember_measured_lesson(facts: dict, path: Path, row: dict, researcher: st
         note_result(developer, measured)
 
 
-def _document(board, facts: dict, path: Path, row: dict, number: int, developer: str = "2min chart developer", researcher: str = "Chart researcher", limit: int | None = None) -> None:
-    """Post and record one counted year result. limit is the attempts this search has, ATTEMPT_LIMIT when not given."""
+def _document(board, facts: dict, path: Path, row: dict, number: int, developer: str = "5 min chart developer", researcher: str = "Chart researcher", limit: int | None = None) -> None:
+    """Post and record one counted year result. limit is the attempts this search has, ATTEMPT_LIMIT when not given.
+
+    Each post gives the result at its solved size (_result_text). The lab record keeps the row's own dollars.
+    """
     from futuresfund.lab import record_trial
 
     limit = int(limit or ATTEMPT_LIMIT)
@@ -6599,24 +6968,25 @@ def _document(board, facts: dict, path: Path, row: dict, number: int, developer:
     }, title)
     change = row.get("change") or "Starting settings"
     timeframe = row.get("timeframe") or ENGINE_CHART
-    names = {"5m": "5-minute", "2m": "2-minute", "15m": "15-minute"}
+    names = {"5m": "5-minute", "15m": "15-minute", "1h": "1-hour"}
     label = names.get(str(timeframe), str(timeframe))
-    charts = _chart_blurb(row.get("frames"))
+    charts = _chart_blurb(row.get("frames"), _unit_words(row))
     take_profit = row.get("take_profit")
-    target = f" Take profit ${float(take_profit):,.0f}." if isinstance(take_profit, (int, float)) and float(take_profit) > 0 else ""
+    # The take profit is the script's setting, in the dollars of the chart it runs on.
+    on_chart = " on the full-size chart" if row.get("trades_on") else ""
+    target = f" Take profit ${float(take_profit):,.0f}{on_chart}." if isinstance(take_profit, (int, float)) and float(take_profit) > 0 else ""
     note = f" {row.get('note')}" if row.get("note") else ""
+    shown = _result_text(row)
     if board is not None:
         board.post(
             researcher,
-            f"Attempt {number} of {limit} on {path.name}. {row.get('impact') or row.get('change')}. "
-            f"Profit {row.get('net_profit')}, drawdown {row.get('max_drawdown')}, trades {row.get('trades')}.",
+            f"Attempt {number} of {limit} on {path.name}. {row.get('impact') or row.get('change')}. {shown}",
             kind="report",
             channel=researcher,
         )
         board.post(
             "Risk Manager",
-            f"Attempt {number} of {limit} on {path.name}. {_attempt_note(row)} "
-            f"Profit {row.get('net_profit')}, drawdown {row.get('max_drawdown')}, trades {row.get('trades')}.",
+            f"Attempt {number} of {limit} on {path.name}. {_attempt_note(row)} {shown}",
             kind="report",
             channel="Risk Manager",
         )
@@ -6645,7 +7015,7 @@ def _document(board, facts: dict, path: Path, row: dict, number: int, developer:
     board.post(
         developer,
         f"Attempt {number} of {limit} on the {label} chart: {path.name}. {change}. "
-        f"Profit {row.get('net_profit')}, drawdown {row.get('max_drawdown')}, trades {row.get('trades')}.{target} "
+        f"{shown}{target} "
         f"{_attempt_note(row)}{note}{charts}",
         kind="report",
         channel=developer,
@@ -6653,15 +7023,22 @@ def _document(board, facts: dict, path: Path, row: dict, number: int, developer:
     _offer_library(board, facts, path, row, developer)
 
 
+# The developers whose engines study the research charts (RESEARCH_CHARTS). The 2-minute desk runs no study.
 _BACKTEST_DEVELOPERS = {
-    "2min chart developer",
     "5 min chart developer",
     "15 min chart developer",
+    "1 hour chart developer",
 }
 
 
-def _offer_library(board, facts: dict, path: Path, row: dict, developer: str = "2min chart developer", opening: bool = False) -> bool:
-    """A chart engine files a one-year run on the Not tested list. The creation engine does not."""
+def _offer_library(board, facts: dict, path: Path, row: dict, developer: str = "5 min chart developer", opening: bool = False) -> bool:
+    """A chart engine files a one-year run on the Not tested list. The creation engine does not.
+
+    A run is filed when it passes acceptance for a year at its solved size (library_ready). Two guards
+    stand beside acceptance: a run with more than TRADE_SAVE_MAX trades is never filed, and a created
+    script must have made money on each of 7, 30, 90, and 365 days. The filed row keeps what says which
+    dollars it holds (micro_account.ROW_KEYS) and its weeks, so the list can judge it again.
+    """
     if developer not in _BACKTEST_DEVELOPERS:
         return False
     from futuresfund.pine_check import tv_problems
@@ -6676,7 +7053,7 @@ def _offer_library(board, facts: dict, path: Path, row: dict, developer: str = "
     except (TypeError, ValueError):
         return False
     from futuresfund.library import library_ready
-    from futuresfund.objective import acceptance_reason, consistent_spans, ratio_success, too_many_to_save, TRADE_SAVE_MAX
+    from futuresfund.objective import acceptance_reason, consistent_spans, too_many_to_save, TRADE_SAVE_MAX
 
     if too_many_to_save(row):
         if board is not None:
@@ -6755,12 +7132,14 @@ def _offer_library(board, facts: dict, path: Path, row: dict, developer: str = "
         "engine": engine_name,
         "runner": str(row.get("runner") or engine_name),
     }
+    from futuresfund import micro_account
+
+    # Which chart the signals come from, which contract the trades are counted on, and the size solved for them.
+    entry.update({key: row[key] for key in micro_account.ROW_KEYS if key in row})
+    if isinstance(row.get("weekly"), dict) and row["weekly"]:
+        entry["weekly"] = row["weekly"]
     if record_profitable(entry) and board is not None:
         _library_notice(board, facts, path, entry)
-        from futuresfund.objective import firm_ratio
-
-        if firm_ratio(entry) and _worth_email(entry):
-            _mail_firm_ratio(board, facts, path, entry)
     from futuresfund.library import record_untested
 
     filed = record_untested(entry)
@@ -6769,7 +7148,7 @@ def _offer_library(board, facts: dict, path: Path, row: dict, developer: str = "
             board.post(
                 developer,
                 f"Filed {entry.get('title') or path.name} on the Not tested on the full dataset list. "
-                f"Profit {entry.get('net_profit')}. That result passes acceptance. The attempts continue.",
+                f"{_result_text(entry)} That result passes acceptance. The attempts continue.",
                 kind="log",
                 channel=developer,
             )
@@ -6785,13 +7164,26 @@ def _offer_library(board, facts: dict, path: Path, row: dict, developer: str = "
         board.post(
             developer,
             f"Filed {entry.get('title') or path.name} on the Not tested on the full dataset list. "
-            f"Profit {entry.get('net_profit')}, trades {entry.get('trades')}. The full dataset test comes later.",
+            f"{_result_text(entry)} The full dataset test comes later.",
             kind="log",
             channel=developer,
         )
-    if filed and ratio_success(entry) and _worth_email(entry) and board is not None:
+    if filed and board is not None and _one_month_candidate(entry) and _worth_email(entry):
         _mail_ratio(board, facts, path, entry)
     return bool(filed)
+
+
+def _one_month_candidate(row: dict | None) -> bool:
+    """The row's profit / drawdown, as it is judged today, is at or above micro_account.goal_ratio():
+    four scripts like it would make the evaluation's target in one month (owner, 2026-11-12).
+    It decides only whether the owner gets the library email; it passes or fails nothing."""
+    from futuresfund import micro_account
+
+    if not isinstance(row, dict):
+        return False
+    limits = micro_account.settings()
+    ratio = micro_account.view(row, limits).get("ratio")
+    return ratio is not None and float(ratio) + 1e-9 >= micro_account.goal_ratio(limits)
 
 
 def _write_instrument(path: Path, facts: dict, instruments: dict, best: dict) -> None:
@@ -6818,8 +7210,7 @@ def _library_notice(board, facts: dict, path: Path, best: dict) -> None:
         if board is not None:
             board.post(
                 "Trading Analyst",
-                f"{title} finished testing and was not added to the strategy library. "
-                f"Profit {best.get('net_profit')}, trades {best.get('trades')}.",
+                f"{title} finished testing and was not added to the strategy library. {_result_text(best)}",
                 kind="report",
                 channel="Trading Analyst",
             )
@@ -6828,19 +7219,19 @@ def _library_notice(board, facts: dict, path: Path, best: dict) -> None:
 
     _symbol, label = contract_of(str(title), path.name, best.get("contract"))
     note = (
-        f"{title} is in the {label} strategy library. "
-        f"{best.get('timeframe')} profit {profit}, drawdown {best.get('max_drawdown')}, trades {trades}."
+        f"{title} is in the {label} strategy library, on the {best.get('timeframe')} chart. "
+        f"{_result_text(best)}"
     )
     if board is not None:
         from futuresfund.roster import chart_desk
 
-        researcher = chart_desk(str((best or {}).get("timeframe") or "2m"))["researcher"]
+        researcher = chart_desk(str((best or {}).get("timeframe") or ""))["researcher"]
         board.post(researcher, note, kind="report", channel=researcher)
         board.post("Trading Analyst", note, kind="report", channel="Trading Analyst")
 
 
 def _mark_over_cap(path: Path, count: int, chart_key: str = "") -> None:
-    """Remember the most trades this chart measured over TRADE_SAVE_MAX, under over_trade_charts["ES|2m"].
+    """Remember the most trades this chart measured over TRADE_SAVE_MAX, under over_trade_charts["ES|5m"].
 
     Information only, and per chart: the next study of this chart starts with the trade cut. No chart
     skips the script for it.
@@ -6911,9 +7302,11 @@ def rerank_notes(store: Path | None = None, *, force: bool = False) -> int:
     """Choose each chart's best result again under the research objective. Returns how many studies changed.
 
     A study's trials are kept as they were measured. Only the choice of best, per chart, per instrument,
-    and for the study, is made again under objective.py. Runs once per objective; the marker file
-    remembers that it ran.
+    and for the study, is made again under objective.py: each stored row is judged on acceptance for its
+    own window under the boxes saved today, then on its profit / drawdown. Runs once per objective; the
+    marker file remembers that it ran.
     """
+    from futuresfund.book import held_reads
     from futuresfund.objective import stamp
 
     current = stamp()
@@ -6924,7 +7317,8 @@ def rerank_notes(store: Path | None = None, *, force: bool = False) -> int:
     if not force and mark.is_file() and mark.read_text(encoding="utf-8").strip() == current:
         return 0
     changed = 0
-    with _notes_lock:
+    # Every row is judged on acceptance again, so the saved boxes are read once for the whole pass.
+    with _notes_lock, held_reads():
         for path in sorted(folder.glob("*.json")):
             if path.name in _RERANK_SKIP:
                 continue
@@ -6953,7 +7347,8 @@ def _rerank_study(data: dict) -> int:
         def key(row: dict):
             if (root and not row.get("instrument")) or (timeframe and not row.get("timeframe")):
                 row = {**row, "instrument": row.get("instrument") or root, "timeframe": row.get("timeframe") or timeframe}
-            return _rank(row)
+            # The stored pass was judged when the row was measured. It is judged again here, for the row's own window.
+            return _rank({**row, "passed": _passed(row) and not row.get("over_cap")})
 
         candidates = [row for row in rows if isinstance(row, dict) and row]
         if not candidates:
@@ -7100,6 +7495,11 @@ def _save_notes(path: Path, facts: dict, trials: list, quant: str, indicator: st
     slug = path.stem.replace(" ", "_")
     with _notes_lock:
         existing = _read_notes(path)
+        restarted = False
+        if workflow_stale(existing) and _in_learning(path):
+            # Results from an earlier workflow do not count beside this chart's: set them aside first.
+            existing = _set_aside(path, existing, WORKFLOW_NOTES)
+            restarted = True
         instruments = existing.get("instruments") if isinstance(existing.get("instruments"), dict) else {}
         if not instruments and (existing.get("trials") or isinstance(existing.get("best"), dict) and existing.get("best")):
             instruments["ES"] = {
@@ -7126,7 +7526,7 @@ def _save_notes(path: Path, facts: dict, trials: list, quant: str, indicator: st
         if stages:
             chart["stages"] = {str(int(days)): dict(spent) for days, spent in sorted(stages.items(), key=lambda item: int(item[0]))}
         if facts.get("exit_conversion"):
-            # The stop this chart measured: a micro starts at $50, a full contract at $250.
+            # The stop this chart measured, converted from the script's ATR distance (it opens on research_rules' ladder).
             chart["exit_conversion"] = facts["exit_conversion"]
         prior = instruments.get(root) if isinstance(instruments.get(root), dict) else {}
         charts = dict(prior.get("charts") or {}) if isinstance(prior.get("charts"), dict) else {}
@@ -7173,6 +7573,15 @@ def _save_notes(path: Path, facts: dict, trials: list, quant: str, indicator: st
             "trials": trials,
             "instruments": instruments,
         }
+        for key in _CARRIED:
+            if key in existing:
+                payload[key] = existing[key]
+        # A note with no earlier results, or one already on this workflow, is on this workflow. A created
+        # script's older results keep their own mark (only the learning folder is measured again).
+        if restarted or not workflow_stale(existing):
+            payload["workflow"] = WORKFLOW_VERSION
+        elif existing.get("workflow"):
+            payload["workflow"] = existing["workflow"]
         if isinstance(existing.get("owner_answers"), dict) and existing["owner_answers"]:
             # The owner's emailed values start every later chart's search (questions.owner_settings).
             payload["owner_answers"] = existing["owner_answers"]
@@ -7196,18 +7605,125 @@ def _save_notes(path: Path, facts: dict, trials: list, quant: str, indicator: st
                 handle.write(lesson + "\n")
 
 
+def _size_line(row) -> str:
+    """objective.size_line for a post or an email: where the signals come from, the size, and the risk, profit
+    and drawdown at that size. '' for a row with no result, or with a number that cannot be read: a post is
+    never lost to its wording."""
+    from futuresfund.objective import size_line
+
+    try:
+        return size_line(row)
+    except (TypeError, ValueError, KeyError):
+        return ""
+
+
+def _unit_words(row) -> str:
+    """' at 1 MES' after a figure taken straight from a row counted on a micro: its dollars are for one micro
+    for each contract the script trades. '' for a row on its own contract."""
+    if not isinstance(row, dict) or not row.get("trades_on"):
+        return ""
+    try:
+        count = float(row.get("unit_contracts") or 1)
+    except (TypeError, ValueError):
+        count = 1.0
+    return f" at {count:g} {row['trades_on']}"
+
+
+def _chart_words(seen: dict) -> tuple[str, str]:
+    """('ES', 'ES 5m') for a row: the root of the chart its signals come from, and that chart with its timeframe."""
+    from futuresfund import micro_account
+
+    root = micro_account.root_name(seen.get("signals_on") or seen.get("instrument") or seen.get("contract") or "")
+    return root, f"{root} {str(seen.get('timeframe') or '').strip()}".strip()
+
+
+def _tester_line(row) -> str:
+    """What the TradingView Strategy Tester shows for the script on the chart its signals come from, at the
+    script's own contract count (row["full_size"]), so the owner can confirm a result counted on micros
+    (owner, 2026-11-12). '' for a result on its own contract: the tester shows that result as it stands."""
+    from futuresfund import micro_account
+
+    if not isinstance(row, dict):
+        return ""
+    try:
+        seen = micro_account.view(row)
+        full = seen.get("full_size")
+        if not seen.get("trades_on") or not isinstance(full, dict) or full.get("net_profit") is None:
+            return ""
+        root, chart = _chart_words(seen)
+        count = float(seen.get("unit_contracts") or 1)
+        text = (
+            f"To confirm it in TradingView: on the {chart} chart the Strategy Tester shows this script, at {count:g} {root} "
+            f"contract{'' if count == 1 else 's'}, with {_money(full['net_profit'])} profit and {_money(full.get('max_drawdown'))} drawdown."
+        )
+    except (TypeError, ValueError, KeyError):
+        return ""
+    if seen.get("repriced"):
+        text += " This result was stored in full-size dollars, so its micro figures are worked out from its totals."
+    return text
+
+
+def _result_text(row, tester: bool = True) -> str:
+    """A measured result in words, for a post or an email (owner, 2026-11-12).
+
+    The size line (_size_line: every dollar at the solved size, with the size named), the trade count, and
+    with tester what TradingView shows for the script on the signal chart (_tester_line).
+    """
+    from futuresfund import book
+
+    with book.held_reads():
+        size = _size_line(row)
+        if not size:
+            return "No result was measured."
+        parts = [size, f"Trades {row.get('trades')}."]
+        if tester:
+            parts.append(_tester_line(row))
+    return " ".join(part for part in parts if part)
+
+
+def _where_to_run(row) -> str:
+    """Where a script that is handed out is run and where its orders go, in plain words (owner, 2026-11-12).
+
+    The script is the one for the chart its signals come from and is unchanged in size. A result counted
+    on a micro names that chart, the micro and the solved number of micros. '' when the row names no chart.
+    """
+    from futuresfund import micro_account
+
+    if not isinstance(row, dict):
+        return ""
+    try:
+        seen = micro_account.view(row)
+        root, chart = _chart_words(seen)
+        if not root:
+            return ""
+        if not seen.get("trades_on"):
+            return f"Run this script on the {chart} chart and place the orders on {root}, at the size the script trades."
+        size = micro_account.size_text(seen)
+        count = float(seen.get("unit_contracts") or 1)
+    except (TypeError, ValueError, KeyError):
+        return ""
+    return (
+        f"Run this script on the {chart} chart: the signals come from that chart. "
+        f"Place the orders on {size} (micros), not on {root}. "
+        f"The script is unchanged in size, so on the chart it trades {count:g} {root} contract{'' if count == 1 else 's'}; "
+        "that is what the TradingView Strategy Tester shows."
+    )
+
+
 def _result_facts(facts: dict, path: Path, best: dict, root: str, attempts: int, engine_runs: int | None = None) -> str:
-    """What the application shows for this result, including whether the library actually has it."""
+    """What the application shows for this result, including whether the library actually has it.
+
+    The result is given at its solved size (_result_text), with the chart its signals come from and the
+    contract its orders are placed on.
+    """
+    from futuresfund import micro_account
     from futuresfund.library import contract_of, shelf_for, versions_filed
     from futuresfund.objective import days_for, trades_per_week
 
     title = str(facts.get("title") or path.stem)
     symbol, label = contract_of(title, path.name, (best or {}).get("contract") or f"{root}1!")
-    profit = (best or {}).get("net_profit")
-    drawdown = (best or {}).get("max_drawdown")
-    trades = (best or {}).get("trades")
     timeframe = (best or {}).get("timeframe") or ""
-    names = {"5m": "5-minute", "2m": "2-minute", "15m": "15-minute"}
+    names = {"5m": "5-minute", "15m": "15-minute", "1h": "1-hour"}
     chart = names.get(str(timeframe), str(timeframe) or "chart")
     rate = trades_per_week(best)
     days = days_for(best)
@@ -7223,14 +7739,14 @@ def _result_facts(facts: dict, path: Path, best: dict, root: str, attempts: int,
         acceptance_line(),
         f"Strategy: {title}.",
         f"Chart tested: {chart} {label} ({symbol}).",
-        f"Profit {profit}. Drawdown {drawdown}. Trades {trades}.",
+        _result_text(best),
         f"Trades a week: {rate if rate is not None else 'not measured'}"
         + (f" over {days:.0f} trading days." if days else "."),
     ]
     if bars:
         lines.append(f"Bars in this test: {int(bars):,} from {start} through {end}.")
     lines.append(
-        "The acceptance line above is the only bar for filing on this desk. Every agent and this report use those four numbers. "
+        "The acceptance line above is the only bar for filing on this desk. Every agent and this report use the rules in it, judged at the solved size. "
         "The headquarters profit target and trailing drawdown are not used to accept or reject a run."
     )
     if on_shelf:
@@ -7243,26 +7759,41 @@ def _result_facts(facts: dict, path: Path, best: dict, root: str, attempts: int,
         lines.append(f"On the strategy library: no. This result was not filed in the strategy library. {_left_off(best, False, title, symbol)}")
     params = (best or {}).get("params") if isinstance((best or {}).get("params"), dict) else {}
     if params:
-        shown = ", ".join(f"{key}={value}" for key, value in list(params.items())[:12])
-        lines.append(f"Settings of this version: {shown}.")
+        listed = ", ".join(f"{key}={value}" for key, value in list(params.items())[:12])
+        # The inputs are the script's own, so a dollar input is in the dollars of the chart it runs on.
+        counted = micro_account.signal_root((best or {}).get("signals_on") or (best or {}).get("instrument") or (best or {}).get("contract") or "")
+        on_chart = " A dollar setting is in the full-size chart's own dollars, not the micro's." if counted else ""
+        lines.append(f"Settings of this version: {listed}.{on_chart}")
     lines.append(f"Different results on this chart: {attempts}.")
     lines.append(f"Engine runs on this chart: {engine_runs if engine_runs is not None else attempts}.")
     return "\n".join(lines)
 
 
 def _same_result(rows: list[dict], best: dict) -> bool:
-    """True when the shelf is holding this result, not merely another run of the same script."""
+    """True when the shelf is holding this result, not merely another run of the same script.
+
+    The same result has the same profit, to the cent, and the same trade count on the same timeframe.
+    Both sides are read as they are judged today (micro_account.view), so on a full-size chart the profit
+    compared is the one-micro profit whether the row was stored before the micros or after. The solved
+    size is not compared: it moves with the saved limits and the result does not.
+    """
+    from futuresfund import micro_account
+    from futuresfund.library import _limits
+
+    limits = _limits()
     try:
+        best = micro_account.view(best, limits)
         profit = round(float(best.get("net_profit")), 2)
         trades = int(best.get("trades") or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, AttributeError):
         return False
     timeframe = str(best.get("timeframe") or "")
     for row in rows:
         try:
+            row = micro_account.view(row, limits)
             same_profit = round(float(row.get("net_profit")), 2) == profit
             same_trades = int(row.get("trades") or 0) == trades
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, AttributeError):
             continue
         if same_profit and same_trades and str(row.get("timeframe") or "") == timeframe:
             return True
@@ -7277,38 +7808,45 @@ def _worth_email(row: dict | None) -> bool:
 
 
 def _left_off(best: dict, meets: bool, title: str = "", contract: str = "") -> str:
+    """Why this result is not on the library: the first acceptance rule it misses, named at its solved size,
+    or the version of the same name that holds its place. One version of a name stays on a contract and
+    timeframe, the one with the higher profit / drawdown, so both are given with that number and their size."""
     from futuresfund.objective import acceptance_reason
 
     reason = acceptance_reason(best)
     if reason:
         return reason
-    from futuresfund.library import versions_filed
+    from futuresfund import micro_account
+    from futuresfund.library import _limits, versions_filed
 
-    profit = float(best.get("net_profit"))
+    limits = _limits()
+
+    def ratio(row: dict) -> float:
+        found = micro_account.view(row, limits).get("ratio")
+        return float(found) if found is not None else float("-inf")
+
     others = [
         row for row in versions_filed(title, contract or str(best.get("contract") or ""), str(best.get("timeframe") or ""))
         if not _same_result([row], best)
     ]
     if not others:
         return "No version of this name is on this contract and timeframe."
-    held = max(others, key=lambda row: float(row.get("net_profit") or 0))
-    try:
-        held_profit = float(held.get("net_profit"))
-    except (TypeError, ValueError):
-        return "No version of this name is on this contract and timeframe."
-    if held_profit > profit:
+    held = max(others, key=ratio)
+    on_file = _size_line(held) or "It has no result on file."
+    if ratio(held) > ratio(best):
         return (
-            "A stronger version of this name is already on this contract and timeframe. "
-            f"That version made ${held_profit:,.2f}. This run made ${profit:,.2f}."
+            "A stronger version of this name is already on this contract and timeframe: its profit / drawdown is higher. "
+            f"That version: {on_file} This run: {_size_line(best)}"
         )
-    return (
-        f"The version on file made ${held_profit:,.2f}. This run made ${profit:,.2f}. "
-        "No stronger version is on this contract and timeframe."
-    )
+    return f"The version on file: {on_file} This run: {_size_line(best)} No stronger version is on this contract and timeframe."
 
 
 def _mail_script(path: Path, row: dict) -> str:
-    """The Pine script the email's numbers came from, with the run's inputs written in, ready to paste into TradingView."""
+    """The Pine script the email's numbers came from, with the run's inputs written in, ready to paste into TradingView.
+
+    It is the script for the chart its signals come from, unchanged in size. The lines above it say which
+    chart to run it on and which contract, and how many, to place the orders on (_where_to_run).
+    """
     from futuresfund.library import _dollars_as_percent, _measured_script
     from futuresfund.strategy import _apply_inputs, pine_text
 
@@ -7322,24 +7860,47 @@ def _mail_script(path: Path, row: dict) -> str:
             pine = _apply_inputs(pine, _dollars_as_percent(pine, params))
         except (TypeError, ValueError, re.error):
             pass
+    from futuresfund.entry_filters import remove_entry_filters
+
+    pine = remove_entry_filters(str(pine or ""))
     if not str(pine).strip():
         return "The script could not be read, so it is not attached. Open it from the strategy library."
-    return "\n".join([
+    return "\n".join(line for line in [
+        _where_to_run(row),
         "The script, with the inputs this run used:",
         "----- Pine script start -----",
         str(pine).rstrip(),
         "----- Pine script end -----",
-    ])
+    ] if line)
 
 
 def _mail_results(row: dict) -> str:
-    """The backtest's results for an email, above the script: every number the run measured that the row carries."""
-    def money(name: str) -> str:
+    """The backtest's results for an email, above the script: every number the run measured that the row carries.
+
+    Every dollar of the result is at the solved size and says so ("at 3 MES"). The stop is the script's
+    own setting, in the dollars of the chart it runs on. The first lines are the size line and what the
+    TradingView Strategy Tester shows for the script on that chart (_size_line, _tester_line).
+    """
+    from futuresfund import micro_account
+    from futuresfund.library import _limits
+
+    limits = _limits()
+    # The row as it is judged today: one-micro dollars on a full-size chart, times the solved size below.
+    row = micro_account.view(row, limits) if isinstance(row, dict) else {}
+    times = micro_account.sized(row, limits)["times"]
+    size = micro_account.size_text(row, limits)
+    where = f" at {size}" if size else ""
+
+    def plain(value, scale: float = 1.0) -> str | None:
         try:
-            value = float(row.get(name))
+            value = float(value) * scale
         except (TypeError, ValueError):
-            return "not measured"
+            return None
         return f"-${abs(value):,.2f}" if value < 0 else f"${value:,.2f}"
+
+    def money(name: str) -> str:
+        shown = plain(row.get(name), times)
+        return f"{shown}{where}" if shown else "not measured"
 
     def number(name: str, suffix: str = "") -> str:
         value = row.get(name)
@@ -7356,6 +7917,11 @@ def _mail_results(row: dict) -> str:
         lines.append(f"Tested: {tested}.")
     if row.get("days"):
         lines.append(f"Trading days: {row.get('days')}.")
+    lines += [line for line in (_size_line(row), _tester_line(row)) if line]
+    stop = plain(row.get("stop_dollars")) or "not measured"
+    if row.get("trades_on") and stop != "not measured":
+        # The stop is not sized: it is the input the script runs with on its own chart.
+        stop += f" on the {_chart_words(row)[0]} chart, the script's own setting. One {row['trades_on']} risks a tenth of it plus its commissions"
     lines += [
         f"Net profit: {money('net_profit')}.",
         f"Max drawdown: {money('max_drawdown')}.",
@@ -7364,7 +7930,7 @@ def _mail_results(row: dict) -> str:
         f"Profit factor: {number('profit_factor')}.",
         f"Biggest winner: {money('biggest_winner')}.",
         f"Biggest loser: {money('biggest_loser')}.",
-        f"Stop: {money('stop_dollars')}.",
+        f"Stop: {stop}.",
         f"Trades a day: {number('trades_per_day')}.",
         f"Sharpe: {number('sharpe')}.",
     ]
@@ -7372,10 +7938,11 @@ def _mail_results(row: dict) -> str:
     windows = []
     for days in ("7", "30", "90", "365"):
         window = spans.get(days) if isinstance(spans.get(days), dict) else None
-        if window and window.get("net_profit") is not None:
-            windows.append(f"{days} days ${float(window['net_profit']):,.2f} on {window.get('trades')} trades")
+        shown = plain(window.get("net_profit"), times) if window else None
+        if shown:
+            windows.append(f"{days} days {shown} on {window.get('trades')} trades")
     if windows:
-        lines.append("Profit by window: " + ", ".join(windows) + ".")
+        lines.append(f"Profit by window{where}: " + ", ".join(windows) + ".")
     params = row.get("params") if isinstance(row.get("params"), dict) else {}
     if params:
         lines.append("Inputs: " + ", ".join(f"{name}={value}" for name, value in params.items()) + ".")
@@ -7383,12 +7950,30 @@ def _mail_results(row: dict) -> str:
 
 
 def _mail_ratio(board, facts: dict, path: Path, row: dict) -> None:
-    """The portfolio manager emails a 1.5 profit-to-drawdown run that has not been tested on the full dataset."""
-    from futuresfund.objective import acceptance_line, profit_to_drawdown
+    """The portfolio manager emails a filed one-year run that is a one-month candidate (owner, 2026-11-12).
+
+    _offer_library sends it when the run's profit / drawdown is at or above micro_account.goal_ratio()
+    (_one_month_candidate). The run has not been tested on the full dataset.
+    """
+    from futuresfund import micro_account
+    from futuresfund.objective import acceptance_line
 
     title = str(facts.get("title") or path.stem)
-    ratio = profit_to_drawdown(row)
-    shown = "no drawdown" if ratio == float("inf") else f"{ratio:.2f}"
+    limits = micro_account.settings()
+    seen = micro_account.view(row, limits)
+    ratio = seen.get("ratio")
+    months = micro_account.months_to_pass(seen, seen.get("days"), limits)
+    scripts = micro_account.BLEND_SCRIPTS
+    aim = [
+        f"Profit / drawdown is {ratio:.1f}. That is the profit divided by the drawdown, and the size does not change it."
+        if ratio is not None else "Profit / drawdown was not measured.",
+        f"The one-month aim is {micro_account.goal_ratio(limits):g} or more on a year: {scripts} scripts like that, each inside a "
+        f"${limits['max_fall']:,.0f} drawdown, make the evaluation's ${micro_account.EVALUATION_TARGET:,.0f} in one month. "
+        "This run reaches that aim, so it is a one-month candidate. The aim is shown for the owner and is not a pass or fail rule.",
+    ]
+    if months is not None:
+        # The aim is worked out at the largest size the limits allow; the solved size is a whole number of micros, so it can land a little under.
+        aim.append(f"At the whole micros solved for this run, {scripts} scripts like it need about {months:g} months to make that ${micro_account.EVALUATION_TARGET:,.0f}.")
     report = "\n".join([
         f"Strategy: {title}.",
         f"File: {path.name}.",
@@ -7396,8 +7981,8 @@ def _mail_ratio(board, facts: dict, path: Path, row: dict) -> None:
         "",
         _mail_results(row),
         "",
-        f"Profit ratio {row.get('profit_ratio')}. That is the average winning trade divided by the average losing trade, and it is above 1.12.",
-        f"Profit is {shown} times the drawdown. A profitable run at 1.5 or more counts.",
+        *aim,
+        f"Profit ratio {row.get('profit_ratio')}. That is the average winning trade divided by the average losing trade. It is not profit / drawdown.",
         acceptance_line(),
         "This run used a year of futures sessions. It has not been tested on the full dataset.",
         "On the not-yet-full-dataset list: yes.",
@@ -7408,7 +7993,10 @@ def _mail_ratio(board, facts: dict, path: Path, row: dict) -> None:
 
 
 def _mail_firm_ratio(board, facts: dict, path: Path, row: dict) -> None:
-    """The portfolio manager emails a run near $50,000 profit and $22,000 drawdown."""
+    """The portfolio manager emails a run near $50,000 profit and $22,000 drawdown.
+
+    Nothing sends it: a result counted on micros inside the saved drawdown limit is never near those dollars.
+    """
     from futuresfund.library import shelf_for
     from futuresfund.objective import acceptance_line
 
@@ -7496,29 +8084,67 @@ def _risk_line() -> str:
     )
 
 
-def _passed(row: dict, account_size: float) -> bool:
-    """The profit target has to be met, and the trailing drawdown must not have been crossed first."""
-    if row.get("error") or row.get("net_profit") is None or row.get("max_drawdown") is None:
-        return False
-    from futuresfund.prop_rules import active_limits
+def _passed(row: dict, account_size: float = ACCOUNT_SIZE, days: int | None = None) -> bool:
+    """The row misses nothing on acceptance for its own window (objective.acceptance_misses; owner, 2026-11-12).
 
-    rules = active_limits(account_size)
-    from futuresfund.objective import year_allowance
-
-    trail = year_allowance(float(row["net_profit"]), account_size)
-    target = float(rules["profit_target"])
-    if float(row["max_drawdown"]) > trail:
+    days is the proving stage the run covered. Without it the row's own stage_days is used, and a row
+    with neither is judged as a year. The headquarters profit target and trailing drawdown are not
+    read. account_size is kept for the callers and is not used.
+    """
+    if not isinstance(row, dict) or row.get("error") or row.get("net_profit") is None or row.get("max_drawdown") is None:
         return False
-    if "Profit target" in str(row.get("stop_reason") or ""):
-        return int(row.get("trades") or 0) >= 1
-    return float(row["net_profit"]) >= target and int(row.get("trades") or 0) >= 1
+    from futuresfund.objective import acceptance_misses
+
+    window = days if days is not None else row.get("stage_days")
+    return not acceptance_misses(row, days=window or None)
+
+
+def _ratio(row) -> float:
+    """The number the search steers by: profit divided by drawdown (micro_account.ratio_of). Higher is better.
+
+    The engine stores it on a run counted on a micro; any other row is worked out here from its own
+    dollars. A row with no profit figure reads below every other.
+    """
+    if not isinstance(row, dict):
+        return -1e12
+    stored = row.get("ratio")
+    if isinstance(stored, (int, float)) and not isinstance(stored, bool):
+        return float(stored)
+    from futuresfund.micro_account import ratio_of
+
+    found = ratio_of(row)
+    return float(found) if found is not None else -1e12
+
+
+def _steer(row) -> tuple:
+    """How good a research result is: passing acceptance for its own window first (row["passed"]), then the higher ratio."""
+    return (1 if isinstance(row, dict) and row.get("passed") else 0, _ratio(row))
+
+
+def _past_drawdown_limit(row: dict) -> bool:
+    """The drawdown at the solved size is deeper than the saved drawdown limit.
+
+    The size is solved to keep the drawdown inside the limit, so this is true only when one micro
+    already breaks it (or, on a chart with no micro, the contract itself). Never true with the drawdown box off.
+    """
+    from futuresfund.book import strategy_acceptance
+    from futuresfund.micro_account import settings, sized
+
+    limits = strategy_acceptance()
+    if not limits.get("use_drawdown", True):
+        return False
+    try:
+        return float(sized(row, limits).get("max_drawdown")) > float(settings(limits)["max_fall"]) + 1e-9
+    except (TypeError, ValueError):
+        return False
 
 
 def _rank(row: dict):
-    """Full-chart search: 130 to 600 trades a year, then the lower drawdown, then the larger profit."""
+    """Which research result is better: one that passes acceptance for its own window first (row["passed"]),
+    then objective.research_rank: its tier, the profit / drawdown ratio, the trades."""
     from futuresfund.objective import research_rank
 
-    return research_rank(row)
+    return (1 if isinstance(row, dict) and row.get("passed") else 0, *research_rank(row))
 
 
 def _result_key(measured: dict) -> tuple:
@@ -7578,8 +8204,8 @@ def _clamp(name: str, value: int) -> int:
 
 
 def _input_bounds(facts) -> dict:
-    """Each input's min and max. A dollar stop or take profit may go down to $50, so a micro search is not pushed back to $250."""
-    from futuresfund.research_rules import EXIT_MINVAL, exit_step
+    """Each input's min and max. A dollar stop or take profit may go down to $10, so a micro search is not pushed back up."""
+    from futuresfund.research_rules import SCRIPT_MINVAL, exit_step
 
     bounds = {}
     for item in (facts or {}).get("inputs") or []:
@@ -7587,8 +8213,8 @@ def _input_bounds(facts) -> dict:
             low = item.get("min")
             name = str(item["name"])
             dollars = exit_step(name) is not None and not name.lower().endswith("pct") and "percent" not in name.lower()
-            if dollars and low is not None and float(low) > EXIT_MINVAL:
-                low = EXIT_MINVAL
+            if dollars and low is not None and float(low) > SCRIPT_MINVAL:
+                low = SCRIPT_MINVAL
             bounds[item["name"]] = (low, item.get("max"))
     return bounds
 
@@ -7692,9 +8318,10 @@ def _short_params(params: dict) -> str:
 
 
 def _attempt_note(row: dict) -> str:
+    """The goal an attempt is read against (objective.goal_line). The post it joins gives the result itself (_result_text)."""
     try:
-        profit = float(row.get("net_profit"))
-        drawdown = float(row.get("max_drawdown") or 0)
+        float(row.get("net_profit"))
+        float(row.get("max_drawdown") or 0)
         trades = int(row.get("trades") or 0)
     except (TypeError, ValueError):
         return "The engine did not finish a measured result."
@@ -7702,11 +8329,7 @@ def _attempt_note(row: dict) -> str:
         return "This setting did not trade. The search keeps looking for a result that trades."
     from futuresfund.objective import goal_line
 
-    return (
-        f"Drawdown {_money(drawdown)}. Profit {_money(profit)}. "
-        f"{goal_line()} "
-        "The take profit stays larger than the stop. A strategy with one trade down more than $750 is not included."
-    )
+    return f"{goal_line()} The take profit stays larger than the stop."
 
 
 def _profit(row: dict) -> float:
@@ -7766,6 +8389,21 @@ def _profit_drop_impactful(previous: dict, row: dict) -> bool:
     base = abs(before)
     if base < 1:
         return drop >= 1
+    return drop / base >= IMPACT_PERCENT
+
+
+def _fell_back(previous: dict, row: dict) -> bool:
+    """True when the change made the result worse: a pass became a miss, or with the same pass the
+    profit / drawdown ratio fell by IMPACT_PERCENT of its size or more."""
+    before, after = _steer(previous), _steer(row)
+    if after[0] != before[0]:
+        return after[0] < before[0]
+    if after[1] >= before[1]:
+        return False
+    drop = before[1] - after[1]
+    base = abs(before[1])
+    if base < 0.01:
+        return drop >= 0.01
     return drop / base >= IMPACT_PERCENT
 
 
@@ -7882,16 +8520,8 @@ def _step_past_exits(anchor: dict, seen: set[str], choices: dict | None, seeds: 
 
 
 def _should_cut_trades(row: dict, account_size: float) -> bool:
-    """A profit with a drawdown still past the pro account rule. Cut trades next."""
-    from futuresfund.objective import year_allowance
-
-    if _profit(row) <= 0:
-        return False
-    try:
-        drawdown = float(row.get("max_drawdown") or 0)
-    except (TypeError, ValueError):
-        return False
-    return drawdown > year_allowance(_profit(row), account_size)
+    """A profit whose drawdown, at the solved size, is still past the drawdown limit. Cut trades next."""
+    return _profit(row) > 0 and _past_drawdown_limit(row)
 
 
 def _scaled(value, scale: float):
@@ -7953,34 +8583,39 @@ def _tighten_plan(anchor: dict, seen: set[str], choices: dict | None = None) -> 
 
 
 def _climb_choice(previous: dict, row: dict, others: bool, name: str | None = None, account_size: float = ACCOUNT_SIZE) -> str:
-    """continue, reverse, or switch. A profit gain is extended until drawdown rises or profit falls 5 percent.
+    """continue, reverse, or switch. A change is extended until it makes the result worse (_fell_back):
+    a pass becomes a miss, or the profit / drawdown ratio falls by IMPACT_PERCENT or more.
 
-    A losing stop is left after one widen. A flat profit takes a larger step. A change that
-    stopped every entry is turned back.
+    A losing stop is left after one widen. A change that stopped every entry is turned back.
+    The trades-a-year band and a rise of the drawdown alone decide nothing here.
     """
     if _traded(previous) and not _traded(row) and not any(row.get(name) for name in ("error", "fatal", "blocked")):
         return "reverse"
-    if _drawdown_rose(previous, row):
-        return "switch" if others else "reverse"
     if _is_stop_name(name or "") and _profit(row) <= 0 and _profit(previous) < 0:
         return "switch" if others else "reverse"
-    if _lost_pace(previous, row) or _profit_drop_impactful(previous, row):
+    if _fell_back(previous, row):
         return "reverse"
-    if _profit_flat(previous, row) or _profit(row) != _profit(previous):
-        return "continue"
-    return "reverse"
+    return "continue"
 
 
 def _input_order(params: dict, choices: dict | None = None) -> list[str]:
     """The stop and the take profit come first. Every other searchable input follows."""
 
+    from futuresfund import entry_filters
+
     def rank(name: str) -> tuple:
         lowered = name.lower().replace("_", "")
         exit_name = any(word in lowered for word in ("stop", "takeprofit", "target", "stoploss")) or "tp" in lowered or lowered.startswith("sl")
+        # The desk entry filters come after the script's own inputs. A filter's values wait until its switch is on.
+        if entry_filters.is_filter_input(name):
+            return (2, entry_filters.SWITCHES.index(entry_filters.VALUES.get(name, name)), name not in entry_filters.SWITCHES, lowered)
         return (0 if exit_name else 1, lowered)
 
     return sorted(
-        (key for key, value in params.items() if _searchable(key, value, choices) and not _taken_out(key)),
+        (
+            key for key, value in params.items()
+            if _searchable(key, value, choices) and not _taken_out(key) and not entry_filters.hidden(key, params)
+        ),
         key=rank,
     )
 
@@ -8034,18 +8669,23 @@ def _impact(previous: dict | None, row: dict) -> str:
     from futuresfund.objective import scale_move
 
     move = scale_move(previous, row, ACCOUNT_SIZE) if len(keys) == 1 else "flat"
+    # The two moves are in the row's own dollars: one micro a contract on a full-size chart.
+    moved = f"Profit moved {profit_move:.0f}. Drawdown moved {drawdown_move:.0f}."
+    unit = _unit_words(row)
+    if unit:
+        moved = f"Profit moved {profit_move:.0f} and drawdown moved {drawdown_move:.0f}{unit}."
     if move == "closer" and len(keys) == 1:
         return (
-            f"{label} moved toward the goal. Profit moved {profit_move:.0f}. Drawdown moved {drawdown_move:.0f}. "
+            f"{label} moved toward the goal. {moved} "
             f"The next run moves {name} further in this direction."
         )
     if move == "farther" and len(keys) == 1:
         return (
-            f"{label} moved away from the goal. Profit moved {profit_move:.0f}. Drawdown moved {drawdown_move:.0f}. "
+            f"{label} moved away from the goal. {moved} "
             "The next run reverses this direction."
         )
     return (
-        f"{label} did not move the result toward the goal. Profit moved {profit_move:.0f}. Drawdown moved {drawdown_move:.0f}. "
+        f"{label} did not move the result toward the goal. {moved} "
         f"The next run leaves {name} and changes another setting."
     )
 
@@ -8196,9 +8836,12 @@ def _force_new(anchor: dict, seen: set[str], choices: dict | None = None) -> dic
 
 def _widen(origin: dict, anchor: dict, seen: set[str], attempt: int, extras: bool = True) -> dict | None:
     """Keep producing a new version until the attempt limit is used."""
+    from futuresfund.entry_filters import hidden
+
     keys = [
         key for key, value in origin.items()
         if key not in FROZEN and key not in {"added_indicator", "added_length"} and _tunable_value(value) and not _taken_out(key)
+        and not hidden(key, anchor)
     ]
     if not keys and not extras:
         return None

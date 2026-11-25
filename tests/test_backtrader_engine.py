@@ -8,6 +8,20 @@ from futuresfund.learn import _clamp_plan, _search, _widen
 
 
 class BacktraderEngineTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        from futuresfund import book as bookmod
+
+        # A run on ES reads the sizing numbers from the book: a temp folder keeps the owner's book out of it.
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.object(bookmod, "BOOK_PATH", Path(folder.name) / "book.json")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_a_script_keeps_going_after_the_first_result(self):
         from pathlib import Path
 
@@ -49,55 +63,75 @@ class BacktraderEngineTests(unittest.TestCase):
         from futuresfund.engine_workers import _SLOTS
 
         # The one-argument form is still the ES chart; the creation engine takes anything else.
-        self.assertEqual(slot_for("2m"), 0)
-        self.assertEqual(slot_for("5m"), 1)
-        self.assertEqual(slot_for("15m"), 2)
-        self.assertEqual(slot_for("1h"), 3)
-        self.assertEqual(slot_for("5m", "NQ"), 8)
-        self.assertEqual(slot_for("15m", "YM"), 21)
-        self.assertEqual(slot_for("2m", "ZZ"), 3)
-        self.assertEqual(_ENGINE_SLOTS, 22)
-        self.assertEqual(_SLOTS, 22)
+        self.assertEqual(slot_for("5m"), 0)
+        self.assertEqual(slot_for("15m"), 1)
+        self.assertEqual(slot_for("2m"), 3)
+        # The ES 1-hour chart is engine 16 (slot 15) since 2026-11-15; a 4-hour chart is still the creation engine's.
+        self.assertEqual(slot_for("1h"), 15)
+        self.assertEqual(slot_for("1h", "M2K"), 21)
+        self.assertEqual(slot_for("4h"), 3)
+        self.assertEqual(slot_for("5m", "NQ"), 5)
+        self.assertEqual(slot_for("15m", "YM"), 8)
+        self.assertEqual(slot_for("5m", "ZZ"), 3)
+        # MES has its own chart engines since 2026-11-14 (engines 12 and 13).
+        self.assertEqual(slot_for("5m", "MES"), 11)
+        # SI, CL and NG since 2026-11-17: engines 23-31.
+        self.assertEqual(slot_for("5m", "SI"), 22)
+        self.assertEqual(slot_for("1h", "NG"), 30)
+        self.assertEqual(_ENGINE_SLOTS, 34)
+        self.assertEqual(_SLOTS, 34)
+        # MBT since 2026-11-18: engines 32-34.
+        self.assertEqual(slot_for("1h", "MBT"), 33)
         self.assertFalse(hasattr(roster, "EXTRA_CHART_ENGINES"))
         rows = engine_status()
-        self.assertEqual(len(rows), 22)
-        self.assertEqual([row["id"] for row in rows], list(range(1, 23)))
+        self.assertEqual(len(rows), 34)
+        self.assertEqual([row["id"] for row in rows], list(range(1, 35)))
         creation = [row for row in rows if row["creation"]]
         self.assertEqual([row["id"] for row in creation], [4])
         self.assertEqual(creation[0]["developer"], "Creation tester")
         self.assertEqual(creation[0]["root"], "")
         charts = [row for row in rows if not row["creation"]]
-        expected = [(root, timeframe) for root in roster.ENGINE_ROOTS for timeframe in ("2m", "5m", "15m")]
+        self.assertEqual(roster.ENGINE_ROOTS, ("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K", "SI", "CL", "NG", "MBT"))
+        expected = [(root, timeframe) for root in roster.ENGINE_FIRST_ROOTS for timeframe in ("5m", "15m")]
+        expected += [(root, "1h") for root in roster.ENGINE_FIRST_ROOTS]
+        expected += [(root, timeframe) for root in ("SI", "CL", "NG", "MBT") for timeframe in ("5m", "15m", "1h")]
         self.assertEqual([(row["root"], row["timeframe"]) for row in charts], expected)
-        self.assertEqual([(row["id"], row["root"], row["timeframe"]) for row in charts[:6]], [
-            (1, "ES", "2m"), (2, "ES", "5m"), (3, "ES", "15m"), (5, "GC", "2m"), (6, "GC", "5m"), (7, "GC", "15m"),
+        self.assertEqual([(row["id"], row["root"], row["timeframe"]) for row in charts], [
+            (1, "ES", "5m"), (2, "ES", "15m"), (3, "GC", "5m"), (5, "GC", "15m"),
+             (6, "NQ", "5m"), (7, "NQ", "15m"), (8, "YM", "5m"), (9, "YM", "15m"),
+             (10, "MNQ", "5m"), (11, "MNQ", "15m"), (12, "MES", "5m"), (13, "MES", "15m"),
+             (14, "M2K", "5m"), (15, "M2K", "15m"),
+             (16, "ES", "1h"), (17, "GC", "1h"), (18, "NQ", "1h"), (19, "YM", "1h"), (20, "MNQ", "1h"), (21, "MES", "1h"), (22, "M2K", "1h"),
+             (23, "SI", "5m"), (24, "SI", "15m"), (25, "SI", "1h"), (26, "CL", "5m"), (27, "CL", "15m"), (28, "CL", "1h"),
+             (29, "NG", "5m"), (30, "NG", "15m"), (31, "NG", "1h"),
+             (32, "MBT", "5m"), (33, "MBT", "15m"), (34, "MBT", "1h"),
         ])
-        self.assertEqual(charts[-1]["id"], 22)
-        developers = {"2m": "2min chart developer", "5m": "5 min chart developer", "15m": "15 min chart developer"}
+        developers = {"5m": "5 min chart developer", "15m": "15 min chart developer", "1h": "1 hour chart developer"}
         for row in charts:
             self.assertEqual(row["developer"], developers[row["timeframe"]])
             self.assertEqual(row["instrument"], row["root"])
         # Each developer owns seven engines, one per instrument.
-        self.assertEqual(roster.engines_of("2min chart developer"), [1, 5, 8, 11, 14, 17, 20])
-        self.assertEqual(roster.chart_engine(9)["root"], "NQ")
+        self.assertEqual(roster.engines_of("5 min chart developer"), [1, 3, 6, 8, 10, 12, 14, 23, 26, 29, 32])
+        self.assertEqual(roster.engines_of("15 min chart developer"), [2, 5, 7, 9, 11, 13, 15, 24, 27, 30, 33])
+        self.assertEqual(roster.chart_engine(7)["root"], "NQ")
         self.assertIsNone(roster.chart_engine(4))
 
-    def test_every_instrument_has_a_2m_5m_and_15m_engine_that_keeps_its_root(self):
+    def test_every_instrument_has_a_5m_and_15m_engine_that_keeps_its_root(self):
         from futuresfund import backtrader_engine as engine
         from futuresfund.roster import ENGINE_DESKS, ENGINE_ROOTS, engine_for
 
         for root in ENGINE_ROOTS:
-            for timeframe in ("2m", "5m", "15m"):
+            for timeframe in ("5m", "15m", "1h"):
                 desk = engine_for(root, timeframe)
                 self.assertIsNotNone(desk, (root, timeframe))
                 self.assertEqual(engine.slot_for(timeframe, root), desk["engine"] - 1)
-        self.assertEqual(len(ENGINE_DESKS), 21)
-        index = engine.slot_for("5m", "MES")
-        engine._acquire_engine("run.pine", "5m", "MES", index)
-        self.assertEqual(engine.engine_status()[index]["instrument"], "MES")
+        self.assertEqual(len(ENGINE_DESKS), 33)
+        index = engine.slot_for("5m", "YM")
+        engine._acquire_engine("run.pine", "5m", "YM", index)
+        self.assertEqual(engine.engine_status()[index]["instrument"], "YM")
         engine._release_engine(index)
         # A chart engine keeps its instrument between runs; the creation engine has none until its next draft.
-        self.assertEqual(engine.engine_status()[index]["instrument"], "MES")
+        self.assertEqual(engine.engine_status()[index]["instrument"], "YM")
         engine._acquire_engine("draft.pine", "15m", "NQ", engine._CREATION_SLOT)
         self.assertEqual(engine.engine_status()[engine._CREATION_SLOT]["instrument"], "NQ")
         engine._release_engine(engine._CREATION_SLOT)

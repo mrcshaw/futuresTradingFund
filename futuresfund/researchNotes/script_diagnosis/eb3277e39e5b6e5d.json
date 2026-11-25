@@ -1,0 +1,45 @@
+{
+ "reviewed": [
+  "30 GC 15m",
+  "90 GC 5m",
+  "90 NQ 15m"
+ ],
+ "answer": {
+  "because": "The run failed the 90-day profit target with 33 trades, and the most influential input `entry_end_hr` (which moved profit by $1,945 on average) is currently set to 12, restricting the entry window; the last change to 12 moved closer to the goal, so extending the window to 14 allows more trades to capture the edge.",
+  "script": null,
+  "params": {
+   "stop_dollars": 5000,
+   "tp_dollars": 12500,
+   "sess_end_hr": 16,
+   "mode": "Balanced",
+   "gather_min": 49,
+   "entry_end_hr": 14,
+   "entry_end_mn": 1,
+   "eod_hr": 5,
+   "max_stop": 1500.0,
+   "max_attempts": 5,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 36
+  },
+  "settings": {
+   "stop_dollars": 5000,
+   "tp_dollars": 12500,
+   "sess_end_hr": 16,
+   "mode": "Balanced",
+   "gather_min": 49,
+   "entry_end_hr": 12,
+   "entry_end_mn": 1,
+   "eod_hr": 5,
+   "max_stop": 1500.0,
+   "max_attempts": 5,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 36
+  },
+  "redesign": false
+ },
+ "version": 5
+}

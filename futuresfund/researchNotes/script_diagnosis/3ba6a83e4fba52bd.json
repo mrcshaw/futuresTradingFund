@@ -1,0 +1,277 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "trade_contracts": {
+   "value": 4,
+   "net_profit": 1120.0,
+   "max_drawdown": 196.0,
+   "trades": 2
+  },
+  "profile_lookback": {
+   "value": 50,
+   "net_profit": -263.5,
+   "max_drawdown": 412.5,
+   "trades": 7
+  },
+  "profile_bins": {
+   "value": 12,
+   "net_profit": 117.5,
+   "max_drawdown": 49.0,
+   "trades": 1
+  },
+  "profile_smooth": {
+   "value": 0,
+   "net_profit": 40.0,
+   "max_drawdown": 77.5,
+   "trades": 3
+  },
+  "va_pct": {
+   "value": 40.0,
+   "net_profit": 318.0,
+   "max_drawdown": 54.5,
+   "trades": 4
+  },
+  "weight_recent": {
+   "value": true,
+   "net_profit": 205.5,
+   "max_drawdown": 74.5,
+   "trades": 3
+  },
+  "delta_len": {
+   "value": 1,
+   "net_profit": 251.0,
+   "max_drawdown": 78.0,
+   "trades": 3
+  },
+  "vol_len": {
+   "value": 25,
+   "net_profit": 395.0,
+   "max_drawdown": 49.0,
+   "trades": 3
+  },
+  "z_thresh": {
+   "value": 0.5,
+   "net_profit": 192.0,
+   "max_drawdown": 99.0,
+   "trades": 3
+  },
+  "need_spike": {
+   "value": false,
+   "net_profit": -56.5,
+   "max_drawdown": 456.0,
+   "trades": 13
+  },
+  "entry_mode": {
+   "value": "Rejection",
+   "net_profit": -20.5,
+   "max_drawdown": 189.0,
+   "trades": 4
+  },
+  "use_void": {
+   "value": false,
+   "net_profit": 340.5,
+   "max_drawdown": 49.0,
+   "trades": 4
+  },
+  "void_level": {
+   "value": 0.05,
+   "net_profit": 43.0,
+   "max_drawdown": 74.5,
+   "trades": 2
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": 50.5,
+   "max_drawdown": 142.5,
+   "trades": 1
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "sess_end_mn": {
+   "value": 10,
+   "net_profit": 275.0,
+   "max_drawdown": 49.0,
+   "trades": 2
+  },
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -294.5,
+   "max_drawdown": 629.5,
+   "trades": 17
+  },
+  "rvol_min": {
+   "value": 5.0,
+   "net_profit": -408.5,
+   "max_drawdown": 841.0,
+   "trades": 14
+  },
+  "cooldown_bars": {
+   "value": 40,
+   "net_profit": -512.0,
+   "max_drawdown": 826.75,
+   "trades": 12
+  }
+ },
+ "flat": [
+  "tp_dollars",
+  "sess_start_hr",
+  "sess_start_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "flt_rsi_on": false,
+   "flt_rsi_len": 14,
+   "flt_rsi_level": 70,
+   "flt_bb_on": false,
+   "flt_bb_len": 20,
+   "flt_bb_mult": 2.0,
+   "flt_ema_on": false,
+   "flt_ema_len": 9,
+   "flt_ema_atr": 2.0,
+   "flt_pull_on": false,
+   "flt_pull_low": 30,
+   "flt_pull_high": 40,
+   "flt_macd_on": false,
+   "flt_trend_on": false,
+   "flt_trend_len": 200,
+   "flt_bar_on": false,
+   "flt_bar_level": 0.5,
+   "flt_skip_on": false,
+   "flt_skip_from_hr": 8,
+   "flt_skip_from_mn": 0,
+   "flt_skip_to_hr": 9,
+   "flt_skip_to_mn": 30,
+   "flt_only_on": false,
+   "flt_only_from_hr": 8,
+   "flt_only_from_mn": 0,
+   "flt_only_to_hr": 9,
+   "flt_only_to_mn": 0,
+   "flt_wait_on": false,
+   "flt_wait_bars": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 1000,
+   "profile_lookback": 200,
+   "profile_bins": 50,
+   "profile_smooth": 2,
+   "va_pct": 70.0,
+   "weight_recent": false,
+   "delta_len": 5,
+   "vol_len": 100,
+   "z_thresh": 2.0,
+   "rvol_min": 1.5,
+   "need_spike": true,
+   "entry_mode": "Breakout",
+   "use_void": true,
+   "void_level": 0.15,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -355.5,
+  "max_drawdown": 670.25,
+  "trades": 13,
+  "win_rate": 30.77,
+  "profit_factor": 0.622,
+  "biggest_winner": 432.75,
+  "biggest_loser": -251.0,
+  "held_loser": -249.75,
+  "exits": [
+   {
+    "exit": "Session Close",
+    "trades": 10,
+    "pnl": -110.0,
+    "favorable": 119.62,
+    "adverse": -148.0
+   },
+   {
+    "exit": "Long",
+    "trades": 2,
+    "pnl": -180.75,
+    "favorable": 59.5,
+    "adverse": -108.62
+   },
+   {
+    "exit": "Short",
+    "trades": 1,
+    "pnl": -64.75,
+    "favorable": 32.0,
+    "adverse": -100.5
+   }
+  ]
+ },
+ "read": true,
+ "version": 4,
+ "repairs": 2,
+ "stalled": true,
+ "answer": {
+  "because": "The take profit input `tp_dollars` is disconnected because the exit limit is set to `close + tp_dollars / pv`, which is a trailing limit that moves with price and rarely fills, resulting in no trades closing at the take profit. To connect the input while allowing winners to run, the exit must be a trailing stop that locks in profit by placing the exit `tp_dollars` below the current close for longs (and above for shorts), ensuring the input controls the exit distance from the last close.",
+  "script": "//@version=6\n// How this script works\n// The script uses a Breakout or Rejection entry.\n// In breakout mode it enters when the close moves outside the previous bar\u2019s value area in the trade direction, the bar closes in that direction, smoothed volume delta agrees, unusual volume is present, and any required thin-volume void lies beyond the value area; in rejection mode it enters when price pokes outside the value area but closes back inside, with the smoothed delta turning back in the trade direction.\n// When a signal passes, the code opens a long or short and exits with a dollar stop and a take-profit limit.\n\n// Liquidity Structure & Order Flow POC strategy. Built from the \"Liquidity Structure & Order Flow\" indicator's\n// volume profile (close-binned, smoothed), value area, POC, widest void, smoothed volume delta and unusual-volume\n// bubbles, worked out on every bar instead of only the last one so the signals can be traded.\n// Breakout mode: a close out of the previous bar's value area (above VAH / below VAL) on a candle in that\n// direction, with the smoothed delta agreeing and, by default, unusual volume on the bar. Optionally the widest\n// thin-volume void must lie beyond the value area in the trade's direction (little liquidity to slow the move).\n// Rejection mode: a bar that pokes out of the value area and closes back inside, with the delta turning back in.\n// Exits: a dollar stop and take profit, the open-loss stop, the session close.\n// Desk check 2026-11-09, last year, before research (breakout + unusual volume + void, the defaults): ES 5m 207 trades,\n// +$15,510, max drawdown $5,122, PF 1.25, 40.1% wins, positive in both halves; GC 15m and MNQ 5m about flat; NQ 5m and\n// YM 5m lost. Rejection mode lost on every chart tested.\n\nstrategy(\"Liquidity Structure Order Flow POC\", overlay=true,\n  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,\n  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,\n  slippage=1, pyramiding=0, process_orders_on_close=false, calc_on_every_tick=false,\n  max_bars_back=2000, margin_long=0, margin_short=0)\ntrade_contracts = input.int(1, \"Contracts\", minval=1, maxval=10, tooltip=\"Contracts each entry trades. The desk sets default_qty_value to this number.\")\n// Desk entry filters. Each is off until a researcher turns it on. All off trades exactly as written.\nflt_rsi_on = input.bool(false, \"Filter: RSI past a level in the trade's direction\", group=\"Desk entry filters\")\nflt_rsi_len = input.int(14, \"RSI length\", minval=2, maxval=100, group=\"Desk entry filters\")\nflt_rsi_level = input.int(70, \"RSI level (shorts use 100 minus it)\", minval=50, maxval=95, group=\"Desk entry filters\")\nflt_bb_on = input.bool(false, \"Filter: close beyond the Bollinger band in the trade's direction\", group=\"Desk entry filters\")\nflt_bb_len = input.int(20, \"Bollinger length\", minval=5, maxval=200, group=\"Desk entry filters\")\nflt_bb_mult = input.float(2.0, \"Bollinger width (standard deviations)\", minval=0.5, maxval=4.0, step=0.1, group=\"Desk entry filters\")\nflt_ema_on = input.bool(false, \"Filter: close stretched past the EMA by ATR in the trade's direction\", group=\"Desk entry filters\")\nflt_ema_len = input.int(9, \"EMA length\", minval=2, maxval=100, group=\"Desk entry filters\")\nflt_ema_atr = input.float(2.0, \"ATR(14) multiples past the EMA\", minval=0.25, maxval=6.0, step=0.25, group=\"Desk entry filters\")\nflt_pull_on = input.bool(false, \"Filter: RSI(14) in a pullback band (longs low, shorts the mirror)\", group=\"Desk entry filters\")\nflt_pull_low = input.int(30, \"Pullback RSI low (shorts use 100 minus it)\", minval=5, maxval=60, group=\"Desk entry filters\")\nflt_pull_high = input.int(40, \"Pullback RSI high (shorts use 100 minus it)\", minval=10, maxval=70, group=\"Desk entry filters\")\nflt_macd_on = input.bool(false, \"Filter: MACD histogram moving against the trade on the signal bar\", group=\"Desk entry filters\")\nflt_trend_on = input.bool(false, \"Filter: close on the trade's side of the trend EMA\", group=\"Desk entry filters\")\nflt_trend_len = input.int(200, \"Trend EMA length\", minval=20, maxval=400, group=\"Desk entry filters\")\nflt_bar_on = input.bool(false, \"Filter: signal bar closed against the trade\", group=\"Desk entry filters\")\nflt_bar_level = input.float(0.5, \"How far against the trade the bar closed (0 middle, 1 at the end)\", minval=0.1, maxval=1.0, step=0.1, group=\"Desk entry filters\")\nflt_skip_on = input.bool(false, \"Filter: no entries in a New York time window\", group=\"Desk entry filters\")\nflt_skip_from_hr = input.int(8, \"Skip from hour (New York)\", minval=0, maxval=23, group=\"Desk entry filters\")\nflt_skip_from_mn = input.int(0, \"Skip from minute\", minval=0, maxval=59, group=\"Desk entry filters\")\nflt_skip_to_hr = input.int(9, \"Skip until hour (New York)\", minval=0, maxval=23, group=\"Desk entry filters\")\nflt_skip_to_mn = input.int(30, \"Skip until minute\", minval=0, maxval=59, group=\"Desk entry filters\")\nflt_only_on = input.bool(false, \"Filter: entries only in a New York time window\", group=\"Desk entry filters\")\nflt_only_from_hr = input.int(8, \"Only from hour (New York)\", minval=0, maxval=23, group=\"Desk entry filters\")\nflt_only_from_mn = input.int(0, \"Only from minute\", minval=0, maxval=59, group=\"Desk entry filters\")\nflt_only_to_hr = input.int(9, \"Only until hour (New York)\", minval=0, maxval=23, group=\"Desk entry filters\")\nflt_only_to_mn = input.int(0, \"Only until minute\", minval=0, maxval=59, group=\"Desk entry filters\")\nflt_wait_on = input.bool(false, \"Wait candles after the signal, then enter the signal's direction\", group=\"Desk entry filters\")\nflt_wait_bars = input.int(1, \"Candles to wait after the signal\", minval=1, maxval=5, group=\"Desk entry filters\")\nflt_rsi = ta.rsi(close, flt_rsi_len)\nflt_pull_rsi = ta.rsi(close, 14)\nflt_bb_basis = ta.sma(close, flt_bb_len)\nflt_bb_dev = flt_bb_mult * ta.stdev(close, flt_bb_len)\nflt_ema = ta.ema(close, flt_ema_len)\nflt_atr = ta.atr(14)\nflt_macd_line = ta.ema(close, 12) - ta.ema(close, 26)\nflt_hist = flt_macd_line - ta.ema(flt_macd_line, 9)\nflt_trend = ta.ema(close, flt_trend_len)\nflt_range = high - low\nflt_clv = flt_range > 0 ? ((close - low) - (high - close)) / flt_range : 0.0\nflt_ny = hour(time_close, \"America/New_York\") * 60 + minute(time_close, \"America/New_York\")\nflt_skip_from = flt_skip_from_hr * 60 + flt_skip_from_mn\nflt_skip_to = flt_skip_to_hr * 60 + flt_skip_to_mn\nflt_only_from = flt_only_from_hr * 60 + flt_only_from_mn\nflt_only_to = flt_only_to_hr * 60 + flt_only_to_mn\nflt_in_skip = flt_skip_from <= flt_skip_to ? (flt_ny >= flt_skip_from and flt_ny < flt_skip_to) : (flt_ny >= flt_skip_from or flt_ny < flt_skip_to)\nflt_in_only = flt_only_from <= flt_only_to ? (flt_ny >= flt_only_from and flt_ny < flt_only_to) : (flt_ny >= flt_only_from or flt_ny < flt_only_to)\nflt_time_ok = (not flt_skip_on or not flt_in_skip) and (not flt_only_on or flt_in_only)\n// The entry the wait switch holds: its id, its direction (1 long, -1 short, 0 none) and its signal bar.\nvar string flt_wait_id = \"\"\nvar int flt_wait_dir = 0\nvar int flt_wait_bar = 0\nflt_long_ok = flt_time_ok and (not flt_rsi_on or flt_rsi > flt_rsi_level) and (not flt_bb_on or close > flt_bb_basis + flt_bb_dev) and (not flt_ema_on or close - flt_ema > flt_ema_atr * flt_atr) and (not flt_pull_on or (flt_pull_rsi >= flt_pull_low and flt_pull_rsi <= flt_pull_high)) and (not flt_macd_on or flt_hist < flt_hist[1]) and (not flt_trend_on or close > flt_trend) and (not flt_bar_on or flt_clv <= -flt_bar_level)\nflt_short_ok = flt_time_ok and (not flt_rsi_on or flt_rsi < 100 - flt_rsi_level) and (not flt_bb_on or close < flt_bb_basis - flt_bb_dev) and (not flt_ema_on or flt_ema - close > flt_ema_atr * flt_atr) and (not flt_pull_on or (flt_pull_rsi <= 100 - flt_pull_low and flt_pull_rsi >= 100 - flt_pull_high)) and (not flt_macd_on or flt_hist > flt_hist[1]) and (not flt_trend_on or close < flt_trend) and (not flt_bar_on or flt_clv >= flt_bar_level)\n\n// ===== RISK =====\npv           = input.float(5, \"Point Value ($)\", group=\"Risk\")\nstop_dollars = input.int(500, \"Stop ($)\", minval=50, maxval=1500, group=\"Risk\")\ntp_dollars   = input.int(1000, \"Take Profit ($)\", minval=50, group=\"Risk\")\nlong_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv\nlong_limit = close - tp_dollars / pv\nshort_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv\nshort_limit = close + tp_dollars / pv\nif strategy.position_size != 0 and not na(stop_dollars)\n    if strategy.openprofit <= -stop_dollars\n        strategy.close_all(comment=\"Open P&L > SL Risk\")\n\n// ===== VOLUME PROFILE =====\nprofile_lookback = input.int(200, \"Profile Lookback (bars)\", minval=50, maxval=500, step=10, group=\"Volume Profile\")\nprofile_bins     = input.int(50, \"Price Levels\", minval=10, maxval=150, step=5, group=\"Volume Profile\")\nprofile_smooth   = input.int(2, \"Profile Smoothing\", minval=0, maxval=5, group=\"Volume Profile\")\nva_pct           = input.float(70.0, \"Value Area %\", minval=40, maxval=95, step=5, group=\"Volume Profile\")\nweight_recent    = input.bool(false, \"Weight Recent Volume\", group=\"Volume Profile\")\n\n// ===== ORDER FLOW =====\ndelta_len  = input.int(5, \"Delta Smoothing Length\", minval=1, maxval=50, group=\"Order Flow\")\nvol_len    = input.int(100, \"Unusual Volume Baseline (bars)\", minval=20, maxval=300, group=\"Order Flow\")\nz_thresh   = input.float(2.0, \"Unusual Volume Z-Score\", minval=0.5, maxval=6.0, step=0.25, group=\"Order Flow\")\nrvol_min   = input.float(1.5, \"Unusual Volume Min RVOL\", minval=1.0, maxval=5.0, step=0.1, group=\"Order Flow\")\nneed_spike = input.bool(true, \"Require Unusual Volume on the Signal Bar\", group=\"Order Flow\")\n\n// ===== ENTRY =====\nentry_mode    = input.string(\"Breakout\", \"Entry Mode\", options=[\"Breakout\", \"Rejection\", \"Both\"], group=\"Entry\")\nuse_void      = input.bool(true, \"Require the Void Beyond the Value Area\", group=\"Entry\")\nvoid_level    = input.float(0.15, \"Void Level (share of the POC volume)\", minval=0.05, maxval=0.5, step=0.05, group=\"Entry\")\ncooldown_bars = input.int(10, \"Cooldown (bars)\", minval=0, maxval=100, step=1, group=\"Entry\")\n\n// ===== SESSION =====\nuse_session   = input.bool(true, \"Use Session Filter\")\nsess_start_hr = input.int(18, \"Session Start Hour (ET)\")\nsess_start_mn = input.int(0,  \"Session Start Minute\")\nsess_end_hr   = input.int(16, \"Session End Hour (ET)\")\nsess_end_mn   = input.int(0,  \"Session End Minute\")\n\nbar_t = hour(time, \"America/New_York\") * 100 + minute(time, \"America/New_York\")\nprev_t = hour(time[1], \"America/New_York\") * 100 + minute(time[1], \"America/New_York\")\nint s_start = sess_start_hr * 100 + sess_start_mn\nint s_end   = sess_end_hr * 100 + sess_end_mn\nbool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))\nbool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))\nif was_in_session and not in_session and strategy.position_size != 0\n    strategy.close_all(comment=\"Session Close\")\n\nfloat stop_pts = stop_dollars / pv\nfloat tp_pts   = tp_dollars / pv\n\n// ===== ORDER FLOW: smoothed delta and unusual volume =====\nfloat raw_delta   = close > open ? volume : close < open ? -volume : 0.0\nfloat smooth_delta = ta.ema(raw_delta, delta_len)\nfloat vol_ma = ta.sma(volume, vol_len)\nfloat vol_sd = ta.stdev(volume, vol_len)\nfloat vol_z  = vol_sd > 0 ? (volume - vol_ma) / vol_sd : 0.0\nfloat rvol   = vol_ma > 0 ? volume / vol_ma : 0.0\nbool  spike  = vol_z >= z_thresh and rvol > rvol_min\n\n// ===== LIQUIDITY STRUCTURE: profile, POC, value area, widest void =====\nfloat prof_hi = ta.highest(high, profile_lookback)\nfloat prof_lo = ta.lowest(low, profile_lookback)\nfloat prof_rng = prof_hi - prof_lo\nfloat bin_step = prof_rng / profile_bins\n\nvar array<float> raw_bins = array.new_float(150, 0.0)\nvar array<float> smooth_bins = array.new_float(150, 0.0)\n\nfloat poc_price = na\nfloat vah = na\nfloat val = na\nfloat void_top = na\nfloat void_bot = na\n\nif bar_index >= profile_lookback and prof_rng > 0\n    for k = 0 to profile_bins - 1\n        raw_bins.set(k, 0.0)\n    for i = 0 to profile_lookback - 1\n        float w = weight_recent ? 1.0 - float(i) / profile_lookback : 1.0\n        int b = math.min(profile_bins - 1, math.max(0, int((close[i] - prof_lo) / bin_step)))\n        raw_bins.set(b, raw_bins.get(b) + nz(volume[i]) * w)\n    float total_vol = 0.0\n    float max_vol = 0.0\n    int poc_idx = 0\n    for k = 0 to profile_bins - 1\n        float s_sum = 0.0\n        float w_sum = 0.0\n        for s = -profile_smooth to profile_smooth\n            int idx = k + s\n            if idx >= 0 and idx < profile_bins\n                float sw = 1.0 / (1.0 + math.abs(s))\n                s_sum += raw_bins.get(idx) * sw\n                w_sum += sw\n        float v = w_sum > 0 ? s_sum / w_sum : 0.0\n        smooth_bins.set(k, v)\n        total_vol += raw_bins.get(k)\n        if v > max_vol\n            max_vol := v\n            poc_idx := k\n    poc_price := prof_lo + bin_step * poc_idx + bin_step / 2\n    // Value area: grow from the POC toward the larger neighbour until it holds va_pct of the volume.\n    float target = total_vol * va_pct / 100.0\n    float va_vol = smooth_bins.get(poc_idx)\n    int up_idx = poc_idx\n    int dn_idx = poc_idx\n    for n = 0 to profile_bins\n        if va_vol >= target or (up_idx >= profile_bins - 1 and dn_idx <= 0)\n            break\n        float u_v = up_idx < profile_bins - 1 ? smooth_bins.get(up_idx + 1) : 0.0\n        float d_v = dn_idx > 0 ? smooth_bins.get(dn_idx - 1) : 0.0\n        if u_v >= d_v and up_idx < profile_bins - 1\n            up_idx += 1\n            va_vol += u_v\n        else if dn_idx > 0\n            dn_idx -= 1\n            va_vol += d_v\n        else\n            up_idx += 1\n            va_vol += u_v\n    vah := prof_lo + (up_idx + 1) * bin_step\n    val := prof_lo + dn_idx * bin_step\n    // Widest void: the longest run of levels below void_level of the POC volume.\n    float v_thres = max_vol * void_level\n    int run_start = -1\n    int best_len = 0\n    int best_start = 0\n    int best_end = 0\n    for k = 0 to profile_bins - 1\n        if smooth_bins.get(k) < v_thres\n            if run_start == -1\n                run_start := k\n            if k - run_start + 1 > best_len\n                best_len := k - run_start + 1\n                best_start := run_start\n                best_end := k\n        else\n            run_start := -1\n    if best_len > 0\n        void_bot := prof_lo + best_start * bin_step\n        void_top := prof_lo + (best_end + 1) * bin_step\n\n// ===== SIGNALS (against the previous bar's value area, so this bar's own volume does not move it) =====\nfloat vah_prev = vah[1]\nfloat val_prev = val[1]\nbool spike_ok = not need_spike or spike\nbool void_up_ok = not use_void or (not na(void_bot) and void_bot >= vah_prev)\nbool void_dn_ok = not use_void or (not na(void_top) and void_top <= val_prev)\nbool do_breakout  = entry_mode == \"Breakout\" or entry_mode == \"Both\"\nbool do_rejection = entry_mode == \"Rejection\" or entry_mode == \"Both\"\n\nbool breakout_long  = do_breakout and not na(vah_prev) and close > vah_prev and close[1] <= vah_prev and close > open and smooth_delta > 0 and spike_ok and void_up_ok\nbool breakout_short = do_breakout and not na(val_prev) and close < val_prev and close[1] >= val_prev and close < open and smooth_delta < 0 and spike_ok and void_dn_ok\nbool reject_long    = do_rejection and not na(val_prev) and low < val_prev and close > val_prev and close > open and smooth_delta > smooth_delta[1] and spike_ok\nbool reject_short   = do_rejection and not na(vah_prev) and high > vah_prev and close < vah_prev and close < open and smooth_delta < smooth_delta[1] and spike_ok\n\nvar int last_trade_bar = -100000\nbool cooled_down = bar_index - last_trade_bar >= cooldown_bars\n\nbool long_sig  = (breakout_long or reject_long) and in_session and cooled_down and strategy.position_size <= 0\nbool short_sig = (breakout_short or reject_short) and in_session and cooled_down and strategy.position_size >= 0\n\n// ===== ENTRIES =====\nif long_sig\n    last_trade_bar := bar_index\n    if flt_long_ok\n        if flt_wait_on\n            if flt_wait_dir != 1\n                flt_wait_id := \"Long\"\n                flt_wait_dir := 1\n                flt_wait_bar := bar_index\n        else\n            strategy.entry(\"Long\", strategy.long)\n            strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\nelse if short_sig\n    last_trade_bar := bar_index\n    if flt_short_ok\n        if flt_wait_on\n            if flt_wait_dir != -1\n                flt_wait_id := \"Short\"\n                flt_wait_dir := -1\n                flt_wait_bar := bar_index\n        else\n            strategy.entry(\"Short\", strategy.short)\n            strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)\n\nstrategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\nstrategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)\n\n// ===== PLOT =====\nplot(poc_price, \"POC\", color=#ff9800, style=plot.style_stepline, linewidth=2)\nplot(vah, \"VAH\", color=#f23645, style=plot.style_stepline)\nplot(val, \"VAL\", color=#089981, style=plot.style_stepline)\nplotshape(long_sig, \"Long\", shape.triangleup, location.belowbar, color.lime, size=size.small)\nplotshape(short_sig, \"Short\", shape.triangledown, location.abovebar, color.red, size=size.small)\nplot(smooth_delta, \"Smoothed Delta\", display=display.data_window)\nplot(vol_z, \"Volume Z-Score\", display=display.data_window)\n// Desk entry filters: the entry the wait switch held, flt_wait_bars candles after its signal, in the signal's direction.\nif flt_wait_on and flt_wait_dir != 0 and bar_index - flt_wait_bar >= flt_wait_bars\n    if strategy.position_size * flt_wait_dir <= 0\n        strategy.entry(flt_wait_id, flt_wait_dir > 0 ? strategy.long : strategy.short)\n    flt_wait_dir := 0",
+  "params": null,
+  "settings": {
+   "trade_contracts": 1,
+   "flt_rsi_on": false,
+   "flt_rsi_len": 14,
+   "flt_rsi_level": 70,
+   "flt_bb_on": false,
+   "flt_bb_len": 20,
+   "flt_bb_mult": 2.0,
+   "flt_ema_on": false,
+   "flt_ema_len": 9,
+   "flt_ema_atr": 2.0,
+   "flt_pull_on": false,
+   "flt_pull_low": 30,
+   "flt_pull_high": 40,
+   "flt_macd_on": false,
+   "flt_trend_on": false,
+   "flt_trend_len": 200,
+   "flt_bar_on": false,
+   "flt_bar_level": 0.5,
+   "flt_skip_on": false,
+   "flt_skip_from_hr": 8,
+   "flt_skip_from_mn": 0,
+   "flt_skip_to_hr": 9,
+   "flt_skip_to_mn": 30,
+   "flt_only_on": false,
+   "flt_only_from_hr": 8,
+   "flt_only_from_mn": 0,
+   "flt_only_to_hr": 9,
+   "flt_only_to_mn": 0,
+   "flt_wait_on": false,
+   "flt_wait_bars": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 1000,
+   "profile_lookback": 200,
+   "profile_bins": 50,
+   "profile_smooth": 2,
+   "va_pct": 70.0,
+   "weight_recent": false,
+   "delta_len": 5,
+   "vol_len": 100,
+   "z_thresh": 2.0,
+   "rvol_min": 1.5,
+   "need_spike": true,
+   "entry_mode": "Breakout",
+   "use_void": true,
+   "void_level": 0.15,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "redesign": false
+ }
+}

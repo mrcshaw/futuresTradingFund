@@ -306,14 +306,24 @@ class AccountRules(BaseModel):
 class StrategyAcceptance(BaseModel):
     min_profit: float
     profit_factor: float
-    win_rate: float
     min_trades: int
-    drawdown_pct: float = 1.5
+    # The four numbers that size a result on micros. One that is left out keeps the value already saved.
+    risk_cap: float | None = None
+    max_fall: float | None = None
+    micro_commission: float | None = None
+    max_micros: float | None = None
+    # The win rate is a rule when use_win_rate is on (owner, 2026-11-13). One left out keeps the value saved.
+    win_rate: float | None = None
+    use_win_rate: bool | None = None
+    # Not rules. They are taken so a page that still sends them is not refused. Only the drawdown percent is kept.
+    drawdown_pct: float | None = None
+    # The year's profit at least this many times its drawdown; 0 is off. Left out keeps the saved value.
+    drawdown_times: float | None = None
     goal: str | None = None
     use_drawdown: bool = True
     use_trades: bool = True
-    use_profit: bool = False
-    use_factor: bool = False
+    use_profit: bool = True
+    use_factor: bool = True
     use_win_rate: bool = False
 
 
@@ -322,19 +332,8 @@ def strategy_acceptance(body: StrategyAcceptance):
     from futuresfund.book import save_strategy_acceptance
 
     try:
-        saved = save_strategy_acceptance({
-            "min_profit": body.min_profit,
-            "profit_factor": body.profit_factor,
-            "win_rate": body.win_rate,
-            "min_trades": body.min_trades,
-            "drawdown_pct": body.drawdown_pct,
-            "goal": body.goal,
-            "use_drawdown": body.use_drawdown,
-            "use_trades": body.use_trades,
-            "use_profit": body.use_profit,
-            "use_factor": body.use_factor,
-            "use_win_rate": body.use_win_rate,
-        })
+        # Only what was sent is passed on, so a number that was left out is not reset.
+        saved = save_strategy_acceptance({name: value for name, value in body.model_dump().items() if value is not None})
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"strategy_acceptance": saved}
@@ -826,8 +825,167 @@ def release_new_scripts():
     return get_crew(board).application("Taking new scripts", lambda: release_chart_research(board))
 
 
+@app.get("/api/research/instruments")
+def research_instruments_paused():
+    """The research instruments and which ones the owner paused."""
+    from futuresfund import research_pause
+
+    return research_pause.view()
+
+
+@app.post("/api/research/instruments/{root}/{action}")
+def research_instrument_pause(root: str, action: str):
+    """Pause or resume research on one instrument. Its chart engines help the other instruments while it is paused."""
+    from futuresfund import research_pause
+
+    if action not in {"pause", "resume"}:
+        raise HTTPException(status_code=404, detail="Use pause or resume.")
+    try:
+        research_pause.set_paused(root, action == "pause")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    key = root.strip().upper()
+    if action == "pause":
+        board.post("Portfolio Manager", f"{key} research is paused. Its chart engines study the other instruments until it is resumed.", kind="log", channel="Portfolio Manager")
+    else:
+        board.post("Portfolio Manager", f"{key} research is resumed. Its chart engines study {key} again.", kind="log", channel="Portfolio Manager")
+    return research_pause.view()
+
+
 # Research that was running before a restart starts again on its own. A stop is kept.
 _RESEARCH_ON = Path.home() / ".futuresfund" / "research_on"
+
+
+@app.get("/api/failure-reasons")
+def failure_reasons_report(top: int = 3, since: str = ""):
+    """Why scripts fail: each failed chart counted once, by what its closest attempt still missed."""
+    from futuresfund import failure_reasons
+
+    if since:
+        return {**failure_reasons.report(since=since, top=top), "lines": failure_reasons.lines(since=since, top=top)}
+    return failure_reasons.cached_report(top=max(1, min(int(top), 10)))
+
+
+@app.get("/api/account-mix")
+def account_mix_report(worst: float = 1000.0, top: int = 5):
+    """The weekly rule judged on the filed strategies run together: 2 of every 4 weeks up, no week worse than the limit."""
+    from futuresfund import account_mix
+
+    return account_mix.cached_report(-abs(float(worst)), max(1, min(int(top), 20)))
+
+
+@app.post("/api/account-mix/measure")
+def account_mix_measure():
+    """Rerun the filed strategies that have no calendar weeks yet, in the background."""
+    from futuresfund import account_mix
+
+    return account_mix.measure_in_background()
+
+
+@app.get("/api/account-mix/steady")
+def steady_mix_report(top: int = 5, budget: float = 2000.0):
+    """Blends of the filed strategies on micro contracts, ranked by profit / drawdown (open trades at their worst)."""
+    from futuresfund import steady_mix
+
+    return steady_mix.cached_report(max(1, min(int(top), 20)), max(100.0, float(budget)))
+
+
+@app.post("/api/account-mix/steady/measure")
+def steady_mix_measure():
+    """Rerun the filed strategies that have no trades kept yet, in the background."""
+    from futuresfund import steady_mix
+
+    return steady_mix.measure_in_background()
+
+
+@app.get("/api/weekly-blends")
+def weekly_blends_view():
+    """Blends of profitable backtested strategies that made money every week, sized for the 100k and 50k accounts."""
+    from futuresfund import weekly_blend
+
+    return weekly_blend.view()
+
+
+@app.post("/api/weekly-blends/refresh")
+def weekly_blends_refresh():
+    """Measure the candidates not kept yet and compute the table again, in the background."""
+    from futuresfund import weekly_blend
+
+    return weekly_blend.refresh_in_background()
+
+
+class BlendKey(BaseModel):
+    key: str
+
+
+@app.get("/api/weekly-blends/script")
+def weekly_blends_script(key: str, side: str | None = None):
+    """The script of a strategy in the blend tables, to view or copy (owner, 2026-11-16). A trend blend member
+    asks for its trend's side, and the copy takes only that side (owner, 2026-11-21)."""
+    from futuresfund import weekly_blend
+
+    row = weekly_blend.script_for_key(key, side)
+    if row is None:
+        raise HTTPException(status_code=404, detail="That strategy's script was not found.")
+    return row
+
+
+@app.get("/api/eval-blends")
+def eval_blends_view():
+    """Evaluation blends (owner, 2026-11-16): the blends that try to make +$6,000 within 30 days on a 100k evaluation."""
+    from futuresfund import eval_blend
+
+    return eval_blend.view()
+
+
+@app.post("/api/eval-blends/refresh")
+def eval_blends_refresh():
+    """Screen and size the evaluation blends again in the background."""
+    from futuresfund import eval_blend
+
+    return eval_blend.refresh_in_background()
+
+
+class TrendSettings(BaseModel):
+    indicator: str = "best"
+    timeframe: str = "best"
+    length: int | None = None
+    overrides: dict[str, str] = Field(default_factory=dict)
+
+
+@app.get("/api/trend-blends")
+def trend_blends_view():
+    """Trend blends and the long vs short report (owner, 2026-11-19)."""
+    from futuresfund import trend_blend
+
+    return trend_blend.view()
+
+
+@app.post("/api/trend-blends/settings")
+def trend_blends_settings(row: TrendSettings):
+    """Save the trend indicator, timeframe, length and recent weeks, then blend again from the kept reruns."""
+    from futuresfund import trend_blend
+
+    saved = trend_blend.save_settings(row.model_dump())
+    return {"settings": saved, **trend_blend.refresh_in_background(rerun=False)}
+
+
+@app.post("/api/trend-blends/refresh")
+def trend_blends_refresh():
+    """Rerun what has newer bars, then read the trend and blend again, in the background."""
+    from futuresfund import trend_blend
+
+    return trend_blend.refresh_in_background()
+
+
+@app.post("/api/weekly-blends/delete")
+def weekly_blends_delete(row: BlendKey):
+    """Hide one blend from the table. The strategies and their trades are kept."""
+    from futuresfund import weekly_blend
+
+    if not weekly_blend.delete_blend(row.key):
+        raise HTTPException(status_code=400, detail="Name the blend to delete.")
+    return weekly_blend.view()
 
 
 @app.post("/api/runs/stop")
@@ -888,7 +1046,17 @@ async def tradingview(token: str, request: Request):
     raw = (await request.body()).decode("utf-8", errors="replace")
     if raw.strip() == "desk-link-check":
         return {"ok": True, "probe": "desk-link-check"}
-    preview = " ".join(raw.split())
+    from futuresfund.alert_watch import note_alert
+
+    # Any alert TradingView delivers ends a quiet spell, even one the desk then declines.
+    note_alert()
+    from futuresfund.script_trades import is_trade_alert, redact
+
+    if is_trade_alert(raw):
+        # Owner, 2026-11-16: a strategy's trade alert sent here is tracked like one sent to /hooks/trades/.
+        # It never reaches the order path: the owner places these trades on TradingView.
+        return _later("trades", lambda: _track_script_trade(raw), "Tracking the trade alert")
+    preview = " ".join(redact(raw).split())
     if len(preview) > 280:
         preview = preview[:277].rstrip() + "..."
     board.log("Ingestion", "Reading a TradingView alert")
@@ -901,16 +1069,170 @@ async def tradingview(token: str, request: Request):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     from futuresfund.alerts import BAR_FEED_ID
 
-    if board.busy and signal.get("id") != BAR_FEED_ID:
+    if signal.get("id") == BAR_FEED_ID:
+        return _later("candles", lambda: _record_candle(signal), "Recording the candle")
+    if board.busy:
         board.log("Ingestion", "A meeting is running. This alert was not recorded.")
         raise HTTPException(status_code=409, detail="The desks are in a meeting or the initial analysis. This interval alert was not sent.")
     try:
-        result = handle_interval(board, signal)
+        from starlette.concurrency import run_in_threadpool
+
+        # Off the server's one request loop, so the other alerts arriving that minute are not held behind it.
+        result = await run_in_threadpool(handle_interval, board, signal)
     except Exception as exc:
         board.log("Floor Trader", f"The order was not sent: {exc}")
         board.post("Floor Trader", f"The order was not sent: {exc}", kind="error", channel="Floor Trader")
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     return result
+
+
+@app.post("/hooks/trades/{token}")
+async def script_trade_alert(token: str, request: Request):
+    """A trade a TradingView script placed on the prop accounts. Recorded for the Live trades page only:
+    this route never sends an order (owner, 2026-11-14: the feature only tracks the scripts' trades)."""
+    expected = webhook_token()
+    if not expected:
+        raise HTTPException(status_code=503, detail="Set TV_WEBHOOK_TOKEN before TradingView can call this desk.")
+    if not secrets.compare_digest(token, expected):
+        raise HTTPException(status_code=404, detail="Unknown webhook.")
+    raw = (await request.body()).decode("utf-8", errors="replace")
+    return _later("trades", lambda: _track_script_trade(raw), "Tracking the trade alert")
+
+
+# TradingView gives up on a webhook after about 3 seconds. Recording a candle took 2 to 4 seconds and ran on the
+# server's one request loop, so the ten price alerts that arrive each minute waited on one another and most timed
+# out (owner, 2026-11-22). Candles and tracked trades are now answered at once and processed after, in the order
+# they arrived, each kind on its own thread. An order alert still waits for its result, off the request loop.
+_LANES: dict = {}
+_LANES_LOCK = threading.Lock()
+
+
+def _lane(name: str):
+    import queue
+
+    with _LANES_LOCK:
+        jobs = _LANES.get(name)
+        if jobs is None:
+            jobs = _LANES[name] = queue.Queue()
+
+            def run():
+                while True:
+                    work = jobs.get()
+                    try:
+                        work()
+                    except HTTPException:
+                        pass  # already posted on the Ingestion channel
+                    except Exception:
+                        traceback.print_exc()
+
+            threading.Thread(target=run, daemon=True, name=f"alerts-{name}").start()
+    return jobs
+
+
+def _later(name: str, work, what: str) -> dict:
+    _lane(name).put(work)
+    return {"ok": True, "queued": True, "sent": False, "reason": f"{what} after answering TradingView."}
+
+
+def _record_candle(signal: dict) -> None:
+    try:
+        handle_interval(board, signal)
+    except Exception as exc:
+        board.log("Ingestion", f"The candle was not recorded: {exc}")
+        board.post("Ingestion", f"The candle was not recorded: {exc}", kind="error", channel="Ingestion")
+
+
+def _track_script_trade(raw: str) -> dict:
+    """Record one script trade alert on the Live trades page. Sends nothing."""
+    from futuresfund import script_trades
+
+    try:
+        result = script_trades.record(raw)
+    except ValueError as exc:
+        board.post("Ingestion", f"A script trade alert was not tracked: {exc}", kind="error", channel="Ingestion")
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if result.get("skipped"):
+        board.post(
+            "Ingestion",
+            "A script trade alert named accounts the Live trades page does not track: "
+            + ", ".join(result["skipped"]) + ". Add them on the page to track them.",
+            kind="report",
+            channel="Ingestion",
+        )
+    moved = ", ".join(
+        f"{change['account']} {change['from']:+g} to {change['to']:+g}" for change in result["changes"]
+    )
+    price = result.get("price")
+    if result["changes"]:
+        board.post(
+            "Ingestion",
+            f"Script trade tracked (no order sent): {moved} at {price if price is not None else 'no price yet'} "
+            f"({result['price_note']}).",
+            kind="report",
+            channel="Ingestion",
+        )
+    return result
+
+
+@app.get("/api/script-trades")
+def script_trades_view():
+    from futuresfund import script_trades
+
+    return script_trades.view()
+
+
+class TrackedAccount(BaseModel):
+    account: str
+    balance: float | None = None
+    scripts: str = ""
+
+
+@app.post("/api/script-trades/accounts")
+def script_trades_add_account(row: TrackedAccount):
+    """Track an account's script trades on the Live trades page. Nothing is sent to the account."""
+    from futuresfund import script_trades
+
+    try:
+        saved = script_trades.add_account(row.account, row.balance, row.scripts)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"account": saved, "view": script_trades.view()}
+
+
+class TrackedChart(BaseModel):
+    text: str
+    timeframe: str | None = None
+
+
+@app.post("/api/script-trades/charts")
+def script_trades_add_chart(row: TrackedChart):
+    """Add a chart to the Live trades page from a script's alert message or a contract. The message's
+    CrossTrade key is dropped; nothing is sent."""
+    from futuresfund import script_trades
+
+    try:
+        saved = script_trades.add_chart(row.text, row.timeframe)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"chart": saved, "view": script_trades.view()}
+
+
+@app.post("/api/script-trades/charts/{root}/remove")
+def script_trades_remove_chart(root: str):
+    from futuresfund import script_trades
+
+    if not script_trades.remove_chart(root):
+        raise HTTPException(status_code=404, detail="That chart was not added on the page.")
+    return {"removed": root, "view": script_trades.view()}
+
+
+@app.post("/api/script-trades/accounts/{account}/remove")
+def script_trades_remove_account(account: str):
+    from futuresfund import script_trades
+
+    if not script_trades.remove_account(account):
+        raise HTTPException(status_code=404, detail="That account is not tracked.")
+    return {"removed": account, "view": script_trades.view()}
 
 
 @app.post("/hooks/mail/{token}")
@@ -1226,6 +1548,41 @@ def _startup():
             supervise(board)
         except Exception as exc:
             board.post("Systems Administrator", f"The phone address could not be watched: {exc}", kind="error", channel="Systems Administrator")
+        try:
+            from futuresfund import alert_watch
+
+            # Five open-market minutes with no TradingView alert: the portfolio manager emails the alert address.
+            alert_watch.supervise(board)
+        except Exception as exc:
+            board.post("Systems Administrator", f"The TradingView alerts could not be watched: {exc}", kind="error", channel="Systems Administrator")
+        try:
+            from futuresfund import weekly_blend
+
+            # Its own workflow: measures the profitable backtested strategies and blends them, apart from research.
+            weekly_blend.supervise(board)
+        except Exception as exc:
+            board.post("Systems Administrator", f"The weekly blends could not start: {exc}", kind="error", channel="Systems Administrator")
+        try:
+            from futuresfund import eval_blend
+
+            # The Evaluation researcher: blends for +$6,000 within 30 days on a 100k evaluation, on its own.
+            eval_blend.supervise(board)
+        except Exception as exc:
+            board.post("Systems Administrator", f"The evaluation blends could not start: {exc}", kind="error", channel="Systems Administrator")
+        try:
+            from futuresfund import trend_blend
+
+            # The Trend researcher: current reruns with each trade's side, the market trend and the trend blends.
+            trend_blend.supervise(board)
+        except Exception as exc:
+            board.post("Systems Administrator", f"The trend blends could not start: {exc}", kind="error", channel="Systems Administrator")
+        try:
+            from futuresfund import memory_watch
+
+            # Low memory, or research that stopped moving: the Systems Administrator posts and emails once.
+            memory_watch.supervise(board)
+        except Exception as exc:
+            board.post("Systems Administrator", f"The desk's memory could not be watched: {exc}", kind="error", channel="Systems Administrator")
         count = load_chart_file()
         stored = len(load_bars())
         if count:
@@ -1243,11 +1600,14 @@ def _startup():
                 channel="headquarters",
             )
         bars_on_disk = stored or count
+        from futuresfund.roster import CHART_DESKS, engine_layout
+
+        developer = CHART_DESKS[0]["developer"]
         board.post(
-            "2min chart developer",
-            "ES orders fill at the bar close. A stop can fill inside a later bar. Commission is $5.50 a side and slippage is one tick.",
+            developer,
+            f"Orders fill at the bar close of the full-size chart. A stop can fill inside a later bar. Slippage is one tick. {_micro_rules()}",
             kind="report",
-            channel="2min chart developer",
+            channel=developer,
         )
         board.post(
             "Systems Administrator",
@@ -1264,7 +1624,7 @@ def _startup():
         )
         board.post(
             "System",
-            "Processing is stopped. Press Start to run the Pine scripts. Each agent has their own thread. Each instrument has its own three PineTS engines, one each for the 2-minute, 5-minute and 15-minute charts: engines 1-3 are ES, 5-7 GC, 8-10 NQ, 11-13 MNQ, 14-16 MES, 17-19 M2K and 20-22 YM. Engine 4 is the creation engine. The engines share a pool of worker processes, one backtest per worker at a time. The strategy developers write new scripts from scratch the whole time research is running, and engine 4 develops them. A new library strategy is learned before the next script. The systems administrator serves the library and the other desk requests.",
+            f"Processing is stopped. Press Start to run the Pine scripts. Each agent has their own thread. {engine_layout()} The engines share a pool of worker processes, one backtest per worker at a time. The strategy developers write new scripts from scratch the whole time research is running, and engine 4 develops them. A new library strategy is learned before the next script. The systems administrator serves the library and the other desk requests.",
             kind="system",
             channel="headquarters",
         )
@@ -1289,6 +1649,19 @@ def _startup():
         start_checks(force=True)
 
     threading.Thread(target=_boot, daemon=True, name="futures-boot").start()
+
+
+def _micro_rules() -> str:
+    """How research counts and ranks a result, in two sentences, with the numbers saved on the strategy library page."""
+    from futuresfund import micro_account
+
+    numbers = micro_account.settings()
+    return (
+        f"A script's signals come from the full-size chart, and its trades are counted on the micro at "
+        f"${numbers['micro_commission']:,.2f} a side. The size is solved, not searched: the most micros, up to "
+        f"{numbers['max_micros']}, that keep the risk on one trade at or under ${numbers['risk_cap']:,.0f} and the "
+        f"drawdown at or under ${numbers['max_fall']:,.0f}, and results are ranked by profit / drawdown."
+    )
 
 
 def _point_headquarters() -> None:
@@ -1333,7 +1706,8 @@ def _refold_library_if_needed() -> None:
     if changed:
         board.post(
             "Systems Administrator",
-            "The strategy library was refolded from the research notes. Each script keeps its most profitable run that meets the acceptance boxes, the library trade count included, with no more than 600 trades a year. "
+            "The strategy library was refolded from the research notes. On each contract and chart a script keeps the run that meets the acceptance boxes, "
+            f"the library trade count included, with the highest profit / drawdown. {_micro_rules()} "
             "Two or three trades stays off the shelf. Engine 4 measures each row again next.",
             kind="report",
             channel="Systems Administrator",
@@ -1356,7 +1730,8 @@ def _recheck_library_if_stale() -> None:
     board.post(
         "Systems Administrator",
         f"The strategy library was measured again from {result['tested_from']} ET. "
-        f"{result['kept']} rows are the most profitable run of their script at 130 to 600 trades a year, and {result['dropped']} left the shelf.",
+        f"{result['kept']} rows meet the acceptance boxes at their solved size on micros, each the highest profit / drawdown of its script on that contract and chart, "
+        f"and {result['dropped']} left the shelf.",
         kind="report",
         channel="Systems Administrator",
     )

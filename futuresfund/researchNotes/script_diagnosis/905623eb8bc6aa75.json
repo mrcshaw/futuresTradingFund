@@ -1,0 +1,146 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "ema_len": {
+   "value": 50,
+   "net_profit": -4.0,
+   "max_drawdown": 33.25,
+   "trades": 1
+  },
+  "ema_min_angle": {
+   "value": 27.0,
+   "net_profit": 81.0,
+   "max_drawdown": 18.25,
+   "trades": 1
+  },
+  "lookback": {
+   "value": 75,
+   "net_profit": -77.0,
+   "max_drawdown": 137.25,
+   "trades": 3
+  },
+  "break_buffer": {
+   "value": 0.1875,
+   "net_profit": -43.0,
+   "max_drawdown": 43.0,
+   "trades": 2
+  },
+  "use_trail": {
+   "value": false,
+   "net_profit": -179.0,
+   "max_drawdown": 248.25,
+   "trades": 1
+  },
+  "trail_pct": {
+   "value": 180.0,
+   "net_profit": -4.0,
+   "max_drawdown": 33.25,
+   "trades": 1
+  },
+  "hard_tp_dollars": {
+   "value": 10.0,
+   "net_profit": -1.5,
+   "max_drawdown": 18.25,
+   "trades": 1
+  },
+  "ny_start_hr": {
+   "value": 23,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "ny_start_mn": {
+   "value": 10,
+   "net_profit": -4.0,
+   "max_drawdown": 33.25,
+   "trades": 1
+  },
+  "ny_end_hr": {
+   "value": 3,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "use_fut_sess": {
+   "value": false,
+   "net_profit": -4.0,
+   "max_drawdown": 33.25,
+   "trades": 1
+  },
+  "fut_end_hr": {
+   "value": 2,
+   "net_profit": -2.75,
+   "max_drawdown": 19.5,
+   "trades": 1
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "ema_slope_bars",
+  "ny_end_mn",
+  "fut_start_hr",
+  "max_trades_day",
+  "cool_bars",
+  "loss_cool_bars",
+  "daily_loss_lim"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "ema_len": 200,
+   "ema_slope_bars": 10,
+   "ema_min_angle": 6.75,
+   "lookback": 300,
+   "break_buffer": 0.75,
+   "pv": 5.0,
+   "stop_dollars": 300.0,
+   "use_trail": true,
+   "trail_pct": 45.0,
+   "hard_tp_dollars": 0.0,
+   "ny_start_hr": 9,
+   "ny_start_mn": 0,
+   "ny_end_hr": 13,
+   "ny_end_mn": 0,
+   "use_fut_sess": true,
+   "fut_start_hr": 20,
+   "fut_end_hr": 8,
+   "max_trades_day": 3,
+   "cool_bars": 3,
+   "loss_cool_bars": 30,
+   "daily_loss_lim": 500.0
+  },
+  "net_profit": -7.75,
+  "max_drawdown": 29.5,
+  "trades": 1,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -7.75,
+  "biggest_loser": -7.75,
+  "held_loser": -7.75,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 1,
+    "pnl": -7.75,
+    "favorable": 59.25,
+    "adverse": -29.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 MBT 15m",
+  "7 MBT 1h",
+  "7 MBT 5m",
+  "7 MES 5m",
+  "7 MNQ 15m"
+ ],
+ "empty_charts": [
+  "M2K 1h"
+ ],
+ "version": 5,
+ "asks": 2,
+ "read": true,
+ "repairs": 3
+}

@@ -40,8 +40,15 @@ class RiskInputTests(unittest.TestCase):
         self.assertEqual(merge_risk({"stop_dollars": 600}, "ES", source)["stop_dollars"], 600)
 
     def test_a_script_without_the_input_gets_the_desk_default(self):
-        self.assertEqual(merge_risk(None, "ES", "x = 1\n")["stop_dollars"], 700.0)
-        self.assertEqual(merge_risk(None, "ES")["stop_dollars"], 700.0)
+        from futuresfund.risk_style import live_copy
+
+        # Research fills in the $500 stop on the full-size chart (owner, 2026-11-13); the traders' live copy keeps $700.
+        self.assertEqual(merge_risk(None, "ES", "x = 1\n")["stop_dollars"], 500.0)
+        self.assertEqual(merge_risk(None, "ES")["stop_dollars"], 500.0)
+        self.assertEqual(merge_risk(None, "ES")["tp_dollars"], 750.0)
+        with live_copy():
+            self.assertEqual(merge_risk(None, "ES", "x = 1\n")["stop_dollars"], 700.0)
+            self.assertEqual(merge_risk(None, "ES")["stop_dollars"], 700.0)
 
     def test_declared_inputs_reads_typed_and_untyped_declarations(self):
         source = 'pv = input.float(2, "PV")\nint cooldown = input.int(6, "Cooldown")\nlen = input(14)\nx = 3\n'
@@ -162,8 +169,14 @@ class ScriptErrorTests(unittest.TestCase):
     def test_an_error_inside_the_script_is_not_an_engine_fault(self):
         from futuresfund.backtrader_engine import execute_script
 
+        import tempfile
+
+        from futuresfund import book
+
         bars = [{"t": 1_788_307_200 + k * 300, "o": 100, "h": 101, "l": 99, "c": 100, "v": 10} for k in range(100)]
-        measured = execute_script(self.BAD_SESSION, bars, "5m", None, "ES", "Bad session", 1, full=True)
+        # A run on ES reads the micro sizing numbers from the book; a fresh book keeps the owner's out of the test.
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(book, "BOOK_PATH", Path(tmp) / "book.json"):
+            measured = execute_script(self.BAD_SESSION, bars, "5m", None, "ES", "Bad session", 1, full=True)
         self.assertTrue(measured["fatal"])
         self.assertTrue(measured["script_error"])
         self.assertIn("Invalid session", measured["error"])
@@ -291,7 +304,8 @@ class MnqExportTests(unittest.TestCase):
             ("short_stop", "short_stop = close + stop_dollars / pv"),
             ("short_limit", "short_limit = close - tp_dollars / pv"),
         )
-        with mock.patch("futuresfund.strategy_team._EXIT_PRICE_LINES", moving), mock.patch("futuresfund.strategy_team._exit_on_entry_bar", lambda text: text):
+        # TradingView ran this export with no costs, as the script declares none; research would charge the desk's.
+        with mock.patch("futuresfund.strategy_team._EXIT_PRICE_LINES", moving), mock.patch("futuresfund.strategy_team._exit_on_entry_bar", lambda text: text),                 mock.patch("futuresfund.strategy_team.ensure_costs", lambda text: text):
             engine = script_trades(source, bars, None, "MNQ", "5m")
         self.assertEqual(
             [(t["entry_time"], t["exit_time"], t["exit_signal"], t["pnl"]) for t in engine],

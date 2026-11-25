@@ -2,20 +2,17 @@
 strategy("Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions", overlay=true,
   initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
-  slippage=1, pyramiding=0, process_orders_on_close=false, calc_on_every_tick=false,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
   max_bars_back=5000, max_labels_count=500)
-trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
 // ===== RISK =====
-pv                = input.float(5, "Point Value ($)")
-stop_dollars      = input.int(725, "Stop ($)", minval=50, maxval=1500)
-tp_dollars        = input.int(1000, "Take Profit ($)", minval=50, maxval=2000)
+pv                = input.float(20, "Point Value ($)")
+stop_dollars      = input.int(725, "Stop ($)", minval=250, maxval=1500)
+tp_dollars        = input.int(1000, "Take Profit ($)", minval=250, maxval=2000)
 use_trail         = input.bool(false, "Enable Trailing Stop")
 trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
 trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
 long_limit = close + tp_dollars / pv
 short_limit = close - tp_dollars / pv
-long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
-short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
 
 trail_step_pct = input.float(50, "trail_step_pct")
 trail_pct = input.float(50, "trail_pct")
@@ -273,7 +270,7 @@ if long_sig
     last_dir        := 1
     armed_dir       := 0
     strategy.entry("Long", strategy.long)
-    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+    strategy.exit("XL", "Long", stop=current_stop, limit=long_limit)
 else if short_sig
     current_stop    := close + stop_pts
     entry_price     := close
@@ -284,7 +281,7 @@ else if short_sig
     last_dir        := -1
     armed_dir       := 0
     strategy.entry("Short", strategy.short)
-    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+    strategy.exit("XS", "Short", stop=current_stop, limit=short_limit)
 
 // ===== RESET AFTER TRADE — detect full stop loss =====
 if strategy.position_size == 0 and strategy.position_size[1] != 0
@@ -293,7 +290,7 @@ if strategy.position_size == 0 and strategy.position_size[1] != 0
     peak_profit_pts := 0.0
     // Reverse on loss: either any loss (rev_on_any_loss) or only full stop (BE never hit)
     if not is_reversal and last_dir != 0
-        bool loss_qualifies = rev_on_any_loss or (not be_active and strategy.closedtrades.profit(strategy.closedtrades - 1) <= -stop_dollars)
+        bool loss_qualifies = rev_on_any_loss or not be_active
         if loss_qualifies
             int idx = strategy.closedtrades - 1
             if idx >= 0 and strategy.closedtrades.profit(idx) < 0
@@ -314,14 +311,14 @@ if reversal_pending and strategy.position_size == 0 and in_session
         entry_price  := close
         last_dir     := -1
         strategy.entry("RevShort", strategy.short)
-        strategy.exit("XRS", "RevShort", stop=short_stop, limit=short_limit)
+        strategy.exit("XRS", "RevShort", stop=current_stop, limit=short_limit)
     else if last_dir == -1
         // Was short, got stopped → reverse long
         current_stop := close - rev_stop_pts
         entry_price  := close
         last_dir     := 1
         strategy.entry("RevLong", strategy.long)
-        strategy.exit("XRL", "RevLong", stop=long_stop, limit=long_limit)
+        strategy.exit("XRL", "RevLong", stop=current_stop, limit=long_limit)
 
 // ===== BREAKEVEN MANAGEMENT =====
 if use_breakeven and strategy.position_size != 0 and not be_active
@@ -329,12 +326,12 @@ if use_breakeven and strategy.position_size != 0 and not be_active
         float unrealized_pts = close - entry_price
         if unrealized_pts >= be_trigger_pts
             be_active    := true
-            strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+            strategy.exit("XL", "Long", stop=current_stop, limit=long_limit)
     else if strategy.position_size < 0
         float unrealized_pts = entry_price - close
         if unrealized_pts >= be_trigger_pts
             be_active    := true
-            strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+            strategy.exit("XS", "Short", stop=current_stop, limit=short_limit)
 
 if strategy.position_size == 0
     be_active := false
@@ -354,7 +351,7 @@ if use_trail
             float new_stop     = avg + peak_profit_pts * (keep_pct / 100.0)
             if na(trail_mark) or new_stop > trail_mark
                 trail_mark := new_stop
-                strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+                strategy.exit("XL", "Long", stop=current_stop, limit=long_limit)
     else if strategy.position_size < 0
         float avg        = strategy.position_avg_price
         float profit_now = avg - low
@@ -367,7 +364,7 @@ if use_trail
             float new_stop     = avg - peak_profit_pts * (keep_pct / 100.0)
             if na(trail_mark) or new_stop < trail_mark
                 trail_mark := new_stop
-                strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+                strategy.exit("XS", "Short", stop=current_stop, limit=short_limit)
 
 // ===== CRITERIA DISPLAY TABLE (NEVER REMOVE) =====
 // Updated on every bar so it always stays rendered.

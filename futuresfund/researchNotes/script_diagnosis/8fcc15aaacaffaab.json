@@ -1,0 +1,134 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": 3342.0,
+   "max_drawdown": 905.5,
+   "trades": 3
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "min_delta_pct": {
+   "value": 28.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "vwma_len": {
+   "value": 5,
+   "net_profit": 3745.0,
+   "max_drawdown": 3516.5,
+   "trades": 5
+  },
+  "vwma_slope_len": {
+   "value": 1,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "min_slope": {
+   "value": 0.025,
+   "net_profit": 6595.0,
+   "max_drawdown": 2930.5,
+   "trades": 5
+  },
+  "confirm_candles": {
+   "value": 4,
+   "net_profit": 589.0,
+   "max_drawdown": 1305.5,
+   "trades": 1
+  },
+  "use_trail": {
+   "value": false,
+   "net_profit": 2139.0,
+   "max_drawdown": 80.5,
+   "trades": 1
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -2169.0,
+   "max_drawdown": 5141.5,
+   "trades": 4
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": -386.0,
+   "max_drawdown": 980.5,
+   "trades": 1
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "tp_dollars",
+  "cooldown_bars",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "use_daily_limits",
+  "daily_loss_limit",
+  "daily_profit_cap",
+  "sess_start_mn",
+  "sess_end_hr",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 7.0,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 1,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "pv": 5000.0,
+   "stop_dollars": 150.0,
+   "tp_dollars": 600.0,
+   "use_trail": true,
+   "trail_pct": 75.0,
+   "trail_step_amt": 250.0,
+   "trail_step_pct": 80.0,
+   "trail_min_dollars": 250.0,
+   "use_daily_limits": true,
+   "daily_loss_limit": 1000.0,
+   "daily_profit_cap": 2000.0
+  },
+  "net_profit": 2114.0,
+  "max_drawdown": 80.5,
+  "trades": 1,
+  "win_rate": 100.0,
+  "profit_factor": null,
+  "biggest_winner": 2114.0,
+  "biggest_loser": 2114.0,
+  "held_loser": 2114.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": 2114.0,
+    "favorable": 2444.5,
+    "adverse": -80.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 CL 15m",
+  "7 SI 1h"
+ ],
+ "empty_charts": [],
+ "version": 5
+}

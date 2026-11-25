@@ -1,0 +1,178 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "stop_dollars": {
+   "value": 25,
+   "net_profit": -3986.0,
+   "max_drawdown": 4480.0,
+   "trades": 76
+  },
+  "tp_dollars": {
+   "value": 62,
+   "net_profit": -3811.0,
+   "max_drawdown": 3855.5,
+   "trades": 76
+  },
+  "bb_len": {
+   "value": 5,
+   "net_profit": -160.0,
+   "max_drawdown": 694.0,
+   "trades": 10
+  },
+  "kc_len": {
+   "value": 5,
+   "net_profit": -1559.0,
+   "max_drawdown": 1559.0,
+   "trades": 19
+  },
+  "use_tr": {
+   "value": false,
+   "net_profit": -3380.0,
+   "max_drawdown": 5060.5,
+   "trades": 80
+  },
+  "use_adx": {
+   "value": false,
+   "net_profit": -7013.0,
+   "max_drawdown": 7996.5,
+   "trades": 133
+  },
+  "adx_len": {
+   "value": 4,
+   "net_profit": -7013.0,
+   "max_drawdown": 7996.5,
+   "trades": 133
+  },
+  "adx_smooth": {
+   "value": 4,
+   "net_profit": -4406.0,
+   "max_drawdown": 6031.5,
+   "trades": 96
+  },
+  "adx_level": {
+   "value": 5.0,
+   "net_profit": -7013.0,
+   "max_drawdown": 7996.5,
+   "trades": 133
+  },
+  "use_wma": {
+   "value": false,
+   "net_profit": -3359.0,
+   "max_drawdown": 5759.5,
+   "trades": 94
+  },
+  "wma_len": {
+   "value": 30,
+   "net_profit": -3465.0,
+   "max_drawdown": 5651.5,
+   "trades": 90
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": -1049.0,
+   "max_drawdown": 2383.5,
+   "trades": 34
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -2037.0,
+   "max_drawdown": 3024.5,
+   "trades": 42
+  }
+ },
+ "flat": [
+  "kc_mult",
+  "use_session",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5000.0,
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "bb_len": 20,
+   "kc_len": 20,
+   "kc_mult": 1.5,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 14,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120
+  },
+  "net_profit": -3086.0,
+  "max_drawdown": 5141.5,
+  "trades": 76,
+  "win_rate": 32.89,
+  "profit_factor": 0.634,
+  "biggest_winner": 214.0,
+  "biggest_loser": -311.0,
+  "held_loser": -161.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 47,
+    "pnl": -1792.0,
+    "favorable": 102.48,
+    "adverse": -127.84
+   },
+   {
+    "exit": "XL",
+    "trades": 29,
+    "pnl": -1294.0,
+    "favorable": 107.43,
+    "adverse": -123.6
+   }
+  ]
+ },
+ "reviewed": [
+  "30 NG 15m",
+  "365 SI 1h",
+  "7 NG 15m",
+  "7 NG 1h",
+  "7 SI 1h",
+  "90 SI 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "repairs": 2,
+ "answer": {
+  "because": "The measured 100-dollar stop produced a -161.0 loss because the exit was placed once at the signal close and never reset to the filled entry price, so I will resend the exit every bar while in a position so the stop reads stop_dollars from strategy.position_avg_price and the limit follows close.",
+  "script": "//@version=5\nstrategy(\"Squeeze Momentum + ADX + WMA 120\", overlay=true,\n  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,\n  pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)\ntrade_contracts = input.int(1, \"Contracts\", minval=1, maxval=5, tooltip=\"Contracts each entry trades. The desk sets default_qty_value to this number.\")\n// ===== DOLLAR STOP: the desk converted the ATR exit to this stop =====\npv = input.float(10000, \"Point Value ($)\")\nstop_dollars = input.int(100, \"Stop ($)\", minval=10, maxval=5000, step=10)\ntp_dollars = input.int(250, \"Take Profit ($)\", minval=10, step=10)\nlong_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv\nlong_limit = close + tp_dollars / pv\nshort_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv\nshort_limit = close - tp_dollars / pv\nif strategy.position_size != 0 and not na(stop_dollars)\n    if strategy.openprofit <= -stop_dollars\n        strategy.close_all(comment=\"Open P&L > SL Risk\")\n// ===== SESSION =====\nuse_session   = input.bool(true, \"Use Session Filter\")\nsess_start_hr = input.int(18, \"Session Start Hour (ET)\")\nsess_start_mn = input.int(0,  \"Session Start Minute\")\nsess_end_hr   = input.int(16,  \"Session End Hour (ET)\")\nsess_end_mn   = input.int(0,  \"Session End Minute\")\nsess_bar_hr = hour(time, \"America/New_York\")\nsess_bar_mn = minute(time, \"America/New_York\")\nsess_bar_t = sess_bar_hr * 100 + sess_bar_mn\nsess_clock_start = sess_start_hr * 100 + sess_start_mn\nsess_clock_end = sess_end_hr * 100 + sess_end_mn\nin_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))\nif not in_session\n    strategy.close_all(comment=\"Session\")\n\n// ===== SQUEEZE MOMENTUM =====\nbb_len     = input.int(20, \"BB Length\", minval=1, group=\"Squeeze Momentum\")\nkc_len     = input.int(20, \"KC Length\", minval=1, group=\"Squeeze Momentum\")\nkc_mult    = input.float(1.5, \"KC Multiplier\", minval=0.1, step=0.1, group=\"Squeeze Momentum\")\nuse_tr     = input.bool(true, \"Use True Range for KC\", group=\"Squeeze Momentum\")\n\n// ===== FIX 1: ADX =====\nuse_adx    = input.bool(true, \"Fix 1: Require ADX Above Level\", group=\"Fix 1: ADX\")\nadx_len    = input.int(14, \"ADX Length\", minval=1, group=\"Fix 1: ADX\")\nadx_smooth = input.int(14, \"ADX Smoothing\", minval=1, group=\"Fix 1: ADX\")\nadx_level  = input.float(20, \"ADX Level\", minval=0, group=\"Fix 1: ADX\")\n\n// ===== FIX 2: BASELINE =====\nuse_wma    = input.bool(true, \"Fix 2: Trade With The WMA\", group=\"Fix 2: Baseline\")\nwma_len    = input.int(120, \"WMA Length\", minval=1, group=\"Fix 2: Baseline\")\n\n// ===== RISK =====\n\n// ===== SQUEEZE =====\n// The original indicator uses the KC multiplier for the bands too, so the signals match it.\nbb_basis = ta.sma(close, bb_len)\nbb_dev   = kc_mult * ta.stdev(close, bb_len)\nbb_upper = bb_basis + bb_dev\nbb_lower = bb_basis - bb_dev\n\nkc_basis = ta.sma(close, kc_len)\nkc_range = ta.sma(use_tr ? ta.tr(true) : high - low, kc_len)\nkc_upper = kc_basis + kc_range * kc_mult\nkc_lower = kc_basis - kc_range * kc_mult\n\nsqz_on  = bb_lower > kc_lower and bb_upper < kc_upper\nsqz_off = bb_lower < kc_lower and bb_upper > kc_upper\n\n// ===== MOMENTUM HISTOGRAM =====\nmid = math.avg(math.avg(ta.highest(high, kc_len), ta.lowest(low, kc_len)), ta.sma(close, kc_len))\nmomentum = ta.linreg(close - mid, kc_len, 0)\n\n// ===== SIGNAL: the first gray cross after a black cross =====\nvar bool squeezed = false\nfired = sqz_off and squeezed\nif sqz_on\n    squeezed := true\nelse if sqz_off\n    squeezed := false\n\n// ===== FILTERS =====\n[di_plus, di_minus, adx] = ta.dmi(adx_len, adx_smooth)\nwma_line = ta.wma(close, wma_len)\nadx_ok   = not use_adx or adx > adx_level\nlong_ok  = not use_wma or close > wma_line\nshort_ok = not use_wma or close < wma_line\n\nlong_sig  = fired and momentum > 0 and adx_ok and long_ok\nshort_sig = fired and momentum < 0 and adx_ok and short_ok\n\n// ===== ENTRIES AND EXITS =====\n// The stop and take profit are set once at entry and stay there for the whole trade.\n// The stop is the ATR stop or the dollar cap, whichever is closer.\nstop_dist = stop_dollars / pv\ntp_dist   = tp_dollars / pv\nif strategy.position_size == 0\n    if long_sig\n        if in_session\n            strategy.entry(\"Long\", strategy.long)\n        strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\n    else if short_sig\n        if in_session\n            strategy.entry(\"Short\", strategy.short)\n        strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)\n\n// ===== EXIT MANAGEMENT =====\nif strategy.position_size > 0\n    strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\nelse if strategy.position_size < 0\n    strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)\n\n// ===== PLOT =====\nplot(use_wma ? wma_line : na, \"WMA\", color.orange, linewidth=2)\nplotshape(long_sig, \"Buy\", shape.labelup, location.belowbar, color.lime, text=\"BUY\", textcolor=color.black)\nplotshape(short_sig, \"Sell\", shape.labeldown, location.abovebar, color.red, text=\"SELL\", textcolor=color.white)\n// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====\ndesk_close_t = hour(time_close, \"America/New_York\") * 100 + minute(time_close, \"America/New_York\")\ndesk_closed = desk_close_t >= 1600 and desk_close_t < 1800\nif desk_closed\n    strategy.cancel_all()\n    if strategy.position_size != 0\n        strategy.close_all(comment=\"Desk close 16:00\", immediately=true)",
+  "params": null,
+  "settings": {
+   "trade_contracts": 1,
+   "pv": 5000.0,
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "bb_len": 20,
+   "kc_len": 20,
+   "kc_mult": 1.5,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 14,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120
+  },
+  "redesign": false
+ }
+}

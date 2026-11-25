@@ -1,0 +1,113 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "swingLength"
+ ],
+ "moved": {
+  "htf_minutes": {
+   "value": 60,
+   "net_profit": -162.5,
+   "max_drawdown": 532.5,
+   "trades": 3
+  },
+  "bulkyCandleATRStr": {
+   "value": "Small",
+   "net_profit": -162.5,
+   "max_drawdown": 532.5,
+   "trades": 3
+  },
+  "entryMode": {
+   "value": "Order Blocks",
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "requireRetracement": {
+   "value": true,
+   "net_profit": 22.5,
+   "max_drawdown": 51.5,
+   "trades": 1
+  },
+  "fvgSensitivityText": {
+   "value": "All",
+   "net_profit": -212.5,
+   "max_drawdown": 421.5,
+   "trades": 1
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "tp_dollars",
+  "tpslMethod",
+  "tpPercent",
+  "slPercent",
+  "riskAmount",
+  "cooldown_bars",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_hr",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 2.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "htf_minutes": 240,
+   "bulkyCandleATRStr": "Big",
+   "entryMode": "FVGs",
+   "requireRetracement": false,
+   "fvgSensitivityText": "High",
+   "swingLength": 10,
+   "tpslMethod": "Dynamic",
+   "riskAmount": "High",
+   "tpPercent": 0.3,
+   "slPercent": 0.4,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -11.5,
+  "max_drawdown": 85.5,
+  "trades": 1,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -11.5,
+  "biggest_loser": -11.5,
+  "held_loser": -11.5,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 1,
+    "pnl": -11.5,
+    "favorable": 99.0,
+    "adverse": -85.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 MBT 5m",
+  "7 MNQ 5m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true,
+ "repairs": 2
+}

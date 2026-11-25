@@ -1,0 +1,33 @@
+{
+ "reviewed": [
+  "365 NG 5m"
+ ],
+ "answer": {
+  "because": "the best run took only 5 trades and concentrated 113.3% of its profit in 5 weeks, so use the measured 04:00 session end that produced 45 trades and a smaller loss.",
+  "script": null,
+  "params": {
+   "stop_dollars": 3000,
+   "tp_dollars": 5000,
+   "multi": 44.5618,
+   "filter_sig": true,
+   "cooldown_bars": 160,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 4
+  },
+  "settings": {
+   "stop_dollars": 3000,
+   "tp_dollars": 5000,
+   "multi": 44.5618,
+   "filter_sig": true,
+   "cooldown_bars": 160,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 14
+  },
+  "redesign": false
+ },
+ "version": 5
+}

@@ -77,7 +77,7 @@ def file_script(board, message: str, by: str = PORTFOLIO_MANAGER) -> str:
         pickup = "The researchers are not running. Press Start on headquarters and the chart developers will study it."
     note = (
         f"Filed {title} as learningStrategies/{path.name}. {waiting} Pine scripts are in the learning folder. {pickup} "
-        "Each script is tested on the 2-minute, 5-minute, and 15-minute charts on every research instrument."
+        "Each script is tested on the 5-minute, 15-minute and 1-hour charts on every research instrument."
     )
     from futuresfund.roster import CHART_DESKS
 
@@ -236,7 +236,7 @@ def abilities() -> list[str]:
 
     return [
         "Answer what is executing, what is on the active strategy list, and the trading mode.",
-        f"State the research objective: {goal_line()} The take profit is larger than the stop, and no trade is down more than $750.",
+        f"State the research objective: {goal_line()} The take profit is larger than the stop.",
         "Say what the strategy creation team is trained on and how each created script did.",
         "Say whether reports are being emailed, to whom, and when the last one went out; send the fund report on request.",
         "Give the web address and the TradingView alert address. A new address is emailed through the desk mail service whenever it changes.",

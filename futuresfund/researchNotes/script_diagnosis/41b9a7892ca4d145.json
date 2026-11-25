@@ -1,0 +1,125 @@
+{
+ "sessions": 21,
+ "unread": [
+  "tp_dollars",
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "gather_min": {
+   "value": 5,
+   "net_profit": 417.0,
+   "max_drawdown": 980.5,
+   "trades": 3
+  },
+  "entry_end_hr": {
+   "value": 10,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "i_margin": {
+   "value": 0.25,
+   "net_profit": -2087.0,
+   "max_drawdown": 5151.5,
+   "trades": 17
+  },
+  "i_or_min": {
+   "value": 10.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "max_stop",
+  "mode",
+  "entry_end_mn",
+  "eod_hr",
+  "eod_mn",
+  "i_tp",
+  "i_trail_act",
+  "i_trail_pct",
+  "i_or_max",
+  "max_attempts",
+  "fvg_lookback",
+  "fvg_min_atr",
+  "atr_len",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5000.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "mode": "Profit",
+   "gather_min": 15,
+   "entry_end_hr": 11,
+   "entry_end_mn": 0,
+   "eod_hr": 16,
+   "eod_mn": 30,
+   "i_tp": 500.0,
+   "i_trail_act": 400.0,
+   "i_trail_pct": 40.0,
+   "max_stop": 0.0,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "i_or_max": 9999.0,
+   "max_attempts": 2,
+   "fvg_lookback": 30,
+   "fvg_min_atr": 0.04,
+   "atr_len": 14
+  },
+  "net_profit": -786.0,
+  "max_drawdown": 1430.5,
+  "trades": 1,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -786.0,
+  "biggest_loser": -786.0,
+  "held_loser": -786.0,
+  "exits": [
+   {
+    "exit": "Open P&L > SL Risk",
+    "trades": 1,
+    "pnl": -786.0,
+    "favorable": 44.5,
+    "adverse": -1430.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 SI 5m"
+ ],
+ "empty_charts": [
+  "SI 15m"
+ ],
+ "version": 5,
+ "asks": 1,
+ "read": false
+}

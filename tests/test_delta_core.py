@@ -16,12 +16,12 @@ LIMITS = {
 }
 PASSING = {
     "net_profit": 9000, "max_drawdown": 1000, "trades": 200, "days": 260, "win_rate": 50.0, "profit_factor": 1.5,
-    "biggest_loser": -400, "stop_dollars": 500,
+    "biggest_loser": -400, "biggest_winner": 600, "stop_dollars": 500,
     "spans": {
-        "7": {"net_profit": 300, "trades": 5, "biggest_loser": -100},
-        "30": {"net_profit": 1200, "trades": 20, "biggest_loser": -100},
-        "90": {"net_profit": 3000, "trades": 60, "biggest_loser": -100},
-        "365": {"net_profit": 9000, "trades": 200, "biggest_loser": -100},
+        "7": {"net_profit": 300, "trades": 5, "biggest_loser": -100, "biggest_winner": 150},
+        "30": {"net_profit": 1200, "trades": 20, "biggest_loser": -100, "biggest_winner": 150},
+        "90": {"net_profit": 3000, "trades": 60, "biggest_loser": -100, "biggest_winner": 150},
+        "365": {"net_profit": 9000, "trades": 200, "biggest_loser": -100, "biggest_winner": 150},
     },
 }
 CORE = (
@@ -94,7 +94,9 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(delta_core.uncovered(), ["ES", "NQ", "MES"])
         self.assertEqual(delta_core.uncovered_first(["ES", "GC", "NQ", "MES"]), ["ES", "NQ", "MES", "GC"])
         lines = delta_core.coverage_lines()
-        self.assertIn("GC: dvb.pine on 5m, profit 9000", lines[1])
+        # The result is shown in the dollars of the GC chart it ran on (owner, 2026-11-12), with no micro size.
+        self.assertIn("GC: dvb.pine on 5m, profit 9000, drawdown 1000, trades 200", lines[1])
+        self.assertNotIn("MGC", lines[1])
         self.assertEqual(lines[0], "ES: none yet.")
 
     def test_the_three_developers_start_on_different_instruments_and_take_turns(self):

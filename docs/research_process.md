@@ -9,6 +9,12 @@ Design switches added to futuresfund/learn.py that day. Each step names the code
 `file:line`. Line numbers drift when the code changes. If a line looks wrong, search the file for
 the function name next to it.
 
+The rules were brought into line with the micro workflow on 12 November 2026: a script runs on the
+full-size chart and its trades are counted on the micro, the size is solved, and one number
+(profit / drawdown) steers the search. Section 1 explains it, and docs/micro_workflow_2026-11-12.md
+is the one-page version for the owner. The parts rewritten that day name the function and leave
+out the line.
+
 The same map is drawn in the desk's **Research workflow Design** tab (rail entry
 `# research workflow design`). The tab and the diagram below use the same node names, so you can
 read one beside the other. The tab also shows live engine status, the impact of recent changes,
@@ -34,33 +40,62 @@ Contents
 
 ## 1. The goal
 
-The desk wants scripts that:
+The desk wants scripts that, traded on micros in a small account:
 
-- **make a profit**,
-- **keep the drawdown low**, and
+- **make a profit** at their size,
+- **risk little on one trade and keep the drawdown low**, and
 - **trade often enough**: the trade count on the strategy library page, pro-rated to each test
-  (60 a year is about 1.2 trades a week, so 2 on the 7-day test).
+  (50 a year is about 1 trade a week, so 1 on the 7-day test).
 
 The main focus is delta volume breakout scripts. The desk wants one that clears the goal on
-every instrument.
+every instrument it studies: ES, GC, NQ and YM.
 
-In the code the goal is one function, `objective.acceptance_misses`
-(futuresfund/objective.py:970-1046). It returns the rules a run misses. A run that misses
-nothing passes. The proving stages use the same function with the boxes pro-rated to the stage's
-share of a 260-session year, `objective.stage_bars(days)`. The table in
-[section 5](#5-the-acceptance-rules) gives every number, and the strategy library page shows them
-live in the table "What each test needs".
+**Signals on the full-size chart, trades on the micro (owner, 2026-11-12).** A script runs on the
+full-size chart (ES, NQ, YM, GC; 5-minute and 15-minute), where its signals were written. Its
+trades are counted on the micro (MES, MNQ, MYM, MGC): a tenth of each price move, and $1.00 a
+side in place of the script's commission. `micro_account.price_run` does this inside
+`backtrader_engine.execute_script`, before any figure of the result is worked out. So every
+dollar of a result (profit, drawdown, biggest loser, the weeks) is for **one micro** for each
+contract the script traded. The result names both contracts (`signals_on`, `trades_on`) and keeps
+what the same trades made on the chart's own contract (`full_size`), which is what the
+TradingView Strategy Tester shows. The stop setting, `stop_dollars`, stays in full-size dollars
+on the chart. A chart with no micro on the desk keeps its own dollars and its own size.
+
+**The size is solved, not searched.** `micro_account.sized(row)` gives the most micros that keep
+the risk on one trade at or under $500 (`risk_cap`) and the drawdown at or under $1,000
+(`max_fall`), never more than 10 (`max_micros`). A $1,500 stop on ES is $152 on one MES with the
+commission, so three MES risk $456. The acceptance rules, the page, the emails and the board
+posts read the dollars at that size and name it beside them ("3 MES"). The search's own
+comparisons stay on the one-micro dollars, so a change of size never looks like a change in the
+strategy.
+
+**One number steers the search**: profit divided by drawdown, `micro_account.ratio_of(row)`,
+stored on the result as `ratio`. The drawdown is never counted as less than two losing trades,
+nor on a micro as less than a tenth of the drawdown limit. A losing run is its loss over that
+floor. Higher is better, and the size cancels out of it.
+
+In the code the goal is one function, `objective.acceptance_misses`. It returns the rules a run
+misses, judged at the solved size. A run that misses nothing passes. The proving stages use the
+same function with the boxes pro-rated to the stage's share of a 260-session year,
+`objective.stage_bars(days)`. The table in [section 5](#5-the-acceptance-rules) gives every
+number, and the strategy library page shows them live in the table "What each test needs".
+
+**The one-month aim is shown, never judged.** `micro_account.goal_ratio()` is 18 with a $1,000
+drawdown: $1,500 a month from each of four scripts, which is the 100k evaluation's $6,000 in one
+month. `micro_account.months_to_pass(row)` is the months a blend of four scripts like this result
+needs to make that $6,000.
 
 **The trade count counts trades, not trading days.** A test's fewest trades are the library count
-times its share of the year, rounded up. With 60 trades a year a 7-day test passes on 2 trades,
-both taken on Monday. Nothing in the code measures how many different days a script trades. The
+times its share of the year, rounded up. With 50 trades a year a 7-day test passes on 1 trade.
+Nothing in the code measures how many different days a script trades. The
 old 3-trades-a-week floor is now an optional setting, `stage_trades_per_week`, off (0) by default.
 
-**Passing is not the same as what the search aims for.** The search decides each next change
-with several other judges (scale marker, climb rules, a ranking with win rate first). They do not
-all point at the goal above. [Section 6](#6-how-the-search-chooses-and-judges-each-change)
-explains them and [section 7](#7-where-changes-are-not-weighed-against-the-goal) lists where
-they disagree.
+**Passing and steering.** Acceptance says pass or fail. The ratio says which of two results is
+better: wherever the desk picks the better research result it asks first whether the result
+passes acceptance for its window (where the caller knows the window), then which ratio is higher.
+[Section 6](#6-how-the-search-chooses-and-judges-each-change) explains where each is used, and
+[section 7](#7-where-changes-are-not-weighed-against-the-goal) lists the places where a change is
+still chosen without them.
 
 ---
 
@@ -85,10 +120,10 @@ flowchart TD
     subgraph intake [Intake]
         learning[[Learning folder<br/>learningStrategies, .pine or .txt scripts]]
         queue[Queue order<br/>names in queue_first.json first<br/>then delta volume breakout scripts<br/>redesigns early, created_ names late in each group<br/>createdStrategies only when learning is empty]
-        claim[Engines claim a script<br/>3 engines per instrument: E1-E3 ES, E5-E22 the others<br/>each engine takes only its own instrument's chart<br/>backtests share a pool of engines_at_once workers]
+        claim[Engines claim a script<br/>2 engines per instrument, the 5m and 15m charts<br/>E1-E2 ES, E3 and E5 GC, E6-E7 NQ, E8-E9 YM<br/>each engine takes only its own instrument's chart<br/>backtests share a pool of engines_at_once workers]
         prechecks{Early checks<br/>no refusal for trade count or ATR}
-        instrument[Pick the instrument<br/>ES, GC, NQ, MNQ, MES, M2K, YM<br/>delta scripts try uncovered instruments first<br/>one study is one instrument on one chart]
-        goal{{Acceptance goal<br/>profit, low drawdown, the library trade count<br/>pro-rated to each test, trades are counted}}
+        instrument[Pick the instrument<br/>ES, GC, NQ, YM<br/>signals on the full-size chart, trades counted on the micro<br/>delta scripts try uncovered instruments first<br/>one study is one instrument on one chart]
+        goal{{Acceptance goal<br/>at the solved size, profit, risk on one trade, drawdown<br/>profit factor, the library trade count, losing weeks on a year<br/>pro-rated to each test, trades are counted}}
         golden{{Golden strategy<br/>YM 5min Delta Volume Breakout Night Shift<br/>shown to the model as the standard}}
     end
 
@@ -108,20 +143,20 @@ flowchart TD
         stage90[90-day stage<br/>last 64 sessions, up to 200 results<br/>starts from the best 30-day pass]
         year[One-year search<br/>last 260 sessions, up to 300 results<br/>does not stop at 10 accepted runs]
         recheck{Recheck before filing<br/>last 7, 30 and 90 days<br/>off by default, switch recheck_before_filing}
-        filing[[Not tested on the full dataset<br/>untested_library.json<br/>highest profit kept per name, contract and chart]]
+        filing[[Not tested on the full dataset<br/>untested_library.json<br/>one row per name, contract and chart<br/>a passing row first, then the higher profit divided by drawdown]]
         shelf[[Five-year library shelf<br/>no research path reaches it]]
     end
 
     subgraph results [Results]
         review[Failed-stage review<br/>researcher asked once per stage and chart<br/>an answer can reopen every chart]
-        tradecut{Trade cut<br/>over 900 trades, or a stage pace over 600 a year<br/>the chart researcher cuts trades, 12 tries}
+        tradecut{Trade cut<br/>over 900 trades, or a stage pace over 900 a year<br/>the chart researcher cuts trades, 12 tries}
         zero{Zero-trade rule<br/>20 no-trade runs in a row<br/>asks the owner only about a script that never traded}
         finished[Chart finished<br/>notes, proving ledger, LESSONS.md<br/>email when the best run passes]
-        learned[[learnedStrategies<br/>all 21 studies done]]
+        learned[[learnedStrategies<br/>all 8 studies done]]
     end
 
     subgraph creation [Creation team]
-        writers[Strategy developers write drafts<br/>2min, 5 min and 15 min strategy developers]
+        writers[Strategy developers write drafts<br/>5 min and 15 min strategy developers]
         checker{Script checker<br/>compiles and has the delta core?}
         drafts[[Draft queue<br/>draftStrategies and creation_queue.json]]
         engine4[Engine 4 develops the draft<br/>one-year window, no 7, 30 or 90-day stages<br/>stops at the first accepted run]
@@ -155,9 +190,9 @@ flowchart TD
     review --> finished
     year -->|accepted run| recheck
     recheck --> filing
-    stage7 -.->|over 600 a year| tradecut
-    stage30 -.->|over 600 a year| tradecut
-    stage90 -.->|over 600 a year| tradecut
+    stage7 -.->|over 900 a year| tradecut
+    stage30 -.->|over 900 a year| tradecut
+    stage90 -.->|over 900 a year| tradecut
     year -.->|over 900 trades| tradecut
     tradecut -.->|under the cap: search goes on| year
     tradecut -->|12 cuts still over: owner asked| awaiting
@@ -167,7 +202,7 @@ flowchart TD
     filing --> finished
     filing -.->|five-year test, not reachable| shelf
     finished -.->|next chart or instrument| claim
-    finished -->|all 21 studies done| learned
+    finished -->|all 8 studies done| learned
     goal -.-> stage7
     goal -.-> stage30
     goal -.-> stage90
@@ -239,15 +274,15 @@ writes new scripts, and writes the result email.
 
 | Agent | Model alias | What it does in research | Code |
 |-------|-------------|--------------------------|------|
-| **Chart researcher** | desk-researcher, thinking pass on | One seat shared by all three charts. Posts what each chart is testing, every attempt, every stage pass or fail, and the inputs that changed nothing. Answers four kinds of queued question: **read** (first read of a script), **repair** (an exit or input does not work), **stall** (3 identical results) and **stageN** (a failed stage, also 365). Answers are saved and used the next time a chart opens the script. Files a finished script to learnedStrategies. While it researches a script it also converts an ATR exit to the dollar stop and cuts the trades of a script over the trade cap (step 14a), and it **writes the question for the owner** when a script cannot go on (step 24). When the owner's answer comes back it makes the change itself (values, the desk trade limits, the owner's pasted script, a retry or park) and the chart developer reruns the backtests. | futuresfund/roster.py:61-74, 267-272; futuresfund/learn.py:2344-2499, 3864-4010; futuresfund/attempt_reason.py:388-420 |
+| **Chart researcher** | desk-researcher, thinking pass on | One seat shared by both charts (5m and 15m). Posts what each chart is testing, every attempt, every stage pass or fail, and the inputs that changed nothing. Answers four kinds of queued question: **read** (first read of a script), **repair** (an exit or input does not work), **stall** (3 identical results) and **stageN** (a failed stage, also 365). Answers are saved and used the next time a chart opens the script. Files a finished script to learnedStrategies. While it researches a script it also converts an ATR exit to the dollar stop and cuts the trades of a script over the trade cap (step 14a), and it **writes the question for the owner** when a script cannot go on (step 24). When the owner's answer comes back it makes the change itself (values, the desk trade limits, the owner's pasted script, a retry or park) and the chart developer reruns the backtests. | futuresfund/roster.py:61-74, 267-272; futuresfund/learn.py:2344-2499, 3864-4010; futuresfund/attempt_reason.py:388-420 |
 | Researcher decision worker (thread `chart-researcher`) | Chart researcher model, urgent lane | A priority queue of researcher questions: stage reviews first, urgent repairs next, then the rest. One question of each kind waits per script. Runs one question at a time. Nothing in the API shows this queue. Each question may take up to 1,200 seconds (`DECISION_TIMEOUT`). | futuresfund/learn.py:2348-2414; futuresfund/attempt_reason.py:31-34 |
-| **2min chart developer** | desk-developer, thinking pass on | Owns the 2m engine of every instrument: 1 ES, 5 GC, 8 NQ, 11 MNQ, 14 MES, 17 M2K, 20 YM. Each takes the next script its own instrument still needs on 2m, posts every change made to the working copy, parks unrunnable scripts, writes a missing entry rule with its model, repairs a script that does not compile with its model, and files accepted year runs on the Not tested list. Only the three chart developers can file. | futuresfund/roster.py:197-209; futuresfund/learn.py:1493-1649, 4267-4419, 5260-5394 |
-| **5 min chart developer** | desk-developer-2, thinking pass on | Same duties on the 5m chart of every instrument, on **seven** engines (2, 6, 9, 12, 15, 18, 21). They share one status line, so use the engine rows and the posts ("Engine 9 (NQ 5-minute) ...") to tell them apart. | futuresfund/roster.py:210-222, 277-345 |
-| **15 min chart developer** | desk-developer-15, thinking pass on | Same duties on the 15m chart of every instrument, on engines 3, 7, 10, 13, 16, 19 and 22. | futuresfund/roster.py:223-235, 277-345 |
+| **5 min chart developer** | desk-developer-2, thinking pass on | Owns the 5m engine of every instrument: 1 ES, 3 GC, 6 NQ, 8 YM. Each takes the next script its own instrument still needs on 5m, posts every change made to the working copy, parks unrunnable scripts, writes a missing entry rule with its model, repairs a script that does not compile with its model, and files accepted year runs on the Not tested list. Only the two chart developers can file. The four engines share one status line, so use the engine rows and the posts ("Engine 6 (NQ 5-minute) ...") to tell them apart. | futuresfund/roster.py `CHART_DESKS`, `ENGINE_DESKS`; futuresfund/learn.py `developer_loop`, `_study_chart`, `_offer_library` |
+| **15 min chart developer** | desk-developer-15, thinking pass on | Same duties on the 15m chart of every instrument, on engines 2, 5, 7 and 9. | futuresfund/roster.py `CHART_DESKS`, `ENGINE_DESKS` |
+| 2min chart developer | desk-developer | No engine. The 2-minute chart is not studied (owner, 2026-11-12), so its desk is out of `roster.CHART_DESKS`. | futuresfund/roster.py |
 | **Trading Analyst** | desk-analyst, thinking pass on | For every study it writes a "How this script works" description on a side thread. When the Script checker accepts it, the description is written above the script in the file on disk, if the file has not changed since. Posts a line for every year attempt and a library notice when a chart finishes. | futuresfund/learn.py:4192-4228, 5235-5240, 5409-5440; futuresfund/script_brief.py:25-73 |
 | **Script checker** | desk-script-checker (model only for the description check) | Checks the Trading Analyst's description against the code. Checks every creation-team draft before engine 4 sees it, mechanically: it must compile and must have the delta volume breakout core. | futuresfund/script_brief.py:43-73; futuresfund/strategy_team.py:1573-1641 |
 | **Creation tester** | desk-creation-tester, thinking pass on | Owns engine 4. Develops each queued draft on the one-year window. With no draft queued, Hold on, or after Restart on engine 4, it studies a learning script with the full pipeline on any (instrument, chart) pair no chart engine has claimed, but its year runs are never filed and it has no loss stop. Posts the validation result of every chart's compile repair (a mechanical check, not a model review). | futuresfund/strategy_team.py:1690-1951; futuresfund/learn.py:1234-1280, 499-523 |
-| **2min, 5 min, 15 min strategy developers** | desk-strategy-developer-2, -5, -15, thinking pass on | One writing thread per chart while research runs and Hold is off. Each writes a delta volume breakout script for the next instrument that has no accepted delta result, from the strategy cards, the library and the golden strategy. | futuresfund/strategy_team.py:1532-1669, 1235-1388 |
+| **5 min and 15 min strategy developers** | desk-strategy-developer-5, -15, thinking pass on | One writing thread per chart while research runs and Hold is off. The 2min strategy developer has no chart to write for. Each writes a delta volume breakout script for the next instrument that has no accepted delta result, from the strategy cards, the library and the golden strategy. | futuresfund/strategy_team.py:1532-1669, 1235-1388 |
 | Lesson writer | desk-lesson-writer (no model call in research) | Records each draft's fate in researchNotes/creation_lessons.json: sent back, queued, promoted, unproven or scrapped. LESSONS.md upkeep is mechanical. | futuresfund/strategy_team.py:1409-1417, 1623-1667; futuresfund/learn.py:3408-3434 |
 | Card keeper | desk-card-keeper (no model call in research) | Receives "Added N indicators" posts. The card builder has no caller: strategy developers read a fixed researchNotes/strategy_cards.json. | futuresfund/strategy_team.py:53-116, 1560; futuresfund/learn.py:4833-4847 |
 | Risk Manager | desk-risk (no model call in research) | Posts a report for every year attempt and a risk suggestion about the most common problem in the last hour (GET /api/risk-suggestions). Says nothing during the 7/30/90 stages, because stage attempts are not documented. | futuresfund/learn.py:5220-5234; futuresfund/risk_style.py:117-123 |
@@ -264,12 +299,12 @@ trading engines) and Compliance & Operations (drawdown, daily loss limit, 4:45pm
 
 | Engine | Chart | What it does | Code |
 |--------|-------|--------------|------|
-| **Engines 1-3** | ES 2m, 5m, 15m | The ES chart engines. Each is a logical engine: its own thread, status card, queue, Skip and Restart. It studies only ES on its own chart. | futuresfund/roster.py:277-345; futuresfund/backtrader_engine.py:560-650 |
+| **Engines 1-2** | ES 5m, 15m | The ES chart engines. Each is a logical engine: its own thread, status card, queue, Skip and Restart. It studies only ES on its own chart. | futuresfund/roster.py `ENGINE_DESKS`; futuresfund/backtrader_engine.py |
 | **Engine 4** | none fixed | The creation engine (`roster.CREATION_ENGINE_ID`, slot 3). Develops drafts, or studies a learning script on any (instrument, chart) pair no chart engine has claimed when there is no draft, Hold is on, or Restart was pressed. | futuresfund/strategy_team.py:1892-1951; futuresfund/learn.py:1462-1522 |
-| **Engines 5-22** | three per instrument | 5-7 GC, 8-10 NQ, 11-13 MNQ, 14-16 MES, 17-19 M2K, 20-22 YM, each 2m, 5m and 15m. Generated from `roster.ENGINE_ROOTS`, a fixed list, so engine numbers never shift while the desk runs. Two instruments' engines on one timeframe can study the same file at the same time. | futuresfund/roster.py:277-345 |
-| Worker pool | shared by all 22 | `engine_workers.EngineDesk`. The logical engines run their backtests on at most `engines_at_once` worker processes (default one per core but one, at least 2). A worker starts when a backtest needs one, keeps the bars of two charts, and a job goes to a free worker that already holds its chart first. An engine waiting for a worker shows "Waiting for a free worker (N running at once)". Skip of a waiting engine drops its queued job; Skip or Restart of a running engine ends the worker that runs it, and that worker starts again on its next job. A chart engine sends a worker only the last year plus 2,000 warm-up bars (`research_window`); tests/test_engine_pool.py proves the result is the same as with the whole series. | futuresfund/engine_workers.py; futuresfund/backtrader_engine.py:1126-1180 |
+| **Engines 3 and 5-9** | two per instrument | 3 and 5 GC, 6-7 NQ, 8-9 YM, each 5m then 15m. Generated by `roster._engine_table` from `roster.ENGINE_ROOTS = ("ES", "GC", "NQ", "YM")` and `ENGINE_TIMEFRAMES = ("5m", "15m")`, fixed lists, so engine numbers never shift while the desk runs. Two instruments' engines on one timeframe can study the same file at the same time. | futuresfund/roster.py `_engine_table`, `ENGINE_DESKS` |
+| Worker pool | shared by all 9 | `engine_workers.EngineDesk`. The logical engines run their backtests on at most `engines_at_once` worker processes (default one per core but one, at least 2). A worker starts when a backtest needs one, keeps the bars of two charts, and a job goes to a free worker that already holds its chart first. An engine waiting for a worker shows "Waiting for a free worker (N running at once)". Skip of a waiting engine drops its queued job; Skip or Restart of a running engine ends the worker that runs it, and that worker starts again on its next job. A chart engine sends a worker only the last year plus 2,000 warm-up bars (`research_window`); tests/test_engine_pool.py proves the result is the same as with the whole series. | futuresfund/engine_workers.py; futuresfund/backtrader_engine.py:1126-1180 |
 | PineTS Node server | one per worker | `node pinets_run.mjs --serve`, restarted after a run passes 600 seconds (`RUN_SECONDS`) or after 300 backtests (`SERVER_RUNS`). | futuresfund/pinets_engine.py:29-36, 223-260 |
-| Backtest executor | the chart's engine | `_engine_execute` builds the function every search calls. It applies the contract's point value and maps inputs by label. Stage runs get 2,000 warm-up bars; year runs do not. | futuresfund/learn.py:4739-4818; futuresfund/backtrader_engine.py:39, 1077-1178, 1200-1243 |
+| Backtest executor | the chart's engine | `_engine_execute` builds the function every search calls. It applies the chart contract's point value and maps inputs by label. On ES, NQ, YM and GC the engine then counts the trades on the micro (`micro_account.price_run` inside `backtrader_engine.execute_script`), so the result is in one-micro dollars. Stage runs get 2,000 warm-up bars; year runs do not. | futuresfund/learn.py:4739-4818; futuresfund/backtrader_engine.py:39, 1077-1178, 1200-1243 |
 | Desk compiler | chart thread | The compile gate: `pine_check.tv_problems` plus `pine_runtime.compile_pine`. It is not PineTS. A 600-bar PineTS dry run is used only to validate a repair. | futuresfund/strategy_team.py:476-543 |
 | Input response probe | the chart's engine | Runs the script at its own settings on the last 21 sessions, then moves each input to about a quarter and 4 times its value, up to 40 runs. Inputs that change nothing are left out of the search. | futuresfund/script_diagnosis.py:24-30, 99-192 |
 | Search planner | chart thread | `_search` and `_search_inputs`. Picks every attempt's settings without the model. | futuresfund/learn.py:2510-3086 |
@@ -308,14 +343,14 @@ steps of the code map plus the two the review added (the recheck and the zero-tr
 **What happens.** Any `.pine` file, or a `.txt` file with `//@version` or `strategy(` in its first
 40 lines, is a job. A python twin (`<stem>.py` or `<stem>_strategy.py`) is studied with its Pine
 file, not as a second job. Folder listings are cached by folder modified time. The file stays in
-learningStrategies until every instrument has a result on all three charts.
+learningStrategies until every instrument has a result on both charts (5m and 15m).
 
 **Decisions.**
 - Not a script by the rules above: not a job.
 - If no chart file has a volume column, every script that mentions `volume` is left out of every
   queue for this run, and each chart developer posts that note.
 
-**Agents.** The three chart developers. **Engines.** None.
+**Agents.** The two chart developers. **Engines.** None.
 
 **Files.** futuresfund/learningStrategies/ (read). futuresfund/researchNotes/<stem>.json (read).
 
@@ -362,16 +397,17 @@ futuresfund/delta_core.py:44-48; futuresfund/redesign.py:46-47.
 
 ### Step 3. An engine claims the script (node `claim`)
 
-**What happens.** Every instrument has three chart engines, one each for 2m, 5m and 15m:
-engines 1-3 are ES, 5-7 GC, 8-10 NQ, 11-13 MNQ, 14-16 MES, 17-19 M2K and 20-22 YM. Engine 4 is
-the creation engine. The table is `roster.ENGINE_DESKS`, generated from the fixed
-`ENGINE_ROOTS = ("ES", "GC", "NQ", "MNQ", "MES", "M2K", "YM")`. The three chart developers keep
-their timeframe, so each owns seven engines, and every post names the engine and its instrument
-("Engine 9 (NQ 5-minute) is taking ...").
+**What happens.** Every instrument has two chart engines, one each for 5m and 15m: engines 1-2
+are ES, 3 and 5 GC, 6-7 NQ and 8-9 YM. Engine 4 is the creation engine. The table is
+`roster.ENGINE_DESKS`, generated from the fixed `ENGINE_ROOTS = ("ES", "GC", "NQ", "YM")` and
+`ENGINE_TIMEFRAMES = ("5m", "15m")`: eight chart engines. The 2-minute chart and the micro charts
+(MNQ, MES, M2K) are not studied (owner, 2026-11-12). The two chart developers keep their
+timeframe, so each owns four engines, and every post names the engine and its instrument
+("Engine 6 (NQ 5-minute) is taking ...").
 
 Each chart engine runs its own loop (`developer_loop`) with its root and timeframe. Each pass first
 runs `file_completed_soon`, which files scripts that already finished every chart at most once a
-minute across all 21 loops (one shared timestamp and lock), not 21 times per pass. Then
+minute across all 8 loops (one shared timestamp and lock), not 8 times per pass. Then
 `JobClaims.take(root, timeframe)` scans the folders outside its lock (the scan stats every file, which
 is slow on the desk's bind mount), then claims, under one lock, the first script from
 `jobs_for_chart(timeframe, root=...)` that still needs **this instrument** on this chart and is not
@@ -381,7 +417,7 @@ open on one engine. `_study(..., root=)` passes the root to `_study_chart`, whic
 instrument (it returns at once if the root is no longer pending) and loads only that chart.
 
 The backtests themselves run on a bounded pool of worker processes (`engine_workers`): at most
-`engines_at_once` at a time, so 22 engines do not mean 22 CPU-bound processes on the desk's 8
+`engines_at_once` at a time, so 9 engines do not mean 9 CPU-bound processes on the desk's 8
 cores. A worker starts when a backtest needs one and keeps the bars of two charts; a job goes to a
 free worker that already holds its chart first. An engine waiting for a worker shows "Waiting for
 a free worker (N running at once)" on its card. A chart engine sends a worker only the last year
@@ -411,7 +447,7 @@ loop.
 - The `waiting` branch in the loop is dead code: `_study_chart` never returns it.
 
 **Agents.** Chart developers, Chart researcher ("X is studying ... engine N"), Creation tester for
-engine 4. **Engines.** E1 to E22.
+engine 4. **Engines.** E1 to E9.
 
 **Files.** futuresfund/learningStrategies/.
 
@@ -420,8 +456,9 @@ Fixed: the engine table (`roster.ENGINE_ROOTS`, `ENGINE_DESKS`), the two charts 
 (`engine_workers.CHARTS_PER_WORKER`), the once-a-minute filing pass (`learn.FILE_COMPLETED_EVERY`),
 the 20-second idle sleep, the retry limit of 2.
 
-**Code.** futuresfund/roster.py:277-345; futuresfund/learn.py:1599-1937, 675-711, 1462-1522,
-5330-5360; futuresfund/engine_workers.py; futuresfund/strategy_team.py:1892-1951.
+**Code.** futuresfund/roster.py `_engine_table`, `ENGINE_DESKS`, `engine_layout`;
+futuresfund/learn.py `developer_loop`, `JobClaims`, `jobs_for_chart`, `file_completed_soon`;
+futuresfund/engine_workers.py; futuresfund/strategy_team.py `run_creation_engine`.
 
 ### Step 4. Early checks (node `prechecks`)
 
@@ -463,12 +500,13 @@ run, is not parked either: the chart researcher asks the owner (question kind `u
 ### Step 5. Pick the instrument (node `instrument`)
 
 **What happens.** The instrument is the engine's: each chart engine studies only its own root,
-so engine 8 studies only NQ 2m, and a study whose root is no longer pending on that chart returns
-at once. **One study covers one instrument on one chart**, so each script needs 7 × 3 = 21
-studies, and the 21 chart engines can run them at the same time (as fast as `engines_at_once`
-workers allow). The instrument order (ES, then GC (QO when GC has no download), NQ (always
-listed), MNQ and MES when their folders exist, then every other chart folder) still decides which
-instruments a script is tested on. Only a study without a root (an older caller) picks one itself:
+so engine 6 studies only NQ 5m, and a study whose root is no longer pending on that chart returns
+at once. **One study covers one instrument on one chart**, so each script needs 4 × 2 = 8
+studies, and the 8 chart engines can run them at the same time (as fast as `engines_at_once`
+workers allow). The instrument list is `learn.research_instruments()`: ES, GC, NQ and YM, in that
+order, those that have a chart folder (NQ is always listed). Each is the full-size chart the
+script's signals run on; its trades are counted on MES, MGC, MNQ or MYM (section 1). No other
+chart folder is studied. Only a study without a root (an older caller) picks one itself:
 a delta volume breakout script moves the instruments that have no **accepted** delta result yet
 (from any delta script) to the front, a scoreboard cached for 300 seconds, and the study takes the
 first instrument on the list.
@@ -481,10 +519,11 @@ script uncovered instruments first, otherwise research order.
 
 **Files.** futuresfund/researchNotes/*.json (scanned for the delta scoreboard).
 
-**Settings.** Fixed: the instrument order, `delta_core.COVERAGE_SECONDS = 300`
-(futuresfund/delta_core.py:32). Nothing editable.
+**Settings.** Fixed: the instrument list and its order, `delta_core.COVERAGE_SECONDS = 300`.
+Nothing editable.
 
-**Code.** futuresfund/learn.py:149-164, 4298-4320; futuresfund/delta_core.py:81-148.
+**Code.** futuresfund/learn.py `research_instruments`, `_study_chart`; futuresfund/delta_core.py
+`scan`, `uncovered_first`; futuresfund/micro_account.py `MICRO_OF`.
 
 ### Step 6. Prepare the working copy (node `copy`)
 
@@ -511,16 +550,20 @@ script uncovered instruments first, otherwise research order.
     An exit call, a drawing (`plot`, `label.new`), a warm-up guard `na(sl_dist)`, and an `if` block that
     only moves the stop (no `strategy.entry` inside) do not count as signals.
   - Engine 4's draft is converted on its own contract (`research_rules.chart_root(root)` around the
-    conversion in `strategy_team.handoff`), so a micro draft is saved with the $50 stop and $100 target.
+    conversion in `strategy_team.handoff`). Its targets are the four full-size charts, so a draft
+    is saved with the $1,000 stop and the $1,250 target. The micro-chart values ($50 and $100) are
+    still in `research_rules`, but no micro chart is studied.
   - The stop distance becomes `stop_dollars / pv`, an ATR take profit becomes `tp_dollars / pv`,
     and a target that is a ratio of the stop (`sl_dist * tp_sl_ratio`) stays. `loss=` and the
     other tick arguments get `/ syminfo.mintick` when the script did not divide by it. The
     script's exit structure stays: break-even, trail, reversal, re-sent exits. Only the distance
     changes.
-  - It declares `pv` and `stop_dollars = input.int(D, "Stop ($)", minval=50, maxval=700,
+  - It declares `pv` and `stop_dollars = input.int(D, "Stop ($)", minval=50, maxval=1500,
     step=10)` above the first line that reads them, plus `tp_dollars` (step 10) when a target
-    needs it. D is the desk's opening value: $250 and $500 on a full contract, $50 and $100 on
-    a micro. It adds the open-loss close at `stop_dollars`, so the stop always holds.
+    needs it. D is the desk's opening value: the first rung of the stop ladder and the first
+    take-profit rung above it, $1,000 and $1,250 on a full-size chart. These are full-size
+    dollars on the chart; on one micro a $1,000 stop is $102 with the commission. It adds the
+    open-loss close at `stop_dollars`, so the stop always holds.
   - Multiplier inputs (`stop_mult`, `tp_mult`, `sl_atr_mult`, `stop_atr`, ...), the ATR length,
     `ta.atr` and a dollar cap such as `max_loss` are removed when nothing else reads them. A
     multiplier a label still reads becomes a fixed value, so the search never measures it as a
@@ -528,20 +571,28 @@ script uncovered instruments first, otherwise research order.
   - It runs inside `prepare_backtest` (so `script_as_run`, the `engine_problem` dry run and
     engine 4's drafts all get it) and inside `repair_pine` (so a researcher rewrite that brings
     in an ATR exit is converted, not refused). `script_as_run` hands `merge_risk` the converted
-    text, so the converted stop is not replaced by the $700 default. Running it twice changes
+    text, so the converted stop is not replaced by the default of the shared risk block
+    (`risk_style.RISK_DEFAULTS`: a $1,000 stop and a $2,000 take profit). Running it twice changes
     nothing.
-  - The developer posts "<file> set its exit with ATR. Converted the ATR exit to a $250 stop that
+  - The developer posts "<file> set its exit with ATR. Converted the ATR exit to a $1,000 stop that
     always holds ... A fill past the stop on a gap or thin volume is accepted." The notes keep
     that sentence under `exit_conversion` (top level and on the chart record).
-  - A fill past the stop is accepted in research while the stop setting is $750 or less
-    (`objective.trade_loss_ok`). The live and paper broker still clamp a gap loss at the dollar
-    stop (`tv_broker._loss_floor`); that is unchanged.
+  - A fill past the stop is accepted in research. The one-trade rule reads the stop setting, not
+    the largest fill: a tenth of the stop plus both commissions on one micro, times the solved
+    size, at most $500 (`objective.trade_risk`, `objective.trade_loss_ok`). Only a script with no
+    dollar stop is judged on the largest loss it took. The live and paper broker still clamp a
+    gap loss at the dollar stop (`tv_broker._loss_floor`); that is unchanged.
 - `ensure_risk_management` then has three branches (a converted script takes the first or the
   second, never the third):
   1. a script with its **own exit** keeps it, with an open-loss close at its dollar stop;
   2. a script that already has a dollar stop keeps that stop and take profit;
-  3. any other script gets the shared RISK block: `stop_dollars` 250 (50 to 700), `tp_dollars`
-     500, trailing stop off.
+  3. any other script gets the shared RISK block: `stop_dollars` 1,000 (50 to 1,500),
+     `tp_dollars` 2,000, trailing stop off.
+- The stop on the full-size chart may go up to $1,500 (`risk_style.STOP_CAP`; a percent stop up to
+  3 percent of the account, `STOP_PCT_CAP`). When a script's own dollar-stop input has a `maxval`
+  under $1,500, the copy the chart runs has that `maxval` lifted to $1,500
+  (`strategy.lift_stop_maxval`), so the value is not clamped at $700 and the exported script
+  stays legal in TradingView. No other part of the script is touched.
 - `repair_for_pine` fixes what PineTS cannot read.
 
 The developer posts each change. Then two side jobs start: the Trading Analyst writes a
@@ -558,8 +609,9 @@ keeper (log only). **Engines.** The model, on a side thread, for the description
 **Files.** futuresfund/learningStrategies/<file> (only the description is written back);
 the indicator library in futuresfund/researchNotes/.
 
-**Settings.** Fixed: the RISK block defaults (futuresfund/strategy_team.py:376-397), the session
-defaults, the converted stop's opening values (`research_rules.stop_ladder` and
+**Settings.** Fixed: the RISK block defaults (futuresfund/strategy_team.py and
+`risk_style.RISK_DEFAULTS`), the stop caps (`risk_style.STOP_CAP = 1500`, `STOP_PCT_CAP = 3.0`),
+the session defaults, the converted stop's opening values (`research_rules.stop_ladder` and
 `opening_target`). Nothing editable.
 
 **Code.** futuresfund/learn.py:4321-4368, 4192-4228, 4615-4695, 4833-4847;
@@ -568,7 +620,7 @@ futuresfund/entry_rules.py:339-357; futuresfund/strategy_team.py:302-314, 352-36
 ### Step 7. Load the chart bars (node `bars`)
 
 **What happens.** `_load_frames(root, timeframes=(timeframe,))` builds only this engine's chart,
-once, at the start of the study (the other two timeframes are not read). When a Databento minute download exists, its minutes are folded to the chart width,
+once, at the start of the study (the other timeframe is not read). When a Databento minute download exists, its minutes are folded to the chart width,
 TradingView export bars replace the bars they cover, and the TradingView alert candles after the
 download's last bar are added up to the last closed bar. That alert tail is re-read at most every
 900 seconds. Without a download, the TradingView exports are used, filled from 1-minute export and
@@ -611,7 +663,7 @@ PineTS.
 
 A failure calls `send_to_repair`. If the script already had 3 failed repairs, the chart researcher
 asks the owner (question kind `compile`, step 24) and the script waits in awaitingAnswerStrategies.
-Otherwise one background repair starts for this file (whichever of the 21 engines found the error,
+Otherwise one background repair starts for this file (whichever of the 8 chart engines found the error,
 keyed by the file, not the developer), and the researcher emails the error at
 once (kind `repair`, the file stays put): a fixed script from the owner replaces the file, and
 other words reach the developer as a hint for its next repair (`questions.repair_hint`). The whole
@@ -672,15 +724,25 @@ rule at a time.
 ### Step 10. Build the executor and starting settings (part of node `read`)
 
 **What happens.** `_engine_execute` wraps the PineTS run for this study. Every run applies the
-contract's point value, applies a session window when the plan carries one, and maps inputs by
-label. The starting settings are every numeric, true/false and choice input at the script's
+chart contract's point value, applies a session window when the plan carries one, and maps inputs
+by label. The script itself runs as written on the full-size chart; the engine then counts its
+trades on the micro (`micro_account.price_run`, section 1), so the row the search reads is in
+one-micro dollars and carries `micro_account.ROW_KEYS` (`signals_on`, `trades_on`,
+`unit_contracts`, `unit_risk`, `micro_commission`, `full_size`, `micros`, `risk`, `sized`,
+`ratio`). The starting settings are every numeric, true/false and choice input at the script's
 default, with the contract's point value. **Every chart starts from the script defaults**, not
 from another chart's best.
+
+**The contract count is not searched.** The prepared copy has a Contracts input
+(`trade_contracts`, futuresfund/contract_size.py). On a full-size chart with a micro
+`contract_size.contract_limit(root)` is 1 and `trade_contracts` is one of the `FROZEN` inputs, so
+the search never moves it: the size is solved from the limits instead (section 1). A script that
+itself trades N contracts keeps N, which is N micros an entry.
 
 **Agents.** Chart developers. **Engines.** The chart's engine.
 
 **Settings.** Fixed: `FROZEN` inputs the search never moves (capital, point value, tick size,
-commission, slippage, quantity, pyramiding and so on; futuresfund/learn.py:41-53).
+commission, slippage, quantity, `trade_contracts`, pyramiding and so on; `learn.FROZEN`).
 
 **Code.** futuresfund/learn.py:4420-4421, 4698-4817; futuresfund/backtrader_engine.py:1200-1240.
 
@@ -706,7 +768,7 @@ ignores comments and the point value, so every chart and instrument shares it.
    - no trades on 3 charts: ask why the script never enters.
 
 When an answer arrives, `_decide` saves it and calls `_reopen_for_answer`: every chart's results
-for the script are moved to researchNotes/before_repair/ and cleared, so all 21 studies run again
+for the script are moved to researchNotes/before_repair/ and cleared, so all 8 studies run again
 (at most 3 times per script). A script already in learnedStrategies is moved back.
 
 If anything in this step throws an error, it is swallowed and the study goes on with the defaults.
@@ -746,8 +808,8 @@ sessions. For each stage in turn:
    (`STAGE_30_ATTEMPTS`) and 200 on 90 days (`STAGE_90_ATTEMPTS`), with at most twice that many
    engine runs, repeats included;
 4. a run that passes `stage_passed` **does not end the stage**. The search keeps going for a pass
-   with more profit and less drawdown. The best pass is the one with the highest profit minus its
-   max drawdown, and on a tie the lower drawdown (`learn._pass_score`, `_best_pass`). The stage
+   with a higher profit / drawdown. The best pass is the passing run with the highest ratio
+   (`micro_account.ratio_of`, read by `learn._pass_score` and `_best_pass`). The stage
    stops when its budget is spent, or when `STAGE_PATIENCE = 25` runs in a row, repeats included,
    found no better pass (`trials.patience_stop`). A stage that never passes spends its whole
    budget.
@@ -756,14 +818,14 @@ Every attempt post says "Attempt N of M", and every stage verdict says which att
 best pass and how many of the 25 attempts without a better pass are used.
 
 `stage_passed` is the acceptance check with the boxes pro-rated by `objective.stage_bars(days)`:
-the stage's sessions out of 260 (5, 21 and 64). With the saved book values ($6,000 and 60 trades)
-a stage needs more than $115 (7 days), $485 (30) or $1,477 (90), at least 2, 5 or 15 trades, and
-at most 11, 48 or 147 trades (600 a year at the stage's pace). The profit factor, win rate and
-stop size are the same as for the year. **The $2,500 drawdown rule is not scaled down**, on
-purpose: a window's drawdown can never be larger than the drawdown of the year that holds it.
-Every stage post that did not pass names the missed bar with the stage's numbers, for example
-"The 7-day test needs more than $115 profit in 7 days (a $6,000 year at a steady pace). This run
-made $80." A failed stage's review question carries the same bars.
+the stage's sessions out of 260 (5, 21 and 64). With the starting values ($3,000 a year and 50
+trades) a stage needs, at the solved size, more than $58 (7 days), $242 (30) or $738 (90), and at
+least 1, 5 or 13 trades. A stage has no most-trades number. The risk on one trade ($500), the
+profit factor (1.1) and the drawdown ($1,000) are the same as for the year. **The drawdown limit
+is not scaled down**, on purpose: a window's drawdown can never be larger than the drawdown of
+the year that holds it. The losing-weeks rule waits for the year. Every stage post that did not
+pass names the missed bar with the stage's numbers and the size the dollars are at, and a failed
+stage's review question carries the same bars.
 
 When the stage ends with a pass, the settings of its **best** pass are merged into the settings and
 the next stage starts from them. The ledger records that pass with a Pine copy in
@@ -806,12 +868,12 @@ futuresfund/researchNotes/proving/<days>_day/<script>_<root>_<tf>.pine (written)
   Above 0 it adds that many trades for every five sessions on top of the library count, on
   **every** check, the year included.
 
-Fixed: `PROVING_STAGES` (futuresfund/objective.py:119), the acceptance boxes (section 5).
+Fixed: `objective.PROVING_STAGES`, the acceptance boxes (section 5).
 
-**Code.** futuresfund/learn.py:4196-4293 (`_prove_stages`), 3797-3874 (budgets, `stage_attempts`,
-`_pass_score`, `_best_pass`), 3020-3068 (the stage verdict in the search), 2927-2933 (a repeat
-counts toward the patience); futuresfund/objective.py:116-131, 970-1046;
-futuresfund/proving.py:115-175 (`mark` keeps `attempts`).
+**Code.** futuresfund/learn.py `_prove_stages`, `stage_attempts`, `_pass_score`, `_best_pass`,
+`_search_inputs` (the stage verdict, and a repeat counting toward the patience);
+futuresfund/objective.py `stage_bars`, `stage_passed`, `acceptance_misses`;
+futuresfund/proving.py `mark` (keeps `attempts`).
 
 ### Step 13. The set-up at the start of every search
 
@@ -824,28 +886,39 @@ removed. `_search_inputs` then:
 - turns every daily loss or profit limit off (`prepare_research`), except the desk's own
   `desk_` trade limits, which it never touches, and except on a chart whose trade cut turned the
   script's own daily limits on: those stay on at the next stage;
-- puts the exits on the bottom rung (`_start_on_the_ladder`): a full-contract stop above $700
-  becomes $700; on a micro contract every stop above $50 becomes $50 and every target above $100
-  becomes $100;
+- puts the stop on the first rung, in the first search of a study only (`_start_on_the_ladder`,
+  `research_rules.opening_stop_value`). A search that starts from a passed stage's settings keeps
+  that stage's stop, because the stage already measured it. On a full-size chart every dollar
+  stop opens at $1,000, whether the script wrote less or more
+  (the $250 many scripts carry is the desk's old template, not the author's), and a percent stop
+  opens at the same dollars as a percent of the account. A stop under another name (a multiple, a
+  distance in points) is kept. The take profit keeps the script's value and is raised when it is
+  not larger than the stop. A value the owner emailed stays as the owner set it;
 - drops the inputs the read step found flat or unread;
 - posts how it reads the script.
 
-Because this runs again at every stage, a micro stop or target that passed a stage, and any daily
-limit, are reset at the next stage, except the daily limits the trade cut turned on (step 14a).
+The search then measures the stop at $1,250 and $1,500 (step 14 and section 6). These are dollars
+on the full-size chart: on one micro they are $102, $127 and $152 with the commission, which the
+risk limit turns into 4, 3 and 3 micros.
 
-**Decisions.** Micro contract: $50 and $100 opening exits. Daily limits: off at the start, unless
-the trade cut on this chart turned them on. Desk trade limits: kept as they are.
+Because the rest runs again at every stage, any daily limit is reset at the next stage, except
+the daily limits the trade cut turned on (step 14a).
+
+**Decisions.** Full-size chart: every dollar stop opens at $1,000. Daily limits: off at the
+start, unless the trade cut on this chart turned them on. Desk trade limits: kept as they are.
 
 **Agents.** Chart researcher. **Engines.** None.
 
 **Files.** futuresfund/researchNotes/input_effects/<stem>.json (written).
 
-**Settings.** Fixed: `research_rules.STOP_LADDER` (250, 500, 700), `TARGET_LADDER` (250 to
-10,000), the micro ladders, `EXIT_DOLLAR_STEP = 50` (futuresfund/research_rules.py:22-31).
-Nothing editable.
+**Settings.** Fixed: `research_rules.STOP_LADDER` (1,000, 1,250, 1,500), `TARGET_LADDER` (250 to
+10,000), `risk_style.STOP_CAP = 1500`, `EXIT_DOLLAR_STEP = 50`. The micro-chart ladders
+(`MICRO_STOP_LADDER`, `MICRO_TARGET_LADDER`) are unchanged and apply only to a script run on a
+micro chart itself, which the desk no longer studies. Nothing editable.
 
-**Code.** futuresfund/learn.py:2510-2620; futuresfund/research_rules.py:115-150, 200-228;
-futuresfund/input_effects.py:59-168.
+**Code.** futuresfund/learn.py `_search`, `_search_inputs`, `_start_on_the_ladder`;
+futuresfund/research_rules.py `prepare_research`, `hold_reward`, `opening_stop_value`,
+`stop_checkpoints`; futuresfund/input_effects.py `Tracker`.
 
 ### Step 14. One attempt in the search loop
 
@@ -890,8 +963,8 @@ workflow engine list and tooltip show "attempt 12 of 100 · 7-day test".
 **Agents.** Chart researcher and chart developers post every attempt. In the year search the Risk
 Manager and Trading Analyst post too. **Engines.** The chart's engine.
 
-**Settings.** Editable: `impact_percent` (default 0.05, 0.01 to 0.5) on the year node: a profit
-drop of this share or more ends a climb on an input, in stages and the year. Fixed: the 3-repeat
+**Settings.** Editable: `impact_percent` (default 0.05, 0.01 to 0.5) on the year node: a fall of
+the profit / drawdown ratio by this share or more ends a climb on an input, in stages and the year. Fixed: the 3-repeat
 rule, the 40-skip rule, 5 script-error recoveries (hardcoded numbers in futuresfund/learn.py).
 
 **Code.** futuresfund/learn.py:2621-2994, 3159-3204, 6450-6477.
@@ -901,9 +974,10 @@ rule, the 40-skip rule, 5 script-error recoveries (hardcoded numbers in futuresf
 Cutting trades is the chart researcher's work while it researches the script, so every post about
 it is the Chart researcher's.
 
-**What happens.** `objective.over_trade_cap(row, days)` is true for a run with more than
-`TRADE_SAVE_MAX` (900) trades, or, on a 7, 30 or 90-day stage, a pace over `TRADES_YEAR_MAX` (600)
-a year at that stage's sessions (11, 48 and 147 trades). Such a run stays in the trials with
+**What happens.** `learn._over_trade_cap(row, stage_days)` is true for a run with more than
+`TRADE_SAVE_MAX` (900) trades, or, on a 7, 30 or 90-day stage, a pace over 900 a year at that
+stage's sessions (more than 17, 72 and 221 trades). The 600-a-year pace is not a rule any more:
+the trade cap is a filing guard, not an acceptance rule. Such a run stays in the trials with
 `over_cap: True`. It never passes a stage, never counts as a success, and is never filed (the
 filing gates `_offer_library` and `library._passed_entry` still refuse a run over 900). The chart
 enters cut mode (`learn._track_trade_cut`), and the researcher posts, for example: "this script
@@ -921,8 +995,10 @@ Each cut is one attempt, measured each time (`trade_cut.plan_step`):
    script with no cooldown input gets the desk cooldown, `desk_cooldown_bars`.
 3. The desk trade limits are written into the run copy (`strategy_team.ensure_trade_limits`) and
    set: a daily loss limit of about 2× the stop and a daily profit limit from the weekly target
-   ($6,000 / 52 a week), never under one take profit.
-4. The desk's most trades a day is set to 3 (600 a year is about 2.3 a session).
+   (the profit box over 52 weeks), never under one take profit. These limits are written into the
+   script, so they are dollars on the full-size chart; with the take profit above $1,000 there,
+   one take profit is the larger of the two.
+4. The desk's most trades a day is set to 3 (`trade_cut.TRADES_A_DAY`).
 
 After those, the steps tighten in turn: the cooldown doubles again, most trades a day drops by
 one, the daily loss limit halves toward the stop and the daily profit limit halves. 0 means off
@@ -979,14 +1055,14 @@ still over: the researcher asks the owner, `awaiting`.
 only).
 
 **Settings.** Editable: `trade_cut_attempts` (default 12, 1 to 50). Fixed:
-`objective.TRADE_SAVE_MAX = 900`, `objective.TRADES_YEAR_MAX = 600`, `trade_cut.COOLDOWN_SEED = 10`
-bars, `trade_cut.TRADES_A_DAY = 3`.
+`objective.TRADE_SAVE_MAX = 900`, `trade_cut.COOLDOWN_SEED = 10` bars,
+`trade_cut.TRADES_A_DAY = 3`.
 
-**Code.** futuresfund/trade_cut.py; futuresfund/learn.py `_track_trade_cut`, `_next_cut`,
-`_over_trades_question`, `_ask_over_trades`, `_start_cut_from_notes`, `_tighten_plan`;
-futuresfund/strategy_team.py `ensure_trade_limits`, `widen_maxval`; futuresfund/objective.py
-`over_trade_cap`, `trade_cap_text`, `chart_over_cap`; futuresfund/research_rules.py
-`is_daily_limit`.
+**Code.** futuresfund/trade_cut.py; futuresfund/learn.py `_over_trade_cap`, `_trade_cap_text`,
+`_track_trade_cut`, `_next_cut`, `_over_trades_question`, `_ask_over_trades`,
+`_start_cut_from_notes`, `_tighten_plan`; futuresfund/strategy_team.py `ensure_trade_limits`,
+`widen_maxval`; futuresfund/objective.py `too_many_to_save`, `trade_pace`, `trade_cap_text`,
+`chart_over_cap`; futuresfund/research_rules.py `is_daily_limit`.
 
 ### Step 15. Skip-window retry (disabled)
 
@@ -1085,9 +1161,11 @@ tests did. With the switch off (the default) an accepted year run is filed even 
 days would fail the stage. With it on, `_study_chart` sets `_stage_gate.check` before the year
 search and clears it afterwards (futuresfund/learn.py:4479-4497).
 
-Half of a recheck still happens: every accepted year row must pass `profit_grows`, so the last 7
-days must be profitable and 30 > 7, 90 > 30 and 365 > 90 within the same run. The stage trade,
-profit factor and win-rate minimums are not applied to those windows.
+With the switch off nothing checks the shorter windows of an accepted year run. The rule that
+profit must grow from the last 7 to the last 30, 90 and 365 days is no longer an acceptance rule
+(12 November 2026). Only a script the creation team wrote is still held to its windows at filing:
+each of the last 7, 30, 90 and 365 days must have made money (`objective.consistent_spans`,
+step 19).
 
 **When turned on.** Each accepted year setting is run on the last 7, 30 and 90 days, shortest
 first (up to 3 extra engine runs per new setting, cached). If one fails, the row is not filed and
@@ -1095,29 +1173,50 @@ the developer posts which window failed. The search goes on.
 
 **Settings.** Editable: `recheck_before_filing` (default **off**).
 
-**Code.** futuresfund/learn.py:4138-4189, 5307-5318; futuresfund/objective.py:323-342, 1044-1045;
-tests/test_proving_stages.py:112-116.
+**Code.** futuresfund/learn.py `_stage_checks`, `_offer_library`, `_study_chart`;
+futuresfund/objective.py `consistent_spans`; tests/test_proving_stages.py.
 
 ### Step 19. Filing during the year search (node `filing`)
 
 **What happens.** Every counted year row goes to `_document`: the lab record, attempt posts to
 the Chart researcher, Risk Manager and Trading Analyst, the notes (written at once), a lesson
-note, then `_offer_library`. The opening run is also offered when its profit is above $6,000.
+note, then `_offer_library`. The opening run is also offered when it already makes the profit
+asked for its window.
 
 `_offer_library` refuses when the developer is not a chart developer (engine 4), the script has
 TradingView problems, the engine was not PineTS, the run has more than 900 trades (the trade cut
 gets the search under that, step 14a), a created
-script is not profitable on every window, or the run fails acceptance. A run that passes is filed
-with `record_untested` on the **Not tested on the full dataset** list
-(researchNotes/untested_library.json). The list keeps one row per name, contract and chart: **the
-highest profit wins**, not the lowest drawdown.
+script is not profitable on every window, or the run fails acceptance at its solved size. A run
+that passes is filed with `record_untested` on the **Not tested on the full dataset** list
+(researchNotes/untested_library.json).
 
-`record_profitable` is also called, but it refuses every one-year run (step 23). When profit is
-at least 3.33 times the drawdown (`RATIO_FLOOR = 1/0.30`), the Portfolio Manager emails it. The
-email text wrongly says "1.5 or more counts".
+The list keeps one row per name, contract and chart (`library._shelf_key`; the risk band is not
+part of the slot any more). In a slot a passing row beats a failing one, then **the higher
+profit / drawdown wins**. Lists are ordered by that ratio, highest first. A row filed from an ES
+chart stays under contract `ES1!` and says `trades_on: "MES"`. The filed entry carries
+`micro_account.ROW_KEYS` and `weekly`. Its `net_profit` and `max_drawdown` stay one-micro dollars;
+`sized` holds the dollars at the solved size, and the page shows those with the size beside them
+(`size`, for example "3 MES") and the months to pass (`months`).
+
+Rows filed before 12 November 2026 hold full-size dollars and are not rewritten on disk.
+`micro_account.view(row)` re-prices such a row from its totals each time it is read, marks it
+`repriced` (its profit factor, win rate and weeks are kept as stored) and sizes it under the
+limits saved today. `objective.acceptance_misses`, `objective.research_rank` and every library
+read path apply `view` first.
+
+The script that is handed out (the library, a proving pass, the email) is the script for the
+signal chart, unchanged in size. Every place that hands it out or reports a result says, in plain
+words: run it on the ES chart for the signals, place the orders on 3 MES; and what the TradingView
+Strategy Tester shows for it on that chart at one contract (`full_size`), so the owner can confirm
+it. A handed-out script carries those lines as Pine comments above its version line
+(`library.run_notes`), and `objective.size_line(row)` is the same statement as one sentence.
+
+`record_profitable` is also called, but it refuses every one-year run (step 23). A filed run can
+also be emailed by the Portfolio Manager (`learn._mail_ratio`); its numbers are at the solved
+size, with the size named.
 
 **Decisions.** Not a chart developer: not filed. Fails acceptance: not filed. Passes: Not-tested
-list; ratio of 3.33 or more: email.
+list, where it takes its slot when no passing row with a higher profit / drawdown holds it.
 
 **Agents.** Chart researcher, Risk Manager, Trading Analyst, Portfolio Manager, chart developers.
 **Engines.** None.
@@ -1128,8 +1227,11 @@ futuresfund/researchNotes/script_versions/<sha>.pine, futuresfund/researchNotes/
 
 **Settings.** The acceptance boxes (section 5). Nothing else editable.
 
-**Code.** futuresfund/learn.py:3045-3050, 5189-5257, 5260-5394, 5585-5646, 5847-5853;
-futuresfund/library.py:156-189, 287-311, 788-808; futuresfund/objective.py:41, 1304-1319.
+**Code.** futuresfund/learn.py `_document`, `_offer_library`, `_mail_ratio`;
+futuresfund/library.py `record_untested`, `record_profitable`, `_shelf_key`, `shown_row`,
+`_with_verdict`;
+futuresfund/micro_account.py `view`, `sized`, `size_text`, `months_to_pass`;
+futuresfund/objective.py `acceptance_misses`, `consistent_spans`.
 
 ### Step 20. Zero-trade rule (node `zero`)
 
@@ -1168,8 +1270,11 @@ blocked, the study returns before writing anything. Otherwise:
    email on this chart thread (the engine waits), and the mail is sent on the Portfolio Manager's
    thread. A copy is saved in researchNotes/mail/.
 
-Note that the email is decided by the rank-best row, and research rank puts win rate before
-profit (section 6), so the emailed row is not always the most profitable passing row.
+"Best by research rank" is `learn._rank`: a row that passes acceptance for its own window first,
+then the higher profit / drawdown inside research rank's tiers (section 6). The win rate ranks
+nothing. The email gives the row's dollars at the solved size and names the size ("3 MES"), the chart the
+signals run on, and what the TradingView Strategy Tester shows for the script on that chart at one
+contract (`full_size`).
 
 **Decisions.** Rank-best passes: email. A passing row exists: 365 passed, else 365 failed and a
 review.
@@ -1186,8 +1291,8 @@ futuresfund/researchNotes/proving/stages.json, futuresfund/researchNotes/mail/<t
 
 ### Step 22. Next chart, or file to learnedStrategies (node `learned`)
 
-**What happens.** A script is ready to file when every research instrument has all of 2m, 5m and
-15m attempted. A chart counts as attempted when it has trials or attempts and no error or blocked
+**What happens.** A script is ready to file when every research instrument (ES, GC, NQ, YM) has
+both 5m and 15m attempted. A chart counts as attempted when it has trials or attempts and no error or blocked
 flag, unless every row had no trades. A row marked skipped counts. So a **failed 7-day stage
 counts as a result** and the chart is never studied again. Then only the Pine or txt file moves
 to futuresfund/learnedStrategies (with a timestamp if the name is taken). The python twin stays.
@@ -1196,20 +1301,26 @@ Otherwise the researcher posts that the script stays for the other charts, and t
 back to `claim`.
 
 Be aware of one bug: year rows are written to the notes as they happen, and every engine loop
-runs `file_completed_scripts`. So while the last of the 21 studies is still in its year search,
+runs `file_completed_scripts`. So while the last of the 8 studies is still in its year search,
 another engine can move the file to learnedStrategies. The running search then sees the file
 leave and stops as skipped, before the 365 mark, the final notes, the email and the review.
 
-**Decisions.** All 21 studies attempted: `learned`. Otherwise: back to `claim`.
+**Decisions.** All 8 studies attempted: `learned`. Otherwise: back to `claim`.
 
 **Agents.** Chart researcher. **Engines.** None.
 
 **Files.** futuresfund/learnedStrategies/ (written).
 
-**Settings.** Fixed: `RESEARCH_CHARTS = ("5m", "2m", "15m")` (futuresfund/learn.py:31) and the
-instrument list. Not editable, because the engines are fixed elsewhere.
+**Settings.** Fixed: `learn.RESEARCH_CHARTS = ("5m", "15m")` and the instrument list
+(`learn.research_instruments()`: ES, GC, NQ, YM). Not editable, because the engines are fixed
+elsewhere (`roster.ENGINE_ROOTS`, `ENGINE_TIMEFRAMES`); the two lists must name the same charts.
 
-**Code.** futuresfund/learn.py:120-216, 4577-4612, 5918-5930, 1513, 2647-2658.
+A change of this list needs the notes reset with it. A script whose notes already cover every
+chart on the new list is filed within a minute of research starting instead of being studied
+again under the new rules (section 9).
+
+**Code.** futuresfund/learn.py `research_instruments`, `_instrument_finished`, `_chart_finished`,
+`_attempted`, `file_completed_scripts`.
 
 ### Step 23. Five-year library shelf (node `shelf`)
 
@@ -1300,80 +1411,128 @@ futuresfund/learn.py `_ask_owner`, `_with_owner_answers`, `_reopen_for_owner`, `
 ## 5. The acceptance rules
 
 One check, `objective.acceptance_misses`, decides every pass: stages, the year, filing, emails and
-counts. The profit, trades, win rate, profit factor and drawdown boxes can each be turned off on
-the Strategy library page. These rules always apply: profit above $0, the one-trade rule, at most
-600 trades a year at the run's pace, at least 4 trades on a year (two or three is not a strategy),
-and the two year-only rules at the bottom of the table. `objective.stage_bars(days)` holds every
-number for one window; `book.snapshot()` sends them to the page as `acceptance_stages`.
+counts. It judges a result **at its solved size**: the profit, the risk on one trade and the
+drawdown are the result's one-micro dollars times the micros `micro_account.sized(row)` solves
+(section 1). A stored row goes through `micro_account.view` first, so a row filed in full-size
+dollars before 12 November 2026 is judged the same way. A result on a contract with no micro is
+judged in its own dollars at its own size.
+
+The profit, trades, profit factor and drawdown boxes can each be turned off on the Strategy
+library page. These always apply: no error, profit above $0, the risk on one trade, at least 4
+trades on a year (two or three is not a strategy), and on a year the losing-weeks rule.
+`objective.stage_bars(days)` holds every number for one window; `book.acceptance_view()` sends
+them to the page as `acceptance_stages`.
 
 The saved values are in ~/.futuresfund/futures_fund.json under `strategy_acceptance`, edited on
 the Strategy library page (POST /api/strategy-acceptance). They are live at once. The code defaults
-(futuresfund/book.py:674-686) apply only when nothing is saved.
+(`book.ACCEPTANCE_DEFAULTS`) apply to a key only when nothing is saved for it. The table shows the
+code defaults; a value saved before 12 November 2026 (for example a $6,000 profit box) stays
+until it is saved again.
 
-| Rule | Saved value (box) | Code default (box) | Year (260 sessions) | 7 days (5 sessions) | 30 days (21 sessions) | 90 days (64 sessions) |
-|------|-------------------|--------------------|---------------------|---------------------|-----------------------|-----------------------|
-| Profit | $6,000 (on) | $20,000 (off) | above $0 and above $6,000 ($115 a week) | above $115.38 | above $484.62 | above $1,476.92 |
-| Fewest trades | 60 (on) | 100 (on) | at least 60 (about 1.2 a week) | at least 2 | at least 5 | at least 15 |
-| Most trades | always | always | at most 600 a year | at most 11 | at most 48 | at most 147 |
-| Win rate | 40% (on) | 53% (off) | above 40% | above 40% | above 40% | above 40% |
-| Profit factor | 1.1 (on) | 1.1 (off) | above 1.1 | above 1.1 | above 1.1 | above 1.1 |
-| Drawdown | rule on | rule on | $2,500 until the profit high passes $3,000, then $2,500 plus 30% of the profit high above $3,000 ($3,400 at $6,000, $4,600 at $10,000) | same, **not scaled** | same | same |
-| One trade | always | always | the stop setting is at most 1.5% of the account, $750; research caps the stop at $700; a fill past the stop is allowed | same | same | same |
-| Profit above drawdown | always | always | net profit above the max drawdown | not checked | not checked | not checked |
-| Profit grows | always | always | 7-day profit above 0, and 30 > 7, 90 > 30, 365 > 90 in the same run | not checked | not checked | not checked |
+| Rule (miss key) | Box, code default | Year (260 sessions) | 7 days (5 sessions) | 30 days (21 sessions) | 90 days (64 sessions) |
+|-----------------|-------------------|---------------------|---------------------|-----------------------|-----------------------|
+| Profit (`profit`) | `min_profit` $3,000 a year, which is $250 a month (on) | above $0 and above $3,000 at the solved size | above $57.69 | above $242.31 | above $738.46 |
+| Risk on one trade (`trade_loss`) | `risk_cap` $500 (always) | at most $500 at the solved size | same | same | same |
+| Drawdown (`drawdown`) | `max_fall` $1,000 (on) | at most $1,000 at the solved size | same, **not scaled** | same | same |
+| Fewest trades (`trades`) | `min_trades` 50 (on) | at least 50 (about 1 a week) | at least 1 | at least 5 | at least 13 |
+| Profit factor (`factor`) | `profit_factor` 1.1 (on) | above 1.1 | above 1.1 | above 1.1 | above 1.1 |
+| Losing weeks (`weeks_up`) | fixed in code, 45% | with 26 weeks or more: at most 45% of the weeks lost money; a week with no trade is flat | not checked | not checked | not checked |
+| Error (`error`) | always | the run has an error, or was stopped or blocked | same | same | same |
+
+Two more numbers size a result and are saved with the boxes: `max_micros` (10: ten micros are one
+full-size contract) and `micro_commission` ($1.00 a side for one micro).
+
+**What is not a rule any more (12 November 2026).** The most-trades pace (600 a year), the win
+rate, profit above the drawdown, profit that grows from 7 to 365 days, the best five weeks, the
+worst week, and the steady and big tracks. The old drawdown rule ($2,500, then a share of the
+profit) and the one-trade rule on 1.5 percent of the account are replaced by the two rows above.
+The keys `win_rate`, `use_win_rate`, `drawdown_pct` and `goal` stay in the saved settings so old
+readers do not break, but nothing judges by them: the win-rate box is always off and the goal is
+always the profit. Two guards remain at filing, outside acceptance: a run with more than 900
+trades is never filed (step 14a), and a created script must have made money on each of its last
+7, 30, 90 and 365 days (step 19).
 
 How the numbers are scaled:
 
 - **The share** of a window is its sessions out of 260: `STAGE_SESSIONS = {7: 5, 30: 21, 90: 64,
   365: 260}` (`objective.stage_share`). Another day count uses its trading days, days × 5 / 7. A
   week is exactly 1/52 of the year.
-- **Profit** is the box times the share, and must be strictly above it. With the profit box off,
-  only "above $0" applies.
-- **Fewest trades** is ceil(box × share), with the trade box on: 60 gives 2, 5, 15 and 60; 100
-  gives 2, 9, 25 and 100. It is never under ceil(4 × share), so a year always needs 4 trades.
+- **The size** is the most micros that keep the risk on one trade at or under `risk_cap` and the
+  drawdown at or under `max_fall`, never more than `max_micros`, and at least one. So the risk
+  rule and the drawdown rule can only be missed when **one** micro already breaks the limit: a
+  script that trades several contracts an entry, a script with no dollar stop that took a large
+  loss, or a drawdown above $1,000 on one micro. The number recorded with a miss is the number at
+  the solved size.
+- **Risk on one trade** is `objective.trade_risk(row)`: a tenth of the stop on the full-size chart
+  plus both micro commissions, for each contract the script trades, times the solved size. A
+  $1,000, $1,250 or $1,500 stop is $102, $127 or $152 on one micro, and 4, 3 or 3 micros fit
+  inside $500. A fill past the stop is allowed. A script with no dollar stop is read on the
+  largest loss it took.
+- **Profit** is the box times the share, and the profit at the solved size must be strictly above
+  it. The box is a year's profit; `stage_bars` also gives it by the month (`monthly_profit`, $250).
+  With the profit box off, only "above $0" applies.
+- **Fewest trades** is ceil(box × share), with the trade box on: 50 gives 1, 5, 13 and 50. It is
+  never under ceil(4 × share), so a year always needs 4 trades.
 - **The extra weekly floor** is `objective.STAGE_TRADES_PER_WEEK`, editable as
   `stage_trades_per_week`, 0 (off) by default. Above 0 a stage also needs ceil(floor × sessions /
   5) trades, and the year that many trades a week on average. It counts trades per 5 sessions,
   not trading days.
-- **Most trades** is 600 a year at the run's pace: trades / sessions × 260 must not pass 600 on any
-  window (11, 48 and 147 on the stages). The 130-a-year band in the ranking only steers the
-  search; no filing gate reads it.
-- **Win rate and profit factor** must be strictly above the box, on every window.
-- **Drawdown** is checked dip by dip: each dip against the allowance at the profit high it fell
-  from. The $3,000 profit target comes from the account rules (the defaults apply because
-  `account_rules` is not saved). The saved `drawdown_pct` (2.0) is never read by any check.
-- **The goal** box (saved: profit factor; code default: trades) does not pass or fail anything. It
-  picks what the search's scale marker reads (section 6).
+- **Profit factor** must be strictly above the box, on every window.
+- **Drawdown** is the result's largest drawdown at the solved size against `max_fall`. It is the
+  same $1,000 on every window: a window's drawdown can never be larger than the drawdown of the
+  year that holds it.
+- **Losing weeks** is checked on a year of 26 weeks or more: more than 45 percent of the weeks
+  losing money is a miss (`weeks_down_max` in `stage_bars`, `objective.weekly_misses`). A week
+  with no trade counts as flat, not as a losing week. A result stored before weeks were recorded
+  passes this rule.
+- **`passed` on a research row** means it misses nothing here for its own window. The old
+  headquarters rule (a profit target inside a trailing drawdown) no longer marks research rows.
+- **The one-month aim** (`goal_ratio`, 18, and each row's months to pass) is shown beside these
+  numbers and never passes or fails anything.
+- **The live stop is separate.** The desk's own traders still send full-size orders, and
+  `live_trading._loss_cap()` stays at `risk_style.LIVE_STOP_CAP`, $700. Research's $1,500 cap on
+  the chart does not reach live trading.
 
 **Where the numbers show.**
-- The Strategy library page has a live line beside "Profit above ($)" ("$6,000 a year is $115 a
-  week at a steady pace · 7-day test $115 · 30-day $485 · 90-day $1,477") and beside the trade
-  count ("60 a year is about 1.2 a week · 7-day test 2 · 30-day 5 · 90-day 15"), and a table "What
-  each test needs" with profit, fewest and most trades, drawdown, one trade's loss, profit factor
-  and win rate for 7, 30, 90 days and 1 year. Both update as the owner types, with the same formula
-  as `stage_bars` (`acceptanceBars` in app.js reads the constants from `acceptance_rules` in
-  /api/book; tests/test_acceptance_stages.py pins both).
-- The agents' acceptance sentence (`acceptance_line`) adds the week and the stage numbers.
+- The Strategy library page has the boxes (profit, profit factor, fewest trades, drawdown, risk
+  on one trade, most micros, the micro commission), a live line beside the profit and the trade
+  count, and a table "What each test needs" for 7, 30, 90 days and 1 year, in dollars at the
+  solved size. They update as the owner types, with the same formula as `stage_bars`
+  (`acceptanceBars` in app.js reads the constants from `acceptance_rules` in /api/book;
+  tests/test_acceptance_stages.py pins both). The win-rate box and the scale-goal picker are gone.
+  The library tables show each row's size, its dollars at that size, its profit / drawdown and
+  its months to pass.
+- The agents' acceptance sentence (`acceptance_line`) states the same rules at the solved size.
 - A stage post that did not pass names each missed bar with the stage's numbers
   (`stage_miss_lines`), and `acceptance_reason(row, days)` gives the first one.
+- `objective.size_line(row)` is the one sentence that says where a result runs and trades:
+  the chart for the signals, the micros for the orders, the risk on a trade, the profit and
+  drawdown at that size, and the profit / drawdown.
 - The R&D gap report (`acceptance_gaps.measure`) judges a stage trial against its own stage's bars
-  (`days=row["stage_days"]`) and counts each miss per window, so a line reads "Profit on the 7-day
-  test ... versus acceptance above $115 in 7 days". `delta_core.scan` and `learn._created_passed`
-  still judge every row as a year.
+  (`days=row["stage_days"]`) and counts each miss per window. `delta_core.scan` and
+  `learn._created_passed` still judge every row as a year.
 - The Research workflow Mission bar shows the weekly pace and, in each chip's tooltip, the bars of
   every test.
 
-Code: futuresfund/objective.py:118-300, 855-930, 949-985, 1130-1147, 1164-1400;
-futuresfund/book.py:705-806; futuresfund/acceptance_gaps.py:73-330; futuresfund/frequency.py:56-93;
-futuresfund/prop_rules.py:20-42.
+Code: futuresfund/objective.py `stage_bars`, `acceptance_misses`, `trade_risk`, `trade_loss_ok`,
+`weekly_misses`, `acceptance_line`, `acceptance_reason`, `stage_miss_lines`, `size_line`,
+`MISS_NAMES`; futuresfund/micro_account.py; futuresfund/book.py `ACCEPTANCE_DEFAULTS`,
+`strategy_acceptance`, `save_strategy_acceptance`, `acceptance_view`;
+futuresfund/acceptance_gaps.py; futuresfund/frequency.py; futuresfund/risk_style.py
+`LIVE_STOP_CAP`.
 
 ---
 
 ## 6. How the search chooses and judges each change
 
-There is one search for each stage and one for the year: `learn._search_inputs`
-(futuresfund/learn.py:2558-3086). Each attempt changes the settings of the starting point, mostly
-one input at a time.
+There is one search for each stage and one for the year: `learn._search_inputs`. Each attempt
+changes the settings of the starting point, mostly one input at a time.
+
+**One order for "better" (owner, 2026-11-12).** Wherever the search picks the better of two
+results it uses `learn._steer(row)`: a row that passes acceptance for its own window first
+(`row["passed"]`), then the higher profit / drawdown (`learn._ratio`, which reads the stored
+`ratio` or `micro_account.ratio_of`). The comparisons are made on the one-micro dollars, so the
+size never enters. The contract count is not searched (step 10).
 
 ### The starting point of each attempt
 
@@ -1382,19 +1541,20 @@ starting settings (futuresfund/learn.py:2667-2673).
 
 ### Where the next change comes from, in priority order
 
-**1. Exit sweep** (`_exit_phase_plan`, futuresfund/learn.py:2030-2040).
-- When: no input other than the stop and target has moved yet, and the opening run is not above the
-  **unscaled** $6,000 profit box. A 7, 30 or 90-day run is almost never above $6,000, so in the
-  stages the sweep nearly always runs.
-- What: from the **last** run, raise the stop one rung on 250, 500, 700 (micro 50, 100, 150), then
-  raise the target one rung at a time up to $10,000 (micro $5,000).
-- Judging: none. Each rung is taken whatever the last one did. From a $500 target that is about 14
-  attempts, most of a stage's 20.
+**1. Exit sweep** (`learn._exit_phase_plan`).
+- When: no input other than the stop and target has moved yet, and the opening run does not
+  already make the profit asked for its window (`_opening_is_best`, `_meets_profit_acceptance`:
+  the profit box pro-rated to the window, against the run's profit at its solved size).
+- What: from the **last** run, raise the stop one rung on 1,000, 1,250, 1,500 (dollars on the
+  full-size chart), then raise the target one rung at a time up to $10,000. The take profit
+  stays larger than the stop.
+- Judging: none while it runs. Each rung is measured whatever the last one did: two stop rungs,
+  then the target rungs above the stop, about ten attempts.
 - When the ladders run out: move the first indicator input dramatically (×2, ×0.5, ×4) from the
-  **highest-profit** run of the sweep (`_richest`), ignoring drawdown and pace.
+  best run of the sweep (`_richest`): a pass first, then the highest profit / drawdown.
 
-**2. Frequency plan** (futuresfund/frequency.py:225-254), only when the last run is under the
-weekly floor: the library trade count over 52 weeks (about 1.2 a week at 60), or the extra floor
+**2. Frequency plan** (futuresfund/frequency.py), only when the last run is under the
+weekly floor: the library trade count over 52 weeks (about 1 a week at 50), or the extra floor
 when it is higher, and never above 2 a week (`frequency.far_under_week`, `FAR_UNDER_WEEK = 2.0`).
 A script that already trades at the library's pace is left to the ordinary search.
 - Gates in order: widen the session to 18:00-16:00 by rewriting the script's `time()` strings;
@@ -1403,32 +1563,34 @@ A script that already trades at the library's pace is left to the ordinary searc
 - It keeps moving the same gate while trades a week rise by more than 0.05. Only the trade count
   is judged, not profit or drawdown.
 
-**3. `next_plan`** (futuresfund/learn.py:2162-2251).
-- First, step back a change that pushed the stop over $750.
+**3. `next_plan`** (futuresfund/learn.py).
+- First, step back a change that put the risk on one trade over the risk limit
+  (`objective.trade_loss_ok`). The size is solved to stay inside the limit, so this happens only
+  when one micro already risks more than it.
 - Then the exit sweep again.
-- Then the main climber, `_scale_plan` (futuresfund/learn.py:2070-2124). It compares the new run
-  with the previous one using `objective.scale_move` (futuresfund/objective.py:389-445):
-  - **farther** when trades fell to 0, or the new run broke the one-trade rule;
+- Then the main climber, `_scale_plan`. It compares the new run with the previous one using
+  `objective.scale_move`:
+  - **farther** when the script stopped entering (trades fell to 0), or the new run broke the
+    one-trade rule;
   - **closer** when it fixed the one-trade rule;
-  - when either run is past the drawdown aim (the larger of $750 and 30% of profit): **closer** if
-    the drawdown fell by more than $0.50, **even if profit fell**;
-  - otherwise the scale reading. With the saved goal "profit factor", that reading is the profit
-    factor divided by 1.1, capped at 1.0. Profit size and trades a week do not count.
+  - otherwise by the ratio: **closer** when the profit / drawdown rose, **farther** when it fell,
+    **flat** when it did not move.
 - What the climber does with the verdict:
   - closer: keep going the same way (twice the step when far from the goal and losing);
   - farther: reverse from the previous value;
   - flat, or a reversal that failed: the input is "done", and the climber moves to the next input
-    (stop, target, then the rest alphabetically), starting from the run closest to the goal
-    (`goal_distance`: profit minus drawdown over the aim, minus $750 when off pace), with a
-    dramatic first step.
-- Only when the climber has nothing: `_climb_choice` (futuresfund/learn.py:6382-6398). Reverse if
-  trading stopped; switch input if drawdown rose more than $0.50; switch if a losing stop still
-  loses; reverse if trades left 130 to 600 a year or profit fell 5% or more (`IMPACT_PERCENT`);
-  otherwise keep going on any profit change. It can also tighten (cooldown ×2, max trades ×0.5)
-  when there is profit but too much drawdown, then widen, then brute-force new values.
+    (stop, target, then the rest alphabetically), starting from the best run so far
+    (`_closest_row`: a pass first, then the highest ratio; a run that never entered is not chosen
+    over one that traded), with a dramatic first step.
+- Only when the climber has nothing: `_climb_choice`. Reverse if trading stopped; switch if a
+  losing stop still loses; reverse when the change made the result worse (`_fell_back`: a pass
+  became a miss, or the profit / drawdown ratio fell by `IMPACT_PERCENT`, 5%, or more); otherwise
+  keep going. The trades-a-year band and a rise of the drawdown alone decide nothing here. It can
+  also tighten (cooldown ×2, max trades ×0.5) when there is profit but too much drawdown, then
+  widen, then brute-force new values.
 
-**4. `_from_best`** (futuresfund/learn.py:2260-2293): the nearest unused legal value of one input,
-from the best run by research rank.
+**4. `_from_best`**: the nearest unused legal value of one input, from the best run by research
+rank.
 
 ### Filters before a plan runs
 
@@ -1440,22 +1602,31 @@ from the best run by research rank.
 ### How a result is judged
 
 - A result with the same profit, drawdown and trades as an earlier one is not counted.
-- In a stage, a passing row does not end the stage. The stage keeps the pass with the most profit
-  minus its max drawdown (ties to the lower drawdown), and ends when its attempts are spent or
-  `STAGE_PATIENCE` runs in a row found no better pass.
+- Every row's `passed` says it misses nothing on acceptance for the window it ran on, the stage's
+  days or the year (`learn._passed`). The headquarters profit target and trailing drawdown are
+  not read.
+- In a stage, a passing row does not end the stage. The stage keeps the pass with the highest
+  profit / drawdown (`_pass_score`; the larger profit only separates two passes with the same
+  ratio), and ends when its attempts are spent or `STAGE_PATIENCE` runs in a row found no better
+  pass.
 - In the year, an accepted row only posts a count. Every row is documented and offered to the
   library.
-- The row kept as **best** everywhere is `objective.research_rank` (futuresfund/objective.py:1358-1392).
-  Its order: inside 130 to 600 trades a year first; then inside the drawdown rule (yes or no);
-  then **win rate**; then profit factor (when above 1.1); then profit; then trades. The size of the
-  drawdown is not ranked beyond "inside the rule".
+- The row kept as **best** everywhere (the chart's best, the stored best in the notes, the start
+  point of `_from_best`) is chosen by `learn._rank(row)`: the row's `passed` first, then
+  `objective.research_rank(row)`, which is a tier, then the ratio, then the trade count. The
+  tiers: 0 for no result, an error, no trades, or fewer than 4 trades; 1 when one micro already
+  risks more than the risk limit; 2 for a run that traded and lost; 3 for a run that made money.
+  `research_rank` does not know the window, so a caller that knows it puts the pass ahead, as
+  `_rank` does. The win rate, the profit factor and the old 130 to 600 trades a year band rank
+  nothing.
 
 ### What is carried forward
 
 - Within one search: the tried plans, the dead directions, the dead edges and the tracker (inputs
   that changed nothing are removed).
-- Between stages: only the passed settings. The tried plans and the tracker start fresh, and the
-  start-of-search set-up (step 13) runs again: daily limits off, micro exits back to $50 and $100.
+- Between stages: only the passed settings, the stop included. The tried plans and the tracker
+  start fresh, and the start-of-search set-up (step 13) runs again: daily limits off. The stop is
+  not put back on the first rung.
 - Between charts and instruments: only the diagnosis record (the flat and unread inputs, and one
   waiting researcher answer). Every chart starts from the script defaults.
 - The input_effects history is read only by the researcher prompt and the creation prompt, never
@@ -1467,46 +1638,41 @@ from the best run by research rank.
 ## 7. Where changes are not weighed against the goal
 
 These are the places where a change to a script's settings is chosen, kept or thrown away without
-asking "does this get closer to profit, low drawdown and the library trade count?".
+asking "does this pass acceptance, and does it raise profit / drawdown?". The numbering is kept
+from the 6 November review; an item the micro workflow of 12 November 2026 settled says so.
 
 **Different judges for "better"**
 
-1. Five judges disagree. Direction uses `scale_move` (futuresfund/learn.py:2086;
-   futuresfund/objective.py:389-445). The fallback uses `_climb_choice` on profit and drawdown
-   (futuresfund/learn.py:6382-6398). "Best" uses `research_rank`, win rate first
-   (futuresfund/objective.py:1358-1392). The indicator phase starts from the highest profit
-   (`_richest`, futuresfund/learn.py:2006-2016). The switch point uses `goal_distance`
-   (futuresfund/learn.py:1708-1720). The frequency moves use the trade count only
-   (futuresfund/frequency.py:501-510). No single objective is applied to each change.
-2. With the saved goal "profit factor", `scale_move` tops out at 1.0 once the profit factor is above
-   1.1 and drawdown is inside the aim. Between two good runs the verdict is "flat", so the input
-   is dropped even when profit doubled or the pace improved (futuresfund/objective.py:1149-1160;
-   futuresfund/learn.py:1752-1756).
-3. `scale_move` calls a change "closer" when it only pulls drawdown under the aim. A profit
-   turning into a small loss counts as closer, and the climber keeps going that way
-   (futuresfund/objective.py:410-421; futuresfund/learn.py:2092-2097).
-4. `research_rank` puts win rate before profit factor and profit, and drawdown only as inside or
-   outside the rule. The stored best, the `_from_best` start point, the email decision and the
-   365-day winner can all favour a high-win-rate, low-profit run (futuresfund/objective.py:1386-1391;
-   futuresfund/learn.py:4511, 4534, 4573, 2271).
+1. Mostly fixed (12 November 2026). Five judges used to disagree. Now the direction
+   (`objective.scale_move`), the fallback (`learn._climb_choice`), the best row
+   (`learn._rank`, on `objective.research_rank`), the start of the indicator phase (`learn._richest`) and the switch
+   point (`learn._closest_row`) all read the profit / drawdown ratio, a pass first where the
+   window is known. Still open: the frequency moves use the trade count only
+   (futuresfund/frequency.py).
+2. Fixed. The scale goal is gone, so `scale_move` no longer tops out at a goal: between two good
+   runs a higher profit at the same drawdown reads closer, not flat.
+3. Fixed. A change that only lowers the drawdown while the profit turns into a loss now reads
+   farther, because the ratio fell.
+4. Fixed. `research_rank` no longer reads the win rate, and `learn._rank` puts a row that passes
+   acceptance for its own window ahead of it. The stored best, the `_from_best` start point, the
+   email decision and the 365-day winner all follow that order.
 
 **Pace**
 
-5. The pace numbers do not match. Rank and climb treat 130 to 600 trades a year as on pace
-   (futuresfund/objective.py:30, `paced`, `research_rank`). Acceptance needs the library count, 60
-   a year (about 1.2 a week), pro-rated to each test (`stage_bars`). The frequency plan acts under
-   that weekly floor, at most 2 a week (`frequency.far_under_week`). A run between 60 and 130 a
-   year passes acceptance but ranks as off pace. Nothing counts trading days
-   (futuresfund/backtrader_engine.py:1150-1162).
+5. Fixed. The 130 to 600 trades a year band ranks nothing and is not an acceptance rule.
+   Acceptance needs the library count, 50 a year (about 1 a week), pro-rated to each test
+   (`stage_bars`), and the frequency plan acts under that weekly floor, at most 2 a week
+   (`frequency.far_under_week`). Still open: nothing counts trading days.
 
 **Exits and indicators**
 
-6. The exit sweep raises the stop to $700 and the target rung by rung to $10,000, whatever each
-   step did, and it runs first in every stage because the opening is compared with the unscaled
-   $6,000 (futuresfund/learn.py:1863-1883, 1991-2003, 2030-2040). A larger stop raises the loss per
-   trade and the drawdown with no check. It can use about 14 attempts of a stage (the 7-day stage has 100, the 30-day 150, the 90-day 200).
-7. The indicator phase starts from the highest-profit exit pair, ignoring drawdown and pace
-   (futuresfund/learn.py:2006-2027).
+6. The exit sweep raises the stop to $1,500 and the target rung by rung to $10,000, whatever each
+   step did (`learn._exit_phase_plan`, `_next_sweep`). Fixed in part: the opening is compared with
+   the profit asked for its own window, not the unscaled box, and the stop opens on the ladder
+   only in the first search of a study. Still open: each rung is taken with no check, about ten
+   attempts of a stage (the 7-day stage has 100, the 30-day 150, the 90-day 200).
+7. Fixed. The indicator phase starts from the exit pair with the highest profit / drawdown, a pass
+   first (`learn._richest`).
 8. The frequency plan judges only the trade count, and it widens a day session to 18:00-16:00 by
    rewriting the script's `time()` strings, which changes logic despite values-only
    (futuresfund/frequency.py:40-50, 437-449, 501-510; futuresfund/learn.py:4748).
@@ -1514,21 +1680,22 @@ asking "does this get closer to profit, low drawdown and the library trade count
    the saved script and the proving copy are written without it, so a pass found with 18:00-16:00
    is stored with a script that does not reproduce it (futuresfund/learn.py:4752, 2951;
    futuresfund/proving.py:62-73).
-10. `_climb_choice` keeps going on any profit change smaller than a 5% drop, and abandons a
-    direction on any $0.50 drawdown rise even when profit rose a lot (futuresfund/learn.py:6200-6215,
-    6382-6398).
+10. Fixed. `_climb_choice` used to keep going on any profit change smaller than a 5% drop and to
+    abandon a direction on any $0.50 drawdown rise. It now turns back only when the change made
+    the result worse: a pass became a miss, or the profit / drawdown ratio fell 5% or more
+    (`learn._fell_back`).
 
 **Stages**
 
 11. Fixed: a stage no longer stops at its first passing run. It keeps searching and the next stage
-    builds on its best pass (futuresfund/learn.py:3020-3068, 4196-4293). Still open: the 7-day
-    stage is 5 sessions and passes on 2 trades and $115 (with $6,000 and 60). The drawdown rule is
-    not scaled to the window, on purpose, because a window's drawdown is never larger than the
-    year's (futuresfund/objective.py:119-131, 993-1016, 583-595). Longer stages cost run time: a
+    builds on its best pass (`learn._search_inputs`, `_prove_stages`). Still open: the 7-day
+    stage is 5 sessions and passes on 1 trade and $58 at the solved size (with $3,000 and 50). The
+    drawdown limit is not scaled to the window, on purpose, because a window's drawdown is never
+    larger than the year's (`objective.stage_bars`). Longer stages cost run time: a
     script that never passes spends 100, 150 and 200 attempts where it spent 20.
-12. Proven settings are partly thrown away at each new stage. Micro exits go back to $50 and $100,
-    and daily limits are turned off on every search (futuresfund/research_rules.py:115-127, 200-228;
-    futuresfund/learn.py:2574-2575).
+12. Proven settings are partly thrown away at each new stage: daily limits are turned off on every
+    search (`research_rules.prepare_research`). Fixed for the stop: a search that starts from a
+    passed stage keeps that stage's stop (`learn._search_inputs`).
 13. Daily limits never come back after the 7-day stage. The 7-day passed settings carry daily = 0,
     so from the 30-day stage on the original value is 0, and a probe from 0 only reaches +1, +2 or
     +4 dollars (futuresfund/learn.py:2573-2574, 4122, 6512-6517; futuresfund/research_rules.py:289-300).
@@ -1555,7 +1722,8 @@ asking "does this get closer to profit, low drawdown and the library trade count
     week, the window length or the stage (futuresfund/learn.py:3957-3962, 2471-2499;
     futuresfund/attempt_reason.py:441-496, 528-539).
 19. Answers are also partly undone: answer settings pass through the start-of-search set-up, which
-    resets daily limits and micro exits (futuresfund/learn.py:3957-3962, 2574-2575).
+    resets daily limits and opens a dollar stop on the first rung of the ladder
+    (`learn._search_inputs`, `_start_on_the_ladder`). Only a value the owner emailed is kept.
 20. Values-only does not cover repair questions. A REWRITE that fixes an exit is kept whenever it
     still trades, measured on 21 sessions only, and written over the file on disk
     (futuresfund/learn.py:2426, 3767-3783, 3827, 3943-3953; futuresfund/attempt_reason.py:610-630).
@@ -1586,9 +1754,11 @@ asking "does this get closer to profit, low drawdown and the library trade count
 27. Engine 4 develops drafts on the one-year window with no stages and stops at the first accepted
     run. When it studies a learning script it never files and has no loss or repeat stop
     (futuresfund/strategy_team.py:1770-1783; futuresfund/learn.py:3035-3046, 3053, 2871, 5260-5270).
-28. The Not tested list keeps the highest-profit version per name, contract and chart, not the
-    lowest drawdown. The delta scoreboard also keeps the highest profit (futuresfund/library.py:788-808;
-    futuresfund/delta_core.py:106-117).
+28. Fixed for the Not tested list: it keeps one row per name, contract and chart, a passing row
+    first, then the higher profit / drawdown (`library._shelf_key`, `record_untested`). The delta
+    scoreboard (`delta_core.scan`) keeps the highest profit / drawdown too. Old rows are judged
+    through `micro_account.view`, which re-prices them from their totals, so their profit factor,
+    win rate and weeks are as stored (step 19).
 29. The five-year shelf cannot be reached (futuresfund/library.py:149-215; futuresfund/learn.py:5358;
     futuresfund/strategy_team.py:1955-1965).
 30. A mid-year filing (`file_completed_scripts`) during the year search leaves a partial chart that
@@ -1598,23 +1768,25 @@ asking "does this get closer to profit, low drawdown and the library trade count
 
 The **Change impact** panel at the bottom of the Research workflow Design tab shows, for the last
 72 hours, each change with its profit, drawdown and trade deltas and a toward/away/flat verdict.
-That verdict comes from `scale_move`, the same judge as weakness 2, so read the deltas and the
-"misses" chips too.
+That verdict comes from `scale_move`, which now reads the profit / drawdown ratio. Read the deltas
+and the "misses" chips too.
 
 ---
 
 ## 8. Ideas to simplify the workflow
 
-These are proposals only. None is built. They keep the owner's choices: stages short first
-(7 → 30 → 90 → 365), values only, and every script keeps its own exit.
+These are proposals. Most are not built. Item 1 was built on 12 November 2026 with the micro
+workflow, and items 6 to 9 and 14 were settled or partly done that day; each says so. They keep
+the owner's choices: stages short first (7 → 30 → 90 → 365), values only, and every script keeps
+its own exit.
 
 **High priority**
 
-1. **One judge for every change.** Replace `scale_move`, `_climb_choice`, `research_rank`,
-   `_richest`, `goal_distance` and the frequency pace check with one goal score: first "passes
-   acceptance on this window", then a single distance made of profit, drawdown over the allowance,
-   and trades under the library count for the window. Use it to pick the direction, the best row, the email row and the
-   Not tested row. This removes weaknesses 1 to 5, 7, 10 and 28 at once.
+1. **One judge for every change.** Built (12 November 2026), in a simpler form than proposed: first
+   "passes acceptance on this window", then one number, profit divided by drawdown
+   (`micro_account.ratio_of`). It picks the direction (`scale_move`, `_climb_choice`), the best
+   row (`learn._rank`, `learn._steer`), the start of the indicator phase and the Not tested row.
+   That settles weaknesses 1 to 5, 7, 10 and 28. Not on it yet: the frequency moves.
 2. **Keep a change only when it moves toward the goal.** After each attempt, compare with the
    starting point using that one score, and roll back a change that moves away. The Change impact
    panel then shows a verdict the search actually acted on.
@@ -1631,16 +1803,18 @@ These are proposals only. None is built. They keep the owner's choices: stages s
 
 **Medium priority**
 
-6. **Spend stage attempts on the script, not the exits.** Compare the opening with the
-   stage-scaled profit, and judge each sweep rung like any other change. This gives most of the
-   20 stage attempts back. Save every stage attempt in the notes, so its impact can be seen.
-7. **Carry the proven settings whole.** Run the start-of-search set-up (daily limits off, micro
-   exits reset) once per study, not at every stage.
-8. **One pace number.** Acceptance and the frequency plan now follow the library count (60 a year,
-   about 1.2 a week). The ranking and the climb band still use 130 to 600 a year; move them to the
-   library count too. If the real goal is trading days a week, add an "active days" count to the
-   engine result and check it in `acceptance_misses`.
-9. **Scale the drawdown rule to the stage.** (Keeping the search going after the first pass and
+6. **Spend stage attempts on the script, not the exits.** Done in part: the opening is compared
+   with the stage-scaled profit, and the stop ladder has three rungs. Still open: judge each sweep
+   rung like any other change, and save every stage attempt in the notes, so its impact can be
+   seen.
+7. **Carry the proven settings whole.** Done for the stop: it opens on the ladder once per study
+   and a passed stage's stop is kept. Still open: the daily limits are turned off at every stage.
+8. **One pace number.** Settled: acceptance and the frequency plan follow the library count (50 a
+   year, about 1 a week), and the 130 to 600 a year band is gone from the ranking and the rules.
+   Still open: if the real goal is trading days a week, add an "active days" count to the engine
+   result and check it in `acceptance_misses`.
+9. **Scale the drawdown rule to the stage.** Not taken: the drawdown limit is one number, $1,000
+   at the solved size, on every window. (Keeping the search going after the first pass and
    carrying the best pass is done: step 12.)
 10. **Save the session window with the result**, or stop the frequency plan rewriting `time()`
     strings, since that is a logic change.
@@ -1656,9 +1830,9 @@ These are proposals only. None is built. They keep the owner's choices: stages s
     the "1.5 or more" email line, the "$50 stop" draft message, the "stops after 10 successful
     runs" intro, the frequency "4 trades a week" docstring, now fixed).
 13. **Show the researcher queue** in the API, so the tab can show what the model is working on.
-14. **Fewer studies per script.** 21 studies per script is a lot. One option, keeping stages short
-    first: run all three charts on ES, and spread to the other six instruments only on the chart
-    that passed the most stages.
+14. **Fewer studies per script.** Settled (12 November 2026): 8 studies per script instead of 21.
+    ES, GC, NQ and YM on the 5m and 15m charts; no 2m chart and no micro charts, because the
+    trades are counted on the micro anyway.
 
 ---
 
@@ -1732,8 +1906,34 @@ running repairs, the zero-trade counters, the queue of researcher questions, and
 POST /api/runs/start, removed by /api/runs/stop). The boot also re-ranks the stored bests
 (`rerank_notes`), and when the library was measured on an older engine it re-measures every
 shelf row on engine 4, on one year (`recheck_library`)
-(futuresfund/server.py:802-821, 1161-1165, 1232-1266, 1287-1305). Saved Research workflow Design
+(futuresfund/server.py `_boot`, `_rerank_notes_if_needed`, `_refold_library_if_needed`,
+`_recheck_library_if_stale`). Saved Research workflow Design
 settings are applied at the start of `_run_learning`, so they are in force from the first study.
+
+**The first boot after a change of the rules** (as on 12 November 2026, the micro workflow).
+
+- The objective has a name, `objective.stamp()`, built from `library.OBJECTIVE_TAG` (now
+  `micro-ratio`) and the headquarters figures. When it differs from the one kept in
+  researchNotes/.objective, `rerank_notes` chooses every stored best again (each stored row is
+  judged on acceptance for its own window under the boxes saved today, then on its
+  profit / drawdown) and the library is folded again (`library.refold_if_needed`). This runs once
+  per objective.
+- Stored results are not rewritten. A row filed in full-size dollars stays as it is on disk and
+  is re-priced and sized each time it is read (`micro_account.view`, step 19).
+- A script's diagnosis record is used only when its `version` equals
+  `script_diagnosis.RECORD_VERSION` (5). Older records hold baselines in the old dollars, so the
+  read step (step 11) runs again for those scripts.
+- The saved acceptance boxes are not changed by a boot. A value saved under the old rules (a
+  $6,000 profit box, for example) stays until it is saved again on the Strategy library page; the
+  four sizing numbers read their code defaults until they are saved.
+- The notes, the proving ledger and the kept searches are **not** reset by a boot, and a boot
+  resumes stopped stages from them. When the chart list or the dollars a result holds change,
+  they have to be moved out of the live paths by hand, with research stopped and before the desk
+  starts: the per-script notes, researchNotes/proving/ (ledger, saved passes, progress/) and
+  researchNotes/consistency/attempts.jsonl. Left in place, a script whose notes already cover
+  every chart on the new list is filed within a minute of research starting
+  (`file_completed_scripts`) instead of being studied again, and a stopped stage resumes from a
+  pass that was measured in the old dollars.
 
 **Meetings.** At 8:00am and 5:00pm research pauses for the meeting. Every search waits on that
 pause between attempts (futuresfund/session.py:513-531; futuresfund/learn.py:2659).
@@ -1747,7 +1947,7 @@ accepted one yet. It runs beside the chart engines.
 
 ### C1. Strategy developers write drafts (node `writers`)
 
-One writing thread runs per chart: the 2min, 5 min and 15 min strategy developers. They pause
+One writing thread runs per chart: the 5 min and 15 min strategy developers. They pause
 while **Hold** is on (~/.futuresfund/hold_new.json). Each pass picks the target instrument
 (`delta_core.next_target`: a round robin over instruments without an accepted delta result,
 offset per chart), builds a prompt from the strategy cards, the library, the input history and
@@ -1828,6 +2028,9 @@ Hold toggle (Hold new scripts / Make new strategies buttons, POST /api/runs/hold
 
 The active golden strategy (researchNotes/golden/golden.json) is the standard the researcher and
 the creation team aim for. Today it is **YM 5min Delta Volume Breakout Night Shift** on YM1! 5m.
+Its figures are its Strategy Tester results, in full-size dollars for the YM contract. Research
+results are in micro dollars at a solved size (section 1), so the two cannot be compared dollar
+for dollar: `futuresfund/golden.py` was not changed with the micro workflow.
 
 It is used only in model prompts: in every researcher question (futuresfund/attempt_reason.py:462,
 498-500) and in the strategy developers' brief (futuresfund/strategy_team.py:1243-1280). The
@@ -1843,10 +2046,10 @@ Edit it on the Golden strategy page (/api/golden).
 
 | Old claim | What the code does |
 |-----------|--------------------|
-| "2m, 5m and 15m charts, 2 engines each" | Every instrument now has its own 2m, 5m and 15m engine: E1-E3 ES, E5-E22 the other six. E4 is the creation engine, which also takes learning scripts. The engines share a pool of `engines_at_once` worker processes. |
+| "2m, 5m and 15m charts, 2 engines each" | Every instrument has its own 5m and 15m engine: E1-E2 ES, E3 and E5 GC, E6-E7 NQ, E8-E9 YM. The 2m chart and the micro charts are not studied. E4 is the creation engine, which also takes learning scripts. The engines share a pool of `engines_at_once` worker processes. |
 | A failed stage gets "one more stage search with the losing time of day skipped" | Never runs. `VALUES_ONLY = True` makes `_try_skip_window` return at once. A stage with no pass fails straight away. |
 | The year search "stops after 10 accepted runs" | It does not. `SUCCESS_COUNT` only posts a message and the search goes on to 100 results. |
-| An accepted year run "is checked again on the last 7, 30 and 90 days" before filing | That check was dead code: nothing set `_stage_gate.check`. It is now the `recheck_before_filing` switch, off by default. With it off only `profit_grows` applies. |
+| An accepted year run "is checked again on the last 7, 30 and 90 days" before filing | That check was dead code: nothing set `_stage_gate.check`. It is now the `recheck_before_filing` switch, off by default. With it off nothing checks the shorter windows, except that a created script must have made money on each of them. |
 | "The file on disk is never changed" | Three things write the file: the Trading Analyst's description, a validated compile repair, and a researcher repair rewrite. |
 | The shelf is reached "after a profitable five-year test" | No research path runs a five-year test. The shelf cannot be reached. |
 | "Compiles on PineTS?" | The compile gate is the desk compiler (`tv_problems` plus `compile_pine`). PineTS only dry-runs a repair. The 3-repair count is in memory and resets on restart. |
@@ -1855,8 +2058,8 @@ Edit it on the Golden strategy page (/api/golden).
 | The zero-trade park after 20 no-trade runs | It counts runs with no trades and no profit, in the year search only, and for the chart engines it cannot park anything, because every year search follows passed stages, unless all three stages are turned off. Only engine 4 drafts can be parked this way. |
 | "Read before testing ... the researcher reads the script once" | The read waits for a chart that trades, asks about a script with no trades after 3 empty charts, sends up to 3 repair questions that may rewrite the script, and an answer reopens every chart. |
 | "Email when the result is worth it" | Only when the best row by research rank passes acceptance. The model writes the email on the chart thread. |
-| "One trade: no loss larger than $750" | The rule is on the stop setting (at most $750). A fill past the stop is allowed. Research caps the stop at $700. |
-| Acceptance table with $6,000, 60 trades and 40% | Those are the saved book values. The code defaults are $20,000, 100 trades and 53%, with the profit, factor and win-rate boxes off. Every box must be strictly exceeded. Each test needs the boxes pro-rated to its sessions out of 260. The trade count counts trades, not days. |
+| "One trade: no loss larger than $750" | The rule is on the risk one trade is set to take at the solved size: a tenth of the stop on the full-size chart plus the micro commissions, times the micros, at most $500. A fill past the stop is allowed. Research caps the stop on the chart at $1,500. |
+| Acceptance table with $6,000, 60 trades and 40% | Those were saved book values under the old rules. The code defaults are now $3,000 a year, 50 trades and a profit factor of 1.1, with those boxes and the drawdown box on, plus $500 risk on one trade, $1,000 drawdown, 10 micros and $1.00 a side. There is no win-rate rule. Profit and profit factor must be strictly exceeded. Each test needs the profit and the trades pro-rated to its sessions out of 260. The trade count counts trades, not days. |
 | "Each changing one input value (no rewrites)" | Mostly. But the frequency plan rewrites the session `time()` strings, the standard session wraps entries in `if in_session`, and repair answers can rewrite the script. |
 | A failed stage leaves the chart only partly done | A failed 7-day stage counts as that chart's result. The chart is never studied again unless an answer reopens it. |
 | No mention of restarts | See section 9: a stage cut off by a restart or an error resumes at that stage from the pass before it, at most 3 times for a Restart or an error (10 for desk restarts and research Stops); a Skip stays a skip. |
@@ -1939,7 +2142,7 @@ The settings you can edit:
 | `reopen_limit` | review | 3 | 0 to 10 | Reopens per script |
 | `attempt_limit` | year | 300 | 10 to 1000 | Different results in the year search |
 | `loss_look` | year | 40 | 5 to 400 | Results before a chart leaves a script that still loses |
-| `impact_percent` | year | 0.05 | 0.01 to 0.5 | Profit drop that ends a climb on an input |
+| `impact_percent` | year | 0.05 | 0.01 to 0.5 | Fall of the profit / drawdown ratio that ends a climb on an input |
 | `creation_attempts` | engine4 | 100 | 10 to 1000 | Different results engine 4 tries on one draft |
 | `flat_runs` | zero | 20 | 3 to 100 | No-trade runs in a row before the zero-trade rule |
 | `recheck_before_filing` | recheck | off | on/off | Check an accepted year setting on the last 7, 30 and 90 days before filing |
@@ -1951,10 +2154,13 @@ The settings you can edit:
 
 | Setting | Where to change it | Stored in |
 |---------|--------------------|-----------|
-| Acceptance boxes (profit, trades, win rate, profit factor, drawdown, goal) | Strategy library page | ~/.futuresfund/futures_fund.json, `strategy_acceptance` |
+| Acceptance boxes (profit a year at the solved size, profit factor, fewest trades, drawdown) and the numbers that size a result (risk on one trade, the drawdown limit, most micros, micro commission) | Strategy library page | ~/.futuresfund/futures_fund.json, `strategy_acceptance` (`min_profit`, `profit_factor`, `min_trades`, `use_profit`, `use_factor`, `use_trades`, `use_drawdown`, `risk_cap`, `max_fall`, `max_micros`, `micro_commission`). There is no win-rate box and no scale-goal picker. |
+| The charts and instruments studied | the code | `learn.RESEARCH_CHARTS`, `learn.research_instruments`, `roster.ENGINE_ROOTS`, `roster.ENGINE_TIMEFRAMES`. They must name the same charts, and a change needs the notes reset (section 9). |
+| The stop on the full-size chart | the code | `research_rules.STOP_LADDER` ($1,000, $1,250, $1,500), `risk_style.STOP_CAP` ($1,500), `STOP_PCT_CAP` (3.0), `RISK_DEFAULTS`. The live cap is separate: `risk_style.LIVE_STOP_CAP` ($700). |
+| Which micro a chart's trades are counted on | the code | `micro_account.MICRO_OF` |
 | Account rules (profit target, drawdown) | Account rules form | ~/.futuresfund/futures_fund.json, `account_rules` |
 | Research guide for the model | Research guide box (/api/research-guide) | futuresfund/researchNotes/how_to_research.md |
 | Golden strategy | Golden strategy page (/api/golden) | futuresfund/researchNotes/golden/golden.json |
 | Hold new scripts | Hold and Make new strategies buttons | ~/.futuresfund/hold_new.json |
 | Research on after a restart | Start and Stop research | ~/.futuresfund/research_on |
-| Everything else in sections 4 to 6 | the code (module constants) | futuresfund/learn.py, objective.py, research_rules.py, frequency.py and others |
+| Everything else in sections 4 to 6 | the code (module constants) | futuresfund/learn.py, objective.py, micro_account.py, research_rules.py, risk_style.py, frequency.py and others |

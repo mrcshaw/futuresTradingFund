@@ -3,9 +3,8 @@
 // signals, with a dollar stop and target, the opposite signal as the script's own exit, a desk session filter that
 // closes everything at the session end, and a cooldown. The liquidity pools, the Asia / London / New York sessions,
 // the previous day / week levels, the structure, the inducement, the premium / discount range and both signal
-// engines are kept as written (the methods are plain functions). Lines, labels, boxes, candles, the dashboard and the target lines only draw, so
-// they are left out. The daily trend and the day / week turns are worked out on the chart (see below), from
-// finished days only, so nothing repaints.
+// engines are kept as written. Lines, labels, boxes, candles, the dashboard and the target lines only draw, so
+// they are left out. The higher-timeframe trend reads close[1] with lookahead, so nothing repaints.
 //@version=6
 strategy("Liquidity Inducement", overlay=true,
   initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
@@ -54,6 +53,7 @@ idmFlt    = input.bool(false, "Require inducement taken first", group = G_SG)
 idmWin    = input.int(30, "within bars", minval = 1, group = G_SG)
 volFlt    = input.string("Auto", "Volume filter", ["Auto", "On", "Off"], group = G_SG)
 volMult   = input.float(1.2, "Volume ≥ average ×", minval = 0, step = 0.1, group = G_SG)
+htfTf     = input.timeframe("D", "Higher timeframe (Strong)", group = G_SG)
 htfLen    = input.int(50, "Higher timeframe EMA", minval = 1, group = G_SG)
 cooldown  = input.int(5, "Min bars between signals", minval = 0, group = G_SG)
 
@@ -114,23 +114,7 @@ float volAvg = ta.sma(volume, 20)
 bool hasVol = ta.cum(nz(volume)) > 0
 bool isFx = mkt == "Forex" or (mkt == "Auto" and syminfo.type == "forex")
 bool useVol = volFlt == "On" or (volFlt == "Auto" and not isFx)
-// The futures day starts at 18:00 ET, as the CME daily bar does. The week starts with Sunday evening's day.
-int dShift = time + 6 * 3600000
-int dKey = year(dShift, "America/New_York") * 10000 + month(dShift, "America/New_York") * 100 + dayofmonth(dShift, "America/New_York")
-int wKey = year(dShift, "America/New_York") * 100 + weekofyear(dShift, "America/New_York")
-bool dayTurn = bar_index > 0 and dKey != dKey[1]
-bool weekTurn = bar_index > 0 and wKey != wKey[1]
-// Higher-timeframe trend: the original reads request.security(D, close[1] > ta.ema(close, htfLen)[1]) with lookahead,
-// the last completed daily bar. The desk engines cannot run that request, so the same value is worked out here: the
-// close of the last finished day against the EMA of the daily closes up to it (Pine's ema formula).
-var float htfEma = na
-var float htfLast = na
-if dayTurn
-    float dClose = close[1]
-    float alphaD = 2.0 / (htfLen + 1)
-    htfEma := na(htfEma) ? dClose : alphaD * dClose + (1 - alphaD) * htfEma
-    htfLast := dClose
-int htfDir = not na(htfLast) and htfLast > htfEma ? 1 : -1
+int htfDir = request.security(syminfo.tickerid, htfTf, close[1] > ta.ema(close, htfLen)[1] ? 1 : -1, lookahead = barmerge.lookahead_on)
 
 // ═════════════════════════════════════════ LIQUIDITY POOLS ═════════════════════════════════════════
 // src: 0 = swing, 1 = equal highs / lows, 2 = session, 3 = previous day / week
@@ -175,7 +159,7 @@ type Sess
     int    hiB = na
     int    loB = na
 
-updSess(Sess s, bool inNow) =>
+method upd(Sess s, bool inNow) =>
     if inNow
         if not s.active
             s.active := true
@@ -215,10 +199,10 @@ var Sess S1 = Sess.new("Asia")
 var Sess S2 = Sess.new("London")
 var Sess S3 = Sess.new("New York")
 var Sess S4 = Sess.new("NY PM")
-updSess(S1, in1)
-updSess(S2, in2)
-updSess(S3, in3)
-updSess(S4, in4)
+S1.upd(in1)
+S2.upd(in2)
+S3.upd(in3)
+S4.upd(in4)
 
 // ═════════════════════════════════════════ PREVIOUS DAY / WEEK ═════════════════════════════════════════
 var float dHi = na
@@ -229,8 +213,8 @@ var float wHi = na
 var float wLo = na
 var int wHiB = na
 var int wLoB = na
-bool newDay = dayTurn
-bool newWeek = weekTurn
+bool newDay = timeframe.change("D")
+bool newWeek = timeframe.change("W")
 if newDay
     if pdLiq and timeframe.isintraday and not na(dHi)
         addLiq(dHi, dHiB, 1, "PDH", 3)

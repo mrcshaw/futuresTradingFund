@@ -146,7 +146,10 @@ class SearchTests(unittest.TestCase):
         calls, trials, dead = self._search(stage_days=30)
         # Each dead direction is tried once: the switch flipped, the level up, the level down.
         self.assertLessEqual(dead, 4)
-        self.assertGreater(old_dead, 10)
+        # Without the record the search walks the dead level through its whole scale before it reaches length.
+        # (A rising drawdown alone no longer ends the length climb, so the search does not come back to them.)
+        self.assertGreater(old_dead, 6)
+        self.assertGreater(old_dead, dead)
         self.assertGreater(len(trials), len(old_trials))
         # Every engine run of a stage is one of its attempts, so both spend exactly the 20 they had.
         self.assertEqual(len(calls), 20)

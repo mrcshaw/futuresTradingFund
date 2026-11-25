@@ -1,0 +1,280 @@
+//@version=6
+// MNQ. The trade is the EMA crossing the 144 VWMA.
+// Long when EMA crosses above VWMA. Short when EMA crosses below VWMA.
+// Added 2026-11-08: a new entry is taken only when TradingView Technical Ratings on 2m, 15m, 60m and 240m agree
+// with it (Buy for a long, Sell for a short). Higher timeframes use their last closed bar, so it does not repaint.
+// Pine v6; margin_long/margin_short=0 keeps the v5 behaviour. The TechnicalRating library call is inlined for the desk.
+// Owner's TradingView test, MNQ 15m, last 365 days (2026-11-09): net profit $7,478, max drawdown $3,824 (7.46%),
+// 161 trades, 50.93% profitable, profit factor 1.361.
+strategy("EMA VWMA Cross", overlay=true, default_qty_type=strategy.fixed, default_qty_value=1, initial_capital=50000, process_orders_on_close=true, margin_long=0, margin_short=0, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=1, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+
+
+// ===== RISK =====
+pv                = input.float(5, "Point Value ($)")
+stop_dollars      = input.int(2000, "Stop ($)", minval=50, maxval=5000)
+tp_dollars        = input.int(2000, "Take Profit ($)", minval=50, maxval=2000)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+
+// ===== SESSION =====
+use_session = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(1, "Session Start Hour (ET)")
+sess_start_mn = input.int(0, "Session Start Minute")
+sess_end_hr = input.int(1, "Session End Hour (ET)")
+sess_end_mn = input.int(0, "Session End Minute")
+h = hour(time, "America/New_York")
+m = minute(time, "America/New_York")
+in_session = not use_session or (h > sess_start_hr or (h == sess_start_hr and m >= sess_start_mn) or h < sess_end_hr or (h == sess_end_hr and m < sess_end_mn))
+
+// ===== TECHNICAL RATING CONFLUENCE =====
+string TR_GRP   = "Technical Rating Confluence"
+use_tr          = input.bool(true, "Require Technical Rating alignment", group=TR_GRP, tooltip="A new long needs a Buy rating, and a new short a Sell rating, on the timeframes below.")
+tr_source       = input.string("All", "Rating is based on", options=["All", "MAs", "Oscillators"], group=TR_GRP)
+tr_level        = input.float(0.1, "Rating level (Buy above it, Sell below minus it)", minval=0.0, maxval=1.0, step=0.05, group=TR_GRP, tooltip="0.1 = Buy/Sell, 0.5 = Strong Buy/Strong Sell.")
+tr_min_aligned  = input.int(2, "Timeframes that must agree", minval=1, maxval=4, group=TR_GRP)
+tr_use1 = input.bool(true, "TF 1", inline="tr1", group=TR_GRP)
+tr_tf1  = input.timeframe("2", "", inline="tr1", group=TR_GRP)
+tr_use2 = input.bool(true, "TF 2", inline="tr2", group=TR_GRP)
+tr_tf2  = input.timeframe("15", "", inline="tr2", group=TR_GRP)
+tr_use3 = input.bool(true, "TF 3", inline="tr3", group=TR_GRP)
+tr_tf3  = input.timeframe("60", "", inline="tr3", group=TR_GRP)
+tr_use4 = input.bool(true, "TF 4", inline="tr4", group=TR_GRP)
+tr_tf4  = input.timeframe("240", "", inline="tr4", group=TR_GRP)
+
+// ===== TECHNICAL RATINGS, inlined =====
+// The desk cannot import a TradingView library, so TradingView's published calcRatingAll() method is written
+// out here (credit: TradingView), the same port as the desk's "Technical Ratings" script. It returns
+// [total, oscillators, moving averages] like TVtr.calcRatingAll().
+// A moving average votes +1 when the close is above it, -1 below, 0 on it.
+ma_vote(float ma) => na(ma) or na(close) ? float(na) : ma == close ? 0.0 : ma < close ? 1.0 : -1.0
+// An oscillator votes +1 on its buy condition, -1 on its sell condition, 0 otherwise.
+vote(bool buy, bool sell) => buy ? 1.0 : sell ? -1.0 : 0.0
+
+donchian(int len) => math.avg(ta.lowest(len), ta.highest(len))
+
+tr_calc() =>
+    // Moving averages
+    float r_sma10  = ma_vote(ta.sma(close, 10))
+    float r_sma20  = ma_vote(ta.sma(close, 20))
+    float r_sma30  = ma_vote(ta.sma(close, 30))
+    float r_sma50  = ma_vote(ta.sma(close, 50))
+    float r_sma100 = ma_vote(ta.sma(close, 100))
+    float r_sma200 = ma_vote(ta.sma(close, 200))
+    float r_ema10  = ma_vote(ta.ema(close, 10))
+    float r_ema20  = ma_vote(ta.ema(close, 20))
+    float r_ema30  = ma_vote(ta.ema(close, 30))
+    float r_ema50  = ma_vote(ta.ema(close, 50))
+    float r_ema100 = ma_vote(ta.ema(close, 100))
+    float r_ema200 = ma_vote(ta.ema(close, 200))
+
+    // Ichimoku cloud (9, 26, 52)
+    float ic_conv  = donchian(9)
+    float ic_base  = donchian(26)
+    float ic_lead1 = math.avg(ic_conv, ic_base)
+    float ic_lead2 = donchian(52)
+    bool ichimoku_buy  = ic_lead1 > ic_lead2 and close > ic_lead1 and close < ic_base and close[1] < ic_conv and close > ic_conv
+    bool ichimoku_sell = ic_lead2 > ic_lead1 and close < ic_lead2 and close > ic_base and close[1] > ic_conv and close < ic_conv
+    float r_ichimoku = (na(ic_lead1) or na(ic_lead2) or na(close) or na(close[1]) or na(ic_base) or na(ic_conv)) ? float(na) : vote(ichimoku_buy, ichimoku_sell)
+
+    float r_vwma = ma_vote(ta.vwma(close, 20))
+    float r_hma  = ma_vote(ta.hma(close, 9))
+
+    float ma_sum = 0.0
+    int   ma_n   = 0
+    for v in array.from(r_sma10, r_sma20, r_sma30, r_sma50, r_sma100, r_sma200, r_ema10, r_ema20, r_ema30, r_ema50, r_ema100, r_ema200, r_ichimoku, r_vwma, r_hma)
+        if not na(v)
+            ma_sum += v
+            ma_n += 1
+    float ratingMA = ma_n > 0 ? ma_sum / ma_n : float(na)
+
+    // Trend for the Stochastic RSI and Bull Bear Power votes
+    float trend_ma = ta.sma(close, 50)
+    bool up_trend   = close > trend_ma
+    bool down_trend = close < trend_ma
+
+    // RSI (14)
+    // ta.rsi(close, 14) written out with TradingView's formula (Wilder's average of the gains and losses)
+    float rsi_chg = ta.change(close)
+    float rsi_up = ta.rma(math.max(rsi_chg, 0), 14)
+    float rsi_dn = ta.rma(-math.min(rsi_chg, 0), 14)
+    float rsi14 = rsi_dn == 0 ? 100.0 : rsi_up == 0 ? 0.0 : 100 - 100 / (1 + rsi_up / rsi_dn)
+    float rsi14_prev = rsi14[1]
+    bool rsi_buy  = rsi14 < 30 and rsi14_prev < rsi14
+    bool rsi_sell = rsi14 > 70 and rsi14_prev > rsi14
+    float r_rsi = na(rsi14) or na(rsi14_prev) ? float(na) : vote(rsi_buy, rsi_sell)
+
+    // Stochastic (14, 3, 3)
+    float stoch_k = ta.sma(ta.stoch(close, high, low, 14), 3)
+    float stoch_d = ta.sma(stoch_k, 3)
+    bool stoch_buy  = stoch_k < 20 and stoch_d < 20 and stoch_k > stoch_d
+    bool stoch_sell = stoch_k > 80 and stoch_d > 80 and stoch_k < stoch_d
+    float r_stoch = (na(stoch_k) or na(stoch_d)) ? float(na) : vote(stoch_buy, stoch_sell)
+
+    // CCI (20)
+    // ta.cci written out: (source - its 20-bar mean) / (0.015 * the mean absolute deviation)
+    float cci_ma = ta.sma(close, 20)
+    float cci_dev = 0.0
+    for j = 0 to 19
+        cci_dev += math.abs(close[j] - cci_ma)
+    cci_dev := cci_dev / 20
+    float cci = na(cci_ma) ? float(na) : cci_dev == 0 ? 0.0 : (close - cci_ma) / (0.015 * cci_dev)
+    bool cci_buy  = cci < -100 and cci > cci[1]
+    bool cci_sell = cci > 100 and cci < cci[1]
+    float r_cci = (na(cci) or na(cci[1])) ? float(na) : vote(cci_buy, cci_sell)
+
+    // ADX (14) with DI
+    // ta.dmi(14, 14) written out with TradingView's formula
+    float dm_up = ta.change(high)
+    float dm_down = -ta.change(low)
+    float plus_dm = na(dm_up) ? float(na) : dm_up > dm_down and dm_up > 0 ? dm_up : 0.0
+    float minus_dm = na(dm_down) ? float(na) : dm_down > dm_up and dm_down > 0 ? dm_down : 0.0
+    float tr_rma = ta.rma(ta.tr, 14)
+    float di_plus = 100 * ta.rma(plus_dm, 14) / tr_rma
+    float di_minus = 100 * ta.rma(minus_dm, 14) / tr_rma
+    float di_sum = di_plus + di_minus
+    float adx = 100 * ta.rma(math.abs(di_plus - di_minus) / (di_sum == 0 ? 1 : di_sum), 14)
+    bool adx_buy  = adx > 20 and di_plus[1] < di_minus[1] and di_plus > di_minus
+    bool adx_sell = adx > 20 and di_plus[1] > di_minus[1] and di_plus < di_minus
+    float r_adx = (na(adx) or na(di_plus[1]) or na(di_minus[1])) ? float(na) : vote(adx_buy, adx_sell)
+
+    // Awesome Oscillator
+    float ao = ta.sma(hl2, 5) - ta.sma(hl2, 34)
+    bool ao_buy  = ta.crossover(ao, 0) or (ao > 0 and ao[1] > 0 and ao > ao[1] and ao[2] > ao[1])
+    bool ao_sell = ta.crossunder(ao, 0) or (ao < 0 and ao[1] < 0 and ao < ao[1] and ao[2] < ao[1])
+    float r_ao = (na(ao) or na(ao[2])) ? float(na) : vote(ao_buy, ao_sell)
+
+    // Momentum (10)
+    float mom = close - close[10]
+    bool mom_buy  = mom > mom[1]
+    bool mom_sell = mom < mom[1]
+    float r_mom = (na(mom) or na(mom[1])) ? float(na) : vote(mom_buy, mom_sell)
+
+    // MACD (12, 26, 9)
+    [macd_line, signal_line, macd_hist] = ta.macd(close, 12, 26, 9)
+    bool macd_buy  = macd_line > signal_line
+    bool macd_sell = macd_line < signal_line
+    float r_macd = (na(macd_line) or na(signal_line)) ? float(na) : vote(macd_buy, macd_sell)
+
+    // Stochastic RSI (3, 3, 14, 14)
+    float rsi1 = ta.rsi(close, 14)
+    float srsi_k = ta.sma(ta.stoch(rsi1, rsi1, rsi1, 14), 3)
+    float srsi_d = ta.sma(srsi_k, 3)
+    bool srsi_buy  = down_trend and srsi_k < 20 and srsi_d < 20 and srsi_k > srsi_d
+    bool srsi_sell = up_trend and srsi_k > 80 and srsi_d > 80 and srsi_k < srsi_d
+    float r_srsi = (na(srsi_k) or na(srsi_d)) ? float(na) : vote(srsi_buy, srsi_sell)
+
+    // Williams %R (14)
+    // ta.wpr(14) written out
+    float wpr_hi = ta.highest(high, 14)
+    float wpr_lo = ta.lowest(low, 14)
+    float wpr = wpr_hi == wpr_lo ? float(na) : 100 * (close - wpr_hi) / (wpr_hi - wpr_lo)
+    bool wpr_buy  = wpr < -80 and wpr > wpr[1]
+    bool wpr_sell = wpr > -20 and wpr < wpr[1]
+    float r_wpr = (na(wpr) or na(wpr[1])) ? float(na) : vote(wpr_buy, wpr_sell)
+
+    // Bull Bear Power (13)
+    float bbp_ema = ta.ema(close, 13)
+    float bull_power = high - bbp_ema
+    float bear_power = low - bbp_ema
+    bool bbp_buy  = up_trend and bear_power < 0 and bear_power > bear_power[1]
+    bool bbp_sell = down_trend and bull_power > 0 and bull_power < bull_power[1]
+    float r_bbp = (na(bull_power) or na(bear_power) or na(bull_power[1]) or na(bear_power[1])) ? float(na) : vote(bbp_buy, bbp_sell)
+
+    // Ultimate Oscillator (7, 14, 28)
+    float bp_uo = close - math.min(low, close[1])
+    float tr_uo = math.max(high, close[1]) - math.min(low, close[1])
+    float avg7  = math.sum(bp_uo, 7) / math.sum(tr_uo, 7)
+    float avg14 = math.sum(bp_uo, 14) / math.sum(tr_uo, 14)
+    float avg28 = math.sum(bp_uo, 28) / math.sum(tr_uo, 28)
+    float uo = 100 * (4 * avg7 + 2 * avg14 + avg28) / 7
+    float r_uo = na
+    if not na(uo)
+        r_uo := vote(uo > 70, uo < 30)
+
+    float osc_sum = 0.0
+    int   osc_n   = 0
+    for v in array.from(r_rsi, r_stoch, r_cci, r_adx, r_ao, r_mom, r_macd, r_srsi, r_wpr, r_bbp, r_uo)
+        if not na(v)
+            osc_sum += v
+            osc_n += 1
+    float ratingOsc = osc_n > 0 ? osc_sum / osc_n : float(na)
+
+    float ratingTotal = na(ratingMA) ? ratingOsc : na(ratingOsc) ? ratingMA : (ratingMA + ratingOsc) / 2
+    [ratingTotal, ratingOsc, ratingMA]
+
+[tr_total, tr_osc, tr_ma] = tr_calc()
+tr_pick(float total, float osc, float ma) =>
+    tr_source == "MAs" ? ma : tr_source == "Oscillators" ? osc : total
+float tr_now  = tr_pick(tr_total, tr_osc, tr_ma)
+float tr_prev = tr_pick(tr_total[1], tr_osc[1], tr_ma[1])
+float tr_h1 = request.security(syminfo.tickerid, tr_tf1, tr_prev, lookahead=barmerge.lookahead_on)
+float tr_h2 = request.security(syminfo.tickerid, tr_tf2, tr_prev, lookahead=barmerge.lookahead_on)
+float tr_h3 = request.security(syminfo.tickerid, tr_tf3, tr_prev, lookahead=barmerge.lookahead_on)
+float tr_h4 = request.security(syminfo.tickerid, tr_tf4, tr_prev, lookahead=barmerge.lookahead_on)
+// A timeframe at or below the chart's uses this bar's rating. A higher one uses its last closed bar (no repainting).
+float tr_r1 = timeframe.in_seconds(tr_tf1) <= timeframe.in_seconds() ? tr_now : tr_h1
+float tr_r2 = timeframe.in_seconds(tr_tf2) <= timeframe.in_seconds() ? tr_now : tr_h2
+float tr_r3 = timeframe.in_seconds(tr_tf3) <= timeframe.in_seconds() ? tr_now : tr_h3
+float tr_r4 = timeframe.in_seconds(tr_tf4) <= timeframe.in_seconds() ? tr_now : tr_h4
+tr_bull(bool use, float r) => use and not na(r) and r > tr_level ? 1 : 0
+tr_bear(bool use, float r) => use and not na(r) and r < -tr_level ? 1 : 0
+int tr_used     = (tr_use1 ? 1 : 0) + (tr_use2 ? 1 : 0) + (tr_use3 ? 1 : 0) + (tr_use4 ? 1 : 0)
+int tr_need     = math.min(tr_min_aligned, tr_used)
+int tr_bull_cnt = tr_bull(tr_use1, tr_r1) + tr_bull(tr_use2, tr_r2) + tr_bull(tr_use3, tr_r3) + tr_bull(tr_use4, tr_r4)
+int tr_bear_cnt = tr_bear(tr_use1, tr_r1) + tr_bear(tr_use2, tr_r2) + tr_bear(tr_use3, tr_r3) + tr_bear(tr_use4, tr_r4)
+bool tr_long_ok  = not use_tr or tr_used == 0 or tr_bull_cnt >= tr_need
+bool tr_short_ok = not use_tr or tr_used == 0 or tr_bear_cnt >= tr_need
+
+// ===== SIGNAL =====
+ema_len = input.int(70, "EMA Length", minval=5, maxval=200)
+vwma_len = input.int(50, "VWMA Length", minval=5, maxval=200)
+ema_line = ta.ema(close, ema_len)
+vwma_line = ta.vwma(close, vwma_len)
+plot(ema_line, "EMA", color.yellow, linewidth=1)
+plot(vwma_line, "VWMA", color.blue, linewidth=1)
+bull_cross = ta.crossover(ema_line, vwma_line)
+bear_cross = ta.crossunder(ema_line, vwma_line)
+
+// ===== EXECUTION =====
+// desk indicator ta.rsi
+_desk_gate = ta.rsi(close, 14)
+_desk_long = _desk_gate > 50
+_desk_short = _desk_gate < 50
+if in_session and strategy.position_size == 0 and bull_cross and _desk_long and tr_long_ok
+    strategy.entry("Long", strategy.long)
+    strategy.exit("Long exit", from_entry="Long", stop=long_stop, limit=long_limit)
+if in_session and strategy.position_size == 0 and bear_cross and _desk_short and tr_short_ok
+    strategy.entry("Short", strategy.short)
+    strategy.exit("Short exit", from_entry="Short", stop=short_stop, limit=short_limit)
+if not in_session and strategy.position_size != 0
+    strategy.close_all(comment="Session")
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+// ===== CONFLUENCE DISPLAY =====
+var table tr_table = table.new(position.top_right, 2, 2, bgcolor=color.new(color.black, 70), border_width=1)
+if barstate.islast
+    table.cell(tr_table, 0, 0, "Tech Rating Buy", text_color=color.white, text_size=size.tiny)
+    table.cell(tr_table, 1, 0, str.tostring(tr_bull_cnt) + "/" + str.tostring(tr_need), text_color=tr_long_ok ? color.lime : color.gray, text_size=size.tiny)
+    table.cell(tr_table, 0, 1, "Tech Rating Sell", text_color=color.white, text_size=size.tiny)
+    table.cell(tr_table, 1, 1, str.tostring(tr_bear_cnt) + "/" + str.tostring(tr_need), text_color=tr_short_ok ? color.red : color.gray, text_size=size.tiny)
+plot(tr_r1, "Tech Rating TF 1", display=display.data_window)
+plot(tr_r2, "Tech Rating TF 2", display=display.data_window)
+plot(tr_r3, "Tech Rating TF 3", display=display.data_window)
+plot(tr_r4, "Tech Rating TF 4", display=display.data_window)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

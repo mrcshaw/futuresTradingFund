@@ -1,0 +1,123 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "mult1",
+  "mult2",
+  "mult3"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -246.0,
+   "max_drawdown": 1090.5,
+   "trades": 11
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -1196.0,
+   "max_drawdown": 1490.5,
+   "trades": 11
+  },
+  "length": {
+   "value": 12,
+   "net_profit": 2030.0,
+   "max_drawdown": 2574.5,
+   "trades": 20
+  },
+  "cooldown_bars": {
+   "value": 20,
+   "net_profit": 612.0,
+   "max_drawdown": 1452.5,
+   "trades": 8
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": 678.0,
+   "max_drawdown": 3118.5,
+   "trades": 27
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -240.0,
+   "max_drawdown": 1935.5,
+   "trades": 15
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 2636.0,
+   "max_drawdown": 2557.5,
+   "trades": 24
+  }
+ },
+ "flat": [
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5000.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "length": 50,
+   "mult1": 1,
+   "mult2": 2,
+   "mult3": 3,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": 2004.0,
+  "max_drawdown": 1452.5,
+  "trades": 11,
+  "win_rate": 54.55,
+  "profit_factor": 1.879,
+  "biggest_winner": 714.0,
+  "biggest_loser": -561.0,
+  "held_loser": -561.0,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 6,
+    "pnl": 459.0,
+    "favorable": 607.0,
+    "adverse": -468.0
+   },
+   {
+    "exit": "XS",
+    "trades": 4,
+    "pnl": 1581.0,
+    "favorable": 538.25,
+    "adverse": -286.75
+   },
+   {
+    "exit": "Desk close 16:00",
+    "trades": 1,
+    "pnl": -36.0,
+    "favorable": 244.5,
+    "adverse": -305.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 NG 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true
+}

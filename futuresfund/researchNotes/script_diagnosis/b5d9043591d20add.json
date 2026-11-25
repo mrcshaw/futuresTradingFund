@@ -1,0 +1,41 @@
+{
+ "reviewed": [
+  "30 ES 15m"
+ ],
+ "answer": {
+  "because": "The 30-day run has $7,599 profit but only 37.5% wins, below the 61.6% needed at that profit, because the $150 breakeven trigger moves the stop to entry and turns small winners into commission losses.",
+  "script": null,
+  "params": {
+   "stop_dollars": 2000,
+   "tp_dollars": 2500,
+   "sess_end_hr": 16,
+   "gather_min": 15,
+   "entry_end_hr": 14,
+   "entry_end_mn": 48,
+   "eod_hr": 15,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "i_or_max": 50.0,
+   "max_attempts": 2,
+   "poc_filter_mode": "Confirm",
+   "i_be_trigger": 0.0
+  },
+  "settings": {
+   "stop_dollars": 2000,
+   "tp_dollars": 2500,
+   "sess_end_hr": 16,
+   "gather_min": 15,
+   "entry_end_hr": 14,
+   "entry_end_mn": 48,
+   "eod_hr": 15,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "i_or_max": 50.0,
+   "max_attempts": 2,
+   "poc_filter_mode": "Confirm",
+   "i_be_trigger": 150.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

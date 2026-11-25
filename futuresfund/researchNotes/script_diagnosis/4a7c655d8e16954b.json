@@ -1,0 +1,205 @@
+{
+ "sessions": 21,
+ "unread": [
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125.0,
+   "net_profit": -890.0,
+   "max_drawdown": 1396.5,
+   "trades": 15
+  },
+  "tp_dollars": {
+   "value": 200.0,
+   "net_profit": 1755.5,
+   "max_drawdown": 418.0,
+   "trades": 12
+  },
+  "sensitivity": {
+   "value": 3,
+   "net_profit": -1914.5,
+   "max_drawdown": 3024.5,
+   "trades": 7
+  },
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": -2058.5,
+   "max_drawdown": 5128.0,
+   "trades": 11
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": -1046.0,
+   "max_drawdown": 4418.5,
+   "trades": 11
+  },
+  "min_delta_pct": {
+   "value": 2.5,
+   "net_profit": 861.5,
+   "max_drawdown": 4479.5,
+   "trades": 16
+  },
+  "vwma_len": {
+   "value": 12,
+   "net_profit": 743.5,
+   "max_drawdown": 879.0,
+   "trades": 4
+  },
+  "min_slope": {
+   "value": 10.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "pivot_right": {
+   "value": 2,
+   "net_profit": 3247.5,
+   "max_drawdown": 2076.0,
+   "trades": 15
+  },
+  "disarm_only_inside_poc": {
+   "value": false,
+   "net_profit": 862.0,
+   "max_drawdown": 1315.0,
+   "trades": 8
+  },
+  "use_price_vwma": {
+   "value": false,
+   "net_profit": 596.0,
+   "max_drawdown": 2678.0,
+   "trades": 14
+  },
+  "vol_ma_len": {
+   "value": 5,
+   "net_profit": -1928.5,
+   "max_drawdown": 2326.0,
+   "trades": 6
+  },
+  "use_vol_filter": {
+   "value": false,
+   "net_profit": 3360.0,
+   "max_drawdown": 3395.0,
+   "trades": 15
+  },
+  "require_trail": {
+   "value": false,
+   "net_profit": 1452.0,
+   "max_drawdown": 2395.5,
+   "trades": 18
+  },
+  "use_breakeven": {
+   "value": false,
+   "net_profit": 2172.5,
+   "max_drawdown": 2918.5,
+   "trades": 15
+  },
+  "be_trigger_dollars": {
+   "value": 50.0,
+   "net_profit": 1815.0,
+   "max_drawdown": 2362.0,
+   "trades": 10
+  },
+  "reduced_stop_dollars": {
+   "value": 75.0,
+   "net_profit": -1446.0,
+   "max_drawdown": 1446.0,
+   "trades": 11
+  }
+ },
+ "flat": [
+  "kc_len",
+  "kc_mult",
+  "vwma_slope_len",
+  "pivot_left",
+  "cooldown_bars",
+  "use_external_block",
+  "external_position",
+  "use_reduced_risk",
+  "reduced_start_hr",
+  "reduced_start_mn",
+  "reduced_end_hr",
+  "reduced_end_mn",
+  "reduced_tp_dollars",
+  "use_trail_stop"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "sensitivity": 13,
+   "kc_len": 20,
+   "kc_mult": 2.0,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.0,
+   "pivot_left": 3,
+   "pivot_right": 3,
+   "disarm_only_inside_poc": true,
+   "cooldown_bars": 5,
+   "use_price_vwma": true,
+   "vol_ma_len": 20,
+   "use_vol_filter": true,
+   "require_trail": true,
+   "use_external_block": false,
+   "external_position": 0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "pv": 5.0,
+   "stop_dollars": 500.0,
+   "use_reduced_risk": true,
+   "reduced_start_hr": 12,
+   "reduced_start_mn": 0,
+   "reduced_end_hr": 16,
+   "reduced_end_mn": 0,
+   "reduced_stop_dollars": 300.0,
+   "reduced_tp_dollars": 400.0,
+   "tp_dollars": 800.0,
+   "use_trail_stop": false,
+   "trail_pct": 75.0,
+   "trail_step_amt": 500.0,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 300.0,
+   "use_breakeven": true,
+   "be_trigger_dollars": 150.0,
+   "use_reversal": true,
+   "rev_on_any_loss": false
+  },
+  "net_profit": 33.25,
+  "max_drawdown": 339.25,
+  "trades": 3,
+  "win_rate": 66.67,
+  "profit_factor": 1.181,
+  "biggest_winner": 116.5,
+  "biggest_loser": -183.5,
+  "held_loser": -183.5,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 3,
+    "pnl": 33.25,
+    "favorable": 144.5,
+    "adverse": -192.17
+   }
+  ]
+ },
+ "read": true,
+ "version": 5,
+ "reviewed": [
+  "30 ES 15m",
+  "30 M2K 5m",
+  "365 MNQ 15m",
+  "7 M2K 15m",
+  "7 YM 15m",
+  "90 MES 5m"
+ ]
+}

@@ -1,0 +1,116 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -200.0,
+   "max_drawdown": 289.0,
+   "trades": 28
+  },
+  "cooldown_bars": {
+   "value": 1,
+   "net_profit": -192.0,
+   "max_drawdown": 271.5,
+   "trades": 29
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -149.0,
+   "max_drawdown": 451.0,
+   "trades": 41
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -289.5,
+   "max_drawdown": 445.0,
+   "trades": 35
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -207.5,
+   "max_drawdown": 433.0,
+   "trades": 34
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "per",
+  "mult",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "per": 100,
+   "mult": 3.0,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -220.5,
+  "max_drawdown": 289.0,
+  "trades": 28,
+  "win_rate": 35.71,
+  "profit_factor": 0.736,
+  "biggest_winner": 207.0,
+  "biggest_loser": -97.0,
+  "held_loser": -97.0,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 16,
+    "pnl": 180.5,
+    "favorable": 56.06,
+    "adverse": -37.09
+   },
+   {
+    "exit": "Long",
+    "trades": 6,
+    "pnl": -346.0,
+    "favorable": 29.5,
+    "adverse": -75.08
+   },
+   {
+    "exit": "Short",
+    "trades": 5,
+    "pnl": 6.0,
+    "favorable": 92.5,
+    "adverse": -30.4
+   },
+   {
+    "exit": "Close Long Signal",
+    "trades": 1,
+    "pnl": -61.0,
+    "favorable": 14.0,
+    "adverse": -59.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 MNQ 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true
+}

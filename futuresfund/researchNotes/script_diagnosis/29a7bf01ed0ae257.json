@@ -1,0 +1,127 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": 696.0,
+   "max_drawdown": 50.5,
+   "trades": 4
+  },
+  "keyValue": {
+   "value": 0.75,
+   "net_profit": -924.0,
+   "max_drawdown": 2084.0,
+   "trades": 9
+  },
+  "atrPeriod": {
+   "value": 2,
+   "net_profit": 2202.0,
+   "max_drawdown": 25.5,
+   "trades": 3
+  },
+  "volMult": {
+   "value": 4.8,
+   "net_profit": 1468.0,
+   "max_drawdown": 20.5,
+   "trades": 2
+  },
+  "ribFast": {
+   "value": 3,
+   "net_profit": 2415.0,
+   "max_drawdown": 541.5,
+   "trades": 5
+  },
+  "ribSlow": {
+   "value": 8,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": 2202.0,
+   "max_drawdown": 50.5,
+   "trades": 3
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "emaLen",
+  "htfLen",
+  "cooldown_bars",
+  "use_session",
+  "sess_start_hr",
+  "sess_end_hr",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 20.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "keyValue": 3.0,
+   "atrPeriod": 10,
+   "volMult": 1.2,
+   "emaLen": 200,
+   "htfLen": 50,
+   "ribFast": 13,
+   "ribSlow": 34,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": 2936.0,
+  "max_drawdown": 50.5,
+  "trades": 4,
+  "win_rate": 100.0,
+  "profit_factor": null,
+  "biggest_winner": 734.0,
+  "biggest_loser": 734.0,
+  "held_loser": 734.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 3,
+    "pnl": 2202.0,
+    "favorable": 739.5,
+    "adverse": -30.5
+   },
+   {
+    "exit": "XL",
+    "trades": 1,
+    "pnl": 734.0,
+    "favorable": 739.5,
+    "adverse": -20.5
+   }
+  ]
+ },
+ "reviewed": [
+  "30 ES 1h",
+  "30 ES 5m",
+  "7 ES 15m",
+  "7 ES 1h",
+  "7 NQ 15m",
+  "7 YM 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true
+}

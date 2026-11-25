@@ -1,0 +1,32 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "30 YM 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run is short on profit at $1,949 versus the $9,692 bar, and the measured session-start moves that helped went later (7 to 10), so start the session at the desk's overnight hour.",
+  "script": null,
+  "params": {
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "buildsweep": true,
+   "cooldown_bars": 68,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 1
+  },
+  "settings": {
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "buildsweep": true,
+   "cooldown_bars": 68,
+   "use_session": true,
+   "sess_start_hr": 10,
+   "sess_start_mn": 0,
+   "sess_end_hr": 1
+  },
+  "redesign": false
+ },
+ "version": 5
+}

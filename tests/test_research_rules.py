@@ -39,17 +39,18 @@ class ResearchRuleTests(unittest.TestCase):
         self.assertGreater(after["tp_dollars"], 150.0)
         self.assertEqual(focus_keys(before, after), ["stop_dollars"])
 
-    def test_the_dollar_stop_stays_under_700_and_the_target_has_no_maximum(self):
+    def test_the_dollar_stop_stays_under_5000_and_the_target_has_no_maximum(self):
         from futuresfund.learn import _clamp_plan
         from futuresfund.research_rules import hold_reward
 
-        held = hold_reward({"stop_dollars": 2200, "tp_dollars": 5000})
-        self.assertEqual(held["stop_dollars"], 700)
-        self.assertEqual(held["tp_dollars"], 5000)
+        # The cap is on the full-size chart (owner, 2026-11-12): $5,000 there is $500 on one micro.
+        held = hold_reward({"stop_dollars": 6400, "tp_dollars": 7000})
+        self.assertEqual(held["stop_dollars"], 5000)
+        self.assertEqual(held["tp_dollars"], 7000)
         self.assertGreater(held["tp_dollars"], held["stop_dollars"])
-        clamped = _clamp_plan({"stop_dollars": 1800.0, "tp_dollars": 4000.0, "length": 10}, {})
-        self.assertEqual(clamped["stop_dollars"], 700.0)
-        self.assertEqual(clamped["tp_dollars"], 4000.0)
+        clamped = _clamp_plan({"stop_dollars": 5600.0, "tp_dollars": 6000.0, "length": 10}, {})
+        self.assertEqual(clamped["stop_dollars"], 5000.0)
+        self.assertEqual(clamped["tp_dollars"], 6000.0)
         self.assertEqual(clamped["length"], 10)
 
     def test_a_library_profit_keeps_the_opening_and_a_smaller_profit_walks_the_exits_up(self):
@@ -71,12 +72,15 @@ class ResearchRuleTests(unittest.TestCase):
             }])
             capped = next_plan(origin, [
                 {"params": dict(origin), "net_profit": -400, "max_drawdown": 200, "trades": 10},
-                {"params": {"stop_pct": 1.5, "tp_pct": 1.0, "length": 10}, "net_profit": -300, "max_drawdown": 200, "trades": 10},
+                {"params": {"stop_pct": 10.4, "tp_pct": 1.0, "length": 10}, "net_profit": -300, "max_drawdown": 200, "trades": 10},
             ])
             best = next_plan(origin, [
                 {"params": dict(origin), "net_profit": -400, "max_drawdown": 200, "trades": 10},
-                {"params": {"stop_pct": 1.4, "tp_pct": 1.0, "length": 10}, "net_profit": -50, "max_drawdown": 200, "trades": 10},
-                {"params": {"stop_pct": 1.4, "tp_pct": 20.0, "length": 10}, "net_profit": -300, "max_drawdown": 200, "trades": 10},
+                {"params": {"stop_pct": 10.0, "tp_pct": 15.0, "length": 10}, "net_profit": -50, "max_drawdown": 200, "trades": 10},
+                {"params": {"stop_pct": 10.0, "tp_pct": 20.0, "length": 10}, "net_profit": -300, "max_drawdown": 200, "trades": 10},
+                # The take profit climbs on to $25,000, half the account (owner, 2026-11-13); every rung is worse here.
+                *({"params": {"stop_pct": 10.0, "tp_pct": pct, "length": 10}, "net_profit": -300, "max_drawdown": 200, "trades": 10}
+                  for pct in (25.0, 30.0, 40.0, 50.0)),
             ])
             dollars = next_plan(
                 {"stop_dollars": 50.0, "tp_dollars": 500.0, "length": 10},
@@ -85,47 +89,57 @@ class ResearchRuleTests(unittest.TestCase):
         self.assertEqual(kept["stop_pct"], 0.1)
         self.assertEqual(kept["tp_pct"], 1.0)
         self.assertNotEqual(kept["length"], 10)
-        self.assertEqual(short["stop_pct"], 0.5)
+        # The first rung is $100 of the $50,000 account: 0.2 percent. The take profit stays larger than the stop.
+        self.assertEqual(short["stop_pct"], 0.2)
         self.assertEqual(short["tp_pct"], 1.0)
-        self.assertEqual(losing["stop_pct"], 0.5)
+        self.assertEqual(losing["stop_pct"], 0.2)
         self.assertEqual(losing["tp_pct"], 1.0)
         self.assertEqual(losing["length"], 10)
-        self.assertEqual(capped["stop_pct"], 1.4)
-        self.assertEqual(capped["tp_pct"], 2.0)
-        self.assertEqual(best["stop_pct"], 1.4)
-        self.assertEqual(best["tp_pct"], 1.0)
+        self.assertEqual(capped["stop_pct"], 10.0)
+        self.assertEqual(capped["tp_pct"], 15.0)
+        self.assertEqual(best["stop_pct"], 10.0)
+        self.assertEqual(best["tp_pct"], 15.0)
         self.assertNotEqual(best["length"], 10)
-        self.assertEqual(dollars["stop_dollars"], 250.0)
+        self.assertEqual(dollars["stop_dollars"], 100.0)
         self.assertEqual(dollars["tp_dollars"], 500.0)
 
-    def test_a_1000_stop_starts_at_the_700_cap_and_the_script_target_stays(self):
+    def test_a_full_size_stop_opens_at_500_and_the_script_target_stays(self):
         from futuresfund.learn import _raise_stop_hundred, _search, _start_on_the_ladder
 
-        opened = _start_on_the_ladder({"stop_dollars": 1000.0, "tp_dollars": 1500.0, "length": 20})
-        self.assertEqual(opened["stop_dollars"], 700.0)
-        self.assertEqual(opened["tp_dollars"], 1500.0)
-        kept = _start_on_the_ladder({"stop_dollars": 500.0, "tp_dollars": 1100.0})
-        self.assertEqual(kept, {"stop_dollars": 500.0, "tp_dollars": 1100.0})
+        opened = _start_on_the_ladder({"stop_dollars": 4000.0, "tp_dollars": 5000.0, "length": 20})
+        # A full-size chart opens at the $100 rung, whatever stop the script wrote (owner, 2026-11-18).
+        self.assertEqual(opened["stop_dollars"], 100.0)
+        self.assertEqual(opened["tp_dollars"], 5000.0)
+        raised = _start_on_the_ladder({"stop_dollars": 300.0, "tp_dollars": 2200.0})
+        self.assertEqual(raised, {"stop_dollars": 100.0, "tp_dollars": 2200.0})
+        lowered = _start_on_the_ladder({"stop_dollars": 1000.0, "tp_dollars": 2200.0})
+        self.assertEqual(lowered, {"stop_dollars": 100.0, "tp_dollars": 2200.0})
+        # The desk's old template: the stop opens at $100 and its $500 take profit stays above it.
+        self.assertEqual(_start_on_the_ladder({"stop_dollars": 250.0, "tp_dollars": 500.0}), {"stop_dollars": 100.0, "tp_dollars": 500.0})
         self.assertEqual(opened["length"], 20)
-        landed = _raise_stop_hundred({"stop_dollars": 250.0, "tp_dollars": 500.0}, "stop_dollars", set(), 50000)
-        self.assertEqual(landed["stop_dollars"], 500.0)
-        self.assertEqual(landed["tp_dollars"], 750.0)
-        topped = _raise_stop_hundred({"stop_dollars": 500.0, "tp_dollars": 750.0}, "stop_dollars", set(), 50000)
-        self.assertEqual(topped["stop_dollars"], 700.0)
-        self.assertEqual(topped["tp_dollars"], 750.0)
+        first = _raise_stop_hundred({"stop_dollars": 500.0, "tp_dollars": 6000.0}, "stop_dollars", set(), 50000)
+        self.assertEqual(first["stop_dollars"], 750.0)
+        self.assertEqual(first["tp_dollars"], 6000.0)
+        landed = _raise_stop_hundred({"stop_dollars": 1000.0, "tp_dollars": 6000.0}, "stop_dollars", set(), 50000)
+        self.assertEqual(landed["stop_dollars"], 1500.0)
+        self.assertEqual(landed["tp_dollars"], 6000.0)
+        topped = _raise_stop_hundred({"stop_dollars": 4000.0, "tp_dollars": 6000.0}, "stop_dollars", set(), 50000)
+        self.assertEqual(topped["stop_dollars"], 5000.0)
+        self.assertEqual(topped["tp_dollars"], 6000.0)
+        self.assertIsNone(_raise_stop_hundred({"stop_dollars": 5000.0, "tp_dollars": 6000.0}, "stop_dollars", set(), 50000))
         from futuresfund.learn import _raise_target_hundred
 
-        target = _raise_target_hundred({"stop_dollars": 700.0, "tp_dollars": 2000.0}, "tp_dollars", set(), 50000)
-        self.assertEqual(target["stop_dollars"], 700.0)
-        self.assertEqual(target["tp_dollars"], 2500.0)
+        target = _raise_target_hundred({"stop_dollars": 5000.0, "tp_dollars": 6000.0}, "tp_dollars", set(), 50000)
+        self.assertEqual(target["stop_dollars"], 5000.0)
+        self.assertEqual(target["tp_dollars"], 7500.0)
         seen = []
 
         def execute(params):
             seen.append((params.get("stop_dollars"), params.get("tp_dollars"), params.get("length")))
             return {"net_profit": -float(params["stop_dollars"]), "max_drawdown": 200.0, "trades": 8, "days": 20}
 
-        _search({"stop_dollars": 250, "tp_dollars": 1500, "length": 20}, execute, 50000, 6, None, None, None, extras=False)
-        self.assertEqual([stop for stop, _tp, _length in seen[:3]], [250, 500, 700])
+        _search({"stop_dollars": 250, "tp_dollars": 3000, "length": 20}, execute, 50000, 10, None, None, None, extras=False)
+        self.assertEqual([stop for stop, _tp, _length in seen[:10]], [100, 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000])
         # Here only the stop moves the result. The take profit and the length are each moved
         # at most once each way, then left alone while the search keeps working on the stop.
         tp_moves = [(before[1], after[1]) for before, after in zip(seen, seen[1:]) if before[1] != after[1] and before[0] == after[0] and before[2] == after[2]]
@@ -174,8 +188,10 @@ class ResearchRuleTests(unittest.TestCase):
         self.assertEqual(seen[1]["daily_loss_limit"], 600.0)
         self.assertEqual(seen[1]["length"], 10)
         self.assertEqual(seen[1]["daily_profit_cap"], 0.0)
-        self.assertEqual(seen[2]["daily_loss_limit"], 600.0)
-        self.assertEqual(seen[2]["daily_profit_cap"], 2500.0)
+        # The restored limit raised profit / drawdown, so the gain keeps it and the climb goes on in
+        # the same direction (objective.scale_move on the ratio): the limit is not turned back off.
+        self.assertEqual(seen[2]["daily_loss_limit"], 1200.0)
+        self.assertEqual(seen[2]["daily_profit_cap"], 0.0)
         self.assertEqual(seen[2]["length"], 10)
 
     def test_the_guide_states_the_daily_limit_and_the_reward_floor(self):

@@ -1,0 +1,31 @@
+{
+ "reviewed": [
+  "30 M2K 5m"
+ ],
+ "answer": {
+  "because": "the 30-day run is $388 against the $808 micro target, and the last closer move was extending sess_end_hr from 10 to 15; set sess_end_hr to 16 to match the mandated 16:00 flatten.",
+  "script": null,
+  "params": {
+   "stop_dollars": 100,
+   "tp_dollars": 125,
+   "multi": 0.5157,
+   "filter_sig": true,
+   "cooldown_bars": 100,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "stop_dollars": 100,
+   "tp_dollars": 125,
+   "multi": 0.5157,
+   "filter_sig": true,
+   "cooldown_bars": 100,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 15
+  },
+  "redesign": false
+ },
+ "version": 5
+}

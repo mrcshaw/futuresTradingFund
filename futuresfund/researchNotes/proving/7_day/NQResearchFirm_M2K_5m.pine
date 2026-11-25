@@ -1,19 +1,19 @@
 //@version=5
-// How this script works
-// The script is a session-filtered strategy that uses a POC delta-volume breakout signal as its entry.
-// It opens longs when the VWMA trend and slope filter are bullish, the POC delta is positive above the minimum imbalance, the required confirmation candles are rising, and the price condition around the pullback zone is met; shorts use the opposite conditions.
-// The stop is a fixed dollar stop loss, default 250 dollars, converted to points by the point value and placed below longs or above shorts.
-// It also uses a default 500 dollar take profit, closes open positions at session end, and can lock daily trading if daily limits are enabled.
-
 strategy("2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy", overlay=true,
   initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
   slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
   max_bars_back=5000, max_boxes_count=500)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
 // ===== RISK =====
 pv                = input.float(5, "Point Value ($)")
-stop_dollars      = input.int(100, "Stop ($)", minval=50, maxval=700)
-tp_dollars        = input.int(150, "Take Profit ($)", minval=50)
+stop_dollars      = input.int(100, "Stop ($)", minval=10, maxval=5000)
+tp_dollars        = input.int(125, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
 long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
 long_limit = close + tp_dollars / pv
 short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
@@ -30,8 +30,8 @@ profile_rows     = input.int(10, "Price Levels (rows)", minval=5, maxval=100, st
 min_delta_pct = input.float(3, "Min Delta Imbalance (%)", minval=0, maxval=80, step=5, tooltip="Net delta at POC must exceed this % of total POC volume to confirm direction. 0 = disabled.")
 
 // ===== TREND FILTER =====
-vwma_len       = input.int(49, "Trend VWMA Length", minval=1)
-vwma_slope_len = input.int(10, "VWMA Slope Lookback (bars)", minval=1)
+vwma_len       = input.int(89, "Trend VWMA Length", minval=1)
+vwma_slope_len = input.int(5, "VWMA Slope Lookback (bars)", minval=1)
 min_slope      = input.float(2, "Min VWMA Slope (pts)", minval=0.0, tooltip="0 = disabled.")
 
 // ===== ENTRY =====
@@ -41,10 +41,10 @@ pullback_dollars = input.float(40, "Pullback Zone ($)", minval=0, tooltip="Enter
 
 // ===== SESSION =====
 use_session   = input.bool(true, "Use Session Filter")
-sess_start_hr = input.int(8, "Session Start Hour (ET)")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
 sess_start_mn = input.int(0,  "Session Start Minute")
-sess_end_hr   = input.int(6,  "Session End Hour (ET)")
-sess_end_mn   = input.int(1,  "Session End Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
 
 // ===== RISK — plain stop loss and take profit =====
 
@@ -202,21 +202,14 @@ var int confirm_count = 0
 var bool armed_long_pullback  = false
 var bool armed_short_pullback = false
 
-if above_poc and delta_bull and vwma_up and armed_dir != 1
+if in_poc_channel and delta_bull and vwma_up and armed_dir != 1
     armed_dir     := 1
     confirm_count := 0
     skip_count    := 0
-else if below_poc and delta_bear and vwma_dn and armed_dir != -1
+else if in_poc_channel and delta_bear and vwma_dn and armed_dir != -1
     armed_dir     := -1
     confirm_count := 0
     skip_count    := 0
-
-if in_poc_channel and armed_dir != 0
-    armed_dir := 0
-    confirm_count := 0
-    skip_count := 0
-    armed_long_pullback := false
-    armed_short_pullback := false
 
 if armed_dir == 1
     if close > close[1]
@@ -263,11 +256,6 @@ bool cooled_down = bar_index - last_trade_bar >= cooldown_bars
 
 bool long_sig  = armed_long_pullback and near_vwma and vwma_up and in_session and cooled_down and not daily_locked and strategy.position_size <= 0
 bool short_sig = armed_short_pullback and near_vwma and vwma_dn and in_session and cooled_down and not daily_locked and strategy.position_size >= 0
-
-if strategy.position_size > 0
-    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
-else if strategy.position_size < 0
-    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
 
 // ===== ENTRIES — plain stop loss and take profit =====
 if long_sig
@@ -332,3 +320,10 @@ if confirmed_long or confirmed_short
     if array.size(confirm_boxes) > 50
         box.delete(array.shift(confirm_boxes))
 bgcolor(daily_locked ? color.new(color.red, 85) : na)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

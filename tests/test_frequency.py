@@ -66,7 +66,7 @@ class SessionRewriteTests(unittest.TestCase):
 
 
 def _book_with(test, **values):
-    """Acceptance boxes for this test only: the code defaults (100 trades a year) with these values on top."""
+    """Acceptance boxes for this test only: the code defaults with these values on top."""
     from unittest import mock
 
     from futuresfund import book
@@ -122,8 +122,8 @@ class FloorTests(unittest.TestCase):
 
 class FrequencyPlanTests(unittest.TestCase):
     def setUp(self):
-        # The code defaults ask for 100 trades a year, a floor of about 1.9 a week; the saved desk book is left alone.
-        _book_with(self)
+        # 100 trades a year, a floor of about 1.9 a week (the code default is 50 a year); the saved desk book is left alone.
+        _book_with(self, min_trades=100, use_trades=True)
 
     def _row(self, params, trades, days=1291):
         return {"params": params, "trades": trades, "days": days, "net_profit": 1, "max_drawdown": 100}

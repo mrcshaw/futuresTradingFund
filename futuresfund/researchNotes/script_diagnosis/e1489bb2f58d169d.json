@@ -1,0 +1,46 @@
+{
+ "reviewed": [
+  "30 NG 15m",
+  "7 NG 5m"
+ ],
+ "answer": {
+  "because": "the best 7-day run is $767 short with only 4 trades, and desk_max_trades_day is the largest measured profit mover, so raise it from 1 to 2 to allow a second steady trade per day.",
+  "script": null,
+  "params": {
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "i_vf_en": false,
+   "i_ce_p1": 14,
+   "i_ce_gam": 0.4688,
+   "i_am_cf": false,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "desk_daily_loss": 300,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 2
+  },
+  "settings": {
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "i_vf_en": false,
+   "i_ce_p1": 14,
+   "i_ce_gam": 0.4688,
+   "i_am_cf": false,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "desk_daily_loss": 300,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "version": 5
+}

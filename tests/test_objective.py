@@ -1,4 +1,5 @@
-"""The research objective: hit the headquarters profit target inside its drawdown at 130 to 600 trades a year, then the lowest drawdown, then profit."""
+"""The research objective: stay inside the account's limits at the solved size, then the highest profit / drawdown.
+The headquarters order (the profit target inside its drawdown at 130 to 600 trades a year) still ranks the leaders."""
 
 from __future__ import annotations
 
@@ -16,17 +17,25 @@ def _row(profit, drawdown, trades, **extra):
 
 
 def _default_book(test):
-    """An empty book holds the default acceptance boxes, so the desk's saved boxes do not change the answer."""
+    """An empty book holds the default acceptance boxes, so the desk's saved boxes do not change the answer.
+    The library's lists are read from an empty folder, so a test never reads or rewrites the waiting list."""
     from futuresfund import book as bookmod
+    from futuresfund import library
 
     folder = tempfile.TemporaryDirectory()
     test.addCleanup(folder.cleanup)
-    patcher = mock.patch.object(bookmod, "BOOK_PATH", Path(folder.name) / "book.json")
-    patcher.start()
-    test.addCleanup(patcher.stop)
+    for patcher in (
+        mock.patch.object(bookmod, "BOOK_PATH", Path(folder.name) / "book.json"),
+        mock.patch.object(library, "_NOTES", Path(folder.name) / "researchNotes"),
+    ):
+        patcher.start()
+        test.addCleanup(patcher.stop)
 
 
 class LimitTests(unittest.TestCase):
+    def setUp(self):
+        _default_book(self)
+
     def test_the_target_and_the_drawdown_come_from_headquarters(self):
         from futuresfund.objective import band_width, drawdown_limit, limits, profit_target
         from futuresfund.prop_rules import active_limits
@@ -43,20 +52,23 @@ class LimitTests(unittest.TestCase):
         from futuresfund import objective
         from futuresfund.library import OBJECTIVE_TAG
 
-        self.assertEqual(objective.stamp(), f"{OBJECTIVE_TAG}@{objective.profit_target():.0f}/{objective.drawdown_limit():.0f}/4-7w")
+        self.assertEqual(objective.stamp(), f"{OBJECTIVE_TAG}@{objective.profit_target():.0f}/{objective.drawdown_limit():.0f}")
         with mock.patch.object(objective, "limits", lambda: {"profit_target": 4500.0, "max_drawdown": 2500.0, "size": 50000.0}):
-            self.assertEqual(objective.stamp(), f"{OBJECTIVE_TAG}@4500/2500/4-7w")
+            self.assertEqual(objective.stamp(), f"{OBJECTIVE_TAG}@4500/2500")
             self.assertEqual(objective.band_width(), 125.0)
 
-    def test_a_research_success_is_a_profit_inside_twenty_percent_of_the_account(self):
+    def test_a_research_success_is_a_run_that_passes_acceptance(self):
         from futuresfund.objective import research_drawdown_cap, research_success
 
+        _default_book(self)
         self.assertEqual(research_drawdown_cap(50000), 750.0)
-        band = {"net_profit": 53895.0, "max_drawdown": 16000.0, "trades": 400, "days": 260, "profit_factor": 1.5, "win_rate": 50.0, "profit_ratio": 1.3}
+        # A run on its own contract is judged on its own dollars: more than $3,000 inside a $1,000 drawdown.
+        band = {"net_profit": 3500.0, "max_drawdown": 900.0, "trades": 400, "days": 260, "profit_factor": 1.5, "win_rate": 50.0, "profit_ratio": 1.3}
         self.assertTrue(research_success(band, 50000))
-        self.assertFalse(research_success({**band, "trades": 1335}, 50000))
-        # The year needs a profit of at least three times the drawdown: $53,895 against $18,000 is 2.99 times.
-        self.assertFalse(research_success({**band, "max_drawdown": 18000.0}, 50000))
+        # More than 600 trades a year is no longer a miss.
+        self.assertTrue(research_success({**band, "trades": 1335}, 50000))
+        self.assertTrue(research_success({**band, "max_drawdown": 1000.0}, 50000))
+        self.assertFalse(research_success({**band, "max_drawdown": 1000.01}, 50000))
         self.assertFalse(research_success({**band, "net_profit": 0}, 50000))
         self.assertFalse(research_success({**band, "net_profit": -40}, 50000))
         self.assertFalse(research_success({"net_profit": 9000.0, "max_drawdown": 100.0, "trades": 2, "days": 20}, 50000))
@@ -64,11 +76,16 @@ class LimitTests(unittest.TestCase):
     def test_a_drawdown_at_most_30_percent_of_the_profit_counts_with_a_real_trade_count(self):
         from futuresfund.objective import counted_success, profit_to_drawdown, ratio_success, research_success
 
+        _default_book(self)
         measured = {"net_profit": 53895.0, "max_drawdown": 16000.0, "trades": 400, "days": 260, "profit_factor": 1.5, "win_rate": 50.0, "profit_ratio": 1.3}
         self.assertGreater(profit_to_drawdown(measured), 3.33)
-        self.assertTrue(research_success(measured, 50000))
         self.assertTrue(ratio_success(measured))
-        self.assertTrue(counted_success(measured, 50000))
+        # The ratio email is not acceptance: a $16,000 drawdown on its own contract is past the $1,000 limit.
+        self.assertFalse(research_success(measured, 50000))
+        self.assertFalse(counted_success(measured, 50000))
+        inside = {**measured, "net_profit": 3500.0, "max_drawdown": 1000.0}
+        self.assertTrue(research_success(inside, 50000))
+        self.assertTrue(counted_success(inside, 50000))
         self.assertFalse(ratio_success({**measured, "trades": 1335}))
         self.assertFalse(ratio_success({"net_profit": 53895.0, "max_drawdown": 16200.0, "trades": 400, "days": 260}))
         self.assertFalse(ratio_success({"net_profit": 90000.0, "max_drawdown": 1000.0, "trades": 2, "days": 20}))
@@ -80,6 +97,7 @@ class RankTests(unittest.TestCase):
     def setUp(self):
         from futuresfund.objective import drawdown_limit, profit_target
 
+        _default_book(self)
         self.target = profit_target()
         self.trail = drawdown_limit()
 
@@ -106,21 +124,23 @@ class RankTests(unittest.TestCase):
 
         self.assertGreater(rank(_row(self.target - 100, 700, 15)), rank(_row(200, 50, 15)))
 
-    def test_the_full_chart_search_keeps_the_lower_drawdown_once_a_run_is_profitable(self):
+    def test_the_search_ranks_a_profit_above_a_loss_and_then_the_higher_profit_over_drawdown(self):
         from futuresfund.objective import research_rank
 
-        tight = _row(1750, 14925, 19)
-        rich = _row(9000, 36012, 35)
+        _default_book(self)
+        tight = _row(1750, 14925, 19)      # 0.117
+        rich = _row(9000, 36012, 35)       # 0.25
         loss = _row(-9112, 2000, 34)
         flat = _row(0, 0, 0)
-        self.assertGreater(research_rank(loss), research_rank(tight))
-        self.assertGreater(research_rank(tight), research_rank(rich))
-        self.assertGreater(research_rank(rich), research_rank(flat))
+        self.assertGreater(research_rank(rich), research_rank(tight))
+        self.assertGreater(research_rank(tight), research_rank(loss))
+        self.assertGreater(research_rank(loss), research_rank(flat))
         self.assertGreater(research_rank(_row(800, 200, 4)), research_rank(_row(100, 200, 4)))
 
-    def test_two_or_three_trades_lose_to_a_result_at_four_to_seven_a_week(self):
+    def test_two_or_three_trades_lose_to_a_result_with_four_or_more(self):
         from futuresfund.objective import research_rank, tradable
 
+        _default_book(self)
         held = _row(118180, 11100, 2, days=1291)
         three = _row(50000, 1000, 3, days=1291)
         paced = _row(4000, 20000, 1291, days=1291)
@@ -131,9 +151,11 @@ class RankTests(unittest.TestCase):
         self.assertFalse(tradable(busy))
         self.assertGreater(research_rank(paced), research_rank(held))
         self.assertGreater(research_rank(paced), research_rank(three))
-        self.assertGreater(research_rank(paced), research_rank(busy))
-        self.assertGreater(research_rank(_row(2000, 400, 1033, days=1291)), research_rank(paced))
-        self.assertGreater(research_rank(_row(2000, 400, 1033, days=1291)), research_rank(busy))
+        # The 130 to 600 band no longer orders the search, and neither does profit / drawdown: the higher profit wins
+        # (owner, 2026-11-12: the most profitable run is the best one).
+        self.assertGreater(research_rank(busy), research_rank(paced))
+        self.assertGreater(research_rank(paced), research_rank(_row(2000, 400, 1033, days=1291)))
+        self.assertGreater(research_rank(busy), research_rank(_row(2000, 400, 1033, days=1291)))
 
     def test_trade_count_only_breaks_a_tie(self):
         from futuresfund.objective import rank
@@ -184,28 +206,40 @@ class RankTests(unittest.TestCase):
         self.assertFalse(counts(_row(self.target - 1, 50, 80)))
         self.assertFalse(counts(_row(-1, 50, 80)))
 
-    def test_describe_names_the_target_the_drawdown_the_pace_and_the_order(self):
+    def test_describe_names_the_limits_the_size_the_goal_and_the_order(self):
         from futuresfund.objective import describe, short
 
         _default_book(self)
         text = describe()
-        self.assertIn("$3,000 profit target", text)
-        self.assertIn("one-year drawdown is no higher than $2,500 until the profit passes $3,000, then $2,500 plus 30 percent of the profit above $3,000", text)
-        self.assertIn("$50,000 account", text)
-        self.assertIn("set on headquarters", text)
-        self.assertIn("130 to 600 trades a year", text)
-        self.assertIn("too many trades", text)
+        self.assertIn("stay inside the account's limits, then the most profit", text)
+        self.assertIn("The risk on one trade may not exceed $500 at the solved size, and the drawdown may not exceed $1,000 at the solved size", text)
+        self.assertIn("More profit. That is the goal on the scale", text)
+        self.assertIn("the year's profit is above $3,000 on a full-size chart (ES, NQ, YM, GC) or above $300 on a micro chart", text)
+        self.assertIn("On the year, at least 60 percent of the months must make money.", text)
+        # Results are in the chart's own dollars (owner, 2026-11-12): no count on the micro, no micro size.
+        self.assertIn("in the chart's own dollars", text)
+        self.assertNotIn("counted on the micro", text)
+        self.assertNotIn("profit / drawdown", text)
         self.assertIn("Two or three trades is not a strategy", text)
         from futuresfund.objective import scale_min_trades
 
-        self.assertIn(f"trade count of {scale_min_trades():g}", text)
+        self.assertIn(f"at least {scale_min_trades():g} trades", text)
         self.assertIn("strategy library page", text)
-        self.assertIn("keep the drawdown inside $2,500 until the profit passes $3,000, then $2,500 plus 30 percent of the profit above $3,000, and meet the trade count", text)
-        self.assertIn("The stop is never set above 1.5 percent of the account", text)
         self.assertIn("larger than the stop loss", text)
-        self.assertIn("its stop is set above 1.5 percent of the account", text)
+        self.assertIn("Among results that pass, the higher profit wins", text)
         self.assertIn("Trade count only breaks a tie", text)
-        self.assertIn("130 to 600 trades a year", short())
+        for gone in ("130 to 600 trades a year", "1.5 percent of the account", "of the trades win", "set on headquarters"):
+            self.assertNotIn(gone, text)
+            self.assertNotIn(gone, short())
+        # The only win rate named is the sliding scale under the profit box (owner, 2026-11-13).
+        from futuresfund.objective import scale_text
+
+        scale = scale_text().strip()
+        self.assertIn("to 65 percent at", scale)
+        for whole in (text, short()):
+            self.assertIn(scale, whole)
+            self.assertNotIn("win rate", whole.replace(scale, ""))
+        self.assertIn("Take profit larger than the stop", short())
 
     def test_the_drawdown_stays_inside_2500_until_the_target_then_grows_by_30_percent(self):
         from futuresfund.objective import acceptance_misses, account_survives, drawdown_goal
@@ -218,11 +252,13 @@ class RankTests(unittest.TestCase):
         self.assertFalse(account_survives({"net_profit": 3000, "max_drawdown": 2500.01}))
         self.assertTrue(account_survives({"net_profit": 6000, "max_drawdown": 3400}))
         self.assertFalse(account_survives({"net_profit": 6000, "max_drawdown": 3400.01}))
-        # A one-trade loss is checked on its own, and the search still aims under the lower goal.
+        # Acceptance holds the drawdown to the flat $1,000 at the solved size, and the risk on one trade is checked on its own.
         limits = {"use_drawdown": True, "use_trades": False, "use_profit": False, "use_factor": False, "use_win_rate": False}
         small = {"net_profit": 1000.0, "max_drawdown": 900.0, "trades": 5, "win_rate": 50.0, "profit_factor": 1.2, "profit_ratio": 1.3}
         self.assertNotIn("drawdown", acceptance_misses(small, days=7, limits=limits))
-        self.assertIn("trade_loss", acceptance_misses({**small, "held_loser": -750.01}, days=7, limits=limits))
+        self.assertIn("drawdown", acceptance_misses({**small, "max_drawdown": 1000.01}, days=7, limits=limits))
+        self.assertNotIn("trade_loss", acceptance_misses({**small, "held_loser": -500.0}, days=7, limits=limits))
+        self.assertIn("trade_loss", acceptance_misses({**small, "held_loser": -500.01}, days=7, limits=limits))
         self.assertEqual(drawdown_goal(1000.0, 50000), 750.0)
         self.assertEqual(drawdown_goal(10000.0, 50000), 3000.0)
         self.assertTrue(account_survives({"net_profit": 3000, "max_drawdown": 900}))
@@ -238,6 +274,7 @@ class PaceTests(unittest.TestCase):
     def setUp(self):
         from futuresfund.objective import drawdown_limit, profit_target
 
+        _default_book(self)
         self.target = profit_target()
         self.trail = drawdown_limit()
 
@@ -406,49 +443,58 @@ class ResearcherTests(unittest.TestCase):
         self.assertEqual(plan["stop"], 20)
         self.assertNotEqual(plan["zone"], 1.5)
 
-    def test_the_same_trade_count_does_not_extend_a_change_when_profit_rises(self):
+    def test_more_profit_extends_a_change_even_with_a_deeper_drawdown(self):
         from futuresfund.learn import next_plan
 
+        # The goal is the profit (owner, 2026-11-12), so $900 beats $500 whatever the drawdown beside it.
         trials = [
             {"params": {"length": 10}, "net_profit": 500, "max_drawdown": 300, "trades": 10},
             {"params": {"length": 14}, "net_profit": 900, "max_drawdown": 600, "trades": 10},
         ]
         plan = next_plan({"length": 10}, trials)
-        self.assertLess(plan["length"], 14)
+        self.assertGreater(plan["length"], 14)
+        # Less profit turns the change back, however small its drawdown.
+        fell = [trials[1], {"params": {"length": 18}, "net_profit": 700, "max_drawdown": 200, "trades": 10}]
+        self.assertLess(next_plan({"length": 14}, fell)["length"], 18)
 
-    def test_a_profit_under_the_drawdown_line_does_not_extend_the_change(self):
+    def test_a_loss_turned_into_a_profit_extends_the_change(self):
         from futuresfund.learn import next_plan
 
+        # The change is read on profit / drawdown: a loss that became a profit is better, whatever the drawdown beside it.
         trials = [
             {"params": {"length": 10}, "net_profit": -500, "max_drawdown": 300, "trades": 10},
             {"params": {"length": 14}, "net_profit": 200, "max_drawdown": 900, "trades": 10},
         ]
         plan = next_plan({"length": 10}, trials)
-        self.assertLess(plan["length"], 14)
+        self.assertGreater(plan["length"], 14)
 
-    def test_more_profit_that_crosses_the_trail_is_reversed(self):
+    def test_more_profit_past_the_trail_still_extends_the_change(self):
         from futuresfund.learn import next_plan
 
+        # The scale reads the profit alone (owner, 2026-11-12): a drawdown past the $2,500 trail does not turn back
+        # a change that made more money. The drawdown box is acceptance's to judge.
         trials = [
             {"params": {"length": 10}, "net_profit": 500, "max_drawdown": 300, "trades": 10},
             {"params": {"length": 14}, "net_profit": 900, "max_drawdown": 2600, "trades": 10},
         ]
         plan = next_plan({"length": 10}, trials)
-        self.assertLess(plan["length"], 14)
+        self.assertGreater(plan["length"], 14)
 
-    def test_fewer_trades_is_reversed_even_when_profit_rises(self):
+    def test_fewer_trades_do_not_turn_back_a_change_that_raised_profit_over_drawdown(self):
         from futuresfund.learn import next_plan
 
+        # The trade count decides nothing between two results: more profit on a smaller drawdown is extended.
         climbed = [
             {"params": {"length": 10}, "net_profit": 500, "max_drawdown": 300, "trades": 10},
             {"params": {"length": 14}, "net_profit": 2450, "max_drawdown": 150, "trades": 5},
         ]
-        self.assertLess(next_plan({"length": 10}, climbed)["length"], 14)
+        self.assertGreater(next_plan({"length": 10}, climbed)["length"], 14)
         tied = [
             {"params": {"length": 10}, "net_profit": 500, "max_drawdown": 300, "trades": 10},
             {"params": {"length": 14}, "net_profit": 500, "max_drawdown": 300, "trades": 5},
         ]
-        self.assertLess(next_plan({"length": 10}, tied)["length"], 14)
+        # The same profit on the same drawdown is no worse, so it is not turned back for its trade count either.
+        self.assertGreater(next_plan({"length": 10}, tied)["length"], 14)
 
     def test_the_impact_and_the_note_follow_the_objective(self):
         from futuresfund.learn import _impact, adjustment_notes
@@ -456,7 +502,9 @@ class ResearcherTests(unittest.TestCase):
         before = {"params": {"stop": 20}, "net_profit": 3500, "max_drawdown": 900, "trades": 10}
         after = {"params": {"stop": 16}, "net_profit": 3100, "max_drawdown": 450, "trades": 10}
         text = _impact(before, after)
-        self.assertIn("did not move the result toward the goal", text)
+        # $3,100 is less profit than $3,500: the smaller drawdown beside it does not make it a move toward the goal.
+        self.assertIn("stop 20 to 16 moved away from the goal", text)
+        self.assertIn("Profit moved -400", text)
         self.assertIn("Drawdown moved -450", text)
         self.assertIn("stop 20 to 16", text)
         rich = {"params": {"stop": 30}, "net_profit": 9000, "max_drawdown": 1500, "trades": 12}
@@ -465,7 +513,7 @@ class ResearcherTests(unittest.TestCase):
         self.assertIn("Most profitable change", quant)
         self.assertIn("drawdown", indicator.lower())
         best = quant.split("Best change under the objective")[1].splitlines()[1]
-        self.assertIn("stop 20 to 16", best)
+        self.assertIn("stop 20 to 30", best)
 
     def test_the_guidelines_keep_drawdown_low_once_a_run_is_profitable(self):
         from futuresfund.learn import research_guidelines
@@ -501,11 +549,14 @@ class TradeStatTests(unittest.TestCase):
 
 
 class ScaleTests(unittest.TestCase):
+    def setUp(self):
+        _default_book(self)
+
     @mock.patch("futuresfund.objective.scale_goal", return_value="win_rate")
     def test_the_goal_is_one_end_and_a_loss_is_toward_the_other(self, _goal):
         from futuresfund.objective import result_scale, scale_move
 
-        goal = {"net_profit": 4000, "max_drawdown": 1000, "trades": 20, "days": 20}
+        goal ={"net_profit": 4000, "max_drawdown": 1000, "trades": 20, "days": 20}
         loss = {"net_profit": -150000, "max_drawdown": 170000, "trades": 5000, "days": 260}
         smaller = {"net_profit": -120000, "max_drawdown": 170000, "trades": 5000, "days": 260}
         quiet = {"net_profit": 0, "max_drawdown": 0, "trades": 0}
@@ -524,8 +575,9 @@ class ScaleTests(unittest.TestCase):
         self.assertLess(result_scale(smaller, 50000), 1.0)
         self.assertEqual(scale_move(loss, smaller, 50000), "closer")
         self.assertEqual(scale_move(smaller, loss, 50000), "farther")
-        self.assertEqual(scale_move(loss, {**loss, "max_drawdown": 20000}, 50000), "closer")
-        self.assertEqual(scale_move({**loss, "max_drawdown": 20000}, loss, 50000), "farther")
+        # The move is read on profit / drawdown, and a losing run is its loss alone: the drawdown beside it changes nothing.
+        self.assertEqual(scale_move(loss, {**loss, "max_drawdown": 20000}, 50000), "flat")
+        self.assertEqual(scale_move({**loss, "max_drawdown": 20000}, loss, 50000), "flat")
         self.assertEqual(scale_move(loss, loss, 50000), "flat")
         self.assertLess(result_scale(loss, 50000), 0.5)
         self.assertLess(result_scale(smaller, 50000), 0.5)
@@ -559,16 +611,37 @@ class ScaleTests(unittest.TestCase):
         self.assertGreater(walk_scale(growing, 50000), walk_scale(growing[:1], 50000))
         self.assertLess(walk_scale(growing, 50000), 1.0)
 
-        origin = {"stop_dollars": 1000.0, "length": 10}
-        stops = [1000.0, 1200.0, 1400.0, 1600.0]
+        # The runs are on the ES chart with the trades counted on MES (the switchable micro count, off by default
+        # since 2026-11-12): a $2,000 stop is about $200 of risk on one micro. With no chart named the row is on
+        # its own contract, and the stop itself is the risk.
+        from futuresfund import micro_account
+
+        origin = {"stop_dollars": 2000.0, "length": 10}
+        stops = [2000.0, 2400.0, 2800.0, 3200.0]
         profits = [-9845.0, -9000.0, -8000.0, -7000.0]
         trials = [
-            {"params": {"stop_dollars": stop, "length": 10}, "net_profit": profit, "max_drawdown": 18000.0, "trades": 195, "days": 260}
+            {"params": {"stop_dollars": stop, "length": 10}, "net_profit": profit, "max_drawdown": 18000.0, "trades": 195, "days": 260, "instrument": "ES"}
             for stop, profit in zip(stops, profits)
         ]
-        self.assertLess(walk_scale(trials, 50000), 0.2)
-        plan = next_plan(origin, trials)
-        self.assertEqual(plan["stop_dollars"], 1600.0)
+        with mock.patch.object(micro_account, "COUNT_ON_MICRO", True):
+            self.assertLess(walk_scale(trials, 50000), 0.2)
+            plan = next_plan(origin, trials)
+        # The ladder runs to $5,000 now, so the losing stop that gains keeps walking: the next rung is $4,000.
+        self.assertEqual(plan["stop_dollars"], 4000.0)
+        self.assertEqual(plan["length"], 10)
+        # At the top rung the stop stays and another input moves. $5,000 is $502 on one micro with the costs,
+        # so the risk cap is raised to $600 for the top rung to be a run the search keeps.
+        from futuresfund.book import save_strategy_acceptance
+
+        save_strategy_acceptance({"min_profit": 3000, "profit_factor": 1.1, "min_trades": 50, "risk_cap": 600})
+        stops = [2000.0, 3000.0, 4000.0, 5000.0]
+        trials = [
+            {"params": {"stop_dollars": stop, "length": 10}, "net_profit": profit, "max_drawdown": 18000.0, "trades": 195, "days": 260, "instrument": "ES"}
+            for stop, profit in zip(stops, profits)
+        ]
+        with mock.patch.object(micro_account, "COUNT_ON_MICRO", True):
+            plan = next_plan(origin, trials)
+        self.assertEqual(plan["stop_dollars"], 5000.0)
         self.assertNotEqual(plan["length"], 10)
 
     @mock.patch("futuresfund.objective.scale_goal", return_value="win_rate")
@@ -600,12 +673,14 @@ class ScaleTests(unittest.TestCase):
         self.assertAlmostEqual(walk_scale([richer, dropped], 50000), round(1.5 / 3.0, 4))
         self.assertEqual(scale_move(low, mid, 50000), "closer")
         self.assertEqual(scale_move(mid, low, 50000), "farther")
-        self.assertEqual(scale_move(goal, richer, 50000), "flat")
+        # The move follows profit / drawdown, so more profit on the same drawdown is closer past any profit factor.
+        self.assertEqual(scale_move(goal, richer, 50000), "closer")
         self.assertEqual(scale_move(richer, dropped, 50000), "farther")
         crowded = {**goal, "trades": 2000, "days": 260}
         self.assertLess(result_scale(crowded, 50000), 1.0)
-        self.assertEqual(scale_move(goal, crowded, 50000), "farther")
-        self.assertEqual(scale_move(crowded, goal, 50000), "closer")
+        # The trade count does not move it.
+        self.assertEqual(scale_move(goal, crowded, 50000), "flat")
+        self.assertEqual(scale_move(crowded, goal, 50000), "flat")
 
     @mock.patch("futuresfund.objective.scale_goal", return_value="win_rate")
     def test_a_win_rate_of_60_is_the_goal_when_the_profit_factor_is_above_1_1(self, _goal):
@@ -627,7 +702,7 @@ class ScaleTests(unittest.TestCase):
         richer = row(72, 1.8)
         thin = row(60, 1.1)
         fraction = row(0.6, 1.2)
-        huge = row(70, 2.0, -750.01)  # one trade past 1.5 percent of the $50,000 account
+        huge = row(70, 2.0, -500.01)  # one trade past the $500 risk on one trade
         with mock.patch("futuresfund.objective.scale_win_rate", return_value=60.0), mock.patch(
             "futuresfund.objective.scale_profit_factor", return_value=1.1
         ):
@@ -637,8 +712,9 @@ class ScaleTests(unittest.TestCase):
             self.assertEqual(result_scale(fraction, 50000), 1.0)
             self.assertLess(result_scale(thin, 50000), 1.0)
             self.assertLessEqual(result_scale(huge, 50000), 0.25)
-            self.assertEqual(scale_move(halfway, goal, 50000), "closer")
-            self.assertEqual(scale_move(goal, thin, 50000), "farther")
+            # The win rate and the profit factor do not move it: the profit / drawdown is the same.
+            self.assertEqual(scale_move(halfway, goal, 50000), "flat")
+            self.assertEqual(scale_move(goal, thin, 50000), "flat")
             self.assertEqual(scale_move(goal, huge, 50000), "farther")
             self.assertEqual(scale_move(huge, goal, 50000), "closer")
         with mock.patch("futuresfund.objective.scale_win_rate", return_value=48.0), mock.patch(
@@ -648,85 +724,55 @@ class ScaleTests(unittest.TestCase):
             self.assertEqual(result_scale(row(48, 1.2), 50000), 1.0)
             self.assertEqual(result_scale(goal, 50000), 1.0)
         self.assertFalse(trade_loss_ok(huge))
-        self.assertTrue(trade_loss_ok(row(60, 1.2, -750.0)))
+        self.assertTrue(trade_loss_ok(row(60, 1.2, -500.0)))
 
-    def test_the_chosen_acceptance_number_is_the_scale_goal(self):
-        import tempfile
-        from pathlib import Path
-
-        from futuresfund import book as bookmod
+    def test_the_scale_goal_is_the_profit_whatever_goal_was_saved(self):
         from futuresfund.book import save_strategy_acceptance, strategy_acceptance
         from futuresfund.llm import _chat_system
         from futuresfund.objective import describe, goal_line, result_scale, scale_move
 
-        original = bookmod.BOOK_PATH
-        try:
-            with tempfile.TemporaryDirectory() as tmp:
-                bookmod.BOOK_PATH = Path(tmp) / "book.json"
-                boxes = {
-                    "use_drawdown": True, "use_trades": True, "use_profit": True,
-                    "use_factor": True, "use_win_rate": True,
-                }
-                save_strategy_acceptance({
-                    "min_profit": 14000, "profit_factor": 1.1, "win_rate": 48, "min_trades": 60, "goal": "win_rate",
-                    **boxes,
-                })
-                self.assertEqual(strategy_acceptance()["goal"], "win_rate")
-                self.assertIn("A win rate of 48 percent. That is the goal on the scale.", goal_line())
-                self.assertEqual(result_scale({"net_profit": 8000, "max_drawdown": 1000, "trades": 40, "days": 20, "win_rate": 24, "profit_factor": 1.4}, 50000), 0.5)
-                save_strategy_acceptance({
-                    "min_profit": 14000, "profit_factor": 1.1, "win_rate": 61, "min_trades": 60, "goal": "win_rate",
-                    **boxes,
-                })
-                self.assertIn("A win rate of 61 percent. That is the goal on the scale.", goal_line())
-                self.assertIn("A win rate of 61 percent. That is the goal on the scale.", _chat_system("15 min strategy developer"))
-
-                save_strategy_acceptance({
-                    "min_profit": 14000, "profit_factor": 2.2, "win_rate": 48, "min_trades": 60, "goal": "profit_factor",
-                    **boxes,
-                })
-                factor_line = "A profit factor of 2.2. That is the goal on the scale."
-                self.assertIn(factor_line, goal_line())
-                self.assertIn(factor_line, _chat_system("15 min strategy developer"))
-                self.assertIn(factor_line, describe())
-                self.assertIn(factor_line, _chat_system("Portfolio Manager"))
-                measured = {"net_profit": 8000, "max_drawdown": 1000, "trades": 40, "days": 20, "profit_factor": 1.1, "win_rate": 70}
-                cleared = {**measured, "profit_factor": 2.2}
-                self.assertEqual(result_scale(measured, 50000), 0.5)
-                self.assertEqual(result_scale(cleared, 50000), 1.0)
-                self.assertEqual(scale_move(measured, cleared, 50000), "closer")
-                self.assertEqual(scale_move(cleared, measured, 50000), "farther")
-
-                save_strategy_acceptance({
-                    "min_profit": 14000, "profit_factor": 1.1, "win_rate": 48, "min_trades": 60, "goal": "min_profit",
-                    **boxes,
-                })
-                self.assertIn("A profit of $14,000. That is the goal on the scale.", goal_line())
-                self.assertIn("A profit of $14,000. That is the goal on the scale.", _chat_system("15 min strategy developer"))
-                halfway = {"net_profit": 7000, "max_drawdown": 1000, "trades": 40, "days": 20}
-                reached = {"net_profit": 14000, "max_drawdown": 1000, "trades": 40, "days": 20}
-                self.assertEqual(result_scale(halfway, 50000), 0.5)
-                self.assertEqual(result_scale(reached, 50000), 1.0)
-                self.assertLessEqual(result_scale({**reached, "biggest_loser": -1800.01}, 50000), 0.25)
-
-                save_strategy_acceptance({
-                    "min_profit": 14000, "profit_factor": 1.1, "win_rate": 48, "min_trades": 60, "goal": "min_trades",
-                    **boxes,
-                })
-                self.assertIn("A trade count of 60. That is the goal on the scale.", goal_line())
-                self.assertIn("A trade count of 60. That is the goal on the scale.", _chat_system("15 min strategy developer"))
-                self.assertEqual(result_scale({"net_profit": 1000, "max_drawdown": 100, "trades": 30, "days": 20}, 50000), 0.5)
-                self.assertEqual(result_scale({"net_profit": 1000, "max_drawdown": 100, "trades": 60, "days": 20}, 50000), 1.0)
-                with self.assertRaises(ValueError):
-                    save_strategy_acceptance({
-                        "min_profit": 14000, "profit_factor": 1.1, "win_rate": 48, "min_trades": 60, "goal": "sharpe",
-                    })
-                self.assertEqual(strategy_acceptance()["goal"], "min_trades")
-        finally:
-            bookmod.BOOK_PATH = original
+        boxes = {
+            "use_drawdown": True, "use_trades": True, "use_profit": True,
+            "use_factor": True, "use_win_rate": True,
+        }
+        line = "More profit. That is the goal on the scale"
+        # The scale-goal picker left the page: a goal that is sent is not kept, and the line does not follow it.
+        for goal in ("win_rate", "profit_factor", "min_trades", "min_profit"):
+            save_strategy_acceptance({
+                "min_profit": 14000, "profit_factor": 2.2, "win_rate": 48, "min_trades": 60, "goal": goal,
+                **boxes,
+            })
+            self.assertEqual(strategy_acceptance()["goal"], "min_profit")
+            self.assertIn(line, goal_line())
+            self.assertNotIn("win rate", goal_line())
+        self.assertIn(line, _chat_system("15 min strategy developer"))
+        self.assertIn(line, _chat_system("Portfolio Manager"))
+        self.assertIn(line, describe())
+        # The other saved numbers stay beside the goal as the rules a result climbs inside.
+        self.assertIn("A profit factor above 2.2.", goal_line())
+        self.assertIn("Profit above $14,000 a year on a full-size chart, $1,400 on a micro chart, with at least 60 percent of the months making money.", goal_line())
+        self.assertIn("At least 60 trades.", goal_line())
+        # The profit / drawdown aim left the line with the ratio goal (owner, 2026-11-12).
+        self.assertNotIn("The first aim is", goal_line())
+        self.assertNotIn("profit / drawdown", goal_line())
+        # The move between two results is read on the profit, not on the saved boxes or the drawdown.
+        measured = {"net_profit": 8000, "max_drawdown": 1000, "trades": 40, "days": 20, "profit_factor": 1.1, "win_rate": 70}
+        self.assertEqual(scale_move(measured, {**measured, "profit_factor": 2.2}, 50000), "flat")
+        self.assertEqual(scale_move(measured, {**measured, "net_profit": 9000}, 50000), "closer")
+        self.assertEqual(scale_move(measured, {**measured, "net_profit": 7000}, 50000), "farther")
+        self.assertEqual(scale_move(measured, {**measured, "max_drawdown": 1200}, 50000), "flat")
+        # The marker still reads the saved profit as its far end, and a risk on one trade past the cap holds it down.
+        halfway = {"net_profit": 7000, "max_drawdown": 1000, "trades": 40, "days": 20}
+        reached = {"net_profit": 14000, "max_drawdown": 1000, "trades": 40, "days": 20}
+        self.assertEqual(result_scale(halfway, 50000), 0.5)
+        self.assertEqual(result_scale(reached, 50000), 1.0)
+        self.assertLessEqual(result_scale({**reached, "biggest_loser": -1800.01}, 50000), 0.25)
 
 
 class ShelfTests(unittest.TestCase):
+    def setUp(self):
+        _default_book(self)
+
     def test_the_library_keeps_only_the_most_profitable_run(self):
         from futuresfund.library import _library_rows
 
@@ -734,7 +780,7 @@ class ShelfTests(unittest.TestCase):
             {"id": "a", "contract": "ES1!", "title": "Pullback", "script": "Pullback", "net_profit": 32000, "max_drawdown": 900, "trades": 210, "days": 260, "win_rate": 65, "profit_factor": 1.4, "profit_ratio": 1.2},
             {"id": "b", "contract": "ES1!", "title": "Pullback", "script": "Pullback", "net_profit": 3200, "max_drawdown": 350, "trades": 12, "days": 20, "profit_ratio": 1.2},
             {"id": "c", "contract": "ES1!", "title": "Pullback", "script": "Pullback", "net_profit": 20000, "max_drawdown": 50, "trades": 3, "days": 20, "profit_ratio": 1.2},
-            {"id": "d", "contract": "ES1!", "title": "Breakout", "script": "Breakout", "net_profit": 25000, "max_drawdown": 400, "trades": 180, "days": 260, "win_rate": 62, "profit_factor": 1.3, "profit_ratio": 1.2},
+            {"id": "d", "contract": "ES1!", "title": "Breakout", "script": "Breakout", "net_profit": 25000, "max_drawdown": 1000, "trades": 180, "days": 260, "win_rate": 62, "profit_factor": 1.3, "profit_ratio": 1.2},
             {"id": "e", "contract": "ES1!", "title": "Loss", "script": "Loss", "net_profit": -100, "max_drawdown": 20, "trades": 20, "days": 20, "profit_ratio": 1.2},
         ]
         shown = _library_rows(rows)
@@ -749,9 +795,9 @@ class ShelfTests(unittest.TestCase):
             {"id": "a", "contract": "ES1!", "title": "Pullback", "net_profit": 25000, "max_drawdown": 900, "trades": 210, "days": 260, "win_rate": 65, "profit_factor": 1.4, "profit_ratio": 1.2},
             {"id": "b", "contract": "ES1!", "title": "Pullback", "net_profit": 3200, "max_drawdown": 350, "trades": 12, "days": 20, "profit_ratio": 1.2},
             {"id": "c", "contract": "ES1!", "title": "Pullback", "net_profit": 2000, "max_drawdown": 2600, "trades": 40, "days": 20, "profit_ratio": 1.2},  # a series of losses goes lower than $2,500 before $300,000
-            {"id": "d", "contract": "ES1!", "title": "Breakout", "net_profit": 21000, "max_drawdown": 400, "trades": 180, "days": 260, "win_rate": 61, "profit_factor": 1.2, "profit_ratio": 1.2},
+            {"id": "d", "contract": "ES1!", "title": "Breakout", "net_profit": 21000, "max_drawdown": 1000, "trades": 180, "days": 260, "win_rate": 61, "profit_factor": 1.2, "profit_ratio": 1.2},
             {"id": "e", "contract": "ES1!", "title": "Held", "net_profit": 118180, "max_drawdown": 11100, "trades": 2, "days": 1291, "profit_ratio": 1.2},
-            {"id": "f", "contract": "NQ1!", "title": "Held", "net_profit": 22000, "max_drawdown": 500, "trades": 200, "days": 260, "win_rate": 62, "profit_factor": 1.3, "profit_ratio": 1.2},
+            {"id": "f", "contract": "NQ1!", "title": "Held", "net_profit": 22000, "max_drawdown": 800, "trades": 200, "days": 260, "win_rate": 62, "profit_factor": 1.3, "profit_ratio": 1.2},
             {"id": "h", "contract": "ES1!", "title": "Fast", "net_profit": 80000, "max_drawdown": 1000, "trades": 4000, "days": 260, "profit_ratio": 1.2},
         ]
         shown = _library_rows(rows)
@@ -776,125 +822,130 @@ class ShelfTests(unittest.TestCase):
         self.assertTrue(firm_ratio({"net_profit": 80000, "max_drawdown": 44000, "trades": 20, "days": 20}))
         self.assertFalse(firm_ratio({"net_profit": 80000, "max_drawdown": 44001, "trades": 20, "days": 20}))
         self.assertFalse(firm_ratio({"net_profit": 50000, "max_drawdown": 30000, "trades": 20, "days": 20}))
-        alive = {"id": "alive", "contract": "ES1!", "title": "Alive", "script": "Alive", "net_profit": 50000, "max_drawdown": 1500, "trades": 210, "days": 260, "win_rate": 65, "profit_factor": 1.4, "profit_ratio": 1.2}
+        # In the chart's own dollars (owner, 2026-11-12) the drawdown box is $1,000.
+        alive = {"id": "alive", "contract": "ES1!", "title": "Alive", "script": "Alive", "net_profit": 50000, "max_drawdown": 1000, "trades": 210, "days": 260, "win_rate": 65, "profit_factor": 1.4, "profit_ratio": 1.2}
         shown = _library_rows([near, richer, lower, better, short, alive])
         self.assertEqual([row["id"] for row in shown], ["alive"])
 
-    def test_the_shelf_keeps_one_version_over_20000(self):
+    def test_the_shelf_keeps_one_version_that_passes_in_the_order_of_profit(self):
         from futuresfund.book import save_strategy_acceptance
         from futuresfund.library import shelf_rows
 
         _default_book(self)
-        # The profit box at $20,000 keeps the $12,000 run off; the win rate and the factor boxes stay off.
+        # The profit box at $4,000 keeps the $3,900 run off; the factor box stays off. The rows are on their own
+        # contract, so their dollars are judged as they stand: inside a $1,000 drawdown.
         save_strategy_acceptance({
-            "min_profit": 20000, "profit_factor": 1.1, "win_rate": 53, "min_trades": 100, "drawdown_pct": 5,
+            "min_profit": 4000, "profit_factor": 1.1, "win_rate": 53, "min_trades": 100, "drawdown_pct": 5,
             "use_drawdown": True, "use_trades": True, "use_profit": True,
             "use_factor": False, "use_win_rate": False,
         })
         rows = [
-            {"id": "ema", "script": "EMA SMA Pivot Filter", "net_profit": 152130.0, "max_drawdown": 2000.0, "trades": 210, "days": 260, "win_rate": 65, "profit_factor": 1.4, "profit_ratio": 1.2},
+            {"id": "ema", "script": "EMA SMA Pivot Filter", "net_profit": 9000.0, "max_drawdown": 900.0, "trades": 210, "days": 260, "win_rate": 65, "profit_factor": 1.4, "profit_ratio": 1.2},
             {"id": "ema-small", "script": "EMA SMA Pivot Filter", "net_profit": 37.5, "max_drawdown": 837.5, "profit_ratio": 1.2},
-            {"id": "pivot-v4", "script": "Engine4_NewPivotTrend_v4", "net_profit": 83200.0, "max_drawdown": 1800.0, "trades": 210, "days": 260, "win_rate": 65, "profit_factor": 1.4, "profit_ratio": 1.2},
-            {"id": "pivot-v11", "script": "Engine4_NewPivotTrend_v11", "net_profit": 39787.5, "max_drawdown": 8912.5, "profit_ratio": 1.2},
-            {"id": "shift", "script": "POC RSI Momentum Shift v1", "net_profit": 27450.0, "max_drawdown": 2000.0, "trades": 210, "days": 260, "win_rate": 65, "profit_factor": 1.4, "profit_ratio": 1.2},
-            {"id": "rsi", "script": "POC RSI Momentum v1", "net_profit": 66200.0, "max_drawdown": 2000.0, "trades": 210, "days": 260, "win_rate": 65, "profit_factor": 1.4, "profit_ratio": 1.2},
-            {"id": "rsi-v3", "script": "POC RSI Momentum v3", "net_profit": 20437.5, "max_drawdown": 14250.0, "profit_ratio": 1.12},
-            {"id": "ten", "script": "Ten Thousand Band", "net_profit": 12000.0, "max_drawdown": 4000.0, "trades": 200, "days": 260, "profit_ratio": 1.2},
-            {"id": "fast", "script": "Fast Scalp", "net_profit": 80000.0, "max_drawdown": 4000.0, "trades": 4000, "days": 260, "profit_ratio": 1.2},
+            {"id": "pivot-v4", "script": "Engine4_NewPivotTrend_v4", "net_profit": 8000.0, "max_drawdown": 1000.0, "trades": 210, "days": 260, "win_rate": 65, "profit_factor": 1.4, "profit_ratio": 1.2},
+            {"id": "pivot-v11", "script": "Engine4_NewPivotTrend_v11", "net_profit": 6000.0, "max_drawdown": 2000.0, "trades": 210, "days": 260, "profit_ratio": 1.2},
+            {"id": "shift", "script": "POC RSI Momentum Shift v1", "net_profit": 4500.0, "max_drawdown": 900.0, "trades": 210, "days": 260, "win_rate": 65, "profit_factor": 1.4, "profit_ratio": 1.2},
+            {"id": "rsi", "script": "POC RSI Momentum v1", "net_profit": 6300.0, "max_drawdown": 900.0, "trades": 210, "days": 260, "win_rate": 65, "profit_factor": 1.4, "profit_ratio": 1.2},
+            {"id": "rsi-v3", "script": "POC RSI Momentum v3", "net_profit": 5000.0, "max_drawdown": 950.0, "profit_ratio": 1.12},
+            {"id": "ten", "script": "Ten Thousand Band", "net_profit": 3900.0, "max_drawdown": 800.0, "trades": 200, "days": 260, "profit_ratio": 1.2},
+            {"id": "fast", "script": "Fast Scalp", "net_profit": 7600.0, "max_drawdown": 800.0, "trades": 4000, "days": 260, "profit_ratio": 1.2},
             {"id": "quiet", "script": "RSI MACD Reversal v5", "net_profit": 5037.5, "max_drawdown": 5050.0, "profit_ratio": 1.2},
         ]
         shown = shelf_rows(rows)
-        self.assertEqual([row["id"] for row in shown], ["ema", "pivot-v4", "rsi", "shift"])
+        # 4,000 trades a year is no longer a miss, so the fast run stays. The most profitable run comes first (owner, 2026-11-12).
+        self.assertEqual([row["id"] for row in shown], ["ema", "pivot-v4", "fast", "rsi", "shift"])
 
-    def test_a_single_trade_loss_over_750_is_left_off_the_shelf(self):
+    def test_a_risk_on_one_trade_over_500_is_left_off_the_shelf(self):
         from futuresfund.library import shelf_rows
 
+        _default_book(self)
         kept = {
-            "id": "kept", "script": "Steady", "net_profit": 22000.0, "max_drawdown": 2000.0,
-            "trades": 200, "days": 260, "profit_ratio": 1.2, "profit_factor": 1.2, "win_rate": 65, "biggest_loser": -750.0,
+            "id": "kept", "script": "Steady", "net_profit": 4000.0, "max_drawdown": 800.0,
+            "trades": 200, "days": 260, "profit_ratio": 1.2, "profit_factor": 1.2, "win_rate": 65, "biggest_loser": -500.0, "biggest_winner": 900.0,
         }
         huge = {
-            "id": "huge", "script": "Blowup", "net_profit": 40000.0, "max_drawdown": 2000.0,
-            "trades": 200, "days": 260, "profit_ratio": 1.4, "profit_factor": 1.4, "win_rate": 70, "biggest_loser": -750.01,
+            "id": "huge", "script": "Blowup", "net_profit": 6000.0, "max_drawdown": 800.0,
+            "trades": 200, "days": 260, "profit_ratio": 1.4, "profit_factor": 1.4, "win_rate": 70, "biggest_loser": -500.01, "biggest_winner": 900.0,
         }
         shown = shelf_rows([kept, huge])
         self.assertEqual([row["id"] for row in shown], ["kept"])
 
-    def test_the_library_needs_profit_a_factor_a_win_rate_and_a_hundred_trades(self):
-        import tempfile
-        from pathlib import Path
-
-        from futuresfund import book as bookmod
+    def test_the_library_needs_profit_a_factor_and_the_trade_count_inside_the_drawdown(self):
         from futuresfund.book import save_strategy_acceptance
         from futuresfund.library import library_ready, shelf_rows
 
+        _default_book(self)
         ready = {
-            "id": "ready", "script": "Ready", "net_profit": 25000.0, "max_drawdown": 800.0,
+            "id": "ready", "script": "Ready", "net_profit": 4500.0, "max_drawdown": 800.0,
             "trades": 180, "days": 260, "win_rate": 65, "profit_factor": 1.2, "profit_ratio": 1.2,
         }
-        original = bookmod.BOOK_PATH
-        try:
-            with tempfile.TemporaryDirectory() as tmp:
-                bookmod.BOOK_PATH = Path(tmp) / "book.json"
-                self.assertTrue(library_ready(ready))
-                self.assertTrue(library_ready({**ready, "net_profit": 20000.0}))
-                # Above $3,000 profit the drawdown cap lifts, so the drawdown fails only past profit / 1.5.
-                self.assertTrue(library_ready({**ready, "max_drawdown": 2500.0}))
-                self.assertFalse(library_ready({**ready, "max_drawdown": 17000.0}))
-                self.assertFalse(library_ready({**ready, "trades": 99}))
-                save_strategy_acceptance({
-                    "min_profit": 20000, "profit_factor": 1.1, "win_rate": 53, "min_trades": 100,
-                    "drawdown_pct": 5,
-                    "use_drawdown": True, "use_trades": True, "use_profit": True,
-                    "use_factor": True, "use_win_rate": True,
-                })
-                self.assertTrue(library_ready(ready))
-                self.assertFalse(library_ready({**ready, "net_profit": 20000.0}))
-                self.assertFalse(library_ready({**ready, "profit_factor": 1.1}))
-                self.assertFalse(library_ready({**ready, "win_rate": 53}))
-                self.assertTrue(library_ready({**ready, "win_rate": 53.1}))
-                self.assertFalse(library_ready({**ready, "trades": 99}))
-                self.assertEqual([row["id"] for row in shelf_rows([
-                    ready,
-                    {**ready, "id": "thin", "script": "Thin", "profit_factor": 1.1},
-                    {**ready, "id": "even", "script": "Even", "win_rate": 53},
-                    {**ready, "id": "small", "script": "Small", "net_profit": 19999.0},
-                    {**ready, "id": "few", "script": "Few", "trades": 99},
-                ])], ["ready"])
-        finally:
-            bookmod.BOOK_PATH = original
+        # An empty book: more than $3,000, a profit factor above 1.1, 50 trades, a drawdown at or under $1,000.
+        self.assertTrue(library_ready(ready))
+        self.assertTrue(library_ready({**ready, "net_profit": 3000.01}))
+        # The sliding scale (owner, 2026-11-13): at the $3,000 box no win rate is asked, under it the win rate
+        # needed rises to 65 percent at $2,250, and at or under $2,250 the profit misses.
+        self.assertTrue(library_ready({**ready, "net_profit": 3000.0}))
+        self.assertTrue(library_ready({**ready, "net_profit": 2400.0}))
+        self.assertFalse(library_ready({**ready, "net_profit": 2400.0, "win_rate": 51}))
+        self.assertFalse(library_ready({**ready, "net_profit": 2250.0}))
+        self.assertTrue(library_ready({**ready, "max_drawdown": 1000.0}))
+        self.assertFalse(library_ready({**ready, "max_drawdown": 1000.01}))
+        self.assertFalse(library_ready({**ready, "profit_factor": 1.1}))
+        self.assertFalse(library_ready({**ready, "trades": 49}))
+        save_strategy_acceptance({
+            "min_profit": 4000, "profit_factor": 1.15, "win_rate": 53, "min_trades": 100,
+            "drawdown_pct": 5,
+            "use_drawdown": True, "use_trades": True, "use_profit": True,
+            "use_factor": True, "use_win_rate": True,
+        })
+        self.assertTrue(library_ready(ready))
+        # With the 53 percent box on, $3,500 needs 59 percent and $3,000 (75% of $4,000) misses the profit.
+        self.assertTrue(library_ready({**ready, "net_profit": 4000.0}))
+        self.assertTrue(library_ready({**ready, "net_profit": 3500.0, "win_rate": 59}))
+        self.assertFalse(library_ready({**ready, "net_profit": 3500.0, "win_rate": 58}))
+        self.assertFalse(library_ready({**ready, "net_profit": 3000.0}))
+        self.assertFalse(library_ready({**ready, "profit_factor": 1.15}))
+        # The win rate is a rule with its box on: 53 percent passes, 12 percent misses.
+        self.assertTrue(library_ready({**ready, "win_rate": 53}))
+        self.assertFalse(library_ready({**ready, "win_rate": 12}))
+        self.assertFalse(library_ready({**ready, "trades": 99}))
+        self.assertEqual(sorted(row["id"] for row in shelf_rows([
+            ready,
+            {**ready, "id": "thin", "script": "Thin", "profit_factor": 1.15},
+            {**ready, "id": "even", "script": "Even", "win_rate": 12},
+            {**ready, "id": "small", "script": "Small", "net_profit": 3000.0},
+            {**ready, "id": "few", "script": "Few", "trades": 99},
+        ])), ["ready"])
 
-    def test_the_saved_win_rate_is_the_acceptance_line(self):
-        import tempfile
-        from pathlib import Path
-
-        from futuresfund import book as bookmod
-        from futuresfund.book import save_strategy_acceptance
+    def test_a_saved_win_rate_is_a_rule_when_its_box_is_on(self):
+        from futuresfund.book import save_strategy_acceptance, strategy_acceptance
         from futuresfund.library import library_ready
 
-        original = bookmod.BOOK_PATH
+        _default_book(self)
         row = {
-            "net_profit": 25000.0, "max_drawdown": 800.0, "trades": 180, "days": 260,
+            "net_profit": 4500.0, "max_drawdown": 800.0, "trades": 180, "days": 260,
             "win_rate": 54, "profit_factor": 1.2, "profit_ratio": 1.2,
         }
-        try:
-            with tempfile.TemporaryDirectory() as tmp:
-                bookmod.BOOK_PATH = Path(tmp) / "book.json"
-                save_strategy_acceptance({
-                    "min_profit": 20000, "profit_factor": 1.1, "win_rate": 53, "min_trades": 100,
-                    "use_drawdown": True, "use_trades": True, "use_profit": True,
-                    "use_factor": True, "use_win_rate": True,
-                })
-                self.assertTrue(library_ready(row))
-                self.assertFalse(library_ready({**row, "win_rate": 53}))
-                save_strategy_acceptance({
-                    "min_profit": 20000, "profit_factor": 1.1, "win_rate": 70, "min_trades": 100,
-                    "use_drawdown": True, "use_trades": True, "use_profit": True,
-                    "use_factor": True, "use_win_rate": True,
-                })
-                self.assertFalse(library_ready(row))
-        finally:
-            bookmod.BOOK_PATH = original
+        for rate in (53, 70):
+            save_strategy_acceptance({
+                "min_profit": 4000, "profit_factor": 1.1, "win_rate": rate, "min_trades": 100,
+                "use_drawdown": True, "use_trades": True, "use_profit": True,
+                "use_factor": True, "use_win_rate": True,
+            })
+            self.assertTrue(strategy_acceptance()["use_win_rate"])
+            self.assertEqual(strategy_acceptance()["win_rate"], rate)
+            # 54 percent passes a 53 percent box and misses a 70 percent one.
+            self.assertEqual(library_ready(row), rate <= 54)
+            self.assertFalse(library_ready({**row, "win_rate": 20}))
+        # With the box off the saved win rate decides nothing.
+        save_strategy_acceptance({
+            "min_profit": 4000, "profit_factor": 1.1, "win_rate": 70, "min_trades": 100,
+            "use_drawdown": True, "use_trades": True, "use_profit": True,
+            "use_factor": True, "use_win_rate": False,
+        })
+        self.assertFalse(strategy_acceptance()["use_win_rate"])
+        self.assertTrue(library_ready(row))
+        self.assertTrue(library_ready({**row, "win_rate": 20}))
 
     def test_a_saved_acceptance_line_reaches_the_guide_the_agents_and_the_email(self):
         import tempfile
@@ -929,18 +980,23 @@ class ShelfTests(unittest.TestCase):
                 ):
                     self.assertIn("above $14,000", text)
                     self.assertIn("above 1.1", text)
-                    self.assertIn("above 48 percent", text)
                     self.assertIn("at least 60 trades", text)
+                    self.assertIn("the stop on one trade is at or under $500", text)
+                    self.assertIn("the drawdown is at or under $1,000", text)
+                    # The win rate box is on, so every line names the 48 percent.
+                    self.assertIn("48 percent", text)
                 self.assertTrue(library_ready(row))
                 self.assertFalse(library_ready({**row, "trades": 59}))
                 save_strategy_acceptance({
                     "min_profit": 20000, "profit_factor": 1.4, "win_rate": 70, "min_trades": 80,
+                    "risk_cap": 400, "max_fall": 900,
                     "use_drawdown": True, "use_trades": True, "use_profit": True,
                     "use_factor": True, "use_win_rate": True,
                 })
                 self.assertIn("above $20,000", _chat_system("Chart researcher"))
                 self.assertIn("above 1.4", describe())
-                self.assertIn("above 70 percent", firm_record())
+                self.assertIn("the stop on one trade is at or under $400", firm_record())
+                self.assertIn("the drawdown is at or under $900", _chat_system("Chart researcher"))
                 self.assertIn("at least 80 trades", acceptance_line())
                 self.assertFalse(library_ready(row))
         finally:
@@ -952,11 +1008,11 @@ class ShelfTests(unittest.TestCase):
 
         nasdaq_15 = {
             "id": "nq-15", "script": "Engine4_NewPivotTrend", "contract": "NQ1!", "timeframe": "15m",
-            "net_profit": 44445.0, "max_drawdown": 2000.0, "trades": 488, "days": 260, "win_rate": 65, "profit_factor": 1.386, "profit_ratio": 1.2,
+            "net_profit": 44445.0, "max_drawdown": 900.0, "trades": 488, "days": 260, "win_rate": 65, "profit_factor": 1.386, "profit_ratio": 1.2,
         }
         nasdaq_2 = {
             "id": "nq-2", "script": "Engine4_NewPivotTrend_v10", "contract": "NQ1!", "timeframe": "2m",
-            "net_profit": 109605.0, "max_drawdown": 2200.0, "trades": 583, "days": 260, "win_rate": 65, "profit_factor": 1.5, "profit_ratio": 1.2,
+            "net_profit": 109605.0, "max_drawdown": 1000.0, "trades": 583, "days": 260, "win_rate": 65, "profit_factor": 1.5, "profit_ratio": 1.2,
         }
         smaller = {
             "id": "nq-2-small", "script": "Engine4_NewPivotTrend_v4", "contract": "NQ1!", "timeframe": "2m",
@@ -989,6 +1045,9 @@ class ShelfTests(unittest.TestCase):
 
 
 class LeaderTests(unittest.TestCase):
+    def setUp(self):
+        _default_book(self)
+
     def _note(self, folder: Path, name: str, best: dict, charts: dict | None = None) -> Path:
         payload = {"file": f"{name}.pine", "title": name.replace("_", " ").title(), "best": best}
         if charts is not None:
@@ -997,39 +1056,53 @@ class LeaderTests(unittest.TestCase):
         path.write_text(json.dumps(payload), encoding="utf-8")
         return path
 
-    def test_a_leader_hit_the_target_inside_the_drawdown_at_pace(self):
+    def test_a_leader_passes_todays_acceptance_in_its_chart_dollars(self):
+        """A leader is a study whose best result passes the acceptance on the library page (owner, 2026-11-12):
+        profit above the year's box, drawdown inside the limit, enough trades and a profit factor, in the
+        dollars of the chart it ran on."""
         from futuresfund.strategy import _leader_row
 
-        base = {"runner": "backtrader", "engine": "backtrader", "timeframe": "5m", "days": 20}
+        base = {"runner": "backtrader", "engine": "backtrader", "timeframe": "5m", "days": 20, "profit_factor": 1.5}
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             steady = self._note(
-                folder, "steady_pullback", {**base, "net_profit": 3200, "max_drawdown": 400, "trades": 18},
-                charts={"5m": {"net_profit": 3200, "max_drawdown": 400, "trades": 18}, "2m": {"net_profit": -300, "max_drawdown": 500, "trades": 7}},
+                folder, "steady_pullback", {**base, "net_profit": 3200, "max_drawdown": 400, "trades": 60},
+                charts={"5m": {"net_profit": 3200, "max_drawdown": 400, "trades": 60}, "15m": {"net_profit": -300, "max_drawdown": 500, "trades": 7}},
             )
-            short = self._note(folder, "short_of_target", {**base, "net_profit": 2900, "max_drawdown": 90, "trades": 30})
+            short = self._note(folder, "short_of_target", {**base, "net_profit": 2900, "max_drawdown": 90, "trades": 60})
             few = self._note(folder, "few_trades", {**base, "net_profit": 17378, "max_drawdown": 111, "trades": 2})
-            busy = self._note(folder, "busy", {**base, "net_profit": 3900, "max_drawdown": 200, "trades": 90})
             flat = self._note(folder, "flat", {**base, "net_profit": 3900, "max_drawdown": 20, "trades": 0})
-            wide = self._note(folder, "wide", {**base, "net_profit": 9000, "max_drawdown": 2600, "trades": 40})
-            deep = self._note(folder, "deep", {**base, "net_profit": 9000, "max_drawdown": 4300.01, "trades": 40})
-            learned = self._note(folder, "year_band", {**base, "net_profit": 53895.0, "max_drawdown": 16000.0, "trades": 400, "days": 260})
-            crowded = self._note(folder, "crowded", {**base, "net_profit": 53895.0, "max_drawdown": 16000.0, "trades": 1335, "days": 260})
+            deep = self._note(folder, "deep", {**base, "net_profit": 9000, "max_drawdown": 1000.01, "trades": 60})
+            weak = self._note(folder, "weak_factor", {**base, "net_profit": 9000, "max_drawdown": 500, "trades": 60, "profit_factor": 1.05})
+            # Counted on one MES while that was on: $1,200 and a $300 drawdown. It is read on its ES dollars again,
+            # $3,600 inside $900, with no micro size. Without the full-size figures it is read as it stands, short of $3,000.
+            micro = self._note(folder, "on_the_micro", {
+                **base, "instrument": "ES", "signals_on": "ES", "trades_on": "MES", "unit_contracts": 1, "unit_risk": 32.0,
+                "net_profit": 1200, "max_drawdown": 300, "trades": 60, "stop_dollars": 300,
+                "full_size": {"net_profit": 3600, "max_drawdown": 900},
+            })
+            bare = self._note(folder, "micro_only", {
+                **base, "instrument": "ES", "signals_on": "ES", "trades_on": "MES", "unit_contracts": 1, "unit_risk": 32.0,
+                "net_profit": 1200, "max_drawdown": 300, "trades": 60, "stop_dollars": 300,
+            })
             listed = folder / "creation_lessons.json"
             listed.write_text(json.dumps([{"name": "x"}]), encoding="utf-8")
             row = _leader_row(steady)
             self.assertIsNotNone(row)
             self.assertEqual(row["green"], 1)
             self.assertEqual(row["charts"], "1 of 2 charts finished green")
-            self.assertEqual(row["trades_per_day"], 0.9)
             self.assertIsNone(_leader_row(short))
             self.assertIsNone(_leader_row(few))
-            self.assertIsNone(_leader_row(busy))
             self.assertIsNone(_leader_row(flat))
-            self.assertIsNotNone(_leader_row(wide))
-            self.assertIsNotNone(_leader_row(learned))
-            self.assertIsNone(_leader_row(crowded))
             self.assertIsNone(_leader_row(deep))
+            self.assertIsNone(_leader_row(weak))
+            sized = _leader_row(micro)
+            self.assertIsNotNone(sized)
+            self.assertEqual(sized["size"], "")
+            self.assertEqual((sized["net_profit"], sized["max_drawdown"]), (3600, 900))
+            self.assertNotIn("sized", sized)
+            self.assertNotIn("micros", sized)
+            self.assertIsNone(_leader_row(bare))
             self.assertIsNone(_leader_row(listed))
 
     def test_the_rerank_moves_a_study_best_to_the_profitable_run_with_the_lower_drawdown(self):
@@ -1059,22 +1132,28 @@ class LeaderTests(unittest.TestCase):
 
 
 class CreationTests(unittest.TestCase):
-    def test_exemplars_hit_the_target_and_are_ordered_by_the_lowest_drawdown(self):
+    def setUp(self):
+        _default_book(self)
+
+    def test_exemplars_pass_acceptance_and_are_ordered_by_profit(self):
         from futuresfund.exemplars import exemplars
 
-        base = {"runner": "backtrader", "engine": "backtrader", "timeframe": "5m", "days": 20}
+        # Full-size ES results in their own dollars (owner, 2026-11-12): "rich" makes more and leads, though
+        # "steady" has the higher profit / drawdown; "short" is under $3,000, "deep" is past the $1,000 drawdown,
+        # and two trades is not a strategy.
+        base = {"runner": "backtrader", "engine": "backtrader", "timeframe": "5m", "days": 260, "profit_factor": 1.3}
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            for name, profit, drawdown, trades in (("rich", 6000, 800, 18), ("steady", 3300, 300, 16), ("short", 900, 50, 16), ("few", 4000, 30, 2)):
+            for name, profit, drawdown, trades in (("rich", 60000, 1000, 100), ("steady", 33000, 500, 100), ("short", 2000, 500, 100), ("deep", 90000, 8000, 100), ("few", 40000, 300, 2)):
                 (folder / f"{name}.json").write_text(json.dumps({
                     "file": f"{name}.pine", "title": name,
                     "best": {**base, "net_profit": profit, "max_drawdown": drawdown, "trades": trades},
                     "instruments": {"ES": {"charts": {"5m": {"best": {**base, "net_profit": profit, "max_drawdown": drawdown, "trades": trades}}}}},
                 }), encoding="utf-8")
             rows = exemplars(5, folder)
-        self.assertEqual([row["title"] for row in rows], ["steady", "rich"])
+        self.assertEqual([row["title"] for row in rows], ["rich", "steady"])
 
-    def test_the_creation_target_is_the_headquarters_target_inside_the_headquarters_drawdown_at_pace(self):
+    def test_the_creation_target_is_the_acceptance_at_the_solved_size(self):
         from futuresfund.exemplars import drawdown_cap, meets_target, profit_target, target_text
         from futuresfund.objective import research_drawdown_cap
         from futuresfund.objective import profit_target as hq_target
@@ -1086,11 +1165,13 @@ class CreationTests(unittest.TestCase):
         self.assertFalse(meets_target({"net_profit": hq_target(), "max_drawdown": 10, "trades": 8, "days": 20}))
         self.assertFalse(meets_target({"net_profit": hq_target() - 1, "max_drawdown": 10, "trades": 40, "days": 20}))
         text = target_text()
-        self.assertIn("profit target $3,000", text)
-        self.assertIn("one-year drawdown no higher than $2,500 until the profit passes $3,000, then $2,500 plus 30 percent of the profit above $3,000", text)
-        self.assertIn("set on headquarters", text)
-        self.assertIn("130 to 600 trades a year", text)
+        self.assertIn("its trades are counted on that chart's micro", text)
+        self.assertIn("the risk on one trade at or under $500 and the drawdown at or under $1,000, never more than 10", text)
+        self.assertIn("clears the acceptance on the strategy library page", text)
+        self.assertIn("the higher profit / drawdown wins", text)
         self.assertIn("Trade count only breaks a tie", text)
+        for gone in ("set on headquarters", "130 to 600 trades a year", "30 percent of the profit"):
+            self.assertNotIn(gone, text)
 
     def test_the_checker_runs_the_script_on_real_bars_before_engine_four(self):
         from futuresfund.strategy_team import pine_problems, runtime_problems
@@ -1137,13 +1218,16 @@ class CreationTests(unittest.TestCase):
 
 
 class LossCapTests(unittest.TestCase):
-    def test_a_loss_past_750_is_rejected_and_900_trades_cannot_be_saved(self):
+    def setUp(self):
+        _default_book(self)
+
+    def test_a_loss_past_500_is_rejected_and_900_trades_cannot_be_saved(self):
         from datetime import datetime
 
         from futuresfund.objective import consistent_spans, too_many_to_save, trade_loss_ok, trade_spans
 
-        self.assertTrue(trade_loss_ok({"biggest_loser": -750.0}))
-        self.assertFalse(trade_loss_ok({"biggest_loser": -750.01}))
+        self.assertTrue(trade_loss_ok({"biggest_loser": -500.0}))
+        self.assertFalse(trade_loss_ok({"biggest_loser": -500.01}))
         self.assertFalse(too_many_to_save({"trades": 900}))
         self.assertTrue(too_many_to_save({"trades": 901}))
         end = datetime(2026, 10, 15, 16, 0)
@@ -1157,14 +1241,20 @@ class LossCapTests(unittest.TestCase):
         losing_week = trades + [{"exit_time": "2026-10-15 09:00", "pnl": -200.0}]
         self.assertFalse(consistent_spans(trade_spans(losing_week, end)))
 
-    def test_a_stop_set_inside_750_passes_even_when_a_fill_lost_more(self):
+    def test_a_stop_set_inside_500_passes_even_when_a_fill_lost_more(self):
         from futuresfund.objective import acceptance_misses, acceptance_reason, stop_in_script, stop_setting, trade_loss_ok
+        from futuresfund.risk_style import STOP_CAP
 
-        self.assertTrue(trade_loss_ok({"biggest_loser": -1400.0, "stop_dollars": 700}))
-        self.assertTrue(trade_loss_ok({"biggest_loser": -1400.0, "stop_dollars": 750}))
-        self.assertFalse(trade_loss_ok({"biggest_loser": -300.0, "stop_dollars": 900}))
-        # An older run has the stop in its settings. The engine ran anything above $700 at $700.
-        self.assertEqual(stop_setting({"params": {"stop_dollars": 1200}}), 700.0)
+        # On its own contract the risk on one trade is the stop: at or under $500, whatever a fill lost.
+        self.assertTrue(trade_loss_ok({"biggest_loser": -1400.0, "stop_dollars": 400}))
+        self.assertTrue(trade_loss_ok({"biggest_loser": -1400.0, "stop_dollars": 500}))
+        self.assertFalse(trade_loss_ok({"biggest_loser": -300.0, "stop_dollars": 501}))
+        # Results are in the chart's own dollars (owner, 2026-11-12): a row counted on MES while that was on is read on
+        # its ES stop again, and a $1,500 stop is past the $500 cap. A stop inside it passes whatever a fill lost.
+        self.assertFalse(trade_loss_ok({"instrument": "ES", "trades_on": "MES", "unit_risk": 152.0, "biggest_loser": -190.0, "stop_dollars": 1500}))
+        self.assertTrue(trade_loss_ok({"instrument": "ES", "trades_on": "MES", "unit_risk": 52.0, "biggest_loser": -690.0, "stop_dollars": 450}))
+        # An older run has the stop in its settings. The engine ran anything above the stop cap at the cap.
+        self.assertEqual(stop_setting({"params": {"stop_dollars": STOP_CAP + 300}}), STOP_CAP)
         self.assertTrue(trade_loss_ok({"biggest_loser": -1100.0, "params": {"stop_dollars": 500}}))
         # Without a recorded stop, the largest loss is the check.
         self.assertFalse(trade_loss_ok({"biggest_loser": -1100.0, "params": {"length": 20}}))
@@ -1172,11 +1262,11 @@ class LossCapTests(unittest.TestCase):
         self.assertEqual(stop_in_script(script), 650.0)
         self.assertIsNone(stop_in_script("len = input.int(20)"))
         row = {"net_profit": 9000.0, "max_drawdown": 200.0, "trades": 200, "days": 260, "win_rate": 50.0, "profit_factor": 1.5,
-               "biggest_loser": -1300.0, "held_loser": -1300.0, "stop_dollars": 700}
+               "biggest_loser": -1300.0, "held_loser": -1300.0, "stop_dollars": 500}
         self.assertNotIn("trade_loss", acceptance_misses(row))
         wide = dict(row, stop_dollars=1000)
         self.assertEqual(acceptance_misses(wide)["trade_loss"], 1000.0)
-        self.assertIn("The stop is set at $1,000", acceptance_reason(wide))
+        self.assertEqual(acceptance_reason(wide), "The risk on one trade is $1,000, more than the $500 limit, so this strategy was not included.")
 
 
 if __name__ == "__main__":

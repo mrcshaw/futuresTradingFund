@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 # A one-year run that clears every acceptance box in ACCEPTANCE_LIMITS. A created script moves on only after one of these.
 ACCEPTANCE_LIMITS = {'min_profit': 6000.0, 'profit_factor': 1.1, 'win_rate': 40.0, 'min_trades': 100, 'drawdown_pct': 2.0, 'goal': 'win_rate', 'use_drawdown': True, 'use_trades': True, 'use_profit': True, 'use_factor': True, 'use_win_rate': True}
-PASSING_RUN = {'net_profit': 9000, 'max_drawdown': 1000, 'trades': 200, 'days': 260, 'win_rate': 50.0, 'profit_factor': 1.5, 'biggest_loser': -400, 'stop_dollars': 500, 'spans': {'7': {'net_profit': 300, 'trades': 5, 'biggest_loser': -100}, '30': {'net_profit': 1200, 'trades': 20, 'biggest_loser': -100}, '90': {'net_profit': 3000, 'trades': 60, 'biggest_loser': -100}, '365': {'net_profit': 9000, 'trades': 200, 'biggest_loser': -100}}}
+PASSING_RUN = {'net_profit': 9000, 'max_drawdown': 1000, 'trades': 200, 'days': 260, 'win_rate': 50.0, 'profit_factor': 1.5, 'biggest_loser': -400, 'biggest_winner': 800, 'stop_dollars': 500, 'spans': {'7': {'net_profit': 300, 'trades': 5, 'biggest_loser': -100, 'biggest_winner': 200}, '30': {'net_profit': 1200, 'trades': 20, 'biggest_loser': -100, 'biggest_winner': 200}, '90': {'net_profit': 3000, 'trades': 60, 'biggest_loser': -100, 'biggest_winner': 200}, '365': {'net_profit': 9000, 'trades': 200, 'biggest_loser': -100, 'biggest_winner': 200}}}
 
 
 def _default_book(test):
@@ -24,6 +24,26 @@ def _default_book(test):
     patcher = mock.patch.object(bookmod, "BOOK_PATH", Path(folder.name) / "book.json")
     patcher.start()
     test.addCleanup(patcher.stop)
+
+
+def _full_size_book(test):
+    """The default boxes with a one-trade cap above the full-size stop ladder ($6,000, the ladder tops out at $5,000).
+
+    Results are judged in the dollars of the chart they ran on (owner, 2026-11-12), so the default $500 cap
+    would halve every full-size ladder stop before the ladder itself is measured.
+    """
+    from futuresfund import book as bookmod
+
+    _default_book(test)
+    bookmod.save_strategy_acceptance({**bookmod.ACCEPTANCE_DEFAULTS, "risk_cap": 6000.0})
+
+
+def _chart_dollar_book(test, **saved):
+    """The default boxes with the given numbers changed, for full-size rows judged in their own chart's dollars."""
+    from futuresfund import book as bookmod
+
+    _default_book(test)
+    bookmod.save_strategy_acceptance({**bookmod.ACCEPTANCE_DEFAULTS, **saved})
 
 
 class CandidateTests(unittest.TestCase):
@@ -41,8 +61,11 @@ class CandidateTests(unittest.TestCase):
     def test_a_passing_result_does_not_stop_the_remaining_attempts(self):
         from futuresfund.learn import study_parameters
 
+        _default_book(self)
+
+        # A year that clears the default boxes: over $3,000 profit, a $400 drawdown, 60 trades, profit factor 1.5.
         def execute(params):
-            return {"net_profit": 3000 + params["length"], "max_drawdown": 400, "trades": 5, "win_rate": 40}
+            return {"net_profit": 4000 + params["length"], "max_drawdown": 400, "trades": 60, "win_rate": 40, "profit_factor": 1.5}
 
         trials = study_parameters({"length": 10}, execute, limit=15)
         self.assertGreater(len(trials), 1)
@@ -98,10 +121,11 @@ class CandidateTests(unittest.TestCase):
             {"params": {"length": 14, "zone": 1.5}, "net_profit": 40, "max_drawdown": 18, "trades": 4},
         ]
         plan = next_plan({"length": 10, "zone": 1.5}, trials)
-        self.assertEqual(plan["length"], 14)
-        self.assertEqual(plan["zone"], 3.0)
+        # Profit / drawdown rose (0.5 to 2.2), so length takes another step the same way.
+        self.assertEqual(plan["length"], 18)
+        self.assertEqual(plan["zone"], 1.5)
 
-    def test_a_profit_gain_with_a_higher_drawdown_changes_a_different_input(self):
+    def test_a_profit_gain_with_a_higher_drawdown_continues_the_same_input(self):
         from futuresfund.learn import next_plan
 
         _default_book(self)
@@ -110,8 +134,10 @@ class CandidateTests(unittest.TestCase):
             {"params": {"length": 14, "stop_pts": 20}, "net_profit": 180, "max_drawdown": 90, "trades": 20},
         ]
         plan = next_plan({"length": 10, "stop_pts": 20}, trials)
-        self.assertEqual(plan["length"], 14)
-        self.assertEqual(plan["stop_pts"], 40)
+        # The goal is more profit (owner, 2026-11-12): $100 to $180 moves toward it, though the drawdown rose,
+        # so length takes another step the same way and the stop is left alone.
+        self.assertEqual(plan["length"], 18)
+        self.assertEqual(plan["stop_pts"], 20)
 
     def test_a_step_away_from_the_goal_reverses_that_input(self):
         from futuresfund.learn import next_plan
@@ -122,8 +148,9 @@ class CandidateTests(unittest.TestCase):
             {"params": {"length": 14, "stop_pts": 20}, "net_profit": 970, "max_drawdown": 200, "trades": 20},
         ]
         plan = next_plan({"length": 10, "stop_pts": 20}, trials)
-        self.assertEqual(plan["length"], 10)
-        self.assertEqual(plan["stop_pts"], 40)
+        # Profit / drawdown fell (5.0 to 4.85), so length steps back the other way from 10.
+        self.assertEqual(plan["length"], 6)
+        self.assertEqual(plan["stop_pts"], 20)
 
     def test_a_listed_choice_is_an_input_the_search_can_change(self):
         from futuresfund.learn import next_plan
@@ -257,17 +284,27 @@ class CandidateTests(unittest.TestCase):
         from futuresfund.learn import next_plan
         from futuresfund.objective import scale_move
 
-        origin = {"stop_dollars": 500.0, "length": 10}
-        first_row = {"params": dict(origin), "net_profit": -149580.0, "max_drawdown": 185091.0, "trades": 5640, "days": 260}
-        wider_row = {"params": {"stop_dollars": 700.0, "length": 10}, "net_profit": -120000.0, "max_drawdown": 160000.0, "trades": 5400, "days": 260}
+        _full_size_book(self)
+        # Runs on the ES chart counted on one MES, as the engine returns them: the stop is in ES dollars.
+        micro = {"instrument": "ES", "trades_on": "MES"}
+        origin = {"stop_dollars": 2500.0, "length": 10}
+        first_row = {"params": dict(origin), "net_profit": -149580.0, "max_drawdown": 185091.0, "trades": 5640, "days": 260, **micro}
+        wider_row = {"params": {"stop_dollars": 3000.0, "length": 10}, "net_profit": -120000.0, "max_drawdown": 160000.0, "trades": 5400, "days": 260, **micro}
         first = next_plan(origin, [first_row])
-        self.assertEqual(first["stop_dollars"], 700.0)
+        self.assertEqual(first["stop_dollars"], 3000.0)
         self.assertEqual(first["length"], 10)
         self.assertEqual(scale_move(first_row, wider_row, 50000), "closer")
         further = next_plan(origin, [first_row, wider_row])
-        # The stop is at its $700 cap and this script has no target, so an indicator moves next.
-        self.assertEqual(further["stop_dollars"], 700.0)
-        self.assertNotEqual(further["length"], 10)
+        # Still closer, so the stop keeps walking the ladder to its next rung.
+        self.assertEqual(further["stop_dollars"], 4000.0)
+        self.assertEqual(further["length"], 10)
+        rows = [first_row, wider_row]
+        for stop, profit, drawdown in ((4000.0, -100000.0, 140000.0), (5000.0, -80000.0, 120000.0)):
+            rows.append({"params": {"stop_dollars": stop, "length": 10}, "net_profit": profit, "max_drawdown": drawdown, "trades": 5400, "days": 260, **micro})
+        at_cap = next_plan(origin, rows)
+        # The stop is at its $5,000 cap and this script has no target, so an indicator moves next.
+        self.assertEqual(at_cap["stop_dollars"], 5000.0)
+        self.assertNotEqual(at_cap["length"], 10)
 
     def test_a_wider_stop_that_loses_more_than_1800_on_one_trade_is_reversed(self):
         from futuresfund.learn import next_plan
@@ -308,34 +345,37 @@ class CandidateTests(unittest.TestCase):
     def test_a_stop_that_moves_away_from_the_goal_is_reversed(self):
         from futuresfund.learn import next_plan
 
-        origin = {"stop_dollars": 500.0, "tp_dollars": 3000.0, "length": 10}
-        better = {"stop_dollars": 500.0, "tp_dollars": 3000.0, "length": 10}
-        worse = {"stop_dollars": 800.0, "tp_dollars": 4800.0, "length": 10}
+        _full_size_book(self)
+        micro = {"instrument": "ES", "trades_on": "MES"}
+        origin = {"stop_dollars": 2000.0, "tp_dollars": 3000.0, "length": 10}
+        better = {"stop_dollars": 2000.0, "tp_dollars": 3000.0, "length": 10}
+        worse = {"stop_dollars": 5600.0, "tp_dollars": 6800.0, "length": 10}
         plan = next_plan(origin, [
-            {"params": better, "net_profit": -100000.0, "max_drawdown": 120000.0, "trades": 5000, "days": 260},
-            {"params": worse, "net_profit": -140000.0, "max_drawdown": 160000.0, "trades": 5000, "days": 260},
+            {"params": better, "net_profit": -100000.0, "max_drawdown": 120000.0, "trades": 5000, "days": 260, **micro},
+            {"params": worse, "net_profit": -140000.0, "max_drawdown": 160000.0, "trades": 5000, "days": 260, **micro},
         ])
-        # The ladder still measures the next rung. The best pair is kept when the indicators start.
-        self.assertEqual(plan["stop_dollars"], 700.0)
-        self.assertEqual(plan["tp_dollars"], 5000.0)
+        # The ladder still measures the next rung, held at the $5,000 cap. The best pair is kept when the indicators start.
+        self.assertEqual(plan["stop_dollars"], 5000.0)
+        self.assertEqual(plan["tp_dollars"], 7500.0)
         self.assertEqual(plan["length"], 10)
 
     def test_a_flat_stop_moves_to_the_target_then_the_script_then_back(self):
         from futuresfund.learn import next_plan
 
-        origin = {"stop_dollars": 500.0, "tp_dollars": 3000.0, "length": 10}
-        same = {"net_profit": -50000.0, "max_drawdown": 60000.0, "trades": 4000, "days": 260}
-        held = {"stop_dollars": 700.0, "tp_dollars": 6000.0, "length": 10}
+        _full_size_book(self)
+        origin = {"stop_dollars": 2000.0, "tp_dollars": 3000.0, "length": 10}
+        same = {"net_profit": -50000.0, "max_drawdown": 60000.0, "trades": 4000, "days": 260, "instrument": "ES", "trades_on": "MES"}
+        held = {"stop_dollars": 5000.0, "tp_dollars": 6000.0, "length": 10}
         rows = [
             {"params": dict(origin), **same},
             {"params": dict(held), **same},
         ]
         flat_stop = next_plan(origin, rows)
-        self.assertEqual(flat_stop["stop_dollars"], 700.0)
+        self.assertEqual(flat_stop["stop_dollars"], 5000.0)
         self.assertEqual(flat_stop["tp_dollars"], 7500.0)
         self.assertEqual(flat_stop["length"], 10)
         capped = next_plan(origin, rows + [{"params": dict(flat_stop), **same}])
-        self.assertEqual(capped["stop_dollars"], 700.0)
+        self.assertEqual(capped["stop_dollars"], 5000.0)
         self.assertEqual(capped["tp_dollars"], 10000.0)
         self.assertEqual(capped["length"], 10)
 
@@ -352,12 +392,16 @@ class CandidateTests(unittest.TestCase):
     def test_a_profit_with_a_large_drawdown_cuts_the_trade_count(self):
         from futuresfund.learn import next_plan
 
-        origin = {"stop_dollars": 500.0, "cooldown_bars": 3}
+        _full_size_book(self)
+        origin = {"stop_dollars": 1000.0, "cooldown_bars": 3}
         plan = next_plan(origin, [{
             "params": dict(origin), "net_profit": 3500.0, "max_drawdown": 20827.0, "trades": 810, "days": 1291,
+            "instrument": "ES", "trades_on": "MES",
         }])
-        self.assertEqual(plan["stop_dollars"], 700.0)
-        self.assertEqual(plan["cooldown_bars"], 3)
+        # The opening makes the year's $3,000, so its stop stays. One MES already falls past the $1,000
+        # drawdown limit, so the next run cuts the trades: the cooldown doubles.
+        self.assertEqual(plan["stop_dollars"], 1000.0)
+        self.assertEqual(plan["cooldown_bars"], 6)
 
     def test_a_fixed_pivot_length_becomes_an_input(self):
         from futuresfund.learn import promote_fixed_pivots
@@ -393,14 +437,21 @@ class CandidateTests(unittest.TestCase):
         plan = next_plan(origin, trials)
         self.assertGreater(plan["length"], 10)
 
-    def test_a_drawdown_above_twenty_percent_of_the_account_does_not_pass(self):
+    def test_a_drawdown_past_the_limit_does_not_pass(self):
         from futuresfund.learn import _passed
 
-        crossed = {"net_profit": 4000, "max_drawdown": 2800.01, "trades": 4, "stop_reason": ""}
-        inside = {"net_profit": 4000, "max_drawdown": 1200, "trades": 4, "stop_reason": "Trailing DD breached", "breached": True}
-        short = {"net_profit": 500, "max_drawdown": 400, "trades": 4, "stop_reason": ""}
-        kept = {"net_profit": 3000, "max_drawdown": 800, "trades": 4, "stop_reason": "Profit target reached"}
+        # Passed is acceptance for the row's window (here a year) under the default boxes; the
+        # headquarters trailing drawdown and profit target are not used to mark a research row.
+        _default_book(self)
+        steady = {"trades": 60, "profit_factor": 1.5}
+        crossed = {"net_profit": 4000, "max_drawdown": 1000.01, "stop_reason": "", **steady}
+        inside = {"net_profit": 4000, "max_drawdown": 900, "stop_reason": "Trailing DD breached", "breached": True, **steady}
+        short = {"net_profit": 500, "max_drawdown": 400, "stop_reason": "", **steady}
+        kept = {"net_profit": 3500, "max_drawdown": 800, "stop_reason": "Profit target reached", **steady}
+        # One MES on the ES chart that already falls $1,200 cannot be sized inside the $1,000 limit.
+        micro = {"net_profit": 4000, "max_drawdown": 1200, "instrument": "ES", "trades_on": "MES", **steady}
         self.assertFalse(_passed(crossed, 50000))
+        self.assertFalse(_passed(micro, 50000))
         self.assertTrue(_passed(inside, 50000))
         self.assertFalse(_passed(short, 50000))
         self.assertTrue(_passed(kept, 50000))
@@ -525,13 +576,20 @@ class ReportShapeTests(unittest.TestCase):
         self.assertIn("not used to accept or reject a run", facts)
         self.assertIn("Trades a week: 16.9", facts)
         self.assertIn("strategy library page", facts)
-        self.assertIn("The profit of $744 is less than 3 times the drawdown of $5,626", facts)
+        # The run is judged in the GC chart's own dollars (owner, 2026-11-12): its $5,626 drawdown is the first miss.
+        self.assertIn("Signals and orders on GC: $744 profit and $5,626 drawdown", facts)
+        self.assertIn("The drawdown is $5,626, more than the $1,000 limit, so this strategy was not included.", facts)
+        self.assertNotIn("orders on 1 MGC", facts)
         self.assertNotIn("Meets the profit target", facts)
         self.assertNotIn("Filed in the", facts)
         self.assertNotIn("1. The bet", facts)
+        # Inside the drawdown limit, the profit is the miss: $744 is under a full-size chart's $3,000 year.
+        with mock.patch("futuresfund.library.shelf_for", return_value=[]):
+            shallow = _result_facts({"title": "Smart Trail NO CONDITIONS ES Evening"}, Path("smart.pine"), {**best, "max_drawdown": 500.0}, "QO", 200)
+        self.assertIn("The library keeps a profit over $3,000 a year ($250 a month) on this chart. This run made $744, so it was not filed.", shallow)
 
         def writer(prompt):
-            self.assertIn("Profit 744.0", prompt)
+            self.assertIn("Signals and orders on GC: $744 profit and $5,626 drawdown", prompt)
             self.assertIn("On the strategy library: no", prompt)
             return "Filed in the Gold strategy library (GC1!). 15m profit 744.0, drawdown 5626.0, trades 71."
 
@@ -613,16 +671,20 @@ class ReportShapeTests(unittest.TestCase):
 
 
 class FirmRatioMailTests(unittest.TestCase):
-    def test_the_portfolio_manager_emails_a_near_ratio_and_files_it(self):
+    def test_the_portfolio_manager_emails_a_one_month_candidate_and_files_it(self):
         from unittest import mock
 
         from futuresfund.board import Board
         from futuresfund.learn import _offer_library
 
+        # The library email goes to a filed run whose profit / drawdown reaches the one-month aim
+        # (micro_account.goal_ratio, 18 under the default $1,000 drawdown). The rows are ES runs judged in
+        # the ES chart's own dollars (owner, 2026-11-12); the drawdown box is off so a full-size run is filed.
+        _chart_dollar_book(self, use_drawdown=False)
         sent = []
         filed = []
 
-        def fake_record(entry):
+        def fake_record(entry, **kwargs):
             filed.append(dict(entry))
             return True
 
@@ -652,39 +714,43 @@ class FirmRatioMailTests(unittest.TestCase):
         }
         crew = Immediate()
         with TemporaryDirectory() as tmp, mock.patch("futuresfund.learn.NOTES", Path(tmp)), mock.patch(
-            "futuresfund.library.record_profitable", fake_record
-        ), mock.patch("futuresfund.library.record_untested", lambda entry, **kwargs: False), mock.patch(
+            "futuresfund.library.record_profitable", lambda entry: False
+        ), mock.patch("futuresfund.library.record_untested", fake_record), mock.patch(
             "futuresfund.mailer.send_report", fake_send
-        ), mock.patch("futuresfund.library.shelf_for", lambda title, contract="": list(filed)), mock.patch(
-            "futuresfund.crew.get_crew", lambda _board: crew
-        ):
+        ), mock.patch("futuresfund.crew.get_crew", lambda _board: crew):
+            # $50,000 on ES with a $2,000 drawdown: profit / drawdown 25.
             _offer_library(board, {"title": "Overnight Drift"}, Path("overnight_drift.pine"), row)
             self.assertEqual(crew.agent, "Portfolio Manager")
             self.assertEqual(sent[0][0], "Futures fund library: Overnight Drift")
-            self.assertIn("Net profit: $50,000.00.", sent[0][1])
-            self.assertIn("Max drawdown: $2,000.00.", sent[0][1])
-            self.assertIn("On the strategy library: yes", sent[0][1])
+            self.assertIn("Net profit: $50,000.00", sent[0][1])
+            self.assertIn("Max drawdown: $2,000.00", sent[0][1])
+            self.assertIn("Signals and orders on ES: $50,000 profit and $2,000 drawdown", sent[0][1])
+            self.assertNotIn(" at 5 MES", sent[0][1])
+            self.assertIn("one-month candidate", sent[0][1])
+            self.assertIn("On the not-yet-full-dataset list: yes.", sent[0][1])
             self.assertEqual(filed[0]["net_profit"], 50000.0)
             posted = [item["text"] for item in board.snapshot()["messages"] if item["author"] == "Portfolio Manager"]
             self.assertTrue(any("thefutureoffuturestrading@gmail.com" in text for text in posted))
 
             sent.clear()
             filed.clear()
+            # $40,000 is profit / drawdown 20, still at the aim.
             _offer_library(board, {"title": "Buffered"}, Path("buffered.pine"), dict(row, net_profit=40000.0))
             self.assertEqual(sent[0][0], "Futures fund library: Buffered")
-            self.assertIn("Net profit: $40,000.00.", sent[0][1])
+            self.assertIn("Net profit: $40,000.00", sent[0][1])
 
             sent.clear()
             filed.clear()
             _offer_library(board, {"title": "Larger"}, Path("larger.pine"), dict(row, net_profit=80000.0))
             self.assertEqual(len(sent), 1)
-            self.assertIn("Net profit: $80,000.00.", sent[0][1])
+            self.assertIn("Net profit: $80,000.00", sent[0][1])
 
             sent.clear()
             filed.clear()
-            _offer_library(board, {"title": "Small"}, Path("small.pine"), dict(row, net_profit=39000.0))
+            # $30,000 is profit / drawdown 15: it passes acceptance and is filed, but it is under the aim.
+            _offer_library(board, {"title": "Small"}, Path("small.pine"), dict(row, net_profit=30000.0))
             self.assertEqual(sent, [])
-            self.assertEqual(filed[0]["net_profit"], 39000.0)
+            self.assertEqual(filed[0]["net_profit"], 30000.0)
 
             filed.clear()
             _offer_library(board, {"title": "Thin"}, Path("thin.pine"), dict(row, trades=2))
@@ -695,7 +761,19 @@ class FirmRatioMailTests(unittest.TestCase):
             sent.clear()
             shrinking = {"7": {"net_profit": 900.0, "trades": 4}, "30": {"net_profit": 600.0, "trades": 14},
                          "90": {"net_profit": 4000.0, "trades": 40}, "365": {"net_profit": 50000.0, "trades": 170}}
+            # Windows that grow unevenly are no longer a rule: the year passes, so the run is filed.
             _offer_library(board, {"title": "Shrinking"}, Path("shrinking.pine"), dict(row, spans=shrinking))
+            self.assertEqual([entry["title"] for entry in filed], ["Shrinking"])
+
+            filed.clear()
+            sent.clear()
+            # A created script still needs a profit on every window of 7, 30, 90, and 365 days (consistent_spans).
+            created = Path(tmp) / "createdStrategies"
+            created.mkdir()
+            script = created / "losing_month.pine"
+            script.write_text('//@version=5\nstrategy("Losing Month", overlay=true)\n', encoding="utf-8")
+            losing = dict(shrinking, **{"30": {"net_profit": -600.0, "trades": 14}})
+            _offer_library(board, {"title": "Losing Month"}, script, dict(row, spans=losing))
             self.assertEqual(filed, [])
             self.assertEqual(sent, [])
 
@@ -708,6 +786,10 @@ class RatioLibraryTests(unittest.TestCase):
         from futuresfund.board import Board
         from futuresfund.learn import _offer_library
 
+        # A GC run judged in the GC chart's own dollars (owner, 2026-11-12): $53,895 profit, a $2,000 drawdown
+        # and its $1,000 stop at risk on a trade. Its profit / drawdown (26.9) reaches the one-month aim that
+        # sends the library email. The book's drawdown box is off and its one-trade cap is $1,000.
+        _chart_dollar_book(self, use_drawdown=False, risk_cap=1000.0)
         measured = {
             "engine": "backtrader",
             "runner": "backtrader",
@@ -718,8 +800,8 @@ class RatioLibraryTests(unittest.TestCase):
             "win_rate": 65,
             "profit_factor": 1.4,
             "instrument": "GC",
-            "timeframe": "2m",
-            "params": {"stop_dollars": 1500.0, "tp_dollars": 9000.0},
+            "timeframe": "5m",
+            "params": {"stop_dollars": 1000.0, "tp_dollars": 9000.0},
             "profit_ratio": 1.2,
         }
         sent = []
@@ -748,8 +830,11 @@ class RatioLibraryTests(unittest.TestCase):
             listed = library.search_library("GC1!")["untested"]
             self.assertEqual(len(listed), 1)
             self.assertEqual(listed[0]["script"], "Delta Volume BOS Day Shift")
+            # The list shows what the tester shows on GC, with no micro size.
             self.assertEqual(listed[0]["net_profit"], 53895.0)
             self.assertEqual(listed[0]["max_drawdown"], 2000.0)
+            self.assertNotIn("full_size", listed[0])
+            self.assertFalse(listed[0].get("size"))
             self.assertEqual(listed[0]["trades"], 400)
             self.assertFalse(listed[0]["full_dataset"])
             self.assertGreaterEqual(listed[0]["profit_to_drawdown"], 1.5)
@@ -774,6 +859,7 @@ class RatioLibraryTests(unittest.TestCase):
                 Path("delta_volume_bos_day.pine"),
                 dict(measured, net_profit=30000.0),
             )
+            # The lower profit does not take the slot.
             self.assertEqual(library.search_library("GC1!")["untested"][0]["net_profit"], 53895.0)
 
             _offer_library(
@@ -791,6 +877,8 @@ class RatioLibraryTests(unittest.TestCase):
         from futuresfund.board import Board
         from futuresfund.learn import _offer_library
 
+        # The default boxes, drawdown box on: the desk's saved book must not decide this.
+        _default_book(self)
         row = {
             "engine": "backtrader",
             "runner": "backtrader",
@@ -827,6 +915,9 @@ class RatioLibraryTests(unittest.TestCase):
         from futuresfund.board import Board
         from futuresfund.learn import _offer_library
 
+        # NQ runs judged in the NQ chart's own dollars (owner, 2026-11-12), under a $10,000 drawdown limit
+        # and a $1,000 cap on one trade.
+        _chart_dollar_book(self, max_fall=10000.0, risk_cap=1000.0)
         row = {
             "engine": "backtrader",
             "runner": "backtrader",
@@ -853,12 +944,14 @@ class RatioLibraryTests(unittest.TestCase):
             self.assertEqual(library.search_library("NQ1!")["untested"], [])
             self.assertEqual(library.search_library("NQ1!")["strategies"], [])
 
-            held = dict(row, biggest_loser=-700.0, max_drawdown=15000.0, profit_ratio=1.2)
+            # The first run falls $18,580, past the $10,000 drawdown limit. At $9,000 it is filed.
+            held = dict(row, biggest_loser=-700.0, max_drawdown=9000.0, profit_ratio=1.2)
             _offer_library(Board(), {"title": "POC RSI Momentum v20"}, Path("poc_rsi_momentum_v20.pine"), held)
             listed = library.search_library("NQ1!")["untested"]
             self.assertEqual(len(listed), 1)
             self.assertEqual(listed[0]["win_rate"], 62.93)
             self.assertEqual(listed[0]["net_profit"], 57885.0)
+            self.assertFalse(listed[0].get("size"))
             self.assertEqual(listed[0]["kind"], "Not tested on the full dataset")
             self.assertEqual(library.search_library("NQ1!")["strategies"], [])
 
@@ -891,6 +984,7 @@ class RatioLibraryTests(unittest.TestCase):
             "profit_factor": 1.3,
             "profit_ratio": 1.3,
             "biggest_loser": -400.0,
+            "biggest_winner": 800.0,
             "instrument": "ES",
             "timeframe": "15m",
             "params": {"stop": 10},
@@ -904,12 +998,14 @@ class RatioLibraryTests(unittest.TestCase):
                 "futuresfund.mailer.MAIL_LOG", Path(tmp) / "_sent.json"
             ):
                 bookmod.BOOK_PATH = Path(tmp) / "book.json"
+                # $15,000 on ES with an $800 drawdown, in the ES chart's own dollars.
                 save_strategy_acceptance({
-                    "min_profit": 14000, "profit_factor": 1.1, "win_rate": 48, "min_trades": 60,
+                    "min_profit": 10000, "profit_factor": 1.1, "win_rate": 48, "min_trades": 60,
                 })
                 _offer_library(Board(), {"title": "Kept Run"}, Path("kept_run.pine"), row)
                 listed = library.search_library("ES1!")["untested"]
                 self.assertEqual([item["net_profit"] for item in listed], [15000.0])
+                self.assertEqual([item["max_drawdown"] for item in listed], [800.0])
                 save_strategy_acceptance({
                     "min_profit": 40000, "profit_factor": 2.0, "win_rate": 70, "min_trades": 200,
                 })
@@ -966,10 +1062,12 @@ class QueueTests(unittest.TestCase):
             script = learning / "ema_done.pine"
             script.write_text("strategy(\"EMA done\")", encoding="utf-8")
             covered = {
+                # Finished under this research workflow; an earlier workflow's results run again.
+                "workflow": learn.WORKFLOW_VERSION,
                 "instruments": {
                     name: {"attempts": 1, "trials": [{"trades": 10, "net_profit": 1, "max_drawdown": 1}]}
                     for name in learn.research_instruments()
-                }
+                },
             }
             (notes / "ema_done.json").write_text(json.dumps(covered), encoding="utf-8")
             previous = (learn.LEARNING, learn.LEARNED, learn.NOTES)
@@ -1241,22 +1339,22 @@ class QueueTests(unittest.TestCase):
                     self.assertEqual(learn.jobs_for_chart("5m"), [])
                     passed = {"attempts": 1, "best": PASSING_RUN, "trials": [PASSING_RUN]}
                     (notes / "created_next.json").write_text(
-                        __import__("json").dumps({"instruments": {"NQ": {"best": PASSING_RUN, "charts": {"2m": passed}}}}),
+                        __import__("json").dumps({"instruments": {"NQ": {"best": PASSING_RUN, "charts": {"15m": passed}}}}),
                         encoding="utf-8",
                     )
                     self.assertEqual([path.name for path in learn.jobs_for_chart("5m")], ["created_next.pine"])
-                    self.assertEqual([path.name for path in learn.jobs_for_chart("2m")], ["kept.pine"])
+                    self.assertEqual([path.name for path in learn.jobs_for_chart("15m")], ["kept.pine"])
                     # A learning script held out of the run, such as one that does not compile, hands the chart to createdStrategies.
-                    held = {(str(learning / "kept.pine"), "2m")}
-                    self.assertEqual([path.name for path in learn.jobs_for_chart("2m", held=held)], ["created_next.pine"])
+                    held = {(str(learning / "kept.pine"), "15m")}
+                    self.assertEqual([path.name for path in learn.jobs_for_chart("15m", held=held)], ["created_next.pine"])
                     self.assertFalse(learn.chart_needs_a_script("5m"))
                     counts = {row["timeframe"]: row for row in learn.chart_folder_counts()}
                     self.assertEqual(counts["5m"]["learning_done"], 1)
                     self.assertEqual(counts["5m"]["learning_total"], 1)
                     self.assertEqual(counts["5m"]["created_done"], 0)
                     self.assertEqual(counts["5m"]["created_total"], 1)
-                    self.assertEqual(counts["2m"]["learning_done"], 0)
-                    self.assertEqual(counts["2m"]["learning_open"], 1)
+                    self.assertEqual(counts["15m"]["learning_done"], 0)
+                    self.assertEqual(counts["15m"]["learning_open"], 1)
                     self.assertEqual(counts["5m"]["learning_open"], 0)
                     zero = {"attempts": 4, "trials": [{"trades": 0, "net_profit": 0}]}
                     (notes / "kept.json").write_text(
@@ -1286,17 +1384,17 @@ class QueueTests(unittest.TestCase):
             (learning / "waiting.pine").write_text('strategy("Waiting")\n', encoding="utf-8")
             run = {"attempts": 2, "trials": [{"trades": 8, "net_profit": 400}], "best": {"trades": 8, "net_profit": 400}}
             (notes / "ran.json").write_text(json.dumps({
-                "instruments": {"NQ": {"charts": {"2m": run}}},
+                "instruments": {"NQ": {"charts": {"15m": run}}},
             }), encoding="utf-8")
             previous = (learn.LEARNING, learn.NOTES)
             learn.LEARNING, learn.NOTES = learning, notes
             try:
                 with mock.patch("futuresfund.learn.research_instruments", lambda: ["ES", "NQ"]):
                     counts = {row["timeframe"]: row for row in learn.chart_folder_counts()}
-                    self.assertEqual(counts["2m"]["learning_total"], 2)
-                    self.assertEqual(counts["2m"]["learning_done"], 1)
-                    self.assertEqual(counts["2m"]["learning_open"], 2)
-                    names = [path.name for path in learn.jobs_for_chart("2m")]
+                    self.assertEqual(counts["15m"]["learning_total"], 2)
+                    self.assertEqual(counts["15m"]["learning_done"], 1)
+                    self.assertEqual(counts["15m"]["learning_open"], 2)
+                    names = [path.name for path in learn.jobs_for_chart("15m")]
                     self.assertEqual(names, ["ran.pine", "waiting.pine"])
             finally:
                 learn.LEARNING, learn.NOTES = previous

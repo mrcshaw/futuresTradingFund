@@ -25,22 +25,6 @@ strategy("ES Trend Breakout", overlay=true,
   initial_capital=starting_capital, default_qty_type=strategy.fixed, default_qty_value=contracts,
   commission_type=strategy.commission.cash_per_contract, commission_value=4.50,
   slippage=3, pyramiding=0, process_orders_on_close=false, calc_on_every_tick=true)
-// ===== RISK =====
-pv                = input.float(5, "Point Value ($)")
-stop_dollars      = input.int(250, "Stop ($)", minval=250, maxval=700)
-tp_dollars        = input.int(500, "Take Profit ($)", minval=250)
-use_trail         = input.bool(false, "Enable Trailing Stop")
-trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
-trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
-trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
-trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
-long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
-long_limit = close + tp_dollars / pv
-short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
-short_limit = close - tp_dollars / pv
-if strategy.position_size != 0 and not na(stop_dollars)
-    if strategy.openprofit <= -stop_dollars
-        strategy.close_all(comment="Open P&L > SL Risk")
 
 // ===== EMA SETTINGS =====
 ema_len        = input.int(200, "EMA Length")
@@ -54,6 +38,13 @@ lookback       = input.int(300, "Lookback Window (bars)")
 break_buffer   = input.float(0.75, "Break Beyond Level (pts)")
 
 // ===== EXIT SETTINGS =====
+pv             = input.float(50.0, "Point Value ($)")
+stop_dollars   = input.float(300.0, "Fixed Stop ($)")
+use_trail      = input.bool(true, "Enable Trailing Stop")
+trail_pct      = input.float(45.0, "Trail: Keep % of Peak Profit")
+trail_step_amt = input.float(1000.0, "Trail: Tighten every $X profit")
+trail_step_pct = input.float(10.0, "Trail: Tighten by X% per step")
+trail_min_dollars = input.float(150.0, "Trail: Min Profit Before Trailing ($)")
 hard_tp_dollars = input.float(0.0, "Hard TP $ (0 = off)")
 
 // ===== SESSION =====
@@ -177,11 +168,10 @@ if can_enter and ema_down and not na(tracked_low)
     if close < tracked_low - break_buffer
         float stop_px = close + stop_pts
         strategy.entry("Short", strategy.short)
-        strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
         if hard_tp_pts > 0
-            strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+            strategy.exit("XS", "Short", stop=stop_px, limit=close - hard_tp_pts)
         else
-            strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+            strategy.exit("XS", "Short", stop=stop_px)
         current_stop    := stop_px
         peak_profit_pts := 0.0
         trades_today   += 1
@@ -192,11 +182,10 @@ if can_enter and ema_up and not na(tracked_high)
     if close > tracked_high + break_buffer
         float stop_px = close - stop_pts
         strategy.entry("Long", strategy.long)
-        strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
         if hard_tp_pts > 0
-            strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+            strategy.exit("XL", "Long", stop=stop_px, limit=close + hard_tp_pts)
         else
-            strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+            strategy.exit("XL", "Long", stop=stop_px)
         current_stop    := stop_px
         peak_profit_pts := 0.0
         trades_today   += 1
@@ -217,7 +206,7 @@ if use_trail
             float new_stop = avg + lock_pts
             if new_stop > current_stop
                 current_stop := new_stop
-                strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+                strategy.exit("XL", "Long", stop=current_stop)
     else if strategy.position_size < 0
         float avg = strategy.position_avg_price
         float profit_now = avg - low
@@ -231,7 +220,7 @@ if use_trail
             float new_stop = avg - lock_pts
             if new_stop < current_stop
                 current_stop := new_stop
-                strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+                strategy.exit("XS", "Short", stop=current_stop)
 
 // ===== VISUALS =====
 plot(ema_val, "EMA", color=ema_up ? color.green : ema_down ? color.red : color.gray, linewidth=2)

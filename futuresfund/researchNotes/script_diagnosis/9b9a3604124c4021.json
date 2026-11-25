@@ -1,0 +1,36 @@
+{
+ "reviewed": [
+  "7 CL 15m",
+  "7 CL 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run has a 23.1% win rate (3 wins out of 13 trades) when at least 56.96% is required at the current profit level, so the daily trade cap must be cut to remove the excess losing trades and raise the win rate.",
+  "script": null,
+  "params": {
+   "stop_dollars": 84,
+   "tp_dollars": 1250,
+   "cooldown_bars": 45,
+   "use_session": false,
+   "sess_start_hr": 1,
+   "sess_start_mn": 1,
+   "sess_end_hr": 11,
+   "desk_daily_loss": 800,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "stop_dollars": 84,
+   "tp_dollars": 1250,
+   "cooldown_bars": 45,
+   "use_session": false,
+   "sess_start_hr": 1,
+   "sess_start_mn": 1,
+   "sess_end_hr": 11,
+   "desk_daily_loss": 800,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 3
+  },
+  "redesign": false
+ },
+ "version": 5
+}

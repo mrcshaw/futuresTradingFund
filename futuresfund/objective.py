@@ -1,20 +1,21 @@
-"""The research objective: drawdown inside the pro account rule, then the trade count.
+"""The research objective: stay inside the account's limits on micros, then profit / drawdown.
 
 Every desk that ranks a backtest reads this module, so the researchers, the library, headquarters,
 the meetings, and the creation team all pull in the same direction.
 
-A script passes when it clears the acceptance boxes on the strategy library page (acceptance_misses).
-The proving stages use the same boxes pro-rated to their sessions (stage_bars): a 7-day test is 5 of the
-260 sessions in a year. The trade count that passes is the library count; more than 600 trades a year
-never passes. The search ranking below still aims at 130 to 600 trades a year: that band steers the
-search and passes or fails nothing. Two or three trades is not a
-strategy that can be tried in the market, so it does not count however large the number. Among acceptable
-results the smaller max drawdown wins; drawdowns inside the same band count as equal, and then the larger
-profit decides.
-Until the target is hit, the larger profit wins, so the search climbs toward the target instead of
-shrinking into a tiny, flat result. A profitable result outside the pace band ranks below every paced
-result and climbs toward the band. Trade count breaks a tie and nothing else. Consistency across
-charts is reported, not optimized. A result that never trades has no drawdown and no place in the ranking.
+A script runs on the full-size chart and its trades are counted on the micro (micro_account). A result
+holds one-micro dollars, and its size is solved: the most micros that keep the risk on one trade at or
+under risk_cap and the drawdown at or under max_fall, never more than max_micros (owner, 2026-11-12).
+A script passes when it clears the acceptance rules at that size (acceptance_misses): the profit asked
+for its window, the risk on one trade, the drawdown, the profit factor, enough trades, and on a year no
+more than 45 percent of its weeks losing money. The numbers are saved on the strategy library page.
+The proving stages use the same rules with the profit and the trade count pro-rated to their sessions
+(stage_bars): a 7-day test is 5 of the 260 sessions in a year.
+The search steers by one number, profit divided by drawdown (micro_account.ratio_of), and research_rank
+orders results by it. Two or three trades is not a strategy that can be tried in the market, so it does
+not count however large the number. A result that never trades has no drawdown and no place in the
+ranking. The headquarters order (tier, rank) is kept for the headquarters leaders and the cards, and
+the helpers of the rules acceptance no longer uses stay in place for their other callers.
 """
 
 from __future__ import annotations
@@ -25,12 +26,14 @@ import threading
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from futuresfund import micro_account
+
 BAND_SHARE = 0.05         # a drawdown band is this share of the headquarters drawdown ($125 at $2,500)
-PACE_WEEK_MIN = 4         # left in the objective stamp; the rewarded count is the year band below
+PACE_WEEK_MIN = 4         # not read by acceptance, the search order, or the stamp; kept for older readers
 LIBRARY_PACE_WEEK = 3     # read only by library_pace, which no filing gate calls; filing follows acceptance_misses
-PACE_WEEK_MAX = 7         # left in the objective stamp; more than 600 trades a year is not rewarded
-TRADES_YEAR_MIN = 130     # the search ranking's aim on a 260-session year; it passes or fails nothing (stage_bars does)
-TRADES_YEAR_MAX = 600     # more trades than this are not rewarded
+PACE_WEEK_MAX = 7         # not read by acceptance, the search order, or the stamp; kept for older readers
+TRADES_YEAR_MIN = 130     # the low end of the headquarters pace band (paced, tradable); research_rank does not read it
+TRADES_YEAR_MAX = 600     # the high end of the old headquarters pace band; neither acceptance nor the trade cut reads it
 PACE_SLACK = 0            # under 4 a week does not count; 2 or 3 trades total is not a strategy
 PACE_MIN = 4 / 5          # the same band, in trades a trading day, for older comparisons
 PACE_MAX = 7 / 5
@@ -41,7 +44,7 @@ FIRM_DRAWDOWN = 22_000.0  # the drawdown beside that profit
 FIRM_BUFFER = 10_000.0    # profit may be this much lower and still count
 PROFIT_DRAWDOWN_SHARE = 0.30  # past the profit target, the drawdown limit grows by this share of each dollar above it
 RATIO_FLOOR = 1 / PROFIT_DRAWDOWN_SHARE  # the same rule as profit over drawdown
-YEAR_DRAWDOWN_MULTIPLE = 3.0  # a year result is filed only when its profit is at least this many times its largest drawdown
+YEAR_DRAWDOWN_MULTIPLE = 3.0  # read by profit_covers_drawdown only; acceptance holds the drawdown to max_fall at the solved size
 
 TIER_NONE = 0             # error, no trades, or nothing measured
 TIER_LOSING = 1           # lost money, crossed the trailing drawdown, or drew down past the limit
@@ -131,8 +134,8 @@ def stage_passed(row: dict | None, days: int, account_size: float = 50_000.0) ->
     """A short-window run moves to the next stage when it is profitable and clears the saved boxes pro-rated to it.
 
     stage_bars(days) holds the numbers: the profit box and the library trade count times the stage's
-    share of a 260-session year (5, 21, and 64 sessions), and at most 600 trades a year at that pace.
-    The drawdown rule, the one-trade stop, the profit factor, and the win rate are the same as for the year.
+    share of a 260-session year (5, 21, and 64 sessions). The risk on one trade, the drawdown, and the
+    profit factor are the same as for the year, and the dollars are at the solved size.
     """
     return not acceptance_misses(row, days=days)
 
@@ -187,11 +190,15 @@ def stage_bars(days: int | None = None, limits: dict | None = None) -> dict:
     The numbers come from the boxes saved on the strategy library page (book.strategy_acceptance), pro-rated
     to the window's share of a 260-session year:
     profit is the profit box times the share; the fewest trades are the library trade count times the share,
-    rounded up; the most trades are 600 a year at the same pace. The drawdown rule is not scaled: a short
-    window's drawdown can never be larger than the drawdown of the year that holds it. The stop on one trade,
-    the profit factor, and the win rate are not scaled either. Profit above the drawdown and profit that grows
-    from 7 to 365 days are checked on the year only. STAGE_TRADES_PER_WEEK, when it is above 0, is an extra
-    floor of that many trades for every five sessions.
+    rounded up. The drawdown limit (max_fall) is not scaled: a short window's drawdown can never be larger
+    than the drawdown of the year that holds it. The risk on one trade (risk_cap) and the profit factor are
+    not scaled either. Every dollar is at the solved size, never more than max_micros. goal_ratio is the
+    profit / drawdown a year needs for four scripts to pass the evaluation in a month; it is shown and
+    passes or fails nothing. STAGE_TRADES_PER_WEEK, when it is above 0, is an extra floor of that many
+    trades for every five sessions.
+    The keys of the rules that are no longer checked stay for older readers and decide nothing: max_trades
+    is None, the old drawdown numbers hold the flat limit (drawdown_start is max_fall and it never grows),
+    trade_loss is risk_cap, and use_win_rate, under_drawdown, and growth are False.
     """
     if limits is None:
         from futuresfund.book import strategy_acceptance
@@ -220,14 +227,8 @@ def stage_bars(days: int | None = None, limits: dict | None = None) -> dict:
     least = math.ceil(MIN_TRADES * share - 1e-9)
     floor_trades = math.ceil(floor_week * sessions / 5 - 1e-9) if floor_week > 0 else 0
     fewest = max(library_trades, least, floor_trades)
-    most = math.floor(TRADES_YEAR_MAX * share + 1e-9)
     use_drawdown = bool(limits.get("use_drawdown", True))
-    try:
-        account = _account_size()
-        start = account * DRAWDOWN_STARTS_PCT / 100.0
-        target = drawdown_target()
-    except Exception:
-        start, target = 2_500.0, ACCOUNT_PROFIT_LOCK
+    sizing = micro_account.settings(limits)
     try:
         factor = float(limits.get("profit_factor"))
     except (TypeError, ValueError):
@@ -245,6 +246,7 @@ def stage_bars(days: int | None = None, limits: dict | None = None) -> dict:
         "use_profit": use_profit,
         "profit": round(min_profit * share, 2) if use_profit else 0.0,
         "year_profit": min_profit,
+        "monthly_profit": round(min_profit / 12.0, 2),
         "weekly_profit": round(min_profit / WEEKS_PER_YEAR, 4),
         "use_trades": use_trades,
         "min_trades": fewest,
@@ -254,19 +256,25 @@ def stage_bars(days: int | None = None, limits: dict | None = None) -> dict:
         "floor_week": floor_week,
         "floor_trades": floor_trades,
         "least_trades": least,
-        "max_trades": most,
+        "max_trades": None,
         "trades_year_max": TRADES_YEAR_MAX,
         "use_drawdown": use_drawdown,
-        "drawdown_start": round(start, 2),
-        "drawdown_target": round(target, 2),
-        "drawdown_share": PROFIT_DRAWDOWN_SHARE,
-        "trade_loss": round(account_trade_loss_cap(), 2),
+        "risk_cap": sizing["risk_cap"],
+        "max_fall": sizing["max_fall"],
+        "max_micros": sizing["max_micros"],
+        "micro_commission": sizing["micro_commission"],
+        "goal_ratio": micro_account.goal_ratio(sizing),
+        "weeks_down_max": round(100.0 - WEEKLY_UP_MIN, 1),
+        "drawdown_start": sizing["max_fall"],
+        "drawdown_target": 0.0,
+        "drawdown_share": 0.0,
+        "trade_loss": sizing["risk_cap"],
         "use_factor": bool(limits.get("use_factor")),
         "profit_factor": factor,
         "use_win_rate": bool(limits.get("use_win_rate")),
         "win_rate": rate,
-        "under_drawdown": year,
-        "growth": year,
+        "under_drawdown": False,
+        "growth": False,
     }
 
 
@@ -284,25 +292,34 @@ def _plain_count(value: float) -> str:
 
 def stage_bars_text(days: int | None = None, limits: dict | None = None) -> str:
     """The bars of one window as one plain sentence, for the posts and the researcher's questions."""
+    if limits is None:
+        from futuresfund.book import strategy_acceptance
+
+        limits = strategy_acceptance()
     bars = stage_bars(days, limits)
     where = "The year" if bars["year"] else f"The {bars['name']}"
     parts = []
     if bars["use_profit"]:
-        parts.append(f"more than ${bars['profit']:,.0f} profit")
+        micro = _micro_year(limits) * bars["share"]
+        parts.append(f"more than ${bars['profit']:,.0f} profit on a full-size chart (${micro:,.0f} on a micro chart)")
     else:
         parts.append("a profit above $0")
-    parts.append(f"at least {bars['min_trades']} and at most {bars['max_trades']} trades")
+    parts.append(f"at least {bars['min_trades']} trade{'' if bars['min_trades'] == 1 else 's'}")
     if bars["use_factor"]:
         parts.append(f"a profit factor above {bars['profit_factor']:g}")
     if bars["use_win_rate"]:
-        parts.append(f"a win rate above {bars['win_rate']:g} percent")
-    text = f"{where} needs " + ", ".join(parts[:-1]) + (", and " if len(parts) > 1 else "") + parts[-1] + "."
-    if bars["use_drawdown"]:
-        text += f" It needs {year_drawdown_text()}." if bars["year"] else f" The drawdown stays inside {drawdown_share_text()}."
+        parts.append(f"at least {bars['win_rate']:g} percent of the trades winning")
+    text = f"{where} needs " + _joined(parts) + ", and a biggest loss no bigger than its biggest win."
     if bars["year"]:
-        text += " The profit is larger than the drawdown and grows from the last 7 days to the last 30, 90, and 365 days."
-    text += f" No stop above ${bars['trade_loss']:,.0f}."
+        text += " " + weekly_rule_text().strip()
     return text
+
+
+def _micro_year(limits: dict | None) -> float:
+    try:
+        return max(0.0, float((limits or {}).get("min_profit_micro") or 0.0))
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def _session_day(epoch: int):
@@ -355,7 +372,7 @@ def research_days(root: str, timeframe: str) -> int | None:
     try:
         from futuresfund.research_bars import research_series
 
-        bars = research_series(key[0], key[1])
+        bars = research_series(key[0], key[1], until_hole=True)
         start_epoch = window_start(int(bar["t"]) for bar in bars)
         counted = bars if start_epoch is None else [bar for bar in bars if int(bar["t"]) >= start_epoch]
         count = session_days(int(bar["t"]) for bar in counted) or None
@@ -534,22 +551,29 @@ def firm_ratio(row: dict | None) -> bool:
     return drawdown <= allowed + 0.01
 
 
-def goal_distance(row: dict | None, account_size: float) -> float | None:
+def goal_distance(row: dict | None, account_size: float, limits: dict | None = None) -> float | None:
     """Higher is closer to the goal. None when the result did not trade.
 
-    The goal is a profit with drawdown inside the pro account rule.
-    Drawdown above that cap counts against the profit. A result outside 130 to 600 trades
-    a year stays behind a result inside that band, and it can still move.
+    The number is the ratio the search steers by: profit divided by drawdown (micro_account.ratio_of),
+    read from the row as it is judged today (micro_account.view). The size cancels out of it, so
+    account_size is not used. limits lets a caller that has the saved numbers pass them in.
     """
     found = numbers(row)
     if found is None or found[2] < 1:
         return None
-    profit, drawdown, trades = found
-    cap = research_drawdown_cap(account_size)
-    distance = profit - max(0.0, drawdown - drawdown_goal(profit, account_size))
-    if trades < MIN_TRADES or paced(row) is False:
-        distance -= cap
-    return distance
+    # The profit (owner, 2026-11-12: make profitable strategies), in the dollars of the chart the run is on,
+    # less drawdown_times drawdowns (owner, 2026-11-13: profit coupled with a low drawdown).
+    if limits is None:
+        try:
+            from futuresfund.book import strategy_acceptance
+
+            limits = strategy_acceptance()
+        except Exception:
+            limits = {}
+    seen = micro_account.view(row, micro_account.settings(limits))
+    if seen.get("net_profit") is None:
+        return None
+    return profit_score(seen, drawdown_times(limits))
 
 
 def drawdown_goal(profit: float, account_size: float) -> float:
@@ -563,55 +587,30 @@ def drawdown_goal(profit: float, account_size: float) -> float:
 def scale_move(previous: dict | None, row: dict | None, account_size: float) -> str:
     """closer, farther, or flat. Flat is no helpful change toward the goal.
 
-    The scale goal is the win rate on the strategy library page, and the profit factor on that page.
-    A single trade that loses more than $750 moves away from the goal.
-    When both results report a win rate, the marker uses that reading.
+    The goal is a higher profit / drawdown (goal_distance): a higher ratio is closer, a lower one is
+    farther. A run that stopped entering is farther. A change that puts the risk on one trade past
+    risk_cap at one micro is farther, and a change that brings it back inside is closer.
     """
     before_numbers, after_numbers = numbers(previous), numbers(row)
     if before_numbers and after_numbers and before_numbers[2] >= 1 and after_numbers[2] < 1:
         # A run that stopped entering has no drawdown, but it is no closer to the goal.
         return "farther"
-    if trade_loss_ok(previous) and not trade_loss_ok(row):
+    # The saved numbers are read once for both results.
+    chosen = micro_account.settings()
+    before_ok, after_ok = trade_loss_ok(previous, limits=chosen), trade_loss_ok(row, limits=chosen)
+    if before_ok and not after_ok:
         return "farther"
-    if not trade_loss_ok(previous) and trade_loss_ok(row):
+    if not before_ok and after_ok:
         return "closer"
-    before_over = _past_drawdown_goal(previous, account_size)
-    after_over = _past_drawdown_goal(row, account_size)
-    if before_over or after_over:
-        if before_over and not after_over:
-            return "closer"
-        if after_over and not before_over:
-            return "farther"
-        before_draw = numbers(previous)
-        after_draw = numbers(row)
-        if before_draw is None or after_draw is None:
-            return "flat"
-        if after_draw[1] < before_draw[1] - 0.5:
-            return "closer"
-        if after_draw[1] > before_draw[1] + 0.5:
-            return "farther"
-    before_rate = win_rate_percent(previous)
-    after_rate = win_rate_percent(row)
-    before_factor = profit_factor_of(previous)
-    after_factor = profit_factor_of(row)
-    if scale_goal() != "win_rate" or (before_rate is not None and after_rate is not None) or (
-        before_factor is not None and after_factor is not None
-    ):
-        before_reading = result_scale(previous, account_size)
-        after_reading = result_scale(row, account_size)
-        if after_reading > before_reading + 0.001:
-            return "closer"
-        if after_reading < before_reading - 0.001:
-            return "farther"
-        return "flat"
-    before = goal_distance(previous, account_size)
-    after = goal_distance(row, account_size)
+    before = goal_distance(previous, account_size, chosen)
+    after = goal_distance(row, account_size, chosen)
     if before is None and after is None:
         return "flat"
     if before is None:
         return "closer"
     if after is None:
         return "farther"
+    # Dollars: a change of under a dollar is no move.
     if after > before + 0.5:
         return "closer"
     if after < before - 0.5:
@@ -779,31 +778,27 @@ def _drawdown_box_on() -> bool:
 
 
 def account_trade_loss_cap(size: float | None = None) -> float:
-    """1.5 percent of the account, $750 on $50,000. One trade may not lose more than this, costs included."""
+    """1.5 percent of the account, $750 on $50,000. Acceptance does not read it: the risk on one trade is
+    held to the saved risk_cap at the solved size (trade_loss_ok)."""
     account = _account_size() if size is None else float(size)
     return account * TRADE_LOSS_PCT / 100.0
 
 
 def drawdown_share_text() -> str:
-    """The drawdown limit, in words."""
-    start = drawdown_start()
-    if start == float("inf"):
+    """The drawdown limit, in words: max_fall at the solved size."""
+    if not _drawdown_box_on():
         return "the drawdown box on the strategy library page"
-    target = drawdown_target()
-    return f"${start:,.0f} until the profit passes ${target:,.0f}, then ${start:,.0f} plus 30 percent of the profit above ${target:,.0f}"
+    return f"${micro_account.settings()['max_fall']:,.0f} at the solved size"
 
 
 def account_line() -> str:
     """The account rule, in the words the researchers read."""
-    share = drawdown_share_text()
+    sizing = micro_account.settings()
     return (
-        f"The goal, above everything else, is the pro account rule: the stop is never set above 1.5 percent of the account, and the drawdown stays inside {share}. "
-        "Keep the drawdown low before that as well. "
+        "Results are in the dollars of the chart the script runs on. "
+        f"The stop on one trade stays at or under ${sizing['risk_cap']:,.0f}. "
         "There is no maximum on the profit. "
-        "The trade count is on as well. "
-        "Profit, the profit factor, and the win rate count only when their boxes are checked on the strategy library page. "
-        "Set the stop at no more than 1.5 percent of the account, $750 on $50,000. "
-        "A fill past a stop set there is the market, and the run still counts."
+        "A fill past the stop is the market, and the run still counts."
     )
 
 
@@ -812,59 +807,32 @@ def drawdown_line() -> str:
 
 
 def goal_line() -> str:
-    """The scale goal. Only a checked acceptance number is the end of the scale."""
+    """The scale goal: more profit, with the rules a result has to stay inside while it climbs."""
     from futuresfund.book import strategy_acceptance
 
     limits = strategy_acceptance()
-    rate = scale_win_rate()
-    factor = scale_profit_factor()
-    goal = scale_goal()
-    if goal == "profit_factor":
-        head = (
-            f"A profit factor of {factor:g}. That is the goal on the scale. "
-            "The number is the profit factor on the strategy library page. "
-            "A higher profit factor moves toward that end. A lower profit factor moves away."
+    bars = stage_bars(None, limits)
+    head = (
+        "More profit. That is the goal on the scale (owner, 2026-11-12): a run that makes more moves toward it, "
+        "a run that makes less moves away. "
+    )
+    extras = [f"Keep the stop on one trade at or under ${bars['risk_cap']:,.0f}."]
+    if limits.get("use_profit"):
+        extras.append(
+            f"Profit above ${bars['year_profit']:,.0f} a year on a full-size chart, ${_micro_year(limits):,.0f} on a micro chart, "
+            f"with at least {MONTHS_UP_MIN:g} percent of the months making money."
         )
-    elif goal == "min_profit":
-        profit = scale_min_profit()
-        head = (
-            f"A profit of ${profit:,.0f}. That is the goal on the scale. "
-            "The number is the profit on the strategy library page. "
-            "A higher profit moves toward that end. A lower profit moves away."
-        )
-    elif goal == "min_trades":
-        trades = scale_min_trades()
-        head = (
-            f"A trade count of {trades:g}. That is the goal on the scale. "
-            "The number is the trade count on the strategy library page. "
-            "More trades move toward that end. Fewer trades move away."
-        )
-    elif goal == "win_rate":
-        head = (
-            f"A win rate of {rate:g} percent. That is the goal on the scale. "
-            "The number is the win rate on the strategy library page. "
-            "A higher win rate moves toward that end. A lower win rate moves away."
-        )
-    else:
-        head = "No scale number is turned on."
-    extras = []
-    if limits.get("use_drawdown"):
-        extras.append(f"Keep the drawdown inside {drawdown_share_text()}.")
-    if limits.get("use_win_rate") and goal != "win_rate":
-        extras.append(f"A win rate above {rate:g} percent.")
-    if limits.get("use_factor") and goal != "profit_factor":
-        extras.append(f"A profit factor above {factor:g}.")
-    if limits.get("use_profit") and goal != "min_profit":
-        extras.append(f"Profit above ${scale_min_profit():,.0f}.")
-    if limits.get("use_trades") and goal != "min_trades":
-        extras.append(f"At least {scale_min_trades()} trades.")
-    if not extras:
-        return head
-    return head + " " + " ".join(extras)
+    if limits.get("use_factor"):
+        extras.append(f"A profit factor above {bars['profit_factor']:g}.")
+    if limits.get("use_win_rate"):
+        extras.append(f"At least {float(limits.get('win_rate') or 0):g} percent of the trades winning.")
+    if limits.get("use_trades"):
+        extras.append(f"At least {bars['year_trades']} trades.")
+    return head + " ".join(extras)
 
 
 def acceptance_line() -> str:
-    """The checked boxes on the strategy library page, read when the sentence is built.
+    """The acceptance rules with the numbers saved on the strategy library page, read when the sentence is built.
 
     Filing, the research guide, the agents, and the portfolio manager emails use this
     sentence, so a saved change is the bar from then on.
@@ -872,33 +840,40 @@ def acceptance_line() -> str:
     from futuresfund.book import strategy_acceptance
 
     limits = strategy_acceptance()
+    bars = stage_bars(None, limits)
     parts = []
-    if limits.get("use_drawdown"):
-        parts.append(f"the year makes {year_drawdown_text()}")
-    if limits.get("use_trades"):
-        parts.append(f"the run has at least {int(limits['min_trades'])} trades")
-    if limits.get("use_profit"):
-        parts.append(f"profit is above ${float(limits['min_profit']):,.0f}")
-    if limits.get("use_factor"):
-        parts.append(f"the profit factor is above {float(limits['profit_factor']):g}")
-    if limits.get("use_win_rate"):
-        parts.append(f"the win rate is above {float(limits['win_rate']):g} percent")
-    if not parts:
-        return "No acceptance box is turned on. The strategy library page holds the checkboxes."
-    if len(parts) == 1:
-        joined = parts[0]
+    if bars["use_profit"]:
+        parts.append(
+            f"the year's profit is above ${bars['year_profit']:,.0f} on a full-size chart (ES, NQ, YM, GC) "
+            f"or above ${_micro_year(limits):,.0f} on a micro chart (MES, MNQ, MYM, MGC, M2K)"
+        )
     else:
-        joined = ", ".join(parts[:-1]) + ", and " + parts[-1]
+        parts.append("the profit is above $0")
+    parts.append(f"the stop on one trade is at or under ${bars['risk_cap']:,.0f}")
+    if limits.get("use_drawdown"):
+        parts.append(f"the drawdown is at or under ${bars['max_fall']:,.0f}")
+    if float(limits.get("drawdown_times") or 0) > 0:
+        parts.append(f"the year's profit is at least {float(limits['drawdown_times']):g} times its drawdown")
+    if limits.get("use_factor"):
+        parts.append(f"the profit factor is above {bars['profit_factor']:g}")
+    if limits.get("use_win_rate"):
+        parts.append(f"at least {float(limits.get('win_rate') or 0):g} percent of the trades win")
+    if limits.get("use_trades"):
+        parts.append(f"the run has at least {bars['year_trades']} trades")
     floor = float(STAGE_TRADES_PER_WEEK or 0)
-    pace = f"trade at least {floor:g} times a week and no more than {TRADES_YEAR_MAX:g} times a year" if floor > 0 else f"trade no more than {TRADES_YEAR_MAX:g} times a year"
+    pace_scale = scale_text(limits) if bars["use_profit"] else ""
+    pace = f"It must also trade at least {floor:g} times a week. " if floor > 0 else ""
     return (
         "A strategy is filed when "
-        + joined
-        + ". Those are the boxes turned on at the strategy library page. "
-        + weekly_line(limits)
-        + f"It must also make more than its drawdown, {pace}, "
-        "make more profit on each of the last 7, 30, 90, and 365 days than on the shorter window before it, "
-        "and the stop may not be set above 1.5 percent of the account. A fill past that stop does not count against it."
+        + _joined(parts)
+        + ". Those numbers are saved on the strategy library page. "
+        + pace_scale
+        + weekly_rule_text()
+        + "The biggest losing trade may not be bigger than the biggest winning trade. "
+        + pace
+        + "Every dollar is in the chart's own dollars, as the TradingView Strategy Tester shows it. "
+        "The 7, 30 and 90-day tests need the year's profit pro-rated to their sessions. "
+        "The most profitable run is the best one."
     )
 
 
@@ -958,7 +933,8 @@ def win_rate_percent(row: dict | None) -> float | None:
 
 
 def account_survives(row: dict | None, start: float | None = None) -> bool:
-    """The pro account rule on the drawdown.
+    """The pro account rule on the drawdown. Acceptance does not call it: it holds the drawdown to max_fall
+    at the solved size.
 
     Each dip is held to the limit at the profit high it fell from (drawdown_allowance): the allowed
     drawdown, start, until the profit passes the profit target, then more as the profit grows. A run
@@ -997,7 +973,8 @@ def account_survives(row: dict | None, start: float | None = None) -> bool:
 
 
 def profit_covers_drawdown(row: dict | None) -> bool:
-    """The year's drawdown rule: the profit is at least YEAR_DRAWDOWN_MULTIPLE times the largest drawdown. A missing drawdown is not a breach."""
+    """The profit is at least YEAR_DRAWDOWN_MULTIPLE times the largest drawdown. A missing drawdown is not a breach.
+    Acceptance does not call it."""
     if not isinstance(row, dict) or row.get("max_drawdown") is None:
         return True
     try:
@@ -1009,7 +986,8 @@ def profit_covers_drawdown(row: dict | None) -> bool:
 
 
 def year_drawdown_text() -> str:
-    return f"a profit of at least {YEAR_DRAWDOWN_MULTIPLE:g} times the drawdown"
+    """The drawdown rule as the words after "needs": the same flat limit on the year and on every stage."""
+    return f"a drawdown at or under {drawdown_share_text()}"
 
 
 def too_many_to_save(row: dict | None) -> bool:
@@ -1037,14 +1015,14 @@ def trade_pace(row: dict | None, days: int | None = None) -> float | None:
 
 def over_trade_cap(row: dict | None, days: int | None = None) -> bool:
     """Too many trades to research on: more than TRADE_SAVE_MAX in the run, or on a proving stage a pace
-    over TRADES_YEAR_MAX a year. A run like that is kept but can never pass or be filed, and the search
+    over TRADE_SAVE_MAX a year. A run like that is kept but can never pass or be filed, and the search
     turns to cutting trades (daily limits, a longer cooldown, most trades a day)."""
     if too_many_to_save(row):
         return True
     if not days:
         return False
     yearly = trade_pace(row, days)
-    return yearly is not None and yearly > TRADES_YEAR_MAX
+    return yearly is not None and yearly > TRADE_SAVE_MAX
 
 
 def trade_cap_text(row: dict | None, days: int | None = None) -> str:
@@ -1057,7 +1035,7 @@ def trade_cap_text(row: dict | None, days: int | None = None) -> str:
         yearly = trade_pace(row, days) or 0.0
         return (
             f"took {count:,} trades in the {days}-day test, about {yearly:,.0f} a year. "
-            f"The library keeps at most {TRADES_YEAR_MAX:,.0f} trades a year"
+            f"The trade cut starts above {TRADE_SAVE_MAX:,.0f} trades a year"
         )
     return f"took {count:,} trades in a year. A run with more than {TRADE_SAVE_MAX:,} trades is never filed"
 
@@ -1173,6 +1151,205 @@ def trade_spans(trades: list, end: datetime) -> dict:
     return report
 
 
+# Weekly consistency (owner, 2026-11-09): the year should build from winning weeks, not from a few big ones.
+# A week is five futures sessions in a row from the start of the run.
+# Owner, 2026-11-12: a week with no trades is flat, not a losing week. The rule is that at most 45 percent of the
+# year's weeks lose money (at least 55 percent made money or stayed flat). Under the old count a strategy that
+# trades once a week failed for the weeks it sat out, though those weeks lost nothing.
+# That 45 percent rule is the one weekly rule acceptance checks. The best-weeks share, the worst week, and the
+# steady track's numbers below are kept for older readers and decide nothing.
+WEEK_SESSIONS = 5
+WEEKLY_UP_MIN = 55.0          # percent of the year's weeks that made money or were flat, to be filed
+WEEKLY_TOP_WEEKS = 5
+# A calendar week (Monday to Friday session days) counts in the week-by-week series when the run covers
+# at least this many of its sessions, so a run's half-filled first and last weeks do not skew a mix.
+CALENDAR_WEEK_MIN_SESSIONS = 4
+WEEKLY_TOP_SHARE_MAX = 70.0   # the best five weeks may make at most this percent of the year's profit
+WEEKLY_WORST_MIN = -2500.0    # no week worse than the account's daily loss limit
+WEEKLY_FILE_WEEKS = 26        # only a run of half a year or more is filed on its weeks
+WEEKLY_RANK_WEEKS = 4         # a run this many weeks long or more is ranked on its weeks
+WEEKLY_RANK_STEP = 5.0        # the search compares the share of winning weeks in 5-point steps
+# The steady track (owner, 2026-11-11): a strategy that risks at most STEADY_RISK on one trade (the stop times
+# the contracts) is judged on its profit factor and its weeks, not its win rate. A small stop against a larger
+# target wins less often by design. It is held to a higher profit factor and steadier weeks than the big track,
+# which keeps the rules above. The account runs the steady track from day one and adds the big track later.
+STEADY_RISK = 500.0
+STEADY_FACTOR_MIN = 1.3
+STEADY_UP_MIN = 60.0          # the steady track: at most 40 percent of weeks lose money
+STEADY_WORST_MIN = -1500.0
+
+
+def weekly_results(trades: list, epochs) -> dict:
+    """The run's profit week by week: how many weeks made money, the worst and median week, and how much of
+    the profit the best five weeks made. epochs are the run's bar times, so weeks without a trade count."""
+    days = sorted({_session_day(int(epoch)) for epoch in epochs})
+    count = len(days) // WEEK_SESSIONS
+    if count < 1:
+        return {}
+    slot = {day: index // WEEK_SESSIONS for index, day in enumerate(days)}
+    totals = [0.0] * count
+    for trade in trades or []:
+        if not isinstance(trade, dict):
+            continue
+        when = _trade_exit(trade)
+        if when is None:
+            continue
+        week = slot.get((when + _SESSION_SHIFT).date())
+        if week is None or week >= count:
+            continue
+        try:
+            totals[week] += float(trade["pnl"])
+        except (TypeError, ValueError, KeyError):
+            continue
+    by_week = calendar_weeks(trades, days)
+    up = sum(1 for value in totals if value > 0)
+    down = sum(1 for value in totals if value < 0)
+    profit = sum(totals)
+    best = sorted((value for value in totals if value > 0), reverse=True)[:WEEKLY_TOP_WEEKS]
+    ordered = sorted(totals)
+    middle = len(ordered) // 2
+    median = ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
+    return {
+        "weeks": count,
+        "weeks_up": up,
+        "up_share": round(100.0 * up / count, 1),
+        "weeks_down": down,
+        "down_share": round(100.0 * down / count, 1),
+        "worst_week": round(min(totals), 2),
+        "median_week": round(median, 2),
+        "best_week": round(max(totals), 2),
+        "top_share": round(100.0 * sum(best) / profit, 1) if profit > 0 else None,
+        "by_week": by_week,
+        "by_month": calendar_months(trades, days),
+    }
+
+
+def calendar_weeks(trades: list, days) -> dict:
+    """Profit by calendar week, keyed by the week's Monday, for every week the run covers (weeks without a trade
+    are 0). The account mix lines strategies up on these keys, since each run's own five-session weeks differ."""
+    sessions: dict = {}
+    for day in days:
+        monday = day - timedelta(days=day.weekday())
+        sessions[monday] = sessions.get(monday, 0) + 1
+    totals = {monday: 0.0 for monday, count in sessions.items() if count >= CALENDAR_WEEK_MIN_SESSIONS}
+    for trade in trades or []:
+        if not isinstance(trade, dict):
+            continue
+        when = _trade_exit(trade)
+        if when is None:
+            continue
+        day = (when + _SESSION_SHIFT).date()
+        monday = day - timedelta(days=day.weekday())
+        if monday not in totals:
+            continue
+        try:
+            totals[monday] += float(trade["pnl"])
+        except (TypeError, ValueError, KeyError):
+            continue
+    return {monday.isoformat(): round(value, 2) for monday, value in sorted(totals.items())}
+
+
+def not_losing_share(weekly: dict | None) -> float | None:
+    """The percent of weeks that made money or were flat. A result kept before losing weeks were counted has
+    only its winning weeks, which is the stricter number, so that one is used."""
+    if not isinstance(weekly, dict):
+        return None
+    try:
+        if weekly.get("down_share") is not None:
+            return round(100.0 - float(weekly["down_share"]), 1)
+        return float(weekly["up_share"]) if weekly.get("up_share") is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def weekly_rank_key(row: dict | None) -> float:
+    """The share of weeks that did not lose, in 5-point steps, for the search order. -1 when the run has too few weeks."""
+    weekly = (row or {}).get("weekly")
+    if not isinstance(weekly, dict) or int(weekly.get("weeks") or 0) < WEEKLY_RANK_WEEKS:
+        return -1.0
+    share = not_losing_share(weekly)
+    if share is None:
+        return -1.0
+    return math.floor(share / WEEKLY_RANK_STEP + 1e-9) * WEEKLY_RANK_STEP
+
+
+def weekly_misses(row: dict | None, *, steady: bool = False) -> dict:
+    """The weekly rule a run of half a year or more misses: more than 45 percent of its weeks lost money.
+
+    A week with no trades is flat. A result measured before weeks were recorded passes. steady is
+    accepted and ignored: every run is held to the same share.
+    """
+    weekly = (row or {}).get("weekly")
+    if not isinstance(weekly, dict) or int(weekly.get("weeks") or 0) < WEEKLY_FILE_WEEKS:
+        return {}
+    missed = {}
+    share = not_losing_share(weekly)
+    if share is None or float(share) + 1e-9 < WEEKLY_UP_MIN:
+        missed["weeks_up"] = share
+    return missed
+
+
+def _sizing(limits: dict | None = None, cap: float | None = None) -> dict:
+    """The sizing numbers a result is judged under: the saved ones, with cap in place of risk_cap when given."""
+    chosen = micro_account.settings(limits)
+    if cap is not None and float(cap) > 0:
+        chosen["risk_cap"] = float(cap)
+    return chosen
+
+
+def trade_risk(row: dict | None, limits: dict | None = None) -> float | None:
+    """The risk on one trade at the solved size, in account dollars.
+
+    A result counted on a micro: a tenth of the stop plus the commissions, times the solved micros.
+    A result on its own contract: its stop times its contracts. A run with no dollar stop is read on the
+    largest loss it took. None when the row has neither. limits lets a caller pass the saved numbers in.
+    """
+    if not isinstance(row, dict):
+        return None
+    chosen = _sizing(limits)
+    return micro_account.sized(micro_account.view(row, chosen), chosen)["risk"]
+
+
+def steady_track(row: dict | None) -> bool:
+    """True when the run risks at most STEADY_RISK on one trade. Acceptance has one set of rules and does not call it."""
+    risk = trade_risk(row)
+    return risk is not None and risk <= STEADY_RISK + 1e-9
+
+
+def track_of(row: dict | None) -> str:
+    """'steady' for a run inside the steady risk line, 'big' for every other run."""
+    return "steady" if steady_track(row) else "big"
+
+
+def steady_rule_text() -> str:
+    """Empty: there is one set of rules for every run, so the steady track has no sentence."""
+    return ""
+
+
+def _factor_bar(best: dict, bars: dict) -> float:
+    """The profit factor a run is held to: the steady track's, or the library box."""
+    return STEADY_FACTOR_MIN if steady_track(best) else float(bars["profit_factor"])
+
+
+def weekly_text(row: dict | None) -> str:
+    """The weekly numbers in words, or empty when the run has no weeks recorded."""
+    weekly = (row or {}).get("weekly")
+    if not isinstance(weekly, dict) or not weekly.get("weeks"):
+        return ""
+    top = weekly.get("top_share")
+    best = f", best {WEEKLY_TOP_WEEKS} weeks {top:g} percent of the profit" if top is not None else ""
+    return (
+        f"up in {weekly['weeks_up']} of {weekly['weeks']} weeks ({weekly['up_share']:g} percent)"
+        + (f", down in {weekly['weeks_down']}" if weekly.get("weeks_down") is not None else "") + ", "
+        f"worst week {_dollars(weekly.get('worst_week'))}, median week {_dollars(weekly.get('median_week'))}{best}"
+    )
+
+
+def weekly_rule_text() -> str:
+    """The monthly filing rule as one sentence."""
+    return f"On the year, at least {MONTHS_UP_MIN:g} percent of the months must make money. "
+
+
 def consistent_spans(spans: dict | None) -> bool:
     """Each of 7, 30, 90, and 365 days made money. The stop is checked on the whole run."""
     if not isinstance(spans, dict):
@@ -1211,7 +1388,8 @@ def stop_setting(row: dict | None) -> float | None:
     """The dollar stop a run was set to. A newer run records it.
 
     An older run has it in its settings when an attempt moved it. The engine ran
-    a setting above $700 at $700, so that is the stop it had.
+    a setting above the stop cap (risk_style.STOP_CAP) at the cap, so that is the stop it had.
+    The risk on one trade is trade_risk; this is the setting on the chart, in the chart's own dollars.
     """
     if not isinstance(row, dict):
         return None
@@ -1225,31 +1403,25 @@ def stop_setting(row: dict | None) -> float | None:
             continue
         if capped:
             from futuresfund.risk_style import STOP_CAP
+            from futuresfund.research_rules import wide_stop_cap
 
-            stop = min(stop, STOP_CAP)
+            stop = min(stop, wide_stop_cap(str(row.get("instrument") or row.get("contract") or "")) or STOP_CAP)
         return stop
     return None
 
 
-def trade_loss_ok(row: dict | None, cap: float | None = None) -> bool:
-    """The stop is set at no more than 1.5 percent of the account, $750 on $50,000.
+def trade_loss_ok(row: dict | None, cap: float | None = None, limits: dict | None = None) -> bool:
+    """The risk on one trade at the solved size (trade_risk) is at or under cap: the saved risk_cap, $500, by default.
 
-    With the stop set there, a trade that lost more was filled past the stop. That is
-    the market, not the script, and it does not fail the run. A run that does not
-    record its stop is held to its largest loss without a price jump past the stop,
-    and a missing loss is not treated as a huge one.
+    The size is solved to fit the cap, so this fails only when one micro already risks more, or when
+    a result on its own contract does. With a stop set, a trade that lost more was filled past the
+    stop. That is the market, not the script, and it does not fail the run. A run that does not record
+    its stop is held to its largest loss without a price jump past the stop, and a missing loss is not
+    treated as a huge one.
     """
-    limit = account_trade_loss_cap() if cap is None else cap
-    stop = stop_setting(row)
-    if stop is not None:
-        return stop <= limit + 1e-9
-    if held_loss(row) is None:
-        return True
-    try:
-        loss = float(held_loss(row))
-    except (TypeError, ValueError):
-        return True
-    return loss >= -limit
+    chosen = _sizing(limits, cap)
+    risk = trade_risk(row, chosen)
+    return risk is None or risk <= micro_account.risk_cap_of(row, chosen) + 1e-9
 
 
 def profit_factor_of(row: dict | None) -> float | None:
@@ -1283,18 +1455,25 @@ def acceptance_misses(row: dict | None, *, days: int | None = None, limits: dict
     """The one acceptance check. Every table, filing, email, and count reads its pass or fail from here.
 
     Returns what the result misses, each with its number. Empty means it passes.
-    The boxes on the strategy library page turn the drawdown, trades, profit, profit factor, and
-    win rate on and off. A profit and the loss on one trade are always checked, and so is the
-    most trades: 600 a year at the run's pace. The fewest trades are the library trade count, never
-    fewer than four on a year, plus the optional STAGE_TRADES_PER_WEEK floor when it is above 0.
-    A full result must also make more than its drawdown and make more profit on each of the last
-    7, 30, 90, and 365 days than on the shorter window before it.
+    The result is read as it is judged today (micro_account.view: a result stored in full-size dollars
+    on a chart that has a micro is re-priced first), and its dollars are taken at the solved size
+    (micro_account.sized): the most micros that keep the risk on one trade at or under risk_cap and
+    the drawdown at or under max_fall. A result on its own contract is judged on its own dollars.
+    The rules, with the key each one records and the number at the solved size beside it:
+      error       the run did not finish
+      profit      the profit is not above $0, or (profit box on) not above the window's profit
+      trade_loss  the risk on one trade is above risk_cap; only when one micro already breaks it
+      drawdown    (drawdown box on) the drawdown is above max_fall; only when one micro already breaks it
+      trades      fewer trades than the window needs: the library trade count, never fewer than four
+                  on a year, plus the optional STAGE_TRADES_PER_WEEK floor when it is above 0
+      factor      (profit factor box on) the profit factor is not above the box
+      weeks_up    a year of 26 weeks or more: more than 45 percent of the weeks lost money
 
     days is a proving stage on that many days. stage_bars(days) pro-rates the profit and the trade
-    numbers to it, and the last two rules wait for the full result because a few trades cannot show
-    them. The caller passes days; a row's own stage_days is never read here, so a stage row judged
-    without days is judged as a year. limits, start, and loss_cap let a report over many rows read
-    the book once.
+    numbers to it, and the weekly rule waits for the full result because a few weeks cannot show
+    it. The caller passes days; a row's own stage_days is never read here, so a stage row judged
+    without days is judged as a year. limits and loss_cap let a report over many rows read the book
+    once; loss_cap stands in for risk_cap. start is accepted and not used.
     """
     if not isinstance(row, dict) or any(row.get(name) for name in ("error", "fatal", "stopped", "blocked")):
         return {"error": None}
@@ -1304,23 +1483,21 @@ def acceptance_misses(row: dict | None, *, days: int | None = None, limits: dict
         limits = strategy_acceptance()
     days = _window_days(days)
     bars = stage_bars(days, limits)
+    chosen = _sizing(limits, loss_cap)
+    row = micro_account.view(row, chosen)
+    at = micro_account.sized(row, chosen)
     missed: dict = {}
-    try:
-        profit = float(row.get("net_profit"))
-    except (TypeError, ValueError):
-        profit = None
-        missed["profit"] = None
-    if profit is not None and (profit <= 0 or (bars["use_profit"] and profit <= bars["profit"])):
+    profit = at["net_profit"]
+    bar = _profit_bar(row, bars, limits) if bars["use_profit"] else 0.0
+    # The sliding scale (owner, 2026-11-13): under the profit box, down to PROFIT_FLOOR_SHARE of it, a run
+    # still passes when its win rate is higher in step, up to SCALE_TOP_WIN at the floor.
+    if profit is None or profit <= 0 or (bars["use_profit"] and profit <= bar * PROFIT_FLOOR_SHARE):
         missed["profit"] = profit
-    if not trade_loss_ok(row, loss_cap):
-        stop = stop_setting(row)
-        missed["trade_loss"] = stop if stop is not None else abs(float(held_loss(row)))
-    # A stage keeps the account cushion. The year, which decides filing, needs the profit to be YEAR_DRAWDOWN_MULTIPLE times the drawdown.
-    if limits.get("use_drawdown") and not (account_survives(row, start) if days else profit_covers_drawdown(row)):
-        try:
-            missed["drawdown"] = float(row.get("max_drawdown"))
-        except (TypeError, ValueError):
-            missed["drawdown"] = None
+    if at["risk"] is not None and at["risk"] > micro_account.risk_cap_of(row, chosen) + 1e-9:
+        missed["trade_loss"] = at["risk"]
+    # One limit for the year and every stage: a short window's drawdown is never deeper than its year's.
+    if limits.get("use_drawdown") and at["max_drawdown"] is not None and at["max_drawdown"] > chosen["max_fall"] + 1e-9:
+        missed["drawdown"] = at["max_drawdown"]
     try:
         trades = int(float(row.get("trades") or 0))
     except (TypeError, ValueError):
@@ -1346,28 +1523,168 @@ def acceptance_misses(row: dict | None, *, days: int | None = None, limits: dict
             weekly is not None and weekly + 1e-9 < bars["floor_week"]
         ):
             missed["trades"] = float(trades)
-    if trades is not None:
-        yearly = trades_per_year(row) if not days else _stage_yearly(row, trades, bars)
-        if yearly is not None and yearly > TRADES_YEAR_MAX:
-            missed["pace"] = float(yearly)
     if limits.get("use_factor"):
         factor = profit_factor_of(row)
         if factor is None or factor <= float(limits["profit_factor"]):
             missed["factor"] = factor
-    if limits.get("use_win_rate"):
+    needed = needed_win_rate(profit, bar, limits) if bars["use_profit"] else (
+        float(limits.get("win_rate") or 0.0) if limits.get("use_win_rate") else None)
+    if needed is not None and "profit" not in missed:
         rate = win_rate_percent(row)
-        if rate is None or rate <= float(limits["win_rate"]):
+        if rate is None or rate < needed - 1e-9:
             missed["win_rate"] = rate
+    # The biggest losing trade is never bigger than the biggest winning trade (owner, 2026-11-13).
+    loser, winner = _number_or_none(row.get("biggest_loser")), _number_or_none(row.get("biggest_winner"))
+    if loser is not None and loser < 0 and (winner is None or -loser > max(winner, 0.0) + 1e-9):
+        missed["loss_win"] = loser
     if not days:
-        try:
-            drawdown = float(row.get("max_drawdown") or 0)
-        except (TypeError, ValueError):
-            drawdown = 0.0
-        if profit is not None and drawdown > 0 and profit <= drawdown:
-            missed["under_drawdown"] = drawdown
-        if not profit_grows(row.get("spans")):
-            missed["growth"] = None
+        missed.update(monthly_misses(row))
+        # The year's profit at least drawdown_times its drawdown (owner, 2026-11-13).
+        times = float(limits.get("drawdown_times") or 0.0)
+        fall = at["max_drawdown"]
+        if times > 0 and profit is not None and profit > 0 and fall is not None and fall > 0 and profit < times * fall - 1e-9:
+            missed["drawdown_times"] = round(profit / fall, 2)
     return missed
+
+
+def drawdown_times(limits: dict | None = None) -> float:
+    """The saved profit-over-drawdown multiple; 0 when it is off or the book cannot be read."""
+    if limits is None:
+        try:
+            from futuresfund.book import strategy_acceptance
+
+            limits = strategy_acceptance()
+        except Exception:
+            return 0.0
+    try:
+        return max(float((limits or {}).get("drawdown_times") or 0.0), 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def profit_score(seen: dict | None, times: float) -> float:
+    """What research steers by: the profit less `times` drawdowns, times the profit factor (owner, 2026-11-13:
+    the most profit with the least risk; of two runs with the same profit, the one with the higher profit
+    factor is better). A run that only makes more by setting the stop and the take profit wider, with a
+    drawdown growing faster than its profit, scores lower. With times 0 it is the profit."""
+    seen = seen or {}
+    profit = float(seen.get("net_profit") or 0.0)
+    fall = _number_or_none(seen.get("max_drawdown"))
+    if times <= 0 or fall is None:
+        return profit
+    score = profit - times * abs(fall)
+    factor = profit_factor_of(seen)
+    if factor is None or factor <= 0:
+        return score
+    factor = min(factor, 5.0)   # a run with almost no losing trades is not ranked on a runaway factor
+    return score * factor if score > 0 else score / factor
+
+
+def _number_or_none(value):
+    try:
+        return float(value) if value is not None and not isinstance(value, bool) else None
+    except (TypeError, ValueError):
+        return None
+
+
+PROFIT_FLOOR_SHARE = 0.75   # $90,000 of the $120,000 box: under it no win rate is enough (owner, 2026-11-13)
+SCALE_TOP_WIN = 65.0        # the win rate a run at that floor needs
+
+
+def needed_win_rate(profit, bar: float, limits: dict | None) -> float | None:
+    """The win rate a run needs at this profit: the win-rate box at or above the profit box, then rising in
+    a straight line to SCALE_TOP_WIN at PROFIT_FLOOR_SHARE of the box. None when no win rate is asked for
+    (box off and the profit at or above the box)."""
+    base = float((limits or {}).get("win_rate") or 0.0) if (limits or {}).get("use_win_rate") else 0.0
+    try:
+        profit = float(profit)
+    except (TypeError, ValueError):
+        return base or None
+    floor = bar * PROFIT_FLOOR_SHARE
+    if bar <= 0 or profit >= bar:
+        return base or None
+    if profit <= floor:
+        return SCALE_TOP_WIN
+    share = (bar - profit) / (bar - floor)
+    start = max(base, 0.0)
+    return round(start + (max(SCALE_TOP_WIN, start) - start) * share, 2)
+
+
+def scale_text(limits: dict | None = None) -> str:
+    """The sliding scale in one sentence, with the year's numbers. limits None reads the saved book."""
+    if limits is None:
+        from futuresfund.book import strategy_acceptance
+
+        limits = strategy_acceptance()
+    bar = stage_bars(None, limits)
+    top = bar["year_profit"]
+    micro = _micro_year(limits)
+    base = float((limits or {}).get("win_rate") or 0.0) if (limits or {}).get("use_win_rate") else 0.0
+    return (
+        f"Under that profit a run can still pass with a higher win rate: the win rate needed rises from {base:g} percent at "
+        f"${top:,.0f} (${micro:,.0f} on a micro chart) to {SCALE_TOP_WIN:g} percent at ${top * PROFIT_FLOOR_SHARE:,.0f} "
+        f"(${micro * PROFIT_FLOOR_SHARE:,.0f}), and under that no win rate is enough. "
+    )
+
+
+def _profit_bar(row: dict, bars: dict, limits: dict) -> float:
+    """The window's profit box: min_profit on a full-size chart, min_profit_micro on a micro chart (owner,
+    2026-11-12), pro-rated to the window's share of a year."""
+    from futuresfund.research_rules import is_micro
+
+    chart = str(row.get("instrument") or row.get("contract") or "")
+    if chart and is_micro(chart):
+        try:
+            return round(max(0.0, float(limits.get("min_profit_micro") or 0.0)) * bars["share"], 2)
+        except (TypeError, ValueError):
+            return bars["profit"]
+    return bars["profit"]
+
+
+MONTH_MIN_SESSIONS = 10   # a month the run covers for at least this many sessions is held to the monthly rule
+
+
+MONTHS_UP_MIN = 60.0   # percent of the year's months that must make money (owner, 2026-11-13; 8 of 12 is 67)
+
+
+def monthly_misses(row: dict | None) -> dict:
+    """A year of 26 weeks or more misses "months_up" when fewer than MONTHS_UP_MIN percent of the months it
+    fully covers made money. The value is the percent that did. A result measured before months were
+    recorded passes."""
+    weekly = (row or {}).get("weekly")
+    if not isinstance(weekly, dict) or int(weekly.get("weeks") or 0) < WEEKLY_FILE_WEEKS:
+        return {}
+    months = weekly.get("by_month")
+    if not isinstance(months, dict) or not months:
+        return {}
+    up = sum(1 for value in months.values() if isinstance(value, (int, float)) and value > 0)
+    share = round(100.0 * up / len(months), 1)
+    return {"months_up": share} if share + 1e-9 < MONTHS_UP_MIN else {}
+
+
+def calendar_months(trades: list, days) -> dict:
+    """Profit by calendar month ("2026-03"), for every month the run covers on MONTH_MIN_SESSIONS sessions or
+    more; a month without a trade is 0. Months the run only touches at its two ends are left out."""
+    sessions: dict = {}
+    for day in days:
+        key = f"{day.year:04d}-{day.month:02d}"
+        sessions[key] = sessions.get(key, 0) + 1
+    totals = {key: 0.0 for key, count in sessions.items() if count >= MONTH_MIN_SESSIONS}
+    for trade in trades or []:
+        if not isinstance(trade, dict):
+            continue
+        when = _trade_exit(trade)
+        if when is None:
+            continue
+        day = (when + _SESSION_SHIFT).date()
+        key = f"{day.year:04d}-{day.month:02d}"
+        if key not in totals:
+            continue
+        try:
+            totals[key] += float(trade["pnl"])
+        except (TypeError, ValueError, KeyError):
+            continue
+    return {key: round(value, 2) for key, value in sorted(totals.items())}
 
 
 def passes_acceptance(row: dict | None) -> bool:
@@ -1407,25 +1724,16 @@ def acceptance_reason(row: dict | None, days: int | None = None, *, misses: dict
         limits = strategy_acceptance()
     days = _window_days(days)
     missed = acceptance_misses(row, days=days, limits=limits) if misses is None else misses
-    best = row if isinstance(row, dict) else {}
+    best = _at_size(row, limits)
     bars = stage_bars(days, limits)
     if days:
-        return _stage_reason(missed, best, bars)
+        return _stage_reason(missed, best, bars, limits)
     if "error" in missed:
         return "The backtest did not finish, so this strategy was not included."
     if "trade_loss" in missed:
-        if stop_setting(best) is not None:
-            return f"The stop is set at ${missed['trade_loss']:,.0f}, more than 1.5 percent of the account (${account_trade_loss_cap():,.0f}), so this strategy was not included."
-        return "One trade lost more than 1.5 percent of the account, so this strategy was not included."
+        return f"{_risk_miss(missed, best, bars)}, so this strategy was not included."
     if "drawdown" in missed:
-        return (
-            f"The profit of {_dollars(best.get('net_profit'))} is less than {YEAR_DRAWDOWN_MULTIPLE:g} times the drawdown of "
-            f"{_dollars(best.get('max_drawdown'))}, so this strategy was not included."
-        )
-    if "under_drawdown" in missed:
-        return f"The drawdown of {best.get('max_drawdown')} is not less than the profit of {best.get('net_profit')}, so this strategy was not included."
-    if "pace" in missed:
-        return f"The library keeps at most {TRADES_YEAR_MAX:g} trades a year. This run is {missed['pace']:g} trades a year."
+        return f"{_drawdown_miss(missed, best, bars)}, so this strategy was not included."
     if "trades" in missed:
         count = int(best.get("trades") or 0)
         if count < 3:
@@ -1438,23 +1746,129 @@ def acceptance_reason(row: dict | None, days: int | None = None, *, misses: dict
         needed = max(bars["library_trades"], bars["least_trades"], bars["floor_trades"] if weekly is None else 0)
         return f"The library keeps a strategy after at least {needed} trades. This run has {count}, so it was not filed."
     if "profit" in missed:
+        made = f"{_dollars(best.get('net_profit'))}{_size_words(best)}"
         if not bars["use_profit"]:
-            return f"The run made {_dollars(best.get('net_profit'))}. The library keeps only a profit above $0, so it was not filed."
-        return f"The library keeps a profit over ${bars['year_profit']:,.0f}. This run is under that."
+            return f"The run made {made}. The library keeps only a profit above $0, so it was not filed."
+        # The bar of this run's own chart: min_profit on a full-size chart, min_profit_micro on a micro chart.
+        year = _profit_bar(row if isinstance(row, dict) else {}, bars, limits)
+        where = "at the solved size" if micro_account.COUNT_ON_MICRO else "on this chart"
+        return (
+            f"The library keeps a profit over ${year:,.0f} a year (${year / 12.0:,.0f} a month) {where}. "
+            f"This run made {made}, so it was not filed."
+        )
     if "factor" in missed:
         shown = best.get("profit_factor")
         return f"The library keeps a profit factor above {bars['profit_factor']:g}. This run's profit factor is {shown if shown is not None else 'not measured'}."
     if "win_rate" in missed:
-        shown = best.get("win_rate")
-        return f"The library keeps a win rate above {bars['win_rate']:g} percent. This run's win rate is {shown if shown is not None else 'not measured'}."
-    if "growth" in missed:
-        return "The profit did not grow from the last 7 days to the last 30, 90, and 365 days, so this strategy was not included."
+        return f"{_win_rate_miss(missed, best, bars, limits)}, so it was not filed."
+    weekly = _weekly_lines(missed, best)
+    if weekly:
+        return weekly[0]
     return ""
 
 
-def _stage_reason(missed: dict, best: dict, bars: dict) -> str:
+def _at_size(row: dict | None, limits: dict | None = None) -> dict:
+    """The result as the miss sentences show it: read as it is judged today (micro_account.view), with
+    its profit, drawdown, and risk at the solved size, and that size in words under "size" ("3 MES";
+    empty for a result on its own contract)."""
+    if not isinstance(row, dict):
+        return {}
+    chosen = micro_account.settings(limits)
+    seen = micro_account.view(row, chosen)
+    at = micro_account.sized(seen, chosen)
+    size = f"{at['micros']} {seen['trades_on']}" if seen.get("trades_on") else ""
+    seen.update(net_profit=at["net_profit"], max_drawdown=at["max_drawdown"], risk=at["risk"], size=size)
+    return seen
+
+
+def _size_words(best: dict) -> str:
+    """' at 3 MES' after a dollar figure, or nothing for a result on its own contract."""
+    return f" at {best['size']}" if best.get("size") else ""
+
+
+def size_line(row: dict | None, limits: dict | None = None) -> str:
+    """Where a result's signals come from, the size it is traded at, and its dollars at that size, as one sentence:
+    "Signals on the ES chart, orders on 3 MES: $456 at risk on a trade, $3,600 profit and $900 drawdown at
+    that size, profit / drawdown 4.0." A result on its own contract names that contract and no micros.
+    Empty for a row with no numbers. limits lets a caller pass the saved numbers in.
+    """
+    best = _at_size(row, limits)
+    if best.get("net_profit") is None:
+        return ""
+    figures = f"{_dollars(best['risk'])} at risk on a trade, " if best.get("risk") is not None else ""
+    figures += f"{_dollars(best['net_profit'])} profit"
+    if best.get("max_drawdown") is not None:
+        figures += f" and {_dollars(best['max_drawdown'])} drawdown"
+    ratio = f", profit / drawdown {best['ratio']:.1f}" if best.get("ratio") is not None else ""
+    name = micro_account.root_name(best.get("signals_on") or best.get("instrument") or best.get("contract") or "")
+    if best.get("size"):
+        return f"Signals on the {name} chart, orders on {best['size']}: {figures} at that size{ratio}."
+    return (f"Signals and orders on {name}: " if name else "") + f"{figures}{ratio}."
+
+
+def _risk_miss(missed: dict, best: dict, bars: dict) -> str:
+    """The risk rule's miss, without its ending. On a micro it can only be missed at the smallest size."""
+    where = f"{_size_words(best)}, the smallest size" if best.get("size") else ""
+    return f"The risk on one trade is {_dollars(missed['trade_loss'])}{where}, more than the ${bars['risk_cap']:,.0f} limit"
+
+
+def _drawdown_miss(missed: dict, best: dict, bars: dict) -> str:
+    """The drawdown rule's miss, without its ending. On a micro it can only be missed at the smallest size."""
+    where = f"{_size_words(best)}, the smallest size" if best.get("size") else ""
+    return f"The drawdown is {_dollars(missed['drawdown'])}{where}, more than the ${bars['max_fall']:,.0f} limit"
+
+
+def _weekly_lines(missed: dict, best: dict) -> list[str]:
+    """The weekly rule a year missed, as a sentence."""
+    weekly = best.get("weekly") if isinstance(best.get("weekly"), dict) else {}
+    lines = []
+    if "drawdown_times" in missed:
+        fall = _number_or_none(best.get("max_drawdown"))
+        lines.append(
+            f"The profit was only {missed['drawdown_times']:g} times the drawdown"
+            + (f" ({_dollars(fall)})" if fall is not None else "")
+            + "; the library keeps a year whose profit is at least the multiple on the strategy library page, so it was not filed."
+        )
+    if "loss_win" in missed:
+        winner = _number_or_none(best.get("biggest_winner"))
+        lines.append(
+            f"The biggest losing trade was {_dollars(missed['loss_win'])}, bigger than the biggest winning trade"
+            + (f" ({_dollars(winner)})" if winner is not None else "") + ", so it was not filed."
+        )
+    if "months_up" in missed:
+        months = weekly.get("by_month") if isinstance(weekly.get("by_month"), dict) else {}
+        losing = [month for month, value in months.items() if isinstance(value, (int, float)) and value <= 0]
+        lines.append(
+            f"The library keeps a strategy that makes money in at least {MONTHS_UP_MIN:g} percent of its months. "
+            f"This run lost money in {len(losing)} of {len(months)} months"
+            + (f" ({', '.join(losing)})" if losing else "") + ", so it was not filed."
+        )
+    if "weeks_up" in missed:
+        lines.append(
+            f"The library keeps a strategy that loses money in no more than {100 - WEEKLY_UP_MIN:g} percent of its weeks (a week with no trades is flat). "
+            + (f"This run lost money in {weekly['weeks_down']} of {weekly.get('weeks')} weeks, so only {missed['weeks_up']} percent made money or were flat, and it was not filed."
+               if weekly.get("weeks_down") is not None else
+               f"This run made money in {weekly.get('weeks_up')} of {weekly.get('weeks')} weeks ({missed['weeks_up']} percent), so it was not filed.")
+        )
+    return lines
+
+
+def _win_rate_miss(missed: dict, best: dict, bars: dict, limits: dict | None) -> str:
+    """The win rate this run needed at its profit (the sliding scale, owner 2026-11-13) and the one it had."""
+    bar = _profit_bar(best, bars, limits or {}) if bars["use_profit"] else 0.0
+    box = {"win_rate": bars["win_rate"], "use_win_rate": bars["use_win_rate"]}
+    needed = needed_win_rate(best.get("net_profit"), bar, box) if bars["use_profit"] else bars["win_rate"]
+    rate = missed.get("win_rate")
+    shown = f"{float(rate):.1f} percent" if rate is not None else "not measured"
+    return (
+        f"At {_dollars(best.get('net_profit'))}{_size_words(best)} the {bars['name']} needs a win rate of at least "
+        f"{float(needed or 0.0):g} percent. This run's win rate is {shown}"
+    )
+
+
+def _stage_reason(missed: dict, best: dict, bars: dict, limits: dict | None = None) -> str:
     """The first miss on a proving stage, with that stage's pro-rated number."""
-    lines = _stage_lines(missed, best, bars)
+    lines = _stage_lines(missed, best, bars, limits)
     return lines[0] if lines else ""
 
 
@@ -1466,10 +1880,11 @@ def stage_miss_lines(row: dict | None, days: int, limits: dict | None = None, mi
         limits = strategy_acceptance()
     days = _window_days(days)
     missed = acceptance_misses(row, days=days, limits=limits) if misses is None else misses
-    return _stage_lines(missed, row if isinstance(row, dict) else {}, stage_bars(days, limits))
+    return _stage_lines(missed, _at_size(row, limits), stage_bars(days, limits), limits)
 
 
-def _stage_lines(missed: dict, best: dict, bars: dict) -> list[str]:
+def _stage_lines(missed: dict, best: dict, bars: dict, limits: dict | None = None) -> list[str]:
+    """Every missed rule of a window, one sentence each. best is the result at its solved size (_at_size)."""
     name = bars["name"]
     span = _window_words(bars["days"])
     try:
@@ -1480,33 +1895,14 @@ def _stage_lines(missed: dict, best: dict, bars: dict) -> list[str]:
     if "error" in missed:
         return [f"The backtest did not finish, so it did not pass the {name}."]
     if "trade_loss" in missed:
-        if stop_setting(best) is not None:
-            lines.append(f"The stop is set at ${missed['trade_loss']:,.0f}, more than 1.5 percent of the account (${bars['trade_loss']:,.0f}), so it did not pass the {name}.")
-        else:
-            lines.append(f"One trade lost more than 1.5 percent of the account (${bars['trade_loss']:,.0f}), so it did not pass the {name}.")
+        lines.append(f"{_risk_miss(missed, best, bars)}, so it did not pass the {name}.")
     same = "" if bars["year"] else ", the same as the year"
     if "drawdown" in missed:
-        if bars["year"]:
-            lines.append(
-                f"The profit of {_dollars(best.get('net_profit'))} is less than {YEAR_DRAWDOWN_MULTIPLE:g} times the drawdown of "
-                f"{_dollars(best.get('max_drawdown'))}, so it did not pass the year."
-            )
-        else:
-            lines.append(f"The drawdown went past the {name}'s limit, {drawdown_share_text()}.")
-    if "under_drawdown" in missed:
-        lines.append(
-            f"The year needs more profit than drawdown. This run made {_dollars(best.get('net_profit'))} "
-            f"with a drawdown of {_dollars(best.get('max_drawdown'))}."
-        )
-    if "pace" in missed:
-        lines.append(
-            f"The {name} allows at most {bars['max_trades']} trades in {span} ({TRADES_YEAR_MAX:g} a year at a steady pace). "
-            f"This run took {count}, about {missed['pace']:,.0f} a year."
-        )
+        lines.append(f"{_drawdown_miss(missed, best, bars)}{same}, so it did not pass the {name}.")
     if "trades" in missed:
         lines.append(f"The {name} needs at least {bars['min_trades']} trades in {span} ({_trades_source(bars)}). This run took {count}.")
     if "profit" in missed:
-        made = _dollars(best.get("net_profit"))
+        made = f"{_dollars(best.get('net_profit'))}{_size_words(best)}"
         if not bars["use_profit"]:
             lines.append(f"The {name} needs a profit above $0. This run made {made}.")
         else:
@@ -1518,16 +1914,16 @@ def _stage_lines(missed: dict, best: dict, bars: dict) -> list[str]:
         shown = best.get("profit_factor")
         lines.append(f"The {name} needs a profit factor above {bars['profit_factor']:g}{same}. This run's profit factor is {shown if shown is not None else 'not measured'}.")
     if "win_rate" in missed:
-        shown = best.get("win_rate")
-        lines.append(f"The {name} needs a win rate above {bars['win_rate']:g} percent{same}. This run's win rate is {shown if shown is not None else 'not measured'}.")
-    if "growth" in missed:
-        lines.append("The year needs more profit on each of the last 7, 30, 90, and 365 days than on the shorter window before it. This run's profit did not grow that way.")
+        lines.append(f"{_win_rate_miss(missed, best, bars, limits)}.")
+    lines.extend(_weekly_lines(missed, best))
     return lines
 
+# The label of each miss key. The keys of the rules acceptance no longer checks keep their labels,
+# because older ledger lines still hold them.
 MISS_NAMES = {
     "error": "did not finish",
     "profit": "profit",
-    "trade_loss": "the stop on one trade",
+    "trade_loss": "the risk on one trade",
     "drawdown": "drawdown",
     "under_drawdown": "profit under the drawdown",
     "trades": "trade count",
@@ -1535,6 +1931,12 @@ MISS_NAMES = {
     "factor": "profit factor",
     "win_rate": "win rate",
     "growth": "profit growing over 7, 30, 90, and 365 days",
+    "weeks_up": "weeks that made money or were flat",
+    "months_up": "months that made money",
+    "loss_win": "biggest loss bigger than the biggest win",
+    "drawdown_times": "profit too small for its drawdown",
+    "best_weeks": "profit from the best five weeks",
+    "worst_week": "worst week",
 }
 
 
@@ -1569,11 +1971,11 @@ def library_pace(row: dict | None) -> bool:
 
 
 def result_scale(row: dict | None, account_size: float) -> float:
-    """0 is the opposite of the goal. 1 is the win rate on the strategy library page.
+    """0 is the opposite of the goal. 1 is the chosen number on the strategy library page.
 
-    The profit factor also has to be above the profit factor on that page, and no
-    trade may lose more than $750. A result that does not report a win rate
-    still uses its profit factor.
+    The profit factor also has to be above the profit factor on that page, and the
+    risk on one trade has to fit risk_cap (trade_loss_ok). A result that does not
+    report a win rate still uses its profit factor.
     """
     found = numbers(row)
     if found is None or found[2] < 1:
@@ -1795,41 +2197,45 @@ def acceptable(row: dict | None) -> bool:
     return tier(row) == TIER_COUNTS
 
 
-def research_rank(row: dict | None) -> tuple:
-    """Search order on the full chart. Higher is better.
+NO_RATIO = -1e12   # stands in the search order for the ratio of a row that did not trade; below any real ratio
 
-    The headquarters profit target and the trailing-drawdown cap are not used.
-    A profit counts at 130 to 600 trades a year. Fewer than 130 is too quiet and more than 600 is too many.
-    Two or three trades stays at the bottom. A trade that loses more than $750 stays off the list.
-    A run outside that band ranks below every run inside it, and the one closer to the band ranks higher.
-    Drawdown inside the pro account rule comes first. A result past that rule ranks below
-    every result under it. Then consistency: the win rate, then the profit factor. Then profit.
-    A result with no win rate still ranks by the lower drawdown, then the larger profit.
-    Two or three trades stay at the bottom. Trade count only breaks a tie.
+
+def research_rank(row: dict | None) -> tuple:
+    """Search order. Higher is better. Always the plain tuple (tier, ratio, trades): an int and two floats.
+
+    tier 0: no result, an error, no trades, or fewer than MIN_TRADES trades.
+    tier 1: one micro already risks more than risk_cap on a trade, so no size fits the account.
+    tier 2: traded and lost.
+    tier 3: made money.
+    ratio is the number the search steers by, profit divided by drawdown (micro_account.ratio_of), read
+    from the row as it is judged today (micro_account.view). The size cancels out of it. A row that did
+    not trade has no ratio and carries NO_RATIO, so it ranks below every row that traded.
+    trades only breaks a tie.
+    The window is not known here. A caller that knows it puts "passes acceptance for its window" ahead
+    of this key.
     """
     found = numbers(row)
-    if found is None or (row or {}).get("error") or (row or {}).get("fatal"):
-        return (0, 0.0, 0.0, 0.0, 0, 0)
-    profit, drawdown, trades = found
-    if trades < 1:
-        return (0, 0.0, 0.0, 0.0, 0, 0)
+    if found is None or (row or {}).get("error") or (row or {}).get("fatal") or found[2] < 1:
+        return (0, NO_RATIO, 0.0)
+    trades = float(found[2])
+    try:
+        from futuresfund.book import strategy_acceptance
+
+        limits = strategy_acceptance()
+    except Exception:
+        limits = {}
+    chosen = micro_account.settings(limits)
+    seen = micro_account.view(row, chosen)
+    # The second key is the profit less drawdown_times drawdowns (owner, 2026-11-12 the profit; 2026-11-13
+    # coupled with a low drawdown, so widening the stop and the take profit to the most is not rewarded).
+    profit = float(seen.get("net_profit") or 0.0)
+    score = profit_score(seen, drawdown_times(limits))
     if trades < MIN_TRADES:
-        return (0, float(trades), -drawdown, profit, 0, 0)
-    if not trade_loss_ok(row):
-        try:
-            loss = float(held_loss(row))
-        except (TypeError, ValueError):
-            loss = -account_trade_loss_cap()
-        return (0, loss, profit, 0.0, 0, 0)
-    under = 1 if account_survives(row) else 0
-    if paced(row) is True:
-        rate = win_rate_percent(row)
-        if rate is not None:
-            factor = profit_factor_of(row)
-            factor_key = factor if factor is not None and factor > PROFIT_FACTOR_MIN else -1.0
-            return (3, under, rate, factor_key, profit, float(trades))
-        return (2, under, -drawdown, profit, float(trades), 0.0)
-    return (1, under, -pace_gap(row), -drawdown, profit, float(trades))
+        return (0, score, trades)
+    risk = micro_account.one_risk(seen, chosen)
+    if risk is not None and risk > micro_account.risk_cap_of(seen, chosen) + 1e-9:
+        return (1, score, trades)
+    return (3 if profit > 0 else 2, score, trades)
 
 
 def rank(row: dict | None) -> tuple:
@@ -1878,25 +2284,20 @@ def pace_text() -> str:
 
 def describe() -> str:
     """One paragraph every desk can quote."""
-    rules = limits()
+    risk_cap = micro_account.settings()["risk_cap"]
     return (
-        f"The research objective: keep the drawdown inside {drawdown_share_text()}, and meet the trade count. "
-        "Profit, the profit factor, and the win rate count only when their boxes are checked. "
+        "The research objective: stay inside the account's limits, then the most profit. "
+        "Profit and the profit factor count only when their boxes are checked. "
         "Guideline 1 is to flatten every open trade at 16:45 New York. "
         "A trade left open after 16:45 can liquidate the account. "
-        f"The drawdown may not exceed {drawdown_share_text()}. There is no maximum on the profit. "
-        "The stop is never set above 1.5 percent of the account. "
+        f"The risk on one trade may not exceed ${risk_cap:,.0f} at the solved size, and the drawdown may not exceed {drawdown_share_text()}. "
+        "There is no maximum on the profit. "
         f"{goal_line()} {acceptance_line()} "
         "That acceptance line is the bar for every agent and every report. "
         "The take profit is larger than the stop loss. "
-        "A strategy is not included when its stop is set above 1.5 percent of the account. A fill past a stop set inside it does not count. "
-        f"The headquarters research target is the ${rules['profit_target']:,.0f} profit target "
-        f"set on headquarters and the one-year drawdown is no higher than {drawdown_share_text()} on a ${rules['size']:,.0f} account, "
-        f"while taking at least the library trade count and no more than {TRADES_YEAR_MAX:g} trades a year, pro-rated on the 7, 30, and 90-day tests. "
-        f"More than {TRADES_YEAR_MAX:g} a year is too many trades. "
-        f"The search ranking prefers {TRADES_YEAR_MIN:g} to {TRADES_YEAR_MAX:g} trades a year; that preference steers the search and does not pass or fail a run. "
+        "The 7, 30, and 90-day tests use the same rules, with the profit and the trade count pro-rated to their sessions. "
         "Two or three trades is not a strategy that can be tried in the market, however large the profit. "
-        "Among results under that drawdown, the higher win rate wins, then the higher profit factor, then the profit. "
+        "Among results that pass, the higher profit wins. "
         "Trade count only breaks a tie. "
         "A result that never trades is not a result."
     )
@@ -2014,11 +2415,7 @@ def smooth_result_curve(rows: list | None, alpha: float = _CURVE_ALPHA) -> list[
 
 
 def short() -> str:
-    rules = limits()
-    return (
-        f"{acceptance_line()} "
-        f"Take profit larger than the stop, the stop no more than 1.5 percent of the account, at {pace_text()}."
-    )
+    return f"{acceptance_line()} Take profit larger than the stop."
 
 
 def stamp() -> str:
@@ -2026,4 +2423,4 @@ def stamp() -> str:
     and the library is folded again at the next start."""
     from futuresfund.library import OBJECTIVE_TAG
 
-    return f"{OBJECTIVE_TAG}@{profit_target():.0f}/{drawdown_limit():.0f}/{PACE_WEEK_MIN:g}-{PACE_WEEK_MAX:g}w"
+    return f"{OBJECTIVE_TAG}@{profit_target():.0f}/{drawdown_limit():.0f}"

@@ -1,0 +1,35 @@
+{
+ "reviewed": [
+  "90 MES 15m"
+ ],
+ "answer": {
+  "because": "The 90-day run has only 5 trades and $88.75 profit, so the VIDYA band entry is too tight to reach the 13-trade and $2,462 micro targets. Lowering band_distance from 2.5 to 1.5 continues the last closer move by making the bands cross sooner and adding trades.",
+  "script": null,
+  "params": {
+   "stop_dollars": 300,
+   "tp_dollars": 400,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 1.5,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23
+  },
+  "settings": {
+   "stop_dollars": 300,
+   "tp_dollars": 400,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 2.5,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23
+  },
+  "redesign": false
+ },
+ "version": 5
+}

@@ -124,6 +124,13 @@ class held_reads:
         return False
 
 
+def refresh_held() -> None:
+    """The next read inside held_reads reads the file again: a long search calls this once per attempt,
+    so a box the owner saves applies from the next attempt."""
+    if getattr(_HELD, "active", False):
+        _HELD.book = None
+
+
 def load() -> dict:
     if getattr(_HELD, "active", False):
         import copy
@@ -132,6 +139,9 @@ def load() -> dict:
             _HELD.book = _load_file()
         return copy.deepcopy(_HELD.book)
     return _load_file()
+
+
+_LOAD = load
 
 
 def _load_file() -> dict:
@@ -177,6 +187,8 @@ def save(book: dict) -> None:
         text = json.dumps(out, indent=2)
         _write(path, text)
         _GOOD[str(path)] = text
+        # A thread holding its reads sees what it just saved.
+        refresh_held()
         if isinstance(book, _Book):
             book._read = text if out is book else json.dumps(book)
 
@@ -702,18 +714,35 @@ _GOAL_FLAG = {
     "min_profit": "use_profit",
     "min_trades": "use_trades",
 }
+# The four numbers that size a result on micros (micro_account.settings reads them from here).
+ACCEPTANCE_SIZING = ("micro_commission", "risk_cap", "max_fall", "max_micros", "min_profit_micro")
+# A result is judged at its solved size on micros (owner, 2026-11-12). min_profit is a year's profit at
+# that size ($250 a month). The win rate and the scale goal are not rules. Their keys stay for readers
+# that still ask for them: the win rate at 0, its box off, and the goal on the profit.
+MICRO_PROFIT_SHARE = 0.1
 ACCEPTANCE_DEFAULTS = {
-    "min_profit": 20_000.0,
+    "min_profit": 3_000.0,
     "profit_factor": 1.1,
-    "win_rate": 53.0,
-    "min_trades": 100,
+    "win_rate": 0.0,
+    "min_trades": 50,
     "drawdown_pct": 1.5,
-    "goal": "min_trades",
+    "goal": "min_profit",
     "use_drawdown": True,
     "use_trades": True,
-    "use_profit": False,
-    "use_factor": False,
+    "use_profit": True,
+    "use_factor": True,
     "use_win_rate": False,
+    "micro_commission": 1.0,   # dollars a side for one micro
+    "risk_cap": 500.0,         # the most one trade may be set to lose, at the solved size
+    "max_fall": 1000.0,        # the deepest drawdown a result may have, at the solved size
+    "max_micros": 10,          # ten micros are one full-size contract
+    # The year's profit box for a script on a micro chart (MES, MNQ, MYM, MGC, M2K): always a tenth of
+    # min_profit, the full-size charts' box (strategy_acceptance sets it; owner, 2026-11-17).
+    "min_profit_micro": 300.0,
+    # The year's profit must be at least this many times its drawdown, and research ranks a run by its
+    # profit less this many drawdowns (owner, 2026-11-13: big profits with big losses are not as good).
+    # 0 is off.
+    "drawdown_times": 0.0,
 }
 
 
@@ -725,25 +754,76 @@ def _as_flag(value, default: bool) -> bool:
     return bool(value)
 
 
-def strategy_acceptance(book: dict | None = None) -> dict:
-    """The acceptance boxes on the strategy library page.
+def _sizing_number(key: str, value):
+    """A sizing number as it is kept, or None when it cannot be used.
 
-    Drawdown inside the pro account rule and the trade count are on.
-    Profit, the profit factor, and the win rate stay off until their boxes are checked.
+    risk_cap and max_fall are above 0, micro_commission is 0 or more, max_micros is a whole number from 1 to 100.
     """
-    book = book if book is not None else load()
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if number != number or number in (float("inf"), float("-inf")):
+        return None
+    if key == "max_micros":
+        return int(number) if number.is_integer() and 1 <= number <= 100 else None
+    if key == "micro_commission":
+        return number if number >= 0 else None
+    return number if number > 0 else None
+
+
+_ACCEPTANCE_SEEN: dict[str, tuple] = {}
+
+
+def _book_stamp():
+    try:
+        stat = BOOK_PATH.stat()
+    except OSError:
+        return None
+    return (stat.st_mtime_ns, stat.st_size)
+
+
+def strategy_acceptance(book: dict | None = None) -> dict:
+    """The acceptance boxes on the strategy library page, and the four numbers that size a result on micros.
+
+    Profit, the profit factor, the trade count, and the drawdown are on until their boxes are cleared.
+    The win rate is not a rule: it reads 0 with its box off, and the goal is always the profit.
+
+    Read from the book file, the boxes are kept until the file changes: the research engines ask for them
+    thousands of times a minute, and parsing the book each time held the desk's one Python core for about
+    8% of its time on 2026-11-22.
+    """
+    if book is None and load is _LOAD:
+        stamp = _book_stamp()
+        key = str(BOOK_PATH)
+        seen = _ACCEPTANCE_SEEN.get(key)
+        if stamp is not None and seen and seen[0] == stamp:
+            return dict(seen[1])
+        limits = _acceptance_of(load())
+        if stamp is not None:
+            _ACCEPTANCE_SEEN[key] = (stamp, dict(limits))
+        return limits
+    return _acceptance_of(book if book is not None else load())
+
+
+def _acceptance_of(book) -> dict:
     saved = book.get("strategy_acceptance") if isinstance(book, dict) else None
     limits = dict(ACCEPTANCE_DEFAULTS)
     if isinstance(saved, dict):
         for key, value in saved.items():
             if key not in limits or value is None:
                 continue
+            if key == "goal":
+                continue
             if key in ACCEPTANCE_FLAGS:
                 limits[key] = _as_flag(value, bool(ACCEPTANCE_DEFAULTS[key]))
                 continue
-            if key == "goal":
-                if str(value) in ACCEPTANCE_GOALS:
-                    limits[key] = str(value)
+            if key in ACCEPTANCE_SIZING:
+                number = _sizing_number(key, value)
+                if number is not None:
+                    limits[key] = number
                 continue
             try:
                 number = int(value) if key == "min_trades" else float(value)
@@ -751,11 +831,13 @@ def strategy_acceptance(book: dict | None = None) -> dict:
                 continue
             limits[key] = number
     limits["min_trades"] = int(limits["min_trades"])
+    # A micro is a tenth of its full-size contract, so its profit box is a tenth of the one set on the
+    # strategy library page (owner, 2026-11-17: "the micro limit should obviously be one tenth the value of
+    # the larger instrument"). A separately saved micro number is not used.
+    limits["min_profit_micro"] = round(float(limits["min_profit"]) * MICRO_PROFIT_SHARE, 2)
+    limits["drawdown_times"] = max(float(limits["drawdown_times"]), 0.0)
     if float(limits["drawdown_pct"]) <= 0:
         limits["drawdown_pct"] = 1.5
-    effective = acceptance_goal(limits)
-    if effective:
-        limits["goal"] = effective
     return limits
 
 
@@ -782,24 +864,32 @@ ACCEPTANCE_STAGE_DAYS = (7, 30, 90, 365)
 
 def acceptance_view(book: dict | None = None) -> dict:
     """What each test needs, for the strategy library page: objective.stage_bars on 7, 30, 90, and 365 days,
-    and the numbers the page uses to recompute them while the owner types (the same formula)."""
-    from futuresfund import objective
+    and the numbers the page uses to recompute them while the owner types (the same formula).
+
+    The rules carry the four sizing numbers, the profit / drawdown a one-month pass needs (goal_ratio),
+    and the most weeks of a year that may lose money, in percent (weeks_down_max).
+    """
+    from futuresfund import micro_account, objective
 
     limits = strategy_acceptance(book)
     try:
         stages = [objective.stage_bars(days, limits) for days in ACCEPTANCE_STAGE_DAYS]
         first = stages[0]
+        sizing = micro_account.settings(limits)
         rules = {
             "stage_sessions": {str(days): objective.stage_sessions(days) for days in ACCEPTANCE_STAGE_DAYS},
             "research_sessions": objective.RESEARCH_SESSIONS,
             "weeks_per_year": objective.WEEKS_PER_YEAR,
-            "trades_year_max": objective.TRADES_YEAR_MAX,
             "min_trades_floor": objective.MIN_TRADES,
             "trades_per_week_floor": first["floor_week"],
-            "drawdown_start": first["drawdown_start"],
-            "drawdown_target": first["drawdown_target"],
-            "drawdown_share": first["drawdown_share"],
-            "trade_loss": first["trade_loss"],
+            # The risk on one trade at the solved size, under the name the page already reads.
+            "trade_loss": sizing["risk_cap"],
+            "risk_cap": sizing["risk_cap"],
+            "max_fall": sizing["max_fall"],
+            "max_micros": sizing["max_micros"],
+            "micro_commission": sizing["micro_commission"],
+            "goal_ratio": micro_account.goal_ratio(limits),
+            "weeks_down_max": first.get("weeks_down_max", round(100.0 - objective.WEEKLY_UP_MIN, 2)),
         }
     except Exception:
         stages, rules = [], {}
@@ -807,45 +897,77 @@ def acceptance_view(book: dict | None = None) -> dict:
 
 
 def save_strategy_acceptance(row: dict) -> dict:
-    """Store the numbers a strategy-team result must clear before it is filed."""
+    """Store the numbers a research result must clear before it is filed, and the four that size it on micros.
+
+    Profit, the profit factor, and the trade count are needed. A sizing number (risk_cap, max_fall,
+    micro_commission, max_micros) or a drawdown percent that is left out keeps the value already saved.
+    The win rate is a rule when its box is on; a win rate or its box left out keeps the value already saved.
+    The scale goal is not a rule: what is sent for it is not kept.
+    """
     try:
         profit = float(row.get("min_profit"))
         factor = float(row.get("profit_factor"))
-        rate = float(row.get("win_rate"))
         trades = int(row.get("min_trades"))
     except (TypeError, ValueError) as exc:
-        raise ValueError("Profit, profit factor, win rate, and trades must be numbers.") from exc
-    if profit < 0 or factor <= 0 or trades < 1 or rate < 0 or rate > 100:
-        raise ValueError("Profit cannot be negative. The profit factor must be above zero. Win rate is from 0 to 100. Trades must be at least 1.")
-    try:
-        drawdown_pct = float(row.get("drawdown_pct", 1.5))
-    except (TypeError, ValueError) as exc:
-        raise ValueError("The drawdown percent must be a number.") from exc
-    if drawdown_pct <= 0 or drawdown_pct > 100:
-        raise ValueError("The drawdown percent is above 0 and at most 100.")
-    goal = row.get("goal")
-    if goal is None or str(goal).strip() == "":
-        goal = strategy_acceptance().get("goal") or "min_trades"
-    goal = str(goal)
-    if goal not in ACCEPTANCE_GOALS:
-        raise ValueError("The scale goal is the profit, the profit factor, the win rate, or the trade count.")
+        raise ValueError("Profit, profit factor, and trades must be numbers.") from exc
+    if profit < 0 or factor <= 0 or trades < 1:
+        raise ValueError("Profit cannot be negative. The profit factor must be above zero. Trades must be at least 1.")
+    sent = {}
+    for key in ACCEPTANCE_SIZING:
+        if row.get(key) is None:
+            continue
+        number = _sizing_number(key, row.get(key))
+        if number is None:
+            raise ValueError(
+                "The risk on one trade and the drawdown must be above zero. The commission for one micro cannot be "
+                "negative. The most micros is a whole number from 1 to 100."
+            )
+        sent[key] = number
+    if row.get("drawdown_pct") is not None:
+        try:
+            drawdown_pct = float(row.get("drawdown_pct"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("The drawdown percent must be a number.") from exc
+        if drawdown_pct <= 0 or drawdown_pct > 100:
+            raise ValueError("The drawdown percent is above 0 and at most 100.")
+        sent["drawdown_pct"] = drawdown_pct
+    if row.get("drawdown_times") is not None:
+        try:
+            times = float(row.get("drawdown_times"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Profit over the drawdown must be a number.") from exc
+        if times != times or times < 0 or times > 100:
+            raise ValueError("Profit over the drawdown is from 0 (off) to 100.")
+        sent["drawdown_times"] = times
     saved = {
         "min_profit": profit,
         "profit_factor": factor,
-        "win_rate": rate,
+        "win_rate": None,
         "min_trades": trades,
-        "drawdown_pct": drawdown_pct,
-        "goal": goal,
+        "goal": ACCEPTANCE_DEFAULTS["goal"],
     }
     # A page save sends every box. A save that leaves the boxes out uses the defaults:
-    # drawdown and the trade count on, profit, profit factor, and win rate off.
-    sent = any(name in row for name in ACCEPTANCE_FLAGS)
+    # profit, the profit factor, the trade count, and the drawdown on. The win rate box is always off.
+    boxes = any(name in row for name in ACCEPTANCE_FLAGS)
     for name in ACCEPTANCE_FLAGS:
-        saved[name] = _as_flag(row.get(name), False) if sent else bool(ACCEPTANCE_DEFAULTS[name])
-    if not saved.get(_GOAL_FLAG.get(saved["goal"], "")):
-        saved["goal"] = acceptance_goal(saved)
+        saved[name] = _as_flag(row.get(name), False) if boxes else bool(ACCEPTANCE_DEFAULTS[name])
     with BOOK_LOCK:
         book = load()
+        before = strategy_acceptance(book)
+        rate = row.get("win_rate")
+        try:
+            rate = float(rate) if rate is not None else float(before["win_rate"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("The win rate must be a number from 0 to 100.") from exc
+        if rate < 0 or rate > 100:
+            raise ValueError("The win rate is from 0 to 100.")
+        saved["win_rate"] = rate
+        if "use_win_rate" not in row:
+            saved["use_win_rate"] = bool(before["use_win_rate"])
+        for key in ("drawdown_pct", "drawdown_times", *ACCEPTANCE_SIZING):
+            saved[key] = sent.get(key, before[key])
+        # The micro box follows the full-size one: a tenth of it (owner, 2026-11-17).
+        saved["min_profit_micro"] = round(profit * MICRO_PROFIT_SHARE, 2)
         book["strategy_acceptance"] = saved
         save(book)
     return saved
@@ -907,7 +1029,7 @@ def firm_record(view: dict | None = None) -> str:
         "Futures desk record. Chat does not place an order.",
         _rules_line(view),
         "Headquarters shows live P&L, the open trade, the three lowest-drawdown profitable strategies, and the lead script. Click a strategy name to copy its Pine script.",
-        "Strategy library is its own tab. " + acceptance_line() + " The 7, 30, and 90-day tests need the same boxes pro-rated to their sessions; the drawdown rule, the stop, the profit factor, and the win rate are not scaled. More than 600 trades a year is not filed, and two or three trades is not a strategy. Each name keeps its most profitable run on that contract and timeframe, and another chart stays on its own row. ES, Nasdaq, and gold are separate. Click a row to copy the script.",
+        "Strategy library is its own tab. " + acceptance_line() + " The 7, 30, and 90-day tests need the same boxes pro-rated to their sessions; the risk on one trade, the drawdown, and the profit factor are not scaled. Two or three trades is not a strategy. Each name keeps one run on each contract and timeframe: a run that meets the boxes before one that does not, then the higher profit / drawdown. Another chart stays on its own row. ES, gold, Nasdaq, and the Dow are separate. Click a row to copy the script.",
         "Two strategies can run at once, including on the same account.",
         "A price alert with id desk-bar records the candle. TradingView does not send a buy or sell.",
         "The floor trader and the quantitative trader run an executing strategy on those candles. The entry, the stop, the take profit, and the exit are the ones in the script.",
@@ -983,16 +1105,22 @@ def firm_record(view: dict | None = None) -> str:
         )
     if strategy.get("contract") or strategy.get("timeframe"):
         lines.append(f"Book contract {strategy.get('contract') or 'unset'}, timeframe {strategy.get('timeframe') or 'unset'}.")
+    from futuresfund import micro_account
     from futuresfund.library import search_library
 
-    for shelf, label in (("ES1!", "ES"), ("GC1!", "Gold"), ("NQ1!", "Nasdaq")):
+    limits = strategy_acceptance()
+    for shelf, label in (("ES1!", "ES"), ("GC1!", "Gold"), ("NQ1!", "Nasdaq"), ("YM1!", "Dow")):
         found = search_library(shelf)
         rows = found.get("strategies") or []
         lines.append(f"Library {label}: {len(rows)} profitable scripts.")
         for row in rows[:8]:
+            # The dollars are at the solved size, with the size named beside them.
+            shown = micro_account.view(row, limits)
+            at = micro_account.sized(shown, limits)
+            size = micro_account.size_text(shown, limits)
             lines.append(
                 f"Library {label} {row.get('title')}: {row.get('timeframe')}, "
-                f"profit {row.get('net_profit')}, drawdown {row.get('max_drawdown')}, trades {row.get('trades')}."
+                f"profit {at['net_profit']}, drawdown {at['max_drawdown']}{f' at {size}' if size else ''}, trades {row.get('trades')}."
             )
     try:
         from futuresfund.research import load_bars

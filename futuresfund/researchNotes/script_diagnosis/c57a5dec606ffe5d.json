@@ -1,0 +1,54 @@
+{
+ "reviewed": [
+  "30 NG 15m",
+  "30 NG 5m",
+  "365 NG 5m",
+  "90 NG 15m",
+  "90 NG 5m",
+  "90 SI 15m"
+ ],
+ "answer": {
+  "because": "The best run fails with only 17 trades and 6 losing months, so the miss is too few steady trades rather than the current stop/TP pair. Lowering cooldown_bars from 6 to 1 is the measured trade-count loosener that raised trades to 67 in the 21-session test without exceeding the 900-trade cap.",
+  "script": null,
+  "params": {
+   "stop_dollars": 375,
+   "tp_dollars": 500,
+   "ema_slow": 55,
+   "ema_fast": 15,
+   "ema_backcandles": 5,
+   "bb_length": 11,
+   "bb_std": 3.0,
+   "cooldown_bars": 1,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "use_breakeven": true,
+   "be_trigger_dollars": 1200.0,
+   "rev_on_any_loss": false,
+   "desk_daily_loss": 250,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 4
+  },
+  "settings": {
+   "stop_dollars": 375,
+   "tp_dollars": 500,
+   "ema_slow": 55,
+   "ema_fast": 15,
+   "ema_backcandles": 5,
+   "bb_length": 11,
+   "bb_std": 3.0,
+   "cooldown_bars": 6,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "use_breakeven": true,
+   "be_trigger_dollars": 1200.0,
+   "rev_on_any_loss": false,
+   "desk_daily_loss": 250,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 4
+  },
+  "redesign": false
+ },
+ "version": 5
+}

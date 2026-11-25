@@ -29,14 +29,15 @@ does not reach up to start research or send mail.
 3. Research
     ``learn.py`` reads Pine files only. It does not create strategy
     ``.py`` files. ``pinets_engine.py`` runs the backtests through PineTS. Every
-    instrument has three chart engines (roster.ENGINE_DESKS): engines 1-3
-    are ES 2m/5m/15m, engine 4 is the creation engine, then 5-7 GC,
-    8-10 NQ, 11-13 MNQ, 14-16 MES, 17-19 M2K and 20-22 YM. The 2min,
-    5 min and 15 min chart developers each own their timeframe's seven
-    engines. The engines run their backtests on a bounded pool of worker
-    processes (engine_workers.ENGINES_AT_ONCE). One chart researcher reads all three studies. A script is
-    filed only after each of those three charts has finished on every
-    research instrument. ``library.py`` files a profitable result under ES
+    instrument (ES, GC, NQ, YM, MNQ, MES, M2K) has three chart engines, 5m,
+    15m and 1h (roster.ENGINE_DESKS): 1-15 are the 5m and 15m charts, 16-22
+    the 1h charts; engine 4 is the creation engine. The 5 min, 15 min and
+    1 hour chart developers each own their timeframe's engines. A run
+    on a full-size chart is counted on its micro (micro_account.py). The
+    engines run their backtests on a bounded pool of worker processes
+    (engine_workers.ENGINES_AT_ONCE). One chart researcher reads every
+    study. A script is filed only after all three charts have finished on
+    every research instrument. ``library.py`` files a profitable result under ES
     or Gold. ``discuss.py`` holds the 8:00am and 5:00pm meetings.
 
     ``objective.py`` is the research objective every desk ranks by. A
@@ -63,7 +64,8 @@ does not reach up to start research or send mail.
 
     ``strategy_team.py`` is the creation team, trained on those studies.
     ``exemplars.py`` ranks every finished study by that objective. The
-    2-minute, 5-minute, and 15-minute charts each have a strategy developer.
+    5-minute and 15-minute charts each have a strategy developer; the
+    1-hour chart is researched only.
     When a chart has nothing left in the learning folder, its developer
     writes one new script from the exemplars, the strategy library, the
     indicator library, the cards of measured changes, and the recorded

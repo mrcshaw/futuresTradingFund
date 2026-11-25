@@ -5,12 +5,12 @@ strategy("NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure", over
   slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
   max_bars_back=5000)
 // ===== RISK =====
-pv                = input.float(5, "Point Value ($)")
+pv                = input.float(20, "Point Value ($)")
 stop_dollars      = input.int(500, "Stop ($)", minval=250, maxval=1500)
 tp_dollars        = input.int(750, "Take Profit ($)", minval=250, maxval=2000)
-long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_stop = close - stop_dollars / pv
 long_limit = close + tp_dollars / pv
-short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_stop = close + stop_dollars / pv
 short_limit = close - tp_dollars / pv
 use_trail         = input.bool(false, "Enable Trailing Stop")
 trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
@@ -111,11 +111,9 @@ if long_sig or short_sig
     if bar_index - last_trade_bar >= cooldown_bars
         if long_sig and strategy.position_size <= 0
             strategy.entry("Long", strategy.long)
-            strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
             last_trade_bar := bar_index
         else if short_sig and strategy.position_size >= 0
             strategy.entry("Short", strategy.short)
-            strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
             last_trade_bar := bar_index
 
 // ===== EXIT LOGIC =====

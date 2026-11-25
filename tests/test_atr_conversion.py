@@ -228,15 +228,17 @@ class ConvertTests(unittest.TestCase):
         converted, note = convert_atr_exit(POC, 50, root="ES")
         self.assertIn("stop_dist = stop_dollars / pv", converted)
         self.assertIn("tp_dist = tp_dollars / pv", converted)
-        self.assertIn('stop_dollars = input.int(250, "Stop ($)", minval=50, maxval=700, step=10)', converted)
-        self.assertIn('tp_dollars = input.int(500, "Take Profit ($)", minval=50, step=10)', converted)
+        # A full-size chart opens at the first rung of the stop ladder, $100, with the next target rung above it.
+        self.assertIn('stop_dollars = input.int(100, "Stop ($)", minval=10, maxval=5000, step=10)', converted)
+        self.assertIn('tp_dollars = input.int(250, "Take Profit ($)", minval=10, step=10)', converted)
         self.assertIn('pv = input.float(50, "Point Value ($)")', converted)
         self.assertIn(_OPEN_LOSS_BLOCK, converted)
         for gone in ("stop_mult", "tp_mult", "atr_len", "ta.atr", "atr_val"):
             self.assertNotIn(gone, converted)
         # The exit calls themselves are left as written; only the distance changed.
         self.assertIn('strategy.exit("Exit Long", "Long", stop=close - stop_dist, limit=close + tp_dist)', converted)
-        self.assertIn("$250 stop that always holds", note)
+        self.assertIn("$100 stop that always holds", note)
+        self.assertIn("the ATR take profit to $250", note)
         self.assertIn("A fill past the stop on a gap or thin volume is accepted.", note)
         self.assertIn("stop_mult", note)
         self.assertEqual(atr_exit(converted), "")
@@ -246,18 +248,21 @@ class ConvertTests(unittest.TestCase):
 
     def test_a_micro_starts_at_50_and_100(self):
         converted, note = convert_atr_exit(POC, 5, root="MES")
-        self.assertIn('stop_dollars = input.int(50, "Stop ($)", minval=50, maxval=700, step=10)', converted)
-        self.assertIn('tp_dollars = input.int(100, "Take Profit ($)", minval=50, step=10)', converted)
+        # The micro ladder is unchanged; only the declared maxval follows the $5,000 stop cap.
+        self.assertIn('stop_dollars = input.int(10, "Stop ($)", minval=10, maxval=5000, step=10)', converted)
+        # The first micro take profit above its $10 stop.
+        self.assertIn('tp_dollars = input.int(50, "Take Profit ($)", minval=10, step=10)', converted)
         self.assertIn('pv = input.float(5, "Point Value ($)")', converted)
-        self.assertIn("$50 stop", note)
+        self.assertIn("$10 stop", note)
 
     def test_the_prepared_poc_runs_on_the_dollar_stop_and_compiles(self):
         prepared = prepare_backtest(POC, "ES")
         compile_pine(prepared)
         self.assertEqual(atr_exit(prepared), "")
         self.assertEqual(prepare_backtest(prepared, "ES"), prepared)
-        # The converted stop is kept: the shared exit is wired, the converted $250 default is not replaced.
-        self.assertIn('stop_dollars = input.int(250, "Stop ($)", minval=50, maxval=700, step=10)', prepared)
+        # The converted stop is kept: the shared exit is wired, the converted $500 default is not replaced.
+        self.assertIn('stop_dollars = input.int(100, "Stop ($)", minval=10, maxval=5000, step=10)', prepared)
+        self.assertEqual(prepared.count("stop_dollars = input."), 1)
         self.assertIn('strategy.exit("Exit Long", "Long", stop=long_stop, limit=long_limit)', prepared)
         self.assertEqual(prepared.count('comment="Open P&L > SL Risk"'), 1)
         self.assertFalse(any("ATR" in problem for problem in pine_problems(prepared)))
@@ -278,10 +283,10 @@ class ConvertTests(unittest.TestCase):
             converted,
         )
         self.assertEqual(atr_exit(converted), "")
-        self.assertIn("$250 stop", note)
+        self.assertIn("$100 stop", note)
         self.assertTrue(_similar_risk(converted))
         prepared = prepare_backtest(SQUEEZE, "MNQ")
-        self.assertIn('stop_dollars = input.int(50, "Stop ($)", minval=50, maxval=700, step=10)', prepared)
+        self.assertIn('stop_dollars = input.int(10, "Stop ($)", minval=10, maxval=5000, step=10)', prepared)
         self.assertIn('pv = input.float(2, "Point Value ($)")', prepared)
         self.assertEqual(atr_exit(prepared), "")
 
@@ -424,8 +429,9 @@ class SearchTests(unittest.TestCase):
         from futuresfund.backtrader_engine import script_as_run
 
         run = script_as_run(POC, {}, "ES")
-        # merge_risk would fill in a $700 stop for an undeclared stop_dollars. The converted $250 holds.
-        self.assertIn('stop_dollars = input.int(250, "Stop ($)"', run)
+        # merge_risk would fill in its own stop declaration for an undeclared stop_dollars. The converted one holds.
+        self.assertIn('stop_dollars = input.int(100, "Stop ($)", minval=10, maxval=5000, step=10)', run)
+        self.assertEqual(run.count("stop_dollars = input."), 1)
         self.assertNotIn('stop_dollars = input.int(700', run)
         self.assertEqual(atr_exit(run), "")
 
@@ -470,7 +476,7 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"), POC)
         converted = [text for text in board.posts if "set its exit with ATR" in text]
         self.assertEqual(len(converted), 1)
-        self.assertIn("$250 stop that always holds", converted[0])
+        self.assertIn("$100 stop that always holds", converted[0])
         self.assertIn("A fill past the stop on a gap or thin volume is accepted.", converted[0])
 
     def test_the_conversion_is_kept_in_the_study_notes(self):

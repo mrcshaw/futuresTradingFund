@@ -11,6 +11,13 @@ _INPUT_OPEN = re.compile(
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 
 
+
+def _engine_line() -> str:
+    """The engine layout from the roster, so the report never names a chart the desk no longer studies."""
+    from futuresfund.roster import engine_layout
+
+    return engine_layout()
+
 def input_calls(text: str) -> list[dict]:
     """Each input call. A parenthesis inside the title, such as Cooldown (bars), stays inside the call."""
     found = []
@@ -57,11 +64,34 @@ def text_inputs(text: str) -> dict[str, dict]:
     return found
 
 
+def _choice_input(text: str, name: str) -> dict | None:
+    """An input.string with an option list: its options and where its default is written."""
+    for match in _TEXT_INPUT_OPEN.finditer(text or ""):
+        if match.group("name") != name or match.group("kind") != "string":
+            continue
+        close = _call_end(text, match.end() - 1)
+        if close is None:
+            return None
+        body = text[match.end():close]
+        default = re.match(r"""\s*(["'])(.*?)\1""", body)
+        options = _options(body)
+        if default is None or not options:
+            return None
+        return {"kind": "choice", "options": options, "at": (match.end() + default.start(), match.end() + default.end())}
+    return None
+
+
 def set_text_input(text: str, name: str, value: str) -> str:
-    """The script with this session or plain string input's default set to value."""
+    """The script with this session or string input's default set to value.
+
+    An input.string with an option list takes only one of its options, which is how the search
+    moves it. Before 2026-11-08 such a choice was never written, so the run used the default.
+    """
     item = text_inputs(text).get(name)
     if item is None:
-        return text
+        item = _choice_input(text, name)
+        if item is None or str(value).strip().strip("\"'") not in item["options"]:
+            return text
     shown = str(value).strip().strip("\"'").replace('"', "")
     if item["kind"] == "session" and not SESSION_VALUE.match(shown):
         return text
@@ -197,7 +227,7 @@ def ceo_report(facts: dict, best: dict | None, quant_note: str, indicator_note: 
         "The script is only the starting point. Settings after that follow what made or lost money.",
         "Prepared by the Portfolio Manager from the researcher for this chart.",
         f"Engine attempts used: {attempts} of {ATTEMPT_LIMIT}.",
-        "Each instrument has its own 2-minute, 5-minute and 15-minute engines. ES runs on engines 1, 2 and 3.",
+        _engine_line(),
         f"This version was tested on the {_chart_name(measured.get('timeframe'))} chart.",
         _chart_lines(measured.get("frames")),
         f"Best version: profit {profit}, drawdown {drawdown}, trades {trades}, win rate {win}.",

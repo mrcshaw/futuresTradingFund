@@ -1,10 +1,12 @@
 """PineTS studies grouped by the contract that made the money.
 
-A script keeps one row per contract and timeframe: the highest profit among runs at the library pace.
-130 to 600 trades a year is the rewarded count. More than 600 trades a year is too many and is not filed.
+A script keeps one row per contract and timeframe (owner, 2026-11-12): a run that passes acceptance beats
+one that fails, then the higher profit / drawdown (micro_account.ratio_of) wins. Lists are ordered by that
+ratio, highest first. A run on a full-size chart (ES, NQ, YM, GC) is filed under that chart's contract and
+names the micro its trades are counted on ("trades_on"); its dollars are for one micro, and its size is solved.
+A row stored in full-size dollars before that date stays as it is on disk: every read shows and judges it
+through micro_account.view, which re-prices it on the micro and solves its size.
 Whether a result passes is objective.acceptance_misses, for this shelf and the waiting list alike.
-A run near $50,000 profit and $22,000 drawdown stays even when a later run made more
-profit with a worse ratio. Among those near runs, the higher profit stays.
 The most profitable shelf shows a run only after it is profitable on the full
 five-year dataset: profit over $20,000, no single trade loses more than $750,
 and one version of each strategy name on each contract and timeframe. A one-year
@@ -24,8 +26,9 @@ from pathlib import Path
 _STAND_INS = {"donchian", "ema_cross", "rsi_revert", "vwap_side", "bollinger", "macd", "poc_pullback", "supertrend"}
 # Library rows measured on an older engine are measured again when this changes.
 LIBRARY_ENGINE = "pinets-1"
-OBJECTIVE_TAG = "shelf-most-profitable"   # how the shelf is folded and sorted; see objective.py (objective.stamp adds the headquarters figures)
-_RESEARCH_ROOT = {"ES1!": "ES", "NQ1!": "NQ", "MNQ1!": "MNQ", "MES1!": "MES", "GC1!": "GC", "M2K1!": "M2K", "YM1!": "YM"}
+OBJECTIVE_TAG = "micro-ratio"   # how the shelf is folded and sorted; see objective.py (objective.stamp adds the headquarters figures)
+_RESEARCH_ROOT = {"ES1!": "ES", "NQ1!": "NQ", "MNQ1!": "MNQ", "MES1!": "MES", "GC1!": "GC", "M2K1!": "M2K", "YM1!": "YM",
+                  "SI1!": "SI", "CL1!": "CL", "NG1!": "NG", "MBT1!": "MBT"}
 _NOTES = Path(__file__).resolve().parent / "researchNotes"
 _CACHE: dict = {"stamp": None, "rows": [], "index_mtime": None}
 _INDEX_LOCK = threading.Lock()
@@ -39,6 +42,9 @@ _NAMED = (
     ("GC1!", "Gold", ("gold", "mgc", "gc", "qo")),
     ("NQ1!", "Nasdaq", ("nq", "nasdaq")),
     ("CL1!", "Crude", ("crude", "cl")),
+    ("SI1!", "Silver", ("silver", "si")),
+    ("NG1!", "Natural gas", ("natgas", "ng")),
+    ("MBT1!", "Micro bitcoin", ("bitcoin", "btc", "mbt")),
     ("ES1!", "ES", ("es",)),
 )
 _DEFAULT = ("ES1!", "ES")
@@ -87,7 +93,7 @@ def contract_of(title: str, filename: str = "", explicit: str | None = None) -> 
 
 
 def versions_filed(script: str, contract: str | None, timeframe: str) -> list[dict]:
-    """Rows of this name already on this contract and timeframe, on either library list."""
+    """Rows of this name already on this contract and timeframe, on either library list, as they are shown today (shown_row)."""
     family = strategy_family({"script": script})
     if not family:
         return []
@@ -100,11 +106,12 @@ def versions_filed(script: str, contract: str | None, timeframe: str) -> list[di
         if str(row.get("timeframe") or "") != str(timeframe or ""):
             continue
         found.append(row)
-    return found
+    limits = _limits()
+    return [shown_row(row, limits) for row in found]
 
 
 def shelf_for(script: str, contract: str | None = None) -> list[dict]:
-    """Rows of this script actually on the shelf. The library is the fact, not the test that just finished."""
+    """Rows of this script actually on the shelf, as they are shown today. The library is the fact, not the test that just finished."""
     wanted = str(script or "").strip()
     if not wanted:
         return []
@@ -116,26 +123,83 @@ def shelf_for(script: str, contract: str | None = None) -> list[dict]:
         if contract and row.get("contract") != contract:
             continue
         found.append(row)
-    return found
+    limits = _limits()
+    return [shown_row(row, limits) for row in found]
 
 
 def search_library(contract: str | None = None, query: str = "") -> dict:
     """Profitable studies for one contract shelf. Gold stays separate from ES."""
     chosen = str(contract or "ES1!").strip()
     needle = str(query or "").strip().lower()
+    limits = _limits()
     return {
         "contract": chosen,
         "contracts": _shelves(),
-        "strategies": _matching(_rows(), chosen, needle),
-        "untested": _matching(_with_verdict(_untested_rows()), chosen, needle),
+        "strategies": [shown_row(row, limits) for row in _matching(_rows(), chosen, needle)],
+        "untested": _matching(_with_verdict(_untested_rows(), limits), chosen, needle),
     }
 
 
-def _with_verdict(rows: list[dict]) -> list[dict]:
-    """A row filed before the one check stays on the list, and says what it fails."""
+def _limits() -> dict | None:
+    """The acceptance and sizing numbers saved now, read once for a whole list. None when the book cannot be read."""
+    try:
+        from futuresfund.book import strategy_acceptance
+
+        return strategy_acceptance()
+    except Exception:
+        return None
+
+
+def shown_row(row: dict, limits: dict | None = None) -> dict:
+    """A stored row as the page and the desks see it today. The stored row is not changed.
+
+    It is micro_account.view(row): a row filed in full-size dollars is re-priced on the micro and sized.
+    net_profit and max_drawdown stay in the row's own dollars (one micro on a full-size chart). "sized"
+    holds the profit and drawdown at the solved size, "size" names that size ("3 MES", or "" on the row's
+    own contract) and "months" is micro_account.months_to_pass.
+    """
+    from futuresfund import micro_account
+
+    seen = micro_account.view(row, limits)
+    if seen.get("net_profit") is not None and not isinstance(seen.get("sized"), dict):
+        # A row on its own contract: its account dollars are its own.
+        at = micro_account.sized(seen, limits)
+        seen["sized"] = {"net_profit": at["net_profit"], "max_drawdown": at["max_drawdown"]}
+    seen["months"] = micro_account.months_to_pass(seen, seen.get("days"), limits)
+    seen["size"] = micro_account.size_text(seen, limits)
+    return seen
+
+
+def _ratio(row: dict, limits: dict | None = None) -> float:
+    """The number rows are ordered and compared by, as the row is judged today: the profit (owner,
+    2026-11-12: the most profitable run is the best), or profit / drawdown while results are counted on
+    the micro (micro_account.COUNT_ON_MICRO). A row with no result sorts last."""
+    from futuresfund import micro_account
+
+    key = "ratio" if micro_account.COUNT_ON_MICRO else "net_profit"
+    ratio = micro_account.view(row, limits).get(key) if isinstance(row, dict) else None
+    try:
+        return float(ratio)
+    except (TypeError, ValueError):
+        return float("-inf")
+
+
+def _by_ratio(rows: list[dict]) -> list[dict]:
+    """The rows ordered by profit, highest first (profit / drawdown while results are counted on the micro)."""
+    limits = _limits()
+    return sorted(rows, key=lambda item: _ratio(item, limits), reverse=True)
+
+
+def _with_verdict(rows: list[dict], limits: dict | None = None) -> list[dict]:
+    """Each row as it is shown today, with what it fails. A row filed before the one check stays on the list."""
     from futuresfund.objective import acceptance_summary
 
-    return [{**row, "fails": "" if row.get("kind") == "Added" else acceptance_summary(row)} for row in rows]
+    shown = []
+    for row in rows:
+        seen = shown_row(row, limits)
+        seen["fails"] = "" if row.get("kind") == "Added" else acceptance_summary(seen)
+        shown.append(seen)
+    return shown
 
 
 def _matching(rows: list[dict], chosen: str, needle: str) -> list[dict]:
@@ -216,7 +280,11 @@ def measured_on_one_year(row: dict | None) -> bool:
 
 
 def _stamp_untested(entry: dict) -> dict:
-    """Mark a copy as waiting for the five-year test. The shelf row is left as it was."""
+    """Mark a copy as waiting for the five-year test. The shelf row is left as it was.
+
+    Every other key stays as it was filed, the micro keys (micro_account.ROW_KEYS) included: a row is
+    never stored with re-priced numbers.
+    """
     from futuresfund.objective import profit_to_drawdown
 
     stored = dict(entry)
@@ -236,6 +304,7 @@ def _stamp_untested(entry: dict) -> dict:
 
 
 def _untested_token(row: dict) -> tuple:
+    """What makes a stored row the same stored row: its result, the contract its trades are counted on and its ratio included."""
     return (
         row.get("id"),
         row.get("contract"),
@@ -246,6 +315,9 @@ def _untested_token(row: dict) -> tuple:
         row.get("full_dataset"),
         row.get("window"),
         row.get("added_at"),
+        row.get("max_drawdown"),
+        row.get("trades_on"),
+        row.get("ratio"),
     )
 
 
@@ -257,27 +329,26 @@ def _accepted_untested(row: dict) -> bool:
 
 
 def waiting_rows(rows: list[dict]) -> list[dict]:
-    """Rows already on the Not tested list.
+    """Rows on the Not tested list, once each, ordered by profit / drawdown, highest first.
 
-    A change to the profit, profit factor, win rate, or trade count on the strategy
-    library page decides the next filing. It does not take off a run that was already
-    accepted. One version of each name stays on each contract and timeframe. A
-    hand-added script stays.
+    A row on this list is never taken off by the desk (owner, 2026-11-12): not when the acceptance
+    numbers or the research rules change, not when another version of the same name is filed on the
+    same contract and timeframe, and not when its script file moves. A profitable result stays until
+    the owner deletes it. The same id twice keeps the later copy.
     """
-    # A hand-added row comes back from the shelf on every read, so it is kept once per id.
-    added = list({row.get("id"): dict(row) for row in rows if row.get("kind") == "Added"}.values())
-    ready = [row for row in rows if row.get("kind") != "Added" and measured_on_one_year(row)]
-    shown = _pick_best(ready) + added
-    return sorted(shown, key=lambda item: float(item.get("net_profit") or 0), reverse=True)
+    once: dict = {}
+    for row in rows:
+        once[row.get("id") or id(row)] = dict(row)
+    return _by_ratio(list(once.values()))
 
 
 def _merge_untested(untested: list[dict], shelf: list[dict]) -> list[dict]:
-    """One-year runs join the waiting list. The same name and chart keeps its highest profit.
+    """One-year runs join the waiting list. The same name and chart keeps its best run (_pick_best).
 
     Rows already stored stay when the acceptance numbers change. A shelf row joins only
     when it clears the numbers saved now.
     """
-    waiting = [_stamp_untested(row) for row in untested if row.get("kind") == "Added" or measured_on_one_year(row)]
+    waiting = [_stamp_untested(row) for row in untested]
     for row in shelf:
         if _accepted_untested(row):
             waiting.append(_stamp_untested(row))
@@ -288,7 +359,9 @@ def record_untested(entry: dict) -> bool:
     """File a one-year run that has not been tested on the five-year download.
 
     It is filed when it passes acceptance. A repeat of the same result is not filed
-    again. A later run with less profit does not replace a run that also passes.
+    again, and neither is a run no better (profit / drawdown) than a passing one already
+    filed for the same name, contract and timeframe. A better run is added beside it:
+    nothing already on the list is taken off (owner, 2026-11-12).
     """
     if not measured_on_one_year(entry):
         return False
@@ -301,18 +374,89 @@ def record_untested(entry: dict) -> bool:
         rows = _load_untested()
         if rows is None:
             return False
-        shown = waiting_rows([row for row in rows if row.get("id") != stored.get("id")] + [stored])
-        if not any(row.get("id") == stored.get("id") for row in shown):
-            return False
         previous = next((row for row in rows if row.get("id") == stored.get("id")), None)
         if previous is not None and _untested_token(previous) == _untested_token(stored):
             return False
+        # A run no better than a passing one already filed for this name, contract and chart is not added.
+        limits = _limits()
+        if any(
+            row.get("id") != stored.get("id") and _shelf_key(row) == _shelf_key(stored)
+            and library_ready(row) and _ratio(row, limits) >= _ratio(stored, limits)
+            for row in rows
+        ):
+            return False
+        # A better one joins the list beside every row already there: a filing never takes another row off.
+        shown = waiting_rows([row for row in rows if row.get("id") != stored.get("id")] + [stored])
         _write_untested(shown)
         return True
 
 
+def _dollars(value) -> str:
+    number = float(value or 0)
+    return f"-${abs(number):,.0f}" if number < 0 else f"${number:,.0f}"
+
+
+def run_notes(row: dict | None, root: str = "", timeframe: str = "", limits: dict | None = None) -> str:
+    """The comment lines at the very top of a script that is handed out (owner, 2026-11-12).
+
+    The script is the one for the chart its signals come from, at the size it was measured. The lines say
+    which chart to run it on, which contract and how many of it to place the orders on, and what the
+    TradingView Strategy Tester shows for it on that chart, so the owner can confirm it. They are plain
+    Pine comments above the version line, so the script stays legal Pine. '' for a row with no result.
+    """
+    if not isinstance(row, dict) or row.get("net_profit") is None:
+        return ""
+    try:
+        return _run_lines(row, root, timeframe, limits)
+    except (TypeError, ValueError, KeyError):
+        # A row with a number that cannot be read is handed out without the lines, never held back.
+        return ""
+
+
+def _run_lines(row: dict, root: str, timeframe: str, limits: dict | None) -> str:
+    from futuresfund import micro_account
+
+    known = dict(row)
+    if root and not (known.get("signals_on") or known.get("instrument") or known.get("contract")):
+        known["instrument"] = root
+    seen = micro_account.view(known, limits)
+    chart = micro_account.root_name(root or seen.get("signals_on") or seen.get("instrument") or seen.get("contract") or "")
+    if not chart:
+        return ""
+    where = f"{chart} {str(timeframe or seen.get('timeframe') or '').strip()}".strip()
+    at = micro_account.sized(seen, limits)
+    made = f"{_dollars(at['net_profit'])} profit and {_dollars(at['max_drawdown'])} drawdown"
+    if not seen.get("trades_on"):
+        return (
+            f"// Run this script on the {where} chart and place the orders on {chart}, at the size the script trades.\n"
+            f"// At that size the backtest shows {made}.\n"
+        )
+    size = micro_account.size_text(seen, limits)
+    risk = f" At {size} one losing trade is set to cost {_dollars(at['risk'])}." if at["risk"] is not None else ""
+    ratio = f", profit / drawdown {seen['ratio']:g}" if seen.get("ratio") is not None else ""
+    lines = [
+        f"// Run this script on the {where} chart: the signals come from that chart.",
+        f"// Place the orders on {size} (micros), not on {chart}.{risk}",
+        f"// At {size} the backtest shows {made}{ratio}.",
+    ]
+    full = seen.get("full_size") if isinstance(seen.get("full_size"), dict) else {}
+    if full.get("net_profit") is not None:
+        count = float(seen.get("unit_contracts") or 1)
+        lines.append(
+            f"// To confirm it: on the {where} chart the TradingView Strategy Tester shows this script, at {count:g} {chart} "
+            f"contract{'' if count == 1 else 's'}, with {_dollars(full['net_profit'])} profit and {_dollars(full.get('max_drawdown'))} drawdown."
+        )
+    if seen.get("repriced"):
+        lines.append("// This result was filed in full-size dollars. Its micro figures are worked out from its totals.")
+    return "\n".join(lines) + "\n"
+
+
 def library_script(strategy_id: str, contract: str | None = None) -> dict | None:
-    """Open the Pine file for a library row without reading the research notes."""
+    """Open the Pine file for a library row without reading the research notes.
+
+    The script is the one for the chart the row was measured on, with the row's inputs and that
+    chart's point value. run_notes puts where to run it and what to trade at its top.
+    """
     row = _cached_row(strategy_id, contract)
     filename = str((row or {}).get("file") or _pine_name(strategy_id))
     from futuresfund.contracts import POINT_VALUE, root_of
@@ -338,7 +482,10 @@ def library_script(strategy_id: str, contract: str | None = None) -> dict | None
             root = "ES"
     pine = _with_point_value(pine, float(POINT_VALUE.get(root, 50)))
     title = str((row or {}).get("title") or _strategy_title(pine) or filename)
-    return {"id": strategy_id, "title": title, "pine": pine}
+    from futuresfund.entry_filters import remove_entry_filters
+
+    # The script as written with its values set: no desk entry filters and no notes added on top (owner, 2026-11-12).
+    return {"id": strategy_id, "title": title, "pine": remove_entry_filters(pine)}
 
 
 def _measured_script(name) -> str:
@@ -400,33 +547,39 @@ def _strategy_title(source: str) -> str:
 
 
 def agent_catalog(limit: int = 12) -> str:
-    """A short list the desks can read before they invent a result."""
+    """A short list the desks can read before they invent a result. Dollars are at each row's solved size, named beside them."""
     lines = [
-        "Strategy library. Each script keeps its most profitable run. The lower drawdown and a steady pace are not required."
+        "Strategy library. Each script keeps its best run by profit / drawdown on each contract and chart. "
+        "A script runs on the full-size chart and its orders are placed on micros; the profit and drawdown are at the size named beside them."
     ]
+    limits = _limits()
     grouped: dict[str, list[dict]] = {}
     for row in _rows():
-        grouped.setdefault(row["contract_label"], []).append(row)
-    for label in ("ES", "Gold", "Nasdaq", "Micro Nasdaq"):
+        grouped.setdefault(row["contract_label"], []).append(shown_row(row, limits))
+
+    def line(row: dict) -> str:
+        at = row.get("sized") if isinstance(row.get("sized"), dict) else {}
+        size = f" at {row['size']}" if row.get("size") else ""
+        ratio = f", profit / drawdown {row['ratio']:g}" if row.get("ratio") is not None else ""
+        return (
+            f"- {row['title']}: {row['timeframe']}, profit {at.get('net_profit')}, "
+            f"drawdown {at.get('max_drawdown')}{size}{ratio}, trades {row['trades']}"
+        )
+
+    for label in ("ES", "Gold", "Nasdaq", "Dow"):
         shelf = grouped.get(label) or []
         if not shelf:
             lines.append(f"{label}: none yet.")
             continue
         lines.append(f"{label}:")
         for row in shelf[:limit]:
-            lines.append(
-                f"- {row['title']}: {row['timeframe']}, profit {row['net_profit']}, "
-                f"drawdown {row['max_drawdown']}, trades {row['trades']}" + (", target met" if row.get("target_met") else "")
-            )
+            lines.append(line(row) + (", target met" if row.get("target_met") else ""))
     for label, shelf in grouped.items():
-        if label in {"ES", "Gold", "Nasdaq", "Micro Nasdaq"}:
+        if label in {"ES", "Gold", "Nasdaq", "Dow"}:
             continue
         lines.append(f"{label}:")
         for row in shelf[:limit]:
-            lines.append(
-                f"- {row['title']}: {row['timeframe']}, profit {row['net_profit']}, "
-                f"drawdown {row['max_drawdown']}, trades {row['trades']}"
-            )
+            lines.append(line(row))
     return "\n".join(lines)
 
 
@@ -437,13 +590,11 @@ def _filed_at() -> str:
 
 
 def _shelves() -> list[dict]:
+    """The contract shelves with their counts: the four charts research studies, then any other contract a row is filed on."""
     counts: dict[str, dict] = {
         "ES1!": {"contract": "ES1!", "label": "ES", "count": 0, "untested": 0},
         "GC1!": {"contract": "GC1!", "label": "Gold", "count": 0, "untested": 0},
         "NQ1!": {"contract": "NQ1!", "label": "Nasdaq", "count": 0, "untested": 0},
-        "MNQ1!": {"contract": "MNQ1!", "label": "Micro Nasdaq", "count": 0, "untested": 0},
-        "MES1!": {"contract": "MES1!", "label": "Micro S&P", "count": 0, "untested": 0},
-        "M2K1!": {"contract": "M2K1!", "label": "Micro Russell", "count": 0, "untested": 0},
         "YM1!": {"contract": "YM1!", "label": "Dow", "count": 0, "untested": 0},
     }
     for row in _rows():
@@ -461,7 +612,7 @@ def _shelves() -> list[dict]:
             {"contract": contract, "label": row.get("contract_label") or contract, "count": 0, "untested": 0},
         )
         slot["untested"] = int(slot.get("untested") or 0) + 1
-    ordered = [counts.pop(name) for name in ("ES1!", "GC1!", "NQ1!", "MNQ1!", "MES1!", "M2K1!", "YM1!")]
+    ordered = [counts.pop(name) for name in ("ES1!", "GC1!", "NQ1!", "YM1!")]
     ordered.extend(counts.values())
     return ordered
 
@@ -516,12 +667,15 @@ def _only_backed(rows: list[dict]) -> list[dict]:
 
 
 def _untested_rows() -> list[dict]:
-    """One-year shelf runs, plus anything already waiting, until the five-year test."""
+    """One-year shelf runs, plus everything already waiting, until the five-year test.
+
+    Nothing already on the list is taken off here (waiting_rows): only the owner's Delete removes a row.
+    """
     with _INDEX_LOCK:
         current = _load_untested()
         if current is None:
             return []
-        merged = _only_backed(_merge_untested(current, _load_index_rows()))
+        merged = _merge_untested(current, _load_index_rows())
         if [_untested_token(row) for row in current] != [_untested_token(row) for row in merged]:
             _write_untested(merged)
         return [dict(row) for row in merged]
@@ -623,6 +777,7 @@ def recheck_library(slot: int = 3) -> dict:
     """
     from futuresfund.backtrader_engine import run_script
     from futuresfund.learn import _with_contract_point
+    from futuresfund.micro_account import ROW_KEYS
     from futuresfund.research_bars import research_series
     from futuresfund.strategy import pine_text
 
@@ -639,12 +794,12 @@ def recheck_library(slot: int = 3) -> dict:
         root = _RESEARCH_ROOT.get(str(row.get("contract") or ""), "ES")
         timeframe = str(row.get("timeframe") or "")
         pine = pine_text(str(row.get("file") or _pine_name(str(row.get("id") or ""))))
-        if not pine or timeframe not in {"2m", "5m", "15m"}:
+        if not pine or timeframe not in {"2m", "5m", "15m", "1h"}:
             dropped.append(row)
             continue
         key = (root, timeframe)
         if key not in frames:
-            frames[key] = research_series(root, timeframe)
+            frames[key] = research_series(root, timeframe, until_hole=True)
         params = _with_contract_point(dict(row.get("params") or {}), root)
         label = str(row.get("script") or row.get("title") or "script")
         measured = run_script(pine, frames[key], timeframe, params, None, root, label, slot) or {}
@@ -653,9 +808,11 @@ def recheck_library(slot: int = 3) -> dict:
             continue
         tested_from = measured.get("tested_from") or tested_from
         updated = dict(row)
+        # The micro keys come with the dollars: a re-measured row on a full-size chart is in one-micro dollars.
         for field in (
             "net_profit", "max_drawdown", "trades", "win_rate", "profit_factor", "profit_ratio",
             "sharpe", "biggest_winner", "biggest_loser", "held_loser", "stop_dollars", "tested_from", "days", "trades_per_day",
+            "weekly", *ROW_KEYS,
         ):
             updated[field] = measured.get(field)
         if library_ready(updated):
@@ -686,14 +843,12 @@ def _scan_notes() -> list[dict]:
 def _library_rows(rows: list[dict]) -> list[dict]:
     """One row per script on a contract and timeframe.
 
-    A loss stays off the shelf. The profit, profit factor, win rate, and trade count
-    are the numbers on the strategy library page.
-    More than 600 trades a year stays off. The trailing-drawdown cap and a steadier
-    run with less profit do not replace that run. A run near $50,000 profit and
-    $22,000 drawdown is kept ahead of a larger profit whose ratio is worse.
+    A run that fails acceptance stays off the shelf. Among the runs that pass, the
+    highest profit / drawdown is kept, and the shelf is ordered by it.
     """
-    from futuresfund.objective import firm_ratio, pace
+    from futuresfund.objective import pace
 
+    limits = _limits()
     groups: dict[tuple[str, str, str], list[dict]] = {}
     added = []
     for row in rows:
@@ -714,18 +869,16 @@ def _library_rows(rows: list[dict]) -> list[dict]:
                 profitable.append(item)
         if not profitable:
             continue
-        near = [item for item in profitable if firm_ratio(item)]
-        pool = near or profitable
-        richest = max(pool, key=lambda item: (float(item["net_profit"]), -float(item.get("max_drawdown") or 0)))
+        richest = max(profitable, key=lambda item: _ratio(item, limits))
         row = dict(richest)
         row["primary"] = True
         row["target_met"] = True
-        row["kind"] = "Near $50,000 profit" if near else "Most profitable"
+        row["kind"] = "Most profitable"
         if row.get("trades_per_day") is None:
             row["trades_per_day"] = pace(richest)
         shown.append(row)
     shown.extend(added)
-    return sorted(shown, key=lambda item: float(item.get("net_profit") or 0), reverse=True)
+    return _by_ratio(shown)
 
 
 SHELF_PROFIT = 20_000.0
@@ -733,10 +886,11 @@ LIBRARY_MIN_TRADES = 100
 
 
 def library_ready(row: dict | None) -> bool:
-    """Whether this result passes. The check itself is objective.acceptance_misses."""
+    """Whether this result passes, judged as it is shown today (micro_account.view). The check itself is objective.acceptance_misses."""
+    from futuresfund import micro_account
     from futuresfund.objective import passes_acceptance
 
-    return passes_acceptance(row)
+    return passes_acceptance(micro_account.view(row))
 
 
 def strategy_family(row: dict) -> str:
@@ -759,13 +913,35 @@ def _in_year_band(row: dict) -> bool:
     return in_trade_band(yearly)
 
 
+# The old risk bands of a strategy's slot. The slot no longer reads them (owner, 2026-11-12): the size is
+# solved for every result, so a name keeps one row on a contract and timeframe. Nothing calls risk_slot.
+RISK_SLOTS = (500.0, 1000.0)
+
+
+def risk_slot(row: dict) -> str:
+    """The risk band a row is filed under: 'steady', 'up to $1,000', 'over $1,000', or 'no stop'."""
+    from futuresfund.objective import trade_risk
+
+    try:
+        risk = trade_risk(row)
+    except Exception:
+        risk = None
+    if risk is None:
+        return "no stop"
+    if risk <= RISK_SLOTS[0]:
+        return "steady"
+    if risk <= RISK_SLOTS[1]:
+        return "up to $1,000"
+    return "over $1,000"
+
+
 def _shelf_key(row: dict) -> tuple[str, str, str]:
     """One slot per strategy name on a contract and timeframe."""
     return (strategy_family(row), str(row.get("contract") or ""), str(row.get("timeframe") or ""))
 
 
 def shelf_rows(rows: list[dict]) -> list[dict]:
-    """Rows worth showing: the profit, profit factor, win rate, and trade count on the strategy library page, a profit ratio above 1.12, and the best version of each name.
+    """Rows worth showing: the ones that pass acceptance, the best version of each name, ordered by profit / drawdown.
 
     The same name on another contract or timeframe stays. A strategy added by hand stays
     on the shelf even before it has a measured profit.
@@ -781,12 +957,12 @@ def shelf_rows(rows: list[dict]) -> list[dict]:
             continue
         if library_ready(row):
             rich.append(row)
-    shown = _pick_best(rich) + added
-    return sorted(shown, key=lambda item: float(item.get("net_profit") or 0), reverse=True)
+    return _by_ratio(_pick_best(rich) + added)
 
 
 def _pick_best(rows: list[dict]) -> list[dict]:
-    """One row per strategy name, contract, and timeframe. A run that passes beats one that fails, then higher profit, then lower drawdown."""
+    """One row per strategy name, contract and timeframe. A run that passes beats one that fails, then the higher profit / drawdown."""
+    limits = _limits()
     best: dict[tuple, dict] = {}
     for row in rows:
         key = _shelf_key(row)
@@ -799,11 +975,7 @@ def _pick_best(rows: list[dict]) -> list[dict]:
             if passes:
                 best[key] = row
             continue
-        profit = float(row["net_profit"])
-        current_profit = float(current["net_profit"])
-        if profit > current_profit or (
-            profit == current_profit and float(row.get("max_drawdown") or 0) < float(current.get("max_drawdown") or 0)
-        ):
+        if _ratio(row, limits) > _ratio(current, limits):
             best[key] = row
     return list(best.values())
 
@@ -917,13 +1089,25 @@ def deleted_rows() -> list[dict]:
     return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
 
 
-def _archive_deleted(shelf: list[dict], untested: list[dict]) -> None:
+def _archive_deleted(shelf: list[dict], untested: list[dict], reason: str = "") -> None:
     stamp = _filed_at()
+    why = {"reason": reason} if reason else {}
     archived = deleted_rows()
-    archived += [{"table": "shelf", "deleted_at": stamp, "row": dict(row)} for row in shelf]
-    archived += [{"table": "untested", "deleted_at": stamp, "row": dict(row)} for row in untested]
+    archived += [{"table": "shelf", "deleted_at": stamp, **why, "row": dict(row)} for row in shelf]
+    archived += [{"table": "untested", "deleted_at": stamp, **why, "row": dict(row)} for row in untested]
     _NOTES.mkdir(parents=True, exist_ok=True)
     _deleted_path().write_text(json.dumps({"rows": archived}, indent=2, default=str), encoding="utf-8")
+
+
+_LOST_SLOT = "A better run of the same name took its place on this contract and timeframe."
+
+
+def _archive_dropped(before: list[dict], after: list[dict], reason: str) -> None:
+    """Rows a merge takes off the Not tested list go to the deleted archive, with the reason, so none vanishes."""
+    kept = {(row.get("id"), row.get("contract")) for row in after}
+    lost = [row for row in before if (row.get("id"), row.get("contract")) not in kept]
+    if lost:
+        _archive_deleted([], lost, reason)
 
 
 def restore_strategy(strategy_id: str, contract: str | None = None) -> bool:
@@ -1195,6 +1379,10 @@ def _passed_entry(data: dict, path: Path, row: dict) -> dict | None:
         "engine": "pinets",
         "runner": "pinets",
     }
+    from futuresfund.micro_account import ROW_KEYS
+
+    # The contract the trades are counted on, the size and the ratio travel with the dollars, and so do the weeks.
+    entry.update({key: row[key] for key in ("weekly", *ROW_KEYS) if row.get(key) is not None})
     if not _has_script(entry) or not measured_on_one_year(entry):
         return None
     return entry
@@ -1203,12 +1391,13 @@ def _passed_entry(data: dict, path: Path, row: dict) -> dict | None:
 def recover_passed() -> dict:
     """Add PineTS runs that clear the acceptance boxes and were left off the waiting list.
 
-    The most profitable list stays for a five-year test. One name keeps its highest
-    passing profit on each contract and timeframe.
+    The most profitable list stays for a five-year test. One name keeps its passing
+    run with the highest profit / drawdown on each contract and timeframe.
     """
     existing = _load_untested()
     if existing is None:
         return {"filed": [], "kept": 0}
+    limits = _limits()
     found: dict[tuple, dict] = {}
     if _NOTES.is_dir():
         for path in _NOTES.glob("*.json"):
@@ -1228,7 +1417,7 @@ def recover_passed() -> dict:
                     continue
                 key = _shelf_key(entry)
                 current = found.get(key)
-                if current is None or float(entry["net_profit"]) > float(current["net_profit"]):
+                if current is None or _ratio(entry, limits) > _ratio(current, limits):
                     found[key] = entry
     shown = waiting_rows(list(existing) + list(found.values()))
     with _INDEX_LOCK:
@@ -1243,7 +1432,7 @@ def recover_passed() -> dict:
                 "timeframe": row.get("timeframe"),
                 "net_profit": row.get("net_profit"),
             }
-            for row in sorted(added, key=lambda item: float(item.get("net_profit") or 0), reverse=True)
+            for row in _by_ratio(added)
         ],
         "kept": len(shown),
     }

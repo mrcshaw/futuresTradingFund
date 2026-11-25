@@ -691,10 +691,11 @@ class QoPointTests(unittest.TestCase):
         self.assertEqual(POINT_VALUE["QO"], 50)
         self.assertEqual(POINT_VALUE["GC"], 100)
         self.assertEqual(_RESEARCH_ROOT["GC1!"], "GC")
-        # Gold is researched as QO until the GC download is on disk.
-        with mock.patch("futuresfund.charts.chart_roots", return_value=["ES", "NQ", "QO"]):
-            self.assertIn("QO", research_instruments())
-            self.assertNotIn("GC", research_instruments())
+        # Gold is researched on GC once its download is on disk; QO no longer stands in for it (owner, 2026-11-12).
+        with mock.patch("futuresfund.charts.chart_roots", return_value=["ES", "NQ", "QO"]), mock.patch("futuresfund.research_pause.paused", return_value=set()):
+            self.assertEqual(research_instruments(), ["ES", "NQ"])
+        with mock.patch("futuresfund.charts.chart_roots", return_value=["ES", "GC", "NQ", "QO"]), mock.patch("futuresfund.research_pause.paused", return_value=set()):
+            self.assertEqual(research_instruments(), ["ES", "GC", "NQ"])
         updated = _with_contract_point({"point_value": 100, "length": 10}, "QO")
         self.assertEqual(updated["point_value"], 50.0)
         self.assertEqual(updated["length"], 10)
@@ -706,7 +707,8 @@ class InstrumentCoverageTests(unittest.TestCase):
         from futuresfund.learn import pending_instruments, ready_to_file, research_instruments, tested_instruments
 
         self.assertEqual(chart_roots(), ["ES", "GC", "M2K", "MES", "MNQ", "NQ", "QO", "YM"])
-        self.assertEqual(research_instruments(), ["ES", "GC", "NQ", "MNQ", "MES", "M2K", "YM"])
+        # The four full-size charts only: their trades are counted on the micro, so no micro chart is studied.
+        self.assertEqual(research_instruments(), ["ES", "GC", "NQ", "YM"])
         self.assertNotIn("QO", research_instruments())
         old = {"trials": [{"net_profit": 1}], "best": {"net_profit": 1}}
         self.assertEqual(tested_instruments(old), {"ES"})

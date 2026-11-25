@@ -1,6 +1,6 @@
 """A script over the trade cap is not refused: the chart researcher cuts its trades.
 
-A run with more than 900 trades, or on a stage a pace over 600 a year, is kept (over_cap) but never passes.
+A run with more than 900 trades, or on a stage a pace over 900 a year, is kept (over_cap) but never passes.
 The cut turns on the script's own daily limits, doubles the cooldown (widening its maxval in the run copy),
 writes the desk trade limits and sets most trades a day, one step per attempt. A run under the cap ends the
 cut. After TRADE_CUT_ATTEMPTS cut attempts still over the cap, the researcher asks the owner.
@@ -177,13 +177,17 @@ class PineTSParityTests(unittest.TestCase):
 
 
 class CapRuleTests(unittest.TestCase):
-    def test_the_year_cap_is_900_trades_and_a_stage_cap_is_600_a_year_at_its_pace(self):
+    def test_the_year_cap_is_900_trades_and_a_stage_cap_is_900_a_year_at_its_pace(self):
         self.assertFalse(objective.over_trade_cap({"trades": 900, "days": 260}))
         self.assertTrue(objective.over_trade_cap({"trades": 901, "days": 260}))
-        # 7 days are 5 sessions: 11 trades is 572 a year, 12 is 624.
-        self.assertFalse(objective.over_trade_cap({"trades": 11, "days": 5}, 7))
-        self.assertTrue(objective.over_trade_cap({"trades": 12, "days": 5}, 7))
-        self.assertTrue(objective.over_trade_cap({"trades": 12}, 7))
+        # 7 days are 5 sessions: 17 trades is 884 a year, 18 is 936. The 600 pace is not a rule any more.
+        self.assertFalse(objective.over_trade_cap({"trades": 12, "days": 5}, 7))
+        self.assertFalse(objective.over_trade_cap({"trades": 17, "days": 5}, 7))
+        self.assertTrue(objective.over_trade_cap({"trades": 18, "days": 5}, 7))
+        self.assertTrue(objective.over_trade_cap({"trades": 18}, 7))
+        # The search's own copy of the rule says the same.
+        self.assertFalse(learn._over_trade_cap({"trades": 17, "days": 5}, 7))
+        self.assertTrue(learn._over_trade_cap({"trades": 18, "days": 5}, 7))
         self.assertIn("never filed", objective.trade_cap_text({"trades": 1240, "days": 260}))
         self.assertIn("1,240 trades in a year", objective.trade_cap_text({"trades": 1240, "days": 260}))
         self.assertIn("7-day test", objective.trade_cap_text({"trades": 30, "days": 5}, 7))
@@ -369,10 +373,11 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(len(trials), 3)
         self.assertTrue(trials.over_trades)
 
-    def test_a_stage_pace_over_600_a_year_starts_the_cut_and_never_passes(self):
+    def test_a_stage_pace_over_900_a_year_starts_the_cut_and_never_passes(self):
         def results(params, text):
+            # 30 trades in 5 sessions is 1,560 a year, past the 900 cap; 10 is 520. The factor box is on.
             capped = int(params.get("desk_max_trades_day") or 0)
-            return {"net_profit": 900.0, "max_drawdown": 50.0, "trades": 10 if capped else 30, "days": 5}
+            return {"net_profit": 900.0, "max_drawdown": 50.0, "trades": 10 if capped else 30, "days": 5, "profit_factor": 2.0}
 
         execute = _executor(HEADER + BODY, results)
         execute.source["sessions"] = 5
@@ -391,8 +396,9 @@ class SearchTests(unittest.TestCase):
             # The first settings pass with 2 trades a session. A longer length trades far past the cap.
             length = float(params.get("length", 10))
             if length > 10:
-                return {"net_profit": 400, "max_drawdown": 100, "trades": 60 * sessions, "days": sessions}
-            return {"net_profit": 300 + length, "max_drawdown": 100, "trades": 2 * sessions, "days": sessions}
+                return {"net_profit": 1100, "max_drawdown": 100, "trades": 60 * sessions, "days": sessions, "profit_factor": 2.0}
+            # $1,010 is above the 90-day share of the $3,000 year ($738).
+            return {"net_profit": 1000 + length, "max_drawdown": 100, "trades": 2 * sessions, "days": sessions, "profit_factor": 2.0}
 
         calls = []
 
@@ -419,8 +425,8 @@ class SearchTests(unittest.TestCase):
         def results(params, text):
             length = int(params.get("len") or 2)
             if length != 2:
-                return {"net_profit": 950.0, "max_drawdown": 50.0, "trades": 40, "days": 5}
-            return {"net_profit": 900.0, "max_drawdown": 50.0, "trades": 3, "days": 5}
+                return {"net_profit": 950.0, "max_drawdown": 50.0, "trades": 40, "days": 5, "profit_factor": 2.0}
+            return {"net_profit": 900.0, "max_drawdown": 50.0, "trades": 3, "days": 5, "profit_factor": 2.0}
 
         execute = _executor(HEADER + BODY, results)
         execute.source["sessions"] = 5

@@ -2,16 +2,9 @@
 // Signal engine: ATR trailing stop in the style of "UT Bot Alerts" (QuantNomad, open source), rewritten. Everything else: TradeIQ.
 // Strategy version for the research desk: enters on the indicator's graded Buy / Sell signals (sigBuy / sigSell,
 // "Normal + Strong" by default), with a dollar stop and target, the opposite signal as the script's own exit, a session
-// filter that closes everything at the session end, and a cooldown.
-// Change: the original reads the daily trend with request.security(..., "D", close[1] > ta.ema(close, 50)[1], lookahead_on),
-// the last closed daily bar against its 50-day EMA. The desk engine runs request.security only for hma, rsi and linreg,
-// so the same value is built from the chart's own bars: at each new futures day (6 pm New York, as the daily bar starts)
-// the bar before is the
-// last closed day's close, and a 50-day EMA of those closes is kept the way ta.ema builds it (an SMA of the first 50
-// closes, then the EMA). The trend is that close against that EMA, so it only changes once a day closes: no repaint.
-// The "Higher timeframe" input is gone: this form is daily only.
-// Drawing only (labels, ribbon plots and fills, candles, targets, structure, trendlines, money flow profile, dashboard)
-// is left out; every value the signals read is kept.
+// filter that closes everything at the session end, and a cooldown. The higher-timeframe trend reads the last closed
+// daily bar (close[1] with lookahead on), so it does not repaint. Drawing only (labels, ribbon plots and fills, candles,
+// targets, structure, trendlines, money flow profile, dashboard) is left out; every value the signals read is kept.
 //@version=6
 strategy("AIO Toolkit", overlay=true,
   initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
@@ -27,6 +20,7 @@ atrPeriod = input.int(10, "ATR period", minval = 1, group = G_SIG)
 volMult   = input.float(1.2, "Volume ≥ average ×", minval = 0, step = 0.1, group = G_SIG)
 trendFlt  = input.string("Ribbon", "Trend filter", ["Ribbon", "EMA 200", "Off"], group = G_SIG)
 emaLen    = input.int(200, "EMA filter length", minval = 1, group = G_SIG)
+htfTf     = input.timeframe("D", "Higher timeframe", group = G_SIG)
 htfLen    = input.int(50, "Higher timeframe EMA", minval = 1, group = G_SIG)
 G_RB = "1b · Trend Ribbon & Range"
 ribFast   = input.int(13, "Ribbon fast EMA", minval = 1, group = G_RB)
@@ -68,25 +62,7 @@ if session_ended and strategy.position_size != 0
 bool conf = barstate.isconfirmed
 float ema = ta.ema(close, emaLen)
 float volAvg = ta.sma(volume, 20)
-// The last closed day's close against the 50-day EMA of daily closes (see the change note above).
-// The futures day starts at 6 pm New York, like the daily bar.
-int sessDay = dayofmonth(time + 21600000, "America/New_York")
-bool newDay = sessDay != sessDay[1]
-float prevClose = close[1]
-var float dSum = 0.0
-var int dCount = 0
-var float dEma = na
-var float dClose = na
-if newDay and bar_index > 0
-    dClose := prevClose
-    dCount += 1
-    if dCount <= htfLen
-        dSum += prevClose
-        if dCount == htfLen
-            dEma := dSum / htfLen
-    else
-        dEma := (2.0 / (htfLen + 1)) * prevClose + (1 - 2.0 / (htfLen + 1)) * dEma
-int htfDir = not na(dEma) and dClose > dEma ? 1 : -1
+int htfDir = request.security(syminfo.tickerid, htfTf, close[1] > ta.ema(close, htfLen)[1] ? 1 : -1, lookahead = barmerge.lookahead_on)
 
 // SIGNAL ENGINE (ATR trailing stop)
 float nLoss = keyValue * ta.atr(atrPeriod)

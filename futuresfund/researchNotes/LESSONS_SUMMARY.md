@@ -1,4 +1,4 @@
-# summarized through byte 57829
+# summarized through byte 61580
 EMA Squeeze RSI Breakout: attempts 6, best profit -50499.0, drawdown 55717.0, trades 409. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Volume Shift 5m: attempts 6, best profit -50168.0, drawdown 53602.0, trades 438.
 VWMA Slope RSI Momentum: attempts 7, best profit -50038.0, drawdown 61670.5, trades 733. Single changes that beat the original on profit and drawdown: several settings.
@@ -112,6 +112,7 @@ ES Large Move Rejection v2: attempts 5, best profit 212.5, drawdown 1137.5, trad
 EMA RSI Pullback 15m: attempts 7, best profit 250.0, drawdown 1350.0, trades 18. Single changes that beat the original on profit and drawdown: several settings.
 EMA RSI Structure Pullback 5m: attempts 7, best profit 250.0, drawdown 1250.0, trades 11. Single changes that beat the original on profit and drawdown: several settings.
 Opening Range Reversal ES 15m: attempts 1, best profit 350.0, drawdown 312.5, trades 1.
+Liquidity Structure Order Flow POC: attempts 58, best profit 407.5, drawdown 288.5, trades 5. Single changes that beat the original on profit and drawdown: several settings.
 POC Delta Momentum 5m: attempts 2, best profit 415.0, drawdown 85.0, trades 4.
 5min Smart Trend Reversal: attempts 16, best profit 450.0, drawdown 40.0, trades 3. Single changes that beat the original on profit and drawdown: stop_cash 0.0 to 200.0.
 VWMA RSI Momentum Night: attempts 3, best profit 476.5, drawdown 5.5, trades 1.
@@ -126,6 +127,7 @@ poc_pullback_strategy: attempts 200, best profit 864.0, drawdown 1694.5, trail n
 poc_color_pullback_strategy: attempts 200, best profit 902.5, drawdown 1807.0, trail not cleared
 delta_volume_night_strategy: attempts 200, best profit 982.0, drawdown 1776.2, trail not cleared
 delta_volume_overnight_strategy: attempts 200, best profit 982.0, drawdown 1776.2, trail not cleared
+Candle Range Theory: attempts 53, best profit 984.0, drawdown 285.5, trades 1. Single changes that beat the original on profit and drawdown: fvgSensitivityText High to All.
 BOS RSI Volume Breakout: attempts 16, best profit 1050.0, drawdown 300.0, trades 12. Single changes that beat the original on profit and drawdown: stop_cash 0.0 to 600.0.
 VWMA Momentum Reversal 15m: attempts 7, best profit 1087.0, drawdown 476.5, trades 3. Single changes that beat the original on profit and drawdown: several settings.
 EMA Trend RSI Pullback 5m: attempts 6, best profit 1102.5, drawdown 1352.0, trades 27. Single changes that beat the original on profit and drawdown: several settings.
@@ -202,7 +204,6 @@ EMA RSI Volume Pulse 15m: attempts 33, best profit 6450.0, drawdown 9225.0, trad
 POC RSI Reversal v5: attempts 100, best profit 6450.0, drawdown 1455.0, trades 22. Single changes that beat the original on profit and drawdown: several settings.
 Day Shift Delta Volume Breakout + VAH/VAL Zones: attempts 200, best profit 6477.0, drawdown 1491.0, trail cleared
 POC Momentum RSI 15m: attempts 17, best profit 6550.0, drawdown 1830.0, trades 320.
-ES Trend Breakout safe V2: attempts 7, best profit 6617.0, drawdown 2444.5, trades 268. Single changes that beat the original on profit and drawdown: ema_len 200 to 13.
 EMA Crossover: attempts 20, best profit 6845.0, drawdown 4569.5, trades 134. Single changes that beat the original on profit and drawdown: tp_dollars 500 to 1250.
 VWMA EMA Volume Spike 5m: attempts 8, best profit 6910.0, drawdown 17698.5, trades 290. Single changes that beat the original on profit and drawdown: several settings.
 POC Momentum ATR Filter: attempts 200, best profit 7015.0, drawdown 6470.0, trades 29
@@ -240,16 +241,13 @@ POC RSI Momentum v6: attempts 13, best profit 10400.0, drawdown 3725.0, trades 1
 POC Color + Pullback: attempts 200, best profit 10528.0, drawdown 1964.0, trail cleared
 POC Pullback Night [Consistent]: attempts 200, best profit 10528.0, drawdown 1964.0, trail cleared
 Smart Trail + POC Delta Night: attempts 200, best profit 10528.0, drawdown 1964.0, trail cleared
-Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 20, best profit 10560.0, drawdown 6986.0, trades 140
 ICT Unicorn + POC Overnight [Profit]: attempts 200, best profit 10888.5, drawdown 2540.5, trail not cleared
 EMA RSI Volume Shift: attempts 30, best profit 10915.0, drawdown 6756.0, trades 294. Single changes that beat the original on profit and drawdown: several settings.
 EMA 5/50/200 — SMA-VWMA Crossover: attempts 200, best profit 10959.0, drawdown 1822.0, trail cleared
 Delta Volume Breakout Redesign 2: attempts 20, best profit 10963.0, drawdown 2588.5, trades 7. Single changes that beat the original on profit and drawdown: several settings.
 BOS Breakout Evening ES 2min: attempts 200, best profit 11014.25, drawdown 3647.0, trail not cleared
-ES Trend Breakout: attempts 200, best profit 11440.0, drawdown 1665.0, trail cleared
 Day Shift Delta Volume Breakout Redesign 3: attempts 19, best profit 11544.0, drawdown 2358.5, trades 6. Single changes that beat the original on profit and drawdown: several settings.
 Day Shift 9k Smart Trail + POC Delta Combined dual time Redesign 1: attempts 20, best profit 11643.0, drawdown 8104.5, trades 147. Single changes that beat the original on profit and drawdown: several settings.
-Untitled strategy: attempts 200, best profit 12224.0, drawdown 1692.0, trail cleared
 EMA Trend RSI Reversion: attempts 7, best profit 12493.0, drawdown 24366.5, trades 507. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Night Shift: attempts 30, best profit 12550.0, drawdown 2025.0, trades 18. Single changes that beat the original on profit and drawdown: several settings.
 POC RSI Momentum Pullback: attempts 20, best profit 12580.0, drawdown 3120.0, trades 71. Single changes that beat the original on profit and drawdown: rsiLen 7 to 2.
@@ -272,13 +270,10 @@ EMA Pivot Volume Filter: attempts 3, best profit 15137.5, drawdown 1300.0, trail
 Day Shift Delta Volume Breakout Redesign 2: attempts 20, best profit 15222.0, drawdown 4531.5, trades 18. Single changes that beat the original on profit and drawdown: several settings.
 POC RSI Momentum v25: attempts 19, best profit 15262.5, drawdown 14612.5, trades 174
 Overnight VWMA Pullback: attempts 200, best profit 15418.0, drawdown 2161.0, trail cleared
-Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions: attempts 100, best profit 15505.0, drawdown 9829.5, trades 185. Single changes that beat the original on profit and drawdown: several settings.
-Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals: attempts 18, best profit 15606.0, drawdown 9999.5, trades 204. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Pullback Night: attempts 6, best profit 15617.0, drawdown 5618.5, trades 83. Single changes that beat the original on profit and drawdown: several settings.
+Untitled strategy: attempts 51, best profit 16088.0, drawdown 2622.5, trades 52. Single changes that beat the original on profit and drawdown: several settings.
 EMA SMA Pivot Filter v3: attempts 50, best profit 16090.0, drawdown 390.0, trades 1
 RSI+MACD Reversal v3: attempts 200, best profit 16970.0, drawdown 1951.0, trail cleared
-Day shift BOS Profitable 17k Delta Volume Breakout: attempts 20, best profit 17023.0, drawdown 3324.5, trades 32. Single changes that beat the original on profit and drawdown: several settings.
-2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit 17071.0, drawdown 12903.5, trades 139. Single changes that beat the original on profit and drawdown: several settings.
 VWAP RSI Momentum Breakout: attempts 12, best profit 17075.0, drawdown 5250.0, trades 63. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Momentum Breakout: attempts 100, best profit 17075.0, drawdown 10200.0, trades 436. Single changes that beat the original on profit and drawdown: several settings.
 Day Shift Delta Volume Breakout Redesign 1: attempts 20, best profit 17437.0, drawdown 8561.5, trades 88. Single changes that beat the original on profit and drawdown: several settings.
@@ -302,7 +297,6 @@ Delta VWMA BOS 2min: attempts 2, best profit 21425.0, drawdown 845.0, trades 123
 Delta POC Momentum v1: attempts 5, best profit 21465.0, drawdown 17245.0, trades 244. Single changes that beat the original on profit and drawdown: several settings.
 Engine4_DeltaVWMA_BOS_v1: attempts 16, best profit 22350.0, drawdown 5000.0, trades 190. Single changes that beat the original on profit and drawdown: stop_cash 0.0 to 1500.0.
 Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure: attempts 100, best profit 22589.0, drawdown 5690.5, trades 146.
-Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 20, best profit 22740.5, drawdown 7547.5, trades 127. Single changes that beat the original on profit and drawdown: several settings.
 Volume RSI Momentum Shift: attempts 6, best profit 22856.0, drawdown 7863.5, trades 139. Single changes that beat the original on profit and drawdown: several settings.
 Delta Volume Breakout Redesign 1: attempts 20, best profit 24076.0, drawdown 4457.5, trades 34. Single changes that beat the original on profit and drawdown: several settings.
 POC RSI Reversal v13: attempts 10, best profit 24187.5, drawdown 7600.0, trades 150
@@ -312,7 +306,6 @@ POC RSI Momentum v24: attempts 12, best profit 24620.0, drawdown 7025.0, trades 
 Engine4_NewPivotTrend_v20: attempts 25, best profit 24970.0, drawdown 30590.0, trades 590
 Engine4_NewPivotTrend_v28: attempts 200, best profit 25370.0, drawdown 9420.0, trades 114
 EMA BB Mean Reversion: attempts 200, best profit 25516.0, drawdown 8847.0, trail not cleared
-Smart Trail + POC Delta Combined: attempts 20, best profit 26071.0, drawdown 6295.5, trades 14. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Breakout: attempts 18, best profit 26112.5, drawdown 9775.0, trades 413. Single changes that beat the original on profit and drawdown: several settings.
 Vwap Rsi Pullback: attempts 24, best profit 26260.0, drawdown 10610.0, trades 131
 DeltaVWMA_BOS_Trend_v1: attempts 16, best profit 26270.0, drawdown 7960.0, trades 273. Single changes that beat the original on profit and drawdown: stop_cash 0.0 to 1400.0.
@@ -324,7 +317,6 @@ Engine4_NewPivotTrend_v22: attempts 18, best profit 27530.0, drawdown 17480.0, t
 VWMA Slope RSI Vol Surge: attempts 7, best profit 27978.0, drawdown 39094.5, trades 402. Single changes that beat the original on profit and drawdown: several settings.
 ES RSI Pullback BOS: attempts 3, best profit 28170.0, drawdown 9810.0, trades 268. Single changes that beat the original on profit and drawdown: stop_mult 1.5 to 3.0.
 VWMA Vol Breakout ES 5m: attempts 12, best profit 28387.5, drawdown 5200.0, trades 288. Single changes that beat the original on profit and drawdown: tp_mult 2.5 to 5.0.
-Delta Volume Breakout Night Shift: attempts 20, best profit 28442.0, drawdown 7263.5, trades 98.
 VWMA Momentum Reversal: attempts 2, best profit 28480.0, drawdown 23170.0, trades 433. Single changes that beat the original on profit and drawdown: several settings.
 POC RSI Momentum v16: attempts 28, best profit 28485.0, drawdown 11235.0, trades 194
 Day Shift Delta Volume Breakout: attempts 20, best profit 28657.0, drawdown 7547.0, trades 68. Single changes that beat the original on profit and drawdown: several settings.
@@ -333,7 +325,6 @@ Day Shift Delta Volume Breakout colored Back ground Good Copy Redesign 3: attemp
 EMA Slope RSI Pullback Vol: attempts 100, best profit 29112.5, drawdown 8762.5, trades 271. Single changes that beat the original on profit and drawdown: several settings.
 Delta Volume Breakout with background: attempts 28, best profit 29175.0, drawdown 7159.5, trades 115. Single changes that beat the original on profit and drawdown: several settings.
 Night BOS VWMA Momentum: attempts 2, best profit 29210.0, drawdown 26900.0, trades 408. Single changes that beat the original on profit and drawdown: several settings.
-Delta Volume Breakout: attempts 93, best profit 29308.0, drawdown 14159.5, trades 222. Single changes that beat the original on profit and drawdown: several settings.
 EMA Trend RSI Momentum Flip: attempts 7, best profit 29451.0, drawdown 27853.5, trades 579. Single changes that beat the original on profit and drawdown: several settings.
 POC S/R + EMA: attempts 200, best profit 29728.0, drawdown 6242.0, trail not cleared
 Delta Volume Breakout Night Shift Redesign 1: attempts 20, best profit 29740.0, drawdown 7633.5, trades 40. Single changes that beat the original on profit and drawdown: several settings.
@@ -344,6 +335,7 @@ Engine4_DeltaVWMA_NightShift_v1: attempts 3, best profit 30862.5, drawdown 6725.
 POC Momentum RSI Breakout: attempts 17, best profit 30887.5, drawdown 8200.0, trades 232. Single changes that beat the original on profit and drawdown: several settings.
 BOS Momentum Shift v1: attempts 8, best profit 30890.0, drawdown 15920.0, trades 482. Single changes that beat the original on profit and drawdown: tp_dollars 1500.0 to 1000.01.
 EMA Slope RSI Pullback 5m: attempts 100, best profit 31037.5, drawdown 11575.0, trades 196. Single changes that beat the original on profit and drawdown: several settings.
+Smart Money Concepts: attempts 90, best profit 31055.0, drawdown 6754.5, trades 45. Single changes that beat the original on profit and drawdown: several settings.
 RSI Pivot Momentum v1: attempts 13, best profit 31550.0, drawdown 8787.5, trades 146
 VWMA EMA Slope BOS: attempts 2, best profit 32100.0, drawdown 12925.0, trades 246. Single changes that beat the original on profit and drawdown: stop_dollars 150.0 to 75.0.
 POC RSI Momentum v7: attempts 30, best profit 32310.0, drawdown 11760.0, trades 24
@@ -355,7 +347,6 @@ EMA Trend RSI Pullback Vol: attempts 7, best profit 33735.0, drawdown 5725.5, tr
 Engine4_NewPivotTrend_v27: attempts 22, best profit 33950.0, drawdown 24235.0, trades 388
 Night Momentum Pivot: attempts 26, best profit 34340.0, drawdown 9155.0, trades 153. The change that beat the original: several settings.
 Delta BOS VWMA Night: attempts 100, best profit 34465.0, drawdown 35700.0, trades 1453. Single changes that beat the original on profit and drawdown: several settings.
-Smart Trail Signals: attempts 100, best profit 34765.0, drawdown 17826.5, trades 205. Single changes that beat the original on profit and drawdown: several settings.
 POC RSI Momentum v20: attempts 17, best profit 34920.0, drawdown 23985.0, trades 368
 Overnight Drift Capture [Optimized]: attempts 200, best profit 35283.5, drawdown 7319.5, trail not cleared
 EMA Trend RSI Pullback: attempts 6, best profit 35523.0, drawdown 9491.5, trades 227. Single changes that beat the original on profit and drawdown: several settings.
@@ -371,6 +362,7 @@ Engine4_NewBreakout_v1: attempts 100, best profit 40150.0, drawdown 31512.5, tra
 Delta BOS Night Shift v1: attempts 1, best profit 40155.0, drawdown 6510.0, trades 392.
 RSI 3-System Strategy: attempts 34, best profit 41077.0, drawdown 20287.5, trades 493
 Delta VWMA BOS Night v1: attempts 16, best profit 41110.0, drawdown 3300.0, trades 251. Single changes that beat the original on profit and drawdown: stop_cash 0.0 to 1400.0.
+Alpha Signal Engine: attempts 28, best profit 42102.0, drawdown 24583.5, trades 128. Single changes that beat the original on profit and drawdown: several settings.
 POC BOS Momentum v1: attempts 24, best profit 42800.0, drawdown 6465.0, trades 341
 Engine4_NewPivotTrend_v13: attempts 12, best profit 44015.0, drawdown 8770.0, trades 400
 EMA Trend RSI Momentum: attempts 6, best profit 44422.0, drawdown 30100.5, trades 318. Single changes that beat the original on profit and drawdown: several settings.
@@ -384,6 +376,7 @@ POC RSI Pivot Breakout v2: attempts 35, best profit 45585.0, drawdown 19825.0, t
 VWMA Momentum Pullback: attempts 94, best profit 45870.0, drawdown 26010.0, trades 826. Single changes that beat the original on profit and drawdown: several settings.
 Hull MA Cross: attempts 60, best profit 45964.0, drawdown 9780.5, trades 31. Single changes that beat the original on profit and drawdown: slowLen 65 to 20.
 VWMA BOS Trend v1: attempts 8, best profit 46120.0, drawdown 19420.0, trades 787. Single changes that beat the original on profit and drawdown: atr_mult 2.0 to 5.0.
+Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 238, best profit 46124.0, drawdown 9294.5, trades 341. Single changes that beat the original on profit and drawdown: several settings.
 Multi-Distribution Volume Profile 1min: attempts 100, best profit 46350.0, drawdown 10956.5, trades 160. Single changes that beat the original on profit and drawdown: several settings.
 Night Shift BOS VWMA: attempts 100, best profit 46380.0, drawdown 47910.0, trades 1153. Single changes that beat the original on profit and drawdown: several settings.
 ES_Pullback_Momentum_15m: attempts 100, best profit 46425.0, drawdown 46445.0, trades 2131. Single changes that beat the original on profit and drawdown: tp_mult 3.0 to 4.5732.
@@ -397,7 +390,6 @@ POC Momentum Pullback: attempts 38, best profit 48750.0, drawdown 11530.0, trade
 RSI ATR Momentum Reversal: attempts 100, best profit 48995.0, drawdown 42060.0, trades 165. Single changes that beat the original on profit and drawdown: several settings.
 Delta VWMA BOS Breakout v1: attempts 22, best profit 49135.0, drawdown 17105.0, trades 574. Single changes that beat the original on profit and drawdown: cooldown_bars 2 to 19.
 NightShift_Momentum_Pullback_v1: attempts 100, best profit 49490.0, drawdown 31620.0, trades 1423. Single changes that beat the original on profit and drawdown: several settings.
-NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure: attempts 100, best profit 49502.0, drawdown 6443.0, trades 143. Single changes that beat the original on profit and drawdown: several settings.
 DeltaBOS_Trend_v1: attempts 49, best profit 50200.0, drawdown 46475.0, trades 737. Single changes that beat the original on profit and drawdown: atr_mult 1.5 to 1.9446.
 EMA Structure RSI Pullback Night: attempts 6, best profit 51030.0, drawdown 11876.5, trades 180. Single changes that beat the original on profit and drawdown: several settings.
 ICT Unicorn + ORB 100k: attempts 23, best profit 51605.0, drawdown 42651.5, trades 455. The change that beat the original: i_tp 500.0 to 5525.8788.
@@ -407,10 +399,12 @@ Delta RSI Shift v1: attempts 16, best profit 52790.0, drawdown 4920.0, trades 30
 VWMA RSI Momentum Shift: attempts 7, best profit 53309.0, drawdown 60399.5, trades 621. Single changes that beat the original on profit and drawdown: several settings.
 Delta VWMA BOS Breakout v2: attempts 100, best profit 53755.0, drawdown 48695.0, trades 802. Single changes that beat the original on profit and drawdown: several settings.
 POC RSI Momentum 5m: attempts 9, best profit 54045.0, drawdown 25315.0, trades 124. Single changes that beat the original on profit and drawdown: ema_len 50 to 9.
+Market Architect: attempts 300, best profit 54075.0, drawdown 12411.5, trades 300. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Momentum Pullback: attempts 7, best profit 54302.0, drawdown 36253.5, trades 658. Single changes that beat the original on profit and drawdown: several settings.
 MACD Momentum Shift EMA RSI Gate: attempts 6, best profit 55445.0, drawdown 28640.5, trades 670. Single changes that beat the original on profit and drawdown: several settings.
 POC RSI Pivot Trail v4: attempts 10, best profit 55912.5, drawdown 8425.0, trades 179
 New VWMA Momentum Pullback: attempts 100, best profit 57205.0, drawdown 27465.0, trades 1318. Single changes that beat the original on profit and drawdown: atr_mult 1.5 to 2.158.
+Swing Profile: attempts 300, best profit 60453.0, drawdown 15017.5, trades 437. Single changes that beat the original on profit and drawdown: several settings.
 RSI VWMA Trend Pullback: attempts 7, best profit 61301.0, drawdown 10649.5, trades 109. Single changes that beat the original on profit and drawdown: several settings.
 Night BOS Momentum: attempts 100, best profit 61490.0, drawdown 19095.0, trades 886. Single changes that beat the original on profit and drawdown: several settings.
 Engine4_DeltaBOS_VWMA_Pullback_v1: attempts 1, best profit 62470.0, drawdown 27650.0, trades 952.
@@ -423,24 +417,30 @@ Engine4_DeltaVWMA_Trend_v1: attempts 100, best profit 71975.0, drawdown 26180.0,
 DeltaBOS_Pullback_v1: attempts 10, best profit 72615.0, drawdown 26425.0, trades 212. Single changes that beat the original on profit and drawdown: tp_mult 3.0 to 1.9531.
 RSI Momentum Trail v1: attempts 200, best profit 73675.0, drawdown 29325.0, trades 462
 DeltaBOS_NightPullback_v1: attempts 16, best profit 73945.0, drawdown 4305.0, trades 373. Single changes that beat the original on profit and drawdown: stop_cash 0.0 to 1500.0.
-EMA VWMA Cross: attempts 22, best profit 74810.0, drawdown 12215.0, trades 241. Single changes that beat the original on profit and drawdown: several settings.
 Engine4_NewPivotTrend_v10: attempts 13, best profit 76775.0, drawdown 14970.0, trades 218
 POC Momentum Pullback v1: attempts 100, best profit 77540.0, drawdown 35340.0, trades 1501. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Momentum Cross: attempts 7, best profit 77902.0, drawdown 36799.5, trades 683. Single changes that beat the original on profit and drawdown: several settings.
 POC EMA VWMA Momentum: attempts 200, best profit 78985.0, drawdown 45025.0, trades 52
+AI SuperTrend KNN: attempts 106, best profit 80040.0, drawdown 16393.5, trades 60. Single changes that beat the original on profit and drawdown: atrPeriod 12363 to 6180.
+Volumatic VIDYA: attempts 52, best profit 80893.0, drawdown 16584.5, trades 67. Single changes that beat the original on profit and drawdown: several settings.
 VWMA ATR Reversal 5m: attempts 100, best profit 81070.0, drawdown 37135.0, trades 4373. Single changes that beat the original on profit and drawdown: several settings.
 Engine4_NewPivotTrend_v31: attempts 200, best profit 82200.0, drawdown 33145.0, trades 599
 Engine4_NightDeltaVWMA_v1: attempts 1, best profit 84465.0, drawdown 46830.0, trades 2089.
 Engine4_NewPivotTrend: attempts 14, best profit 84900.0, drawdown 18860.0, trades 1069
 Engine4_NewPivotTrend_v16: attempts 46, best profit 87215.0, drawdown 27620.0, trades 199
 VWMA RSI Night Momentum: attempts 100, best profit 88045.0, drawdown 19915.0, trades 1218. Single changes that beat the original on profit and drawdown: several settings.
+Structure Hunter: attempts 300, best profit 88427.0, drawdown 17904.5, trades 258. Single changes that beat the original on profit and drawdown: several settings.
 Engine4_NewPivotTrend_v12: attempts 200, best profit 89510.0, drawdown 40135.0, trades 606
 POC Momentum Pullback v5: attempts 37, best profit 89675.0, drawdown 39200.0, trades 540. Single changes that beat the original on profit and drawdown: sl_mult 5.0 to 1.0.
 Engine4_NewPivotTrend_v14: attempts 200, best profit 91780.0, drawdown 58155.0, trades 847
 POC Pullback EMA Trend: attempts 200, best profit 92240.0, drawdown 47355.0, trades 452
 Engine4_NewPivotTrend_v2: attempts 32, best profit 93205.0, drawdown 31475.0, trades 589
+Squeeze Momentum + ADX + WMA 120: attempts 120, best profit 93504.0, drawdown 15112.5, trades 76. Single changes that beat the original on profit and drawdown: several settings.
 VWMA Momentum Breakout v1: attempts 22, best profit 93715.0, drawdown 15825.0, trades 567. Single changes that beat the original on profit and drawdown: several settings.
+Range Breakout: attempts 165, best profit 94020.0, drawdown 17478.5, trades 160. Single changes that beat the original on profit and drawdown: several settings.
+Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals: attempts 176, best profit 95481.0, drawdown 15932.5, trades 524. Single changes that beat the original on profit and drawdown: several settings.
 Engine4_NewPivotTrend_v11: attempts 13, best profit 95735.0, drawdown 32690.0, trades 789
+Technical Ratings: attempts 98, best profit 95995.0, drawdown 15980.5, trades 150. Single changes that beat the original on profit and drawdown: several settings.
 Engine4_NewPivotTrend_v18: attempts 10, best profit 97575.0, drawdown 8620.0, trades 433
 POC RSI Momentum Breakout: attempts 100, best profit 98140.0, drawdown 43880.0, trades 2511. Single changes that beat the original on profit and drawdown: several settings.
 POC Momentum Breakout v1: attempts 100, best profit 99600.0, drawdown 80670.0, trades 2139. Single changes that beat the original on profit and drawdown: tp_mult 3.0 to 2.7639.
@@ -449,13 +449,34 @@ VWMA Momentum Breakout: attempts 31, best profit 100330.0, drawdown 40120.0, tra
 Delta Volume Breakout Night Shift v2: attempts 100, best profit 100510.0, drawdown 32305.0, trades 2841. Single changes that beat the original on profit and drawdown: several settings.
 DeltaVWMA_NightBOS_v1: attempts 1, best profit 102360.0, drawdown 27680.0, trades 2265.
 Engine4_PivotVWMA_Breakout_v1: attempts 100, best profit 103755.0, drawdown 73000.0, trades 689. Single changes that beat the original on profit and drawdown: stop_mult 2.5 to 1.0.
+Smart Trail Signals: attempts 300, best profit 105289.0, drawdown 22168.5, trades 131. Single changes that beat the original on profit and drawdown: several settings.
 VWMA RSI Night Breakout: attempts 100, best profit 108325.0, drawdown 23110.0, trades 1247. Single changes that beat the original on profit and drawdown: several settings.
 DeltaVWMA_NightShift_v28: attempts 100, best profit 109170.0, drawdown 26840.0, trades 1610. Single changes that beat the original on profit and drawdown: several settings.
 EMA SMA Pivot Filter: attempts 50, best profit 111490.0, drawdown 30840.0, trades 6332
+Volume-Trend Order Block Engine: attempts 255, best profit 115479.0, drawdown 13717.5, trades 81. Single changes that beat the original on profit and drawdown: several settings.
 Engine4_NewPivotTrend_v23: attempts 40, best profit 117850.0, drawdown 28515.0, trades 339
 EMA SMA Pivot Filter v2: attempts 50, best profit 121610.0, drawdown 10890.0, trades 10
+2min NQ Day Shift Delta Volume Breakout colored Back ground Good Copy: attempts 205, best profit 124126.0, drawdown 22184.5, trades 134.
+Range Filter: attempts 288, best profit 127298.0, drawdown 33529.5, trades 772. Single changes that beat the original on profit and drawdown: several settings.
+Day shift BOS Profitable 17k Delta Volume Breakout: attempts 300, best profit 129827.0, drawdown 17409.5, trades 183. Single changes that beat the original on profit and drawdown: several settings.
+ES Trend Breakout: attempts 236, best profit 132853.0, drawdown 15186.5, trades 83. Single changes that beat the original on profit and drawdown: several settings.
 DeltaVolumeBOS_NightShift_v29: attempts 100, best profit 133875.0, drawdown 21150.0, trades 743. Single changes that beat the original on profit and drawdown: stop_mult 1.5 to 2.1458.
 VWMA Slope Breakout: attempts 100, best profit 135235.0, drawdown 32695.0, trades 13952. Single changes that beat the original on profit and drawdown: several settings.
+Smart Trail + POC Delta Combined: attempts 300, best profit 138071.0, drawdown 31759.5, trades 639. Single changes that beat the original on profit and drawdown: several settings.
+AIO Toolkit: attempts 168, best profit 139945.0, drawdown 29497.5, trades 190. Single changes that beat the original on profit and drawdown: several settings.
 POC Momentum Pullback v3: attempts 100, best profit 140940.0, drawdown 34980.0, trades 1461. Single changes that beat the original on profit and drawdown: tp_mult 3.0 to 1.9531.
 Engine4_NewPivotTrend_v24: attempts 100, best profit 142360.0, drawdown 64740.0, trades 6051. Single changes that beat the original on profit and drawdown: tp_mult 3.0 to 1.887.
 delta_vol_night_strategy: attempts 200, best profit 145876.5, drawdown 1989.0, trail cleared
+SR Logistic Regression: attempts 253, best profit 149846.0, drawdown 29527.5, trades 214. Single changes that beat the original on profit and drawdown: several settings.
+Day Shift 9k Smart Trail + POC Delta Combined dual time: attempts 202, best profit 150705.0, drawdown 10497.5, trades 65. Single changes that beat the original on profit and drawdown: several settings.
+Volume Order Blocks: attempts 68, best profit 158045.0, drawdown 34121.5, trades 205. Single changes that beat the original on profit and drawdown: several settings.
+ES Trend Breakout safe V2: attempts 66, best profit 158707.0, drawdown 20580.5, trades 97. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout: attempts 30, best profit 184165.0, drawdown 44635.5, trades 585.
+Deviation Trend Profile: attempts 300, best profit 185164.0, drawdown 36863.5, trades 246. Single changes that beat the original on profit and drawdown: several settings.
+MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1: attempts 300, best profit 209549.0, drawdown 49509.5, trades 216. Single changes that beat the original on profit and drawdown: several settings.
+Volume Delta Pivot Matrix: attempts 123, best profit 224292.0, drawdown 31487.5, trades 328. Single changes that beat the original on profit and drawdown: several settings.
+EMA VWMA Cross: attempts 238, best profit 239179.0, drawdown 27543.5, trades 281. Single changes that beat the original on profit and drawdown: several settings.
+Delta Volume Breakout Night Shift: attempts 67, best profit 251095.0, drawdown 25571.5, trades 255. Single changes that beat the original on profit and drawdown: min_delta_pct 10.9375 to 10.2539.
+NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure: attempts 300, best profit 262400.0, drawdown 20795.5, trades 240. Single changes that beat the original on profit and drawdown: several settings.
+Day shift BOS Profitable 23k Delta Volume Breakout NQ 2min reversals two sessions: attempts 166, best profit 322173.0, drawdown 51368.5, trades 357. Single changes that beat the original on profit and drawdown: several settings.
+EMA BB Mean Reversion NQ: attempts 300, best profit 358816.0, drawdown 62055.5, trades 344. Single changes that beat the original on profit and drawdown: several settings.

@@ -1,0 +1,113 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -744.0,
+   "max_drawdown": 744.0,
+   "trades": 4
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -469.0,
+   "max_drawdown": 633.0,
+   "trades": 4
+  },
+  "multi": {
+   "value": 1.0,
+   "net_profit": -3621.0,
+   "max_drawdown": 3621.0,
+   "trades": 11
+  },
+  "filter_sig": {
+   "value": true,
+   "net_profit": -408.0,
+   "max_drawdown": 966.5,
+   "trades": 3
+  },
+  "cooldown_bars": {
+   "value": 20,
+   "net_profit": -408.0,
+   "max_drawdown": 966.5,
+   "trades": 3
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -1377.0,
+   "max_drawdown": 2649.5,
+   "trades": 7
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": 306.0,
+   "max_drawdown": 966.5,
+   "trades": 4
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -2652.0,
+   "max_drawdown": 2652.0,
+   "trades": 7
+  }
+ },
+ "flat": [
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5000.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "multi": 4.0,
+   "filter_sig": false,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -969.0,
+  "max_drawdown": 1122.0,
+  "trades": 4,
+  "win_rate": 25.0,
+  "profit_factor": 0.424,
+  "biggest_winner": 714.0,
+  "biggest_loser": -561.0,
+  "held_loser": -561.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 4,
+    "pnl": -969.0,
+    "favorable": 319.5,
+    "adverse": -518.0
+   }
+  ]
+ },
+ "reviewed": [
+  "30 NG 15m",
+  "30 NG 1h",
+  "7 NG 5m",
+  "90 CL 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true
+}

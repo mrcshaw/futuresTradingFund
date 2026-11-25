@@ -1,0 +1,39 @@
+{
+ "reviewed": [
+  "30 CL 5m"
+ ],
+ "answer": {
+  "because": "The run took only 4 trades against the 5-trade minimum, and the measured endpoint at sess_start_hr = 2 produced 8 trades with $942 profit, the highest measured profit among the probes, by skipping the early overnight stretch that loses.",
+  "script": null,
+  "params": {
+   "stop_dollars": 3000,
+   "tp_dollars": 4000,
+   "vidya_length": 1256,
+   "vidya_momentum": 11,
+   "band_distance": 0.0093,
+   "cooldown_bars": 100,
+   "use_session": true,
+   "sess_start_hr": 2,
+   "sess_end_hr": 11,
+   "desk_daily_loss": 6000,
+   "desk_daily_profit": 4,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "stop_dollars": 3000,
+   "tp_dollars": 4000,
+   "vidya_length": 1256,
+   "vidya_momentum": 11,
+   "band_distance": 0.0093,
+   "cooldown_bars": 100,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 11,
+   "desk_daily_loss": 6000,
+   "desk_daily_profit": 4,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "version": 5
+}

@@ -17,6 +17,7 @@ ROOTS = (
 TICK_SIZE = {
     "ES": 0.25, "MES": 0.25, "NQ": 0.25, "MNQ": 0.25, "YM": 1, "MYM": 1,
     "RTY": 0.1, "M2K": 0.1, "CL": 0.01, "MCL": 0.01, "GC": 0.1, "MGC": 0.1, "QO": 0.25,
+    "SI": 0.005, "SIL": 0.005, "NG": 0.001, "MBT": 5, "BTC": 5,
 }
 
 # Dollar value of one point, for the book display only.

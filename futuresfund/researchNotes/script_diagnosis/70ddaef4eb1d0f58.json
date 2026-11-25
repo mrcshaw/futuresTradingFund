@@ -1,0 +1,118 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "mult1",
+  "mult2",
+  "mult3"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": 200.5,
+   "max_drawdown": 194.5,
+   "trades": 16
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": 209.0,
+   "max_drawdown": 194.5,
+   "trades": 16
+  },
+  "length": {
+   "value": 12,
+   "net_profit": -462.5,
+   "max_drawdown": 578.0,
+   "trades": 21
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -406.5,
+   "max_drawdown": 639.0,
+   "trades": 33
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -75.0,
+   "max_drawdown": 345.0,
+   "trades": 26
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": 179.5,
+   "max_drawdown": 225.5,
+   "trades": 16
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 146.0,
+   "max_drawdown": 269.5,
+   "trades": 28
+  }
+ },
+ "flat": [
+  "cooldown_bars",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "length": 50,
+   "mult1": 1,
+   "mult2": 2,
+   "mult3": 3,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": 195.0,
+  "max_drawdown": 225.5,
+  "trades": 17,
+  "win_rate": 58.82,
+  "profit_factor": 1.506,
+  "biggest_winner": 178.5,
+  "biggest_loser": -122.5,
+  "held_loser": -122.5,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 15,
+    "pnl": 403.0,
+    "favorable": 72.5,
+    "adverse": -47.9
+   },
+   {
+    "exit": "Long",
+    "trades": 2,
+    "pnl": -208.0,
+    "favorable": 5.0,
+    "adverse": -119.75
+   }
+  ]
+ },
+ "reviewed": [
+  "365 MNQ 15m",
+  "7 M2K 15m",
+  "90 MES 5m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 2,
+ "read": true
+}

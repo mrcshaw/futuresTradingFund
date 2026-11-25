@@ -1,0 +1,547 @@
+// Original indicator "Liquidity & Inducement + Sessions [TradeIQ]" (Liquidity IDM).
+// Strategy version for the research desk: enters on the indicator's trend sweep signals (B / S) and its reversal
+// signals, with a dollar stop and target, the opposite signal as the script's own exit, a desk session filter that
+// closes everything at the session end, and a cooldown. The liquidity pools, the Asia / London / New York sessions,
+// the previous day / week levels, the structure, the inducement, the premium / discount range and both signal
+// engines are kept as written. Lines, labels, boxes, candles, the dashboard and the target lines only draw, so
+// they are left out. The higher-timeframe trend reads close[1] with lookahead, so nothing repaints.
+//@version=6
+strategy("Liquidity Inducement", overlay=true,
+  initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, margin_long=0, margin_short=0,
+  max_bars_back=2000)
+
+// ═════════════════════════════════════════ INPUTS ═════════════════════════════════════════
+G_MK = "1 · Market & Sessions"
+mkt       = input.string("Auto", "Market", ["Auto", "Forex", "Crypto"], group = G_MK)
+tz        = input.string("America/New_York", "Session time zone", group = G_MK)
+sOn1 = input.bool(true, "Asia", group = G_MK)
+sT1  = input.session("2000-0000", "Asia hours", group = G_MK)
+sOn2 = input.bool(true, "London", group = G_MK)
+sT2  = input.session("0200-0500", "London hours", group = G_MK)
+sOn3 = input.bool(true, "New York", group = G_MK)
+sT3  = input.session("0700-1000", "New York hours", group = G_MK)
+sOn4 = input.bool(false, "NY PM", group = G_MK)
+sT4  = input.session("1330-1600", "NY PM hours", group = G_MK)
+sessLiq   = input.bool(true, "Session high / low = liquidity", group = G_MK)
+pdLiq     = input.bool(true, "Previous day high / low (PDH / PDL)", group = G_MK)
+pwLiq     = input.bool(true, "Previous week high / low (PWH / PWL)", group = G_MK)
+
+G_LQ = "2 · Liquidity Levels"
+liqLen    = input.int(5, "Swing length", minval = 2, maxval = 50, group = G_LQ)
+eqTol     = input.float(0.1, "Equal highs / lows tolerance (ATR ×)", minval = 0, step = 0.05, group = G_LQ)
+maxPools  = input.int(25, "Max live levels per side", minval = 3, maxval = 100, group = G_LQ)
+maxAge    = input.int(500, "Forget untouched levels after (bars)", minval = 50, maxval = 5000, group = G_LQ)
+
+G_ID = "3 · Structure & Inducement"
+swLen     = input.int(10, "Structure swing length", minval = 2, group = G_ID)
+idmLen    = input.int(3, "Internal swing length", minval = 1, maxval = 20, group = G_ID)
+
+G_SG = "4 · Trend Sweep Signals & Filters"
+sigMode   = input.string("Normal + Strong", "Signals to show", ["Strong only", "Normal + Strong", "All (incl. weak)"], group = G_SG)
+useSwing  = input.bool(true, "Swing", group = G_SG)
+useEq     = input.bool(true, "Equal H/L", group = G_SG)
+useSess   = input.bool(true, "Session", group = G_SG)
+usePD     = input.bool(true, "Day / Week", group = G_SG)
+minDepth  = input.float(0.0, "Min sweep depth (ATR ×)", minval = 0, step = 0.05, group = G_SG)
+confMode  = input.string("Close back inside", "Confirmation", ["Close back inside", "Next candle confirms", "Internal CHoCH"], group = G_SG)
+confWin   = input.int(5, "Confirmation window (bars)", minval = 1, maxval = 50, group = G_SG)
+sessFlt   = input.string("Any time", "Session filter", ["Any time", "Inside any session", "London + New York"], group = G_SG)
+trendFlt  = input.string("Structure", "Trend filter", ["Structure", "EMA 200", "Off"], group = G_SG)
+idmFlt    = input.bool(false, "Require inducement taken first", group = G_SG)
+idmWin    = input.int(30, "within bars", minval = 1, group = G_SG)
+volFlt    = input.string("Auto", "Volume filter", ["Auto", "On", "Off"], group = G_SG)
+volMult   = input.float(1.2, "Volume ≥ average ×", minval = 0, step = 0.1, group = G_SG)
+htfTf     = input.timeframe("D", "Higher timeframe (Strong)", group = G_SG)
+htfLen    = input.int(50, "Higher timeframe EMA", minval = 1, group = G_SG)
+cooldown  = input.int(5, "Min bars between signals", minval = 0, group = G_SG)
+
+G_RV = "4b · Reversal Signals"
+showRev   = input.bool(true, "Reversal signals", group = G_RV)
+rvSwing   = input.bool(false, "Swing", group = G_RV)
+rvEq      = input.bool(true, "Equal H/L", group = G_RV)
+rvSess    = input.bool(true, "Session", group = G_RV)
+rvPD      = input.bool(true, "Day / Week", group = G_RV)
+rvConf    = input.string("Internal CHoCH", "Reversal confirmation", ["Internal CHoCH", "Next candle confirms", "Close back inside"], group = G_RV)
+rvWin     = input.int(10, "Confirmation window (bars)", minval = 1, maxval = 50, group = G_RV)
+rvTrend   = input.string("Against structure", "Direction", ["Against structure", "Any"], group = G_RV)
+rvDisp    = input.float(1.0, "Strong: confirm candle body ≥ ATR ×", minval = 0, step = 0.1, group = G_RV)
+rvZoneF   = input.bool(true, "Buy only in discount, sell only in premium", group = G_RV)
+
+G_UI = "6 · Premium / Discount"
+pdSrc     = input.string("Structure swings", "Dealing range from", ["Structure swings", "Lookback"], group = G_UI)
+pdLen     = input.int(100, "Lookback (bars)", minval = 10, maxval = 1000, group = G_UI)
+eqBand    = input.float(10, "Equilibrium band ± %", minval = 0, maxval = 40, step = 1, group = G_UI)
+
+// ===== ENTRY =====
+desk_cooldown = input.int(5, "Desk Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+
+// ===== DESK SESSION =====
+use_session   = input.bool(true, "Use Desk Session Filter", group="Desk Session")
+sess_start_hr = input.int(8, "Desk Session Start Hour (ET)", group="Desk Session")
+sess_start_mn = input.int(0,  "Desk Session Start Minute", group="Desk Session")
+sess_end_hr   = input.int(16, "Desk Session End Hour (ET)", group="Desk Session")
+sess_end_mn   = input.int(0,  "Desk Session End Minute", group="Desk Session")
+
+// ===== RISK =====
+pv           = input.float(50.0, "Point Value ($)", group="Risk")
+stop_dollars = input.int(250, "Stop ($)", minval=50, maxval=700, step=10, group="Risk")
+tp_dollars   = input.int(500, "Take Profit ($)", minval=50, step=10, group="Risk")
+float stop_pts = stop_dollars / pv
+float tp_pts   = tp_dollars / pv
+
+// ===== DESK SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// ═════════════════════════════════════════ CORE SERIES ═════════════════════════════════════════
+bool conf = barstate.isconfirmed
+float atr = ta.atr(14)
+float ema200 = ta.ema(close, 200)
+float volAvg = ta.sma(volume, 20)
+bool hasVol = ta.cum(nz(volume)) > 0
+bool isFx = mkt == "Forex" or (mkt == "Auto" and syminfo.type == "forex")
+bool useVol = volFlt == "On" or (volFlt == "Auto" and not isFx)
+int htfDir = request.security(syminfo.tickerid, htfTf, close[1] > ta.ema(close, htfLen)[1] ? 1 : -1, lookahead = barmerge.lookahead_on)
+
+// ═════════════════════════════════════════ LIQUIDITY POOLS ═════════════════════════════════════════
+// src: 0 = swing, 1 = equal highs / lows, 2 = session, 3 = previous day / week
+type Liq
+    float  lv
+    int    x1
+    int    dir
+    string kind
+    int    src
+
+var array<Liq> pools = array.new<Liq>()
+
+addLiq(float lv, int x1, int dir, string kind, int src) =>
+    bool merged = false
+    if src == 0 and array.size(pools) > 0
+        for p in pools
+            if not merged and p.dir == dir and p.src <= 1 and math.abs(p.lv - lv) <= eqTol * atr
+                float nlv = dir > 0 ? math.max(p.lv, lv) : math.min(p.lv, lv)
+                p.lv := nlv
+                p.src := 1
+                p.kind := dir > 0 ? "EQH" : "EQL"
+                merged := true
+    if not merged and not na(lv)
+        array.push(pools, Liq.new(lv, x1, dir, kind, src))
+        int n = 0
+        int oldest = -1
+        for [i, p] in pools
+            if p.dir == dir
+                n += 1
+                if oldest < 0
+                    oldest := i
+        if n > maxPools and oldest >= 0
+            array.remove(pools, oldest)
+    merged
+
+// ═════════════════════════════════════════ SESSIONS ═════════════════════════════════════════
+type Sess
+    string name
+    bool   active = false
+    float  hi = na
+    float  lo = na
+    int    hiB = na
+    int    loB = na
+
+method upd(Sess s, bool inNow) =>
+    if inNow
+        if not s.active
+            s.active := true
+            s.hi := high
+            s.lo := low
+            s.hiB := bar_index
+            s.loB := bar_index
+        else
+            if high > s.hi
+                s.hi := high
+                s.hiB := bar_index
+            if low < s.lo
+                s.lo := low
+                s.loB := bar_index
+    else if s.active
+        s.active := false
+        if sessLiq
+            addLiq(s.hi, s.hiB, 1, s.name + " H", 2)
+            addLiq(s.lo, s.loB, -1, s.name + " L", 2)
+    s.active
+
+// The original shows sessions up to the 60-minute chart; the desk researches 1 to 15-minute charts, all inside that.
+bool sessTfOk = timeframe.isintraday
+inS(string hrs) => not na(time(timeframe.period, hrs, tz))
+bool raw1 = inS(sT1)
+bool raw2 = inS(sT2)
+bool raw3 = inS(sT3)
+bool raw4 = inS(sT4)
+bool in1 = sOn1 and sessTfOk and raw1
+bool in2 = sOn2 and sessTfOk and raw2
+bool in3 = sOn3 and sessTfOk and raw3
+bool in4 = sOn4 and sessTfOk and raw4
+bool anyIn = in1 or in2 or in3 or in4
+bool anySessOn = sessTfOk and (sOn1 or sOn2 or sOn3 or sOn4)
+
+var Sess S1 = Sess.new("Asia")
+var Sess S2 = Sess.new("London")
+var Sess S3 = Sess.new("New York")
+var Sess S4 = Sess.new("NY PM")
+S1.upd(in1)
+S2.upd(in2)
+S3.upd(in3)
+S4.upd(in4)
+
+// ═════════════════════════════════════════ PREVIOUS DAY / WEEK ═════════════════════════════════════════
+var float dHi = na
+var float dLo = na
+var int dHiB = na
+var int dLoB = na
+var float wHi = na
+var float wLo = na
+var int wHiB = na
+var int wLoB = na
+bool newDay = timeframe.change("D")
+bool newWeek = timeframe.change("W")
+if newDay
+    if pdLiq and timeframe.isintraday and not na(dHi)
+        addLiq(dHi, dHiB, 1, "PDH", 3)
+        addLiq(dLo, dLoB, -1, "PDL", 3)
+    dHi := high
+    dLo := low
+    dHiB := bar_index
+    dLoB := bar_index
+else
+    if na(dHi) or high > dHi
+        dHi := high
+        dHiB := bar_index
+    if na(dLo) or low < dLo
+        dLo := low
+        dLoB := bar_index
+if newWeek
+    if pwLiq and (timeframe.isintraday or timeframe.isdaily) and not na(wHi)
+        addLiq(wHi, wHiB, 1, "PWH", 3)
+        addLiq(wLo, wLoB, -1, "PWL", 3)
+    wHi := high
+    wLo := low
+    wHiB := bar_index
+    wLoB := bar_index
+else
+    if na(wHi) or high > wHi
+        wHi := high
+        wHiB := bar_index
+    if na(wLo) or low < wLo
+        wLo := low
+        wLoB := bar_index
+
+// ═════════════════════════════════════════ SWING LIQUIDITY ═════════════════════════════════════════
+float lph = ta.pivothigh(high, liqLen, liqLen)
+float lpl = ta.pivotlow(low, liqLen, liqLen)
+if not na(lph)
+    addLiq(lph, bar_index - liqLen, 1, "BSL", 0)
+if not na(lpl)
+    addLiq(lpl, bar_index - liqLen, -1, "SSL", 0)
+
+// ═════════════════════════════════════════ SWEEPS ═════════════════════════════════════════
+int swDir = 0
+int swSrc = -1
+string swKind = ""
+bool sweptUp = false
+bool sweptDn = false
+int bestUp = -1
+int bestDn = -1
+string kindUp = ""
+string kindDn = ""
+bool rSweptUp = false
+bool rSweptDn = false
+int rbUp = -1
+int rbDn = -1
+string rkUp = ""
+string rkDn = ""
+if conf and array.size(pools) > 0
+    for i = array.size(pools) - 1 to 0
+        Liq p = array.get(pools, i)
+        bool srcOk = p.src == 0 ? useSwing : p.src == 1 ? useEq : p.src == 2 ? useSess : usePD
+        bool rvOk = p.src == 0 ? rvSwing : p.src == 1 ? rvEq : p.src == 2 ? rvSess : rvPD
+        if p.dir > 0 and high > p.lv
+            bool swept = close < p.lv
+            if swept
+                if srcOk and high - p.lv >= minDepth * atr and p.src > bestDn
+                    sweptDn := true
+                    bestDn := p.src
+                    kindDn := p.kind
+                if rvOk and high - p.lv >= minDepth * atr and p.src > rbDn
+                    rSweptDn := true
+                    rbDn := p.src
+                    rkDn := p.kind
+            array.remove(pools, i)
+        else if p.dir < 0 and low < p.lv
+            bool swept = close > p.lv
+            if swept
+                if srcOk and p.lv - low >= minDepth * atr and p.src > bestUp
+                    sweptUp := true
+                    bestUp := p.src
+                    kindUp := p.kind
+                if rvOk and p.lv - low >= minDepth * atr and p.src > rbUp
+                    rSweptUp := true
+                    rbUp := p.src
+                    rkUp := p.kind
+            array.remove(pools, i)
+        else if bar_index - p.x1 > maxAge
+            array.remove(pools, i)
+// an outside candle that sweeps both sides gives no direction
+if sweptUp and not sweptDn
+    swDir := 1
+    swSrc := bestUp
+    swKind := kindUp
+else if sweptDn and not sweptUp
+    swDir := -1
+    swSrc := bestDn
+    swKind := kindDn
+
+// ═════════════════════════════════════════ MARKET STRUCTURE (BOS / CHoCH) ═════════════════════════════════════════
+float ph = ta.pivothigh(high, swLen, swLen)
+float pl = ta.pivotlow(low, swLen, swLen)
+var float shLv = na
+var bool shUsed = true
+var float slwLv = na
+var bool slwUsed = true
+var int msDir = 0
+bool brokeUp = false
+bool brokeDn = false
+if not na(ph)
+    shLv := ph
+    shUsed := false
+if not na(pl)
+    slwLv := pl
+    slwUsed := false
+if conf and not shUsed and close > shLv
+    brokeUp := true
+    msDir := 1
+    shUsed := true
+if conf and not slwUsed and close < slwLv
+    brokeDn := true
+    msDir := -1
+    slwUsed := true
+
+// ═════════════════════════════════════════ PREMIUM / DISCOUNT ═════════════════════════════════════════
+var float dsHi = na
+var float dsLo = na
+if not na(ph)
+    dsHi := ph
+else if not na(dsHi) and high > dsHi
+    dsHi := high
+if not na(pl)
+    dsLo := pl
+else if not na(dsLo) and low < dsLo
+    dsLo := low
+float lbHi = ta.highest(high, pdLen)
+float lbLo = ta.lowest(low, pdLen)
+bool useLb = pdSrc == "Lookback" or na(dsHi) or na(dsLo)
+float pdHi = useLb ? lbHi : dsHi
+float pdLo = useLb ? lbLo : dsLo
+float pdPos = pdHi > pdLo ? math.max(0, math.min(1, (close - pdLo) / (pdHi - pdLo))) : 0.5
+float eqB = eqBand / 100
+int pdZone = pdPos > 0.5 + eqB ? -1 : pdPos < 0.5 - eqB ? 1 : 0
+
+// ═════════════════════════════════════════ INDUCEMENT (IDM) ═════════════════════════════════════════
+float iph = ta.pivothigh(high, idmLen, idmLen)
+float ipl = ta.pivotlow(low, idmLen, idmLen)
+var float iHiLv = na
+var float iLoLv = na
+if not na(iph)
+    iHiLv := iph
+if not na(ipl)
+    iLoLv := ipl
+
+var int idmDir = 0
+var int armBar = na
+var float idmLv = na
+var int idmBullBar = na
+var int idmBearBar = na
+
+if brokeUp or brokeDn
+    idmDir := brokeUp and not brokeDn ? 1 : brokeDn and not brokeUp ? -1 : 0
+    armBar := bar_index
+    idmLv := na
+float newIdm = idmDir == 1 ? ipl : idmDir == -1 ? iph : na
+if not na(newIdm) and bar_index - idmLen > armBar
+    idmLv := newIdm
+if conf and idmDir != 0 and not na(idmLv) and (idmDir > 0 ? low < idmLv : high > idmLv)
+    if idmDir > 0
+        idmBullBar := bar_index
+    else
+        idmBearBar := bar_index
+    idmDir := 0
+    idmLv := na
+
+// ═════════════════════════════════════════ SWEEP SIGNALS ═════════════════════════════════════════
+var int pDir = 0
+var int pBar = na
+var float pExt = na
+var float pTrig = na
+var int pSrc = -1
+var string pKind = ""
+var bool pSess = true
+var bool pVol = true
+int fireDir = 0
+int fireSrc = -1
+bool fireSess = true
+bool fireVol = true
+
+bool sOkNow = sessFlt == "Any time" or not anySessOn or (sessFlt == "Inside any session" ? anyIn : (in2 or in3 or in4))
+bool vOkNow = not useVol or not hasVol or volume >= nz(volAvg[1]) * volMult
+
+if conf
+    if swDir != 0
+        float ext = swDir > 0 ? low : high
+        if confMode == "Close back inside"
+            fireDir := swDir
+            fireSrc := swSrc
+            fireSess := sOkNow
+            fireVol := vOkNow
+            pDir := 0
+        else
+            pDir := swDir
+            pBar := bar_index
+            pExt := ext
+            pSrc := swSrc
+            pKind := swKind
+            pSess := sOkNow
+            pVol := vOkNow
+            pTrig := confMode == "Next candle confirms" ? (swDir > 0 ? high : low) :
+                 swDir > 0 ? (not na(iHiLv) and iHiLv > close ? iHiLv : high) : (not na(iLoLv) and iLoLv < close ? iLoLv : low)
+    else if pDir != 0
+        if bar_index - pBar > confWin or (pDir > 0 ? low < pExt : high > pExt)
+            pDir := 0
+        else if pDir > 0 ? close > pTrig : close < pTrig
+            fireDir := pDir
+            fireSrc := pSrc
+            fireSess := pSess
+            fireVol := pVol
+            pDir := 0
+
+int grade = 0
+bool idmRecent = false
+if fireDir != 0
+    int d = fireDir
+    bool trendOk = trendFlt == "Structure" ? msDir == d : trendFlt == "EMA 200" ? (d > 0 ? close > ema200 : close < ema200) : true
+    idmRecent := d > 0 ? (not na(idmBullBar) and bar_index - idmBullBar <= idmWin) : (not na(idmBearBar) and bar_index - idmBearBar <= idmWin)
+    bool idmOk = not idmFlt or idmRecent
+    bool allOk = trendOk and fireSess and fireVol and idmOk
+    grade := not allOk ? 0 : htfDir == d and (fireSrc >= 1 or idmRecent) ? 2 : 1
+int minGrade = sigMode == "Strong only" ? 2 : sigMode == "Normal + Strong" ? 1 : 0
+var int lastSigBar = na
+bool cool = na(lastSigBar) or bar_index - lastSigBar >= cooldown
+bool sigBuy = fireDir > 0 and grade >= minGrade and cool
+bool sigSell = fireDir < 0 and grade >= minGrade and cool
+if sigBuy or sigSell
+    lastSigBar := bar_index
+
+// ═════════════════════════════════════════ REVERSAL SIGNALS ═════════════════════════════════════════
+int rvDir0 = rSweptUp and not rSweptDn ? 1 : rSweptDn and not rSweptUp ? -1 : 0
+var int rDir = 0
+var int rBar = na
+var float rExt = na
+var float rTrig = na
+var int rSrc = -1
+var bool rSess = true
+var bool rVol = true
+var bool rTrOk = true
+var bool rZnOk = true
+int revFire = 0
+int revSrc = -1
+bool revSessF = true
+bool revVolF = true
+bool revTrF = true
+bool revZnF = true
+
+bool tOkNow = rvTrend == "Any" or msDir == -rvDir0
+bool zOkNow = not rvZoneF or (rvDir0 > 0 ? pdZone > 0 : pdZone < 0)
+
+if conf
+    if rvDir0 != 0
+        float ext = rvDir0 > 0 ? low : high
+        if rvConf == "Close back inside"
+            revFire := rvDir0
+            revSrc := rbUp > rbDn ? rbUp : rbDn
+            revSessF := sOkNow
+            revVolF := vOkNow
+            revTrF := tOkNow
+            revZnF := zOkNow
+            rDir := 0
+        else
+            rDir := rvDir0
+            rBar := bar_index
+            rExt := ext
+            rSrc := rvDir0 > 0 ? rbUp : rbDn
+            rSess := sOkNow
+            rVol := vOkNow
+            rTrOk := tOkNow
+            rZnOk := zOkNow
+            rTrig := rvConf == "Next candle confirms" ? (rvDir0 > 0 ? high : low) :
+                 rvDir0 > 0 ? (not na(iHiLv) and iHiLv > close ? iHiLv : high) : (not na(iLoLv) and iLoLv < close ? iLoLv : low)
+    else if rDir != 0
+        if bar_index - rBar > rvWin or (rDir > 0 ? low < rExt : high > rExt)
+            rDir := 0
+        else if rDir > 0 ? close > rTrig : close < rTrig
+            revFire := rDir
+            revSrc := rSrc
+            revSessF := rSess
+            revVolF := rVol
+            revTrF := rTrOk
+            revZnF := rZnOk
+            rDir := 0
+
+int rGrade = 0
+bool dispNow = math.abs(close - open) >= rvDisp * atr or (hasVol and volume >= nz(volAvg[1]) * volMult)
+if revFire != 0
+    bool okAll = revSessF and revVolF and revTrF and revZnF
+    rGrade := not okAll ? 0 : revSrc >= 1 and dispNow ? 2 : 1
+bool coolR = (na(lastSigBar) or bar_index - lastSigBar >= cooldown) and not sigBuy and not sigSell
+bool revBuy = showRev and revFire > 0 and rGrade >= minGrade and coolR
+bool revSell = showRev and revFire < 0 and rGrade >= minGrade and coolR
+if revBuy or revSell
+    lastSigBar := bar_index
+
+bool longSignal  = sigBuy or revBuy
+bool shortSignal = sigSell or revSell
+
+// ------------------------------------------------------------------
+// STRATEGY EXECUTION
+// ------------------------------------------------------------------
+var int last_exit_bar = -1000
+if strategy.closedtrades > 0 and strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1) > last_exit_bar
+    last_exit_bar := strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1)
+bool cooled_down = bar_index - last_exit_bar > desk_cooldown
+
+bool long_sig  = longSignal and in_session and cooled_down and strategy.position_size <= 0
+bool short_sig = shortSignal and in_session and cooled_down and strategy.position_size >= 0
+
+if long_sig
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=close - stop_pts, limit=close + tp_pts)
+if short_sig
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=close + stop_pts, limit=close - tp_pts)
+
+// The indicator's own exit: the opposite signal closes the trade, even when that entry is not taken.
+if shortSignal and strategy.position_size > 0 and not short_sig
+    strategy.close("Long", comment="Close Long Signal")
+if longSignal and strategy.position_size < 0 and not long_sig
+    strategy.close("Short", comment="Close Short Signal")
+
+plotshape(longSignal, title="Buy", style=shape.labelup, location=location.belowbar, color=color.new(#00e676, 0), text="B")
+plotshape(shortSignal, title="Sell", style=shape.labeldown, location=location.abovebar, color=color.new(#ff2e55, 0), text="S")

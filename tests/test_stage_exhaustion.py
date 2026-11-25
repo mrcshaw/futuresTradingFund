@@ -55,6 +55,70 @@ class StageExhaustionTests(unittest.TestCase):
         if len(calls) < 12:
             self.assertEqual(getattr(trials, "stop_reason", ""), "No new settings were left to try.")
 
+    def test_a_stage_with_no_trade_on_this_chart_leaves_after_twenty_flat_runs(self):
+        calls = []
+
+        def execute(params):
+            calls.append(dict(params))
+            # A 9:30 opening range on hourly bars: no setting ever enters.
+            return _measured(0.0, 0, 0.0)
+
+        trials = self._run(execute, limit=60)
+        self.assertEqual(len(calls), learn.FLAT_RUNS)
+        self.assertEqual(getattr(trials, "stop_reason", ""), f"It took no trades {learn.FLAT_RUNS} times in a row on this chart.")
+        self.assertIn("7-day stage", trials[-1].get("note") or "")
+        # The chart counts as finished, so it does not take the same script again.
+        self.assertTrue(trials[-1].get("skipped"))
+        self.assertTrue(learn._attempted({"attempts": 1, "trials": [dict(row) for row in trials], "best": dict(trials[-1])}))
+        # The stage fails on this chart only: it is not parked for the owner and not cut off.
+        self.assertFalse(getattr(trials, "flat_stop", False))
+        self.assertFalse(getattr(trials, "skipped", False))
+        self.assertEqual(
+            learn._stage_fail_reason(trials, len(calls), 60),
+            f"It took no trades {learn.FLAT_RUNS} times in a row on this chart. It ran {learn.FLAT_RUNS} of 60 attempts and none passed.",
+        )
+
+    def test_the_flat_count_carries_across_a_stage_that_was_cut_off_and_resumed(self):
+        from futuresfund import script_diagnosis as diagnosis
+        from futuresfund.board import Board
+
+        calls = []
+
+        def execute(params):
+            calls.append(dict(params))
+            return _measured(0.0, 0, 0.0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            script = folder / "s.pine"
+            script.write_text('//@version=5\nstrategy("S")\nlength = input.int(10, "Length", minval=2, maxval=200)\n', encoding="utf-8")
+            with mock.patch.object(learn, "_ensure_worker", lambda: None), mock.patch.object(diagnosis, "HOME", folder / "d"), \
+                    mock.patch.object(learn, "LEARNING", folder), mock.patch.object(learn, "NOTES", folder / "notes"), \
+                    mock.patch.object(learn, "PROGRESS_DIR", folder / "progress"), \
+                    mock.patch("futuresfund.attempt_reason.reasoned_change", lambda *args, **kwargs: None):
+                # The first search is cut off after 12 runs (its budget here), as a desk restart would.
+                first = learn._search({"length": 10}, execute, 50000, 12, Board(), script, None, extras=False, stage_days=7)
+                self.assertNotIn("took no trades", str(getattr(first, "stop_reason", "") or ""))
+                done = len(calls)
+                second = learn._search({"length": 10}, execute, 50000, 60, Board(), script, None, extras=False, stage_days=7)
+                learn.drain_decisions()
+        self.assertEqual(len(calls), learn.FLAT_RUNS)
+        self.assertLess(len(calls) - done, learn.FLAT_RUNS)
+        self.assertEqual(getattr(second, "stop_reason", ""), f"It took no trades {learn.FLAT_RUNS} times in a row on this chart.")
+
+    def test_a_stage_that_traded_on_this_chart_is_not_left_for_flat_runs(self):
+        calls = []
+
+        def execute(params):
+            calls.append(dict(params))
+            # The first run enters; every later setting walks into ones that do not.
+            return _measured(80.0, 3) if len(calls) == 1 else _measured(0.0, 0, 0.0)
+
+        trials = self._run(execute, limit=30)
+        # It ends on its budget or the settings it has left, never on the no-trade rule.
+        self.assertGreater(len(calls), 1)
+        self.assertNotIn("took no trades", str(getattr(trials, "stop_reason", "") or ""))
+
     def test_every_engine_run_of_a_stage_is_an_attempt(self):
         calls = []
 

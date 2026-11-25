@@ -1,0 +1,37 @@
+{
+ "reviewed": [
+  "90 YM 15m"
+ ],
+ "answer": {
+  "because": "the 90-day run is $216 short of the $2,954 micro target, and the last farther move shortened swLen to 3 even though this entry is a strong reversal, not an average cross; restore swLen to 5.",
+  "script": null,
+  "params": {
+   "stop_dollars": 1000,
+   "tp_dollars": 1250,
+   "swLen": 5,
+   "spikeLen": 5,
+   "srWin": 2,
+   "srVol": 1.1719,
+   "srZone": false,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 4,
+   "sess_end_hr": 6
+  },
+  "settings": {
+   "stop_dollars": 1000,
+   "tp_dollars": 1250,
+   "swLen": 3,
+   "spikeLen": 5,
+   "srWin": 2,
+   "srVol": 1.1719,
+   "srZone": false,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 4,
+   "sess_end_hr": 6
+  },
+  "redesign": false
+ },
+ "version": 5
+}

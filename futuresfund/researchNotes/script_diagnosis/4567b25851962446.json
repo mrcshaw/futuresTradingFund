@@ -1,0 +1,42 @@
+{
+ "reviewed": [
+  "90 ES 5m",
+  "90 YM 15m",
+  "90 YM 5m"
+ ],
+ "answer": {
+  "because": "The 90-day run is $310.5 short of the $2,954 micro target, and all 29 trades are closed by the $6 daily profit limit. Raise desk_daily_profit to 150 to let winners run past that clip while keeping the $96 daily loss limit.",
+  "script": null,
+  "params": {
+   "stop_dollars": 1000,
+   "tp_dollars": 1250,
+   "pivotLength": 42,
+   "probabilityThreshold": 0.56,
+   "trade_breaks": false,
+   "cooldown_bars": 1,
+   "use_session": false,
+   "sess_start_hr": 4,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 96,
+   "desk_daily_profit": 150,
+   "desk_max_trades_day": 5
+  },
+  "settings": {
+   "stop_dollars": 1000,
+   "tp_dollars": 1250,
+   "pivotLength": 42,
+   "probabilityThreshold": 0.56,
+   "trade_breaks": false,
+   "cooldown_bars": 1,
+   "use_session": false,
+   "sess_start_hr": 4,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 96,
+   "desk_daily_profit": 6,
+   "desk_max_trades_day": 5
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

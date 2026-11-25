@@ -136,7 +136,7 @@ class SearchTests(unittest.TestCase):
                 "futuresfund.risk_style.SUGGESTIONS_PATH", folder / "risk_suggestions.json"
             ), patch("futuresfund.errors.JOURNAL", folder / "errors.json"):
                 trials = _search(
-                    {"length": 10, "stop_dollars": 500.0},
+                    {"length": 10, "stop_dollars": 300.0},
                     execute,
                     50000,
                     2,
@@ -145,9 +145,9 @@ class SearchTests(unittest.TestCase):
                     None,
                 )
         self.assertEqual(len(trials), 2)
-        # The search opens at the script's own stop, then raises it to the next step.
-        self.assertEqual(calls[0]["stop_dollars"], 500.0)
-        self.assertEqual(calls[1]["stop_dollars"], 700.0)
+        # A full-size chart opens at the $100 rung (owner, 2026-11-18), then the stop rises to the next step.
+        self.assertEqual(calls[0]["stop_dollars"], 100.0)
+        self.assertEqual(calls[1]["stop_dollars"], 250.0)
         self.assertEqual(calls[1]["length"], 10)
         self.assertTrue(any("stop rises through" in item["text"] for item in board.snapshot()["messages"]))
 

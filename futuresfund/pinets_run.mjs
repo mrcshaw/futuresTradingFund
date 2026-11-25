@@ -107,6 +107,18 @@ const DESK_PATCHES = [
     to: "c=t.idx;return t.precision(__deskPivotAt(o,s,a,c,!1))",
   },
   {
+    // strategy.risk.allow_entry_in: TradingView uses an entry in the side it forbids to close
+    // a position on the other side ("There will be no short entries, only exits from long").
+    // PineTS cancelled that entry, so the position stayed open. The trend blends run each
+    // strategy on its trend's side only with this rule (owner, 2026-11-21).
+    name: "forbidden entry closes",
+    from: 'function Vl(t,e,i,r,n){const s=t.strategy;if(m_(s,e)){e.status="cancelled";return}',
+    to:
+      'function Vl(t,e,i,r,n){const s=t.strategy;if(m_(s,e)){const __w=s.risk_rules&&s.risk_rules.allow_entry_in,__a=Kt(e.direction),__l=s.position_size;' +
+      'if(!s.risk_halted&&__l!==0&&Math.sign(__l)!==__a&&(__w==="long"&&__a===-1||__w==="short"&&__a===1)){(e.type==="market"||e.type==="stop")&&(i=Jr(t,__a,i));' +
+      '_i(t,Math.abs(__l),i,r,{exitId:e.id,exitComment:e.comment}),e.status="filled",e.fill_price=i,e.fill_bar=t.idx,e.fill_time=r;return}e.status="cancelled";return}',
+  },
+  {
     // A heartbeat from the bar loop, so the desk stops a backtest only when it stops moving,
     // not when a long one is still working through its bars. __deskBeat is set by --serve.
     name: "bar heartbeat",
@@ -114,7 +126,7 @@ const DESK_PATCHES = [
     to: "for(let a=r;a<n;a++){if((a&1023)===0&&globalThis.__deskBeat&&globalThis.__deskBeat(a,n),e.idx=a,",
   },
 ];
-const DESK_VERSION = 6;
+const DESK_VERSION = 7;
 
 function deskBundle(original) {
   const patched = path.join(path.dirname(original), `pinets.desk${DESK_VERSION}.es.js`);
@@ -159,7 +171,8 @@ function arm(source) {
       if (depth === 0) {
         const call = source.slice(open + 1, index);
         // Commission and slippage stay as the script sets them. TradingView
-        // charts neither when strategy() leaves them out.
+        // charts neither when strategy() leaves them out. Research copies get the
+        // desk's standard costs before they reach here (strategy_team.ensure_costs).
         const extras = [
           ["margin_long", "0"],
           ["margin_short", "0"],
@@ -187,10 +200,167 @@ console.error = writeAside;
 
 const { PineTS } = await import(pathToFileURL(deskBundle(pinets)).href);
 
+// ===== Higher timeframes for request.security =====
+// PineTS asks its data source for every timeframe a script requests. A plain array of candles
+// answered every timeframe with the chart's own bars, so a 60-minute request on a 15-minute chart
+// read 15-minute bars. For a script that calls request.security, the desk gives PineTS a source
+// that builds each higher timeframe from the chart's candles and the lead candles before the window,
+// on the CME session clock: a session runs from 18:00 to 17:00 New York, intraday bars start every
+// N minutes from 18:00 (60 on the hour, 240 at 18:00, 22:00, 02:00, 06:00, 10:00 and 14:00) and the
+// last one ends at the 17:00 close. A day is one session, a week the sessions of one trading week,
+// a month those of one month. The chart's own timeframe, and a lower one, get the chart's candles.
+const SESSION_OPEN = 18 * 60;
+const SESSION_LENGTH = 23 * 60;
+const nyParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric",
+  hour12: false,
+});
+
+function nyClock(millis) {
+  const parts = {};
+  for (const part of nyParts.formatToParts(new Date(millis))) parts[part.type] = part.value;
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+    minute: (Number(parts.hour) % 24) * 60 + Number(parts.minute),
+  };
+}
+
+// Minutes in a timeframe, or the calendar unit for days, weeks and months.
+function frameOf(timeframe) {
+  const match = /^(\d*)([a-zA-Z]?)$/.exec(String(timeframe ?? "").trim());
+  if (!match || match[0] === "") return null;
+  const count = match[1] === "" ? 1 : parseInt(match[1], 10);
+  if (!(count >= 1)) return null;
+  switch (match[2]) {
+    case "":
+      return { unit: "min", count, minutes: count };
+    case "H":
+    case "h":
+      return { unit: "min", count: count * 60, minutes: count * 60 };
+    case "S":
+    case "s":
+      return { unit: "sec", count, minutes: count / 60 };
+    case "D":
+    case "d":
+      return { unit: "day", count, minutes: count * 1440 };
+    case "W":
+    case "w":
+      return { unit: "week", count, minutes: count * 10080 };
+    case "M":
+      return { unit: "month", count, minutes: count * 43800 };
+    case "m":
+      return match[1] === "" ? { unit: "month", count: 1, minutes: 43800 } : { unit: "min", count, minutes: count };
+    default:
+      return null;
+  }
+}
+
+// The trading date of a session: its 17:00 close falls on that calendar day.
+function tradingDate(clock, sessionMinute, openMillis) {
+  const next = nyClock(openMillis - sessionMinute * 60000 + 6 * 3600000);
+  return { year: next.year, month: next.month, day: next.day };
+}
+
+function buildFrame(candles, frame) {
+  const bars = [];
+  let current = null;
+  for (const candle of candles) {
+    const clock = nyClock(candle.openTime);
+    const sessionMinute = (clock.minute - SESSION_OPEN + 1440) % 1440;
+    const sessionOpen = candle.openTime - sessionMinute * 60000;
+    let key;
+    let openTime;
+    let closeTime;
+    if (frame.unit === "min") {
+      const start = Math.floor(sessionMinute / frame.count) * frame.count;
+      key = `${sessionOpen}|${start}`;
+      openTime = candle.openTime - (sessionMinute - start) * 60000;
+      closeTime = openTime + Math.min(frame.count, SESSION_LENGTH - start) * 60000;
+    } else {
+      const date = tradingDate(clock, sessionMinute, candle.openTime);
+      if (frame.unit === "day") {
+        key = `${date.year}-${date.month}-${date.day}`;
+      } else if (frame.unit === "week") {
+        const utc = Date.UTC(date.year, date.month - 1, date.day);
+        const monday = utc - ((new Date(utc).getUTCDay() + 6) % 7) * 86400000;
+        key = `w${monday}`;
+      } else {
+        key = `${date.year}-${date.month}`;
+      }
+      openTime = sessionOpen;
+      closeTime = sessionOpen + SESSION_LENGTH * 60000;
+    }
+    if (current && current.key === key) {
+      current.high = Math.max(current.high, candle.high);
+      current.low = Math.min(current.low, candle.low);
+      current.close = candle.close;
+      current.volume += candle.volume || 0;
+      current.closeTime = Math.max(current.closeTime, closeTime);
+      continue;
+    }
+    current = {
+      key,
+      open: candle.open,
+      high: candle.high,
+      low: candle.low,
+      close: candle.close,
+      volume: candle.volume || 0,
+      openTime,
+      closeTime,
+    };
+    bars.push(current);
+  }
+  // A multi-day frame (2D, 2W) joins that many of the one-unit bars.
+  if (frame.unit !== "min" && frame.count > 1) {
+    const joined = [];
+    for (let index = 0; index < bars.length; index += frame.count) {
+      const group = bars.slice(index, index + frame.count);
+      joined.push({
+        open: group[0].open,
+        high: Math.max(...group.map((bar) => bar.high)),
+        low: Math.min(...group.map((bar) => bar.low)),
+        close: group[group.length - 1].close,
+        volume: group.reduce((sum, bar) => sum + bar.volume, 0),
+        openTime: group[0].openTime,
+        closeTime: group[group.length - 1].closeTime,
+      });
+    }
+    return joined;
+  }
+  return bars.map(({ key, ...bar }) => bar);
+}
+
+function deskSource(candles, lead, chartTimeframe) {
+  const chart = frameOf(chartTimeframe);
+  const built = new Map();
+  return {
+    async getMarketData(_symbol, timeframe) {
+      const frame = frameOf(timeframe);
+      if (!frame || !chart || frame.minutes <= chart.minutes) return candles;
+      const key = `${frame.unit}${frame.count}`;
+      if (!built.has(key)) built.set(key, buildFrame(lead.length ? lead.concat(candles) : candles, frame));
+      return built.get(key);
+    },
+  };
+}
+
+const SECURITY_CALL = /request\s*\.\s*security\s*\(/;
+
 // The closed trades of one script on these candles. Every run gets its own PineTS, so
 // nothing one script sets is seen by the next. PineTS reads the candles and does not change them.
-async function closedTrades(request, candles) {
-  const pine = new PineTS(candles.slice(), request.symbol || "ES", String(request.timeframe || "1"));
+async function closedTrades(request, candles, lead = []) {
+  const source = String(request.source || "");
+  const data = SECURITY_CALL.test(source)
+    ? deskSource(candles.slice(), Array.isArray(lead) ? lead : [], String(request.timeframe || "1"))
+    : candles.slice();
+  const pine = new PineTS(data, request.symbol || "ES", String(request.timeframe || "1"));
   const mintick = Number(request.mintick) || 0.25;
   pine._syminfo = {
     ticker: request.symbol || "ES",
@@ -207,7 +377,7 @@ async function closedTrades(request, candles) {
     pointvalue: Number(request.pointvalue) || 1,
     mincontract: 1,
   };
-  const context = await pine.run(arm(String(request.source || "")));
+  const context = await pine.run(arm(source));
   const strategy = context.strategy || {};
   return (strategy.closedtrades || []).filter((trade) => trade && trade.exit_time);
 }
@@ -236,14 +406,18 @@ if (process.argv.includes("--serve")) {
     const id = request.id;
     const key = request.key ? String(request.key) : "";
     let candles = Array.isArray(request.candles) ? request.candles : null;
+    // The lead candles before the window come and are kept with the window's candles.
+    let lead = Array.isArray(request.lead) ? request.lead : [];
     if (candles && key) {
       kept.delete(key);
-      kept.set(key, candles);
+      kept.set(key, { candles, lead });
       while (kept.size > KEEP) kept.delete(kept.keys().next().value);
     } else if (!candles && key && kept.has(key)) {
-      candles = kept.get(key);
+      const window = kept.get(key);
+      candles = window.candles;
+      lead = window.lead;
       kept.delete(key);
-      kept.set(key, candles);
+      kept.set(key, window);
     }
     if (!candles) {
       answer({ id, need: "candles" });
@@ -262,7 +436,7 @@ if (process.argv.includes("--serve")) {
       } catch {}
     };
     try {
-      answer({ id, trades: await closedTrades(request, candles) });
+      answer({ id, trades: await closedTrades(request, candles, lead) });
     } catch (error) {
       answer({ id, error: reason(error) });
     } finally {
@@ -280,7 +454,7 @@ if (process.argv.includes("--serve")) {
 } else {
   const request = JSON.parse(fs.readFileSync(0, "utf8"));
   try {
-    const trades = await closedTrades(request, request.candles || []);
+    const trades = await closedTrades(request, request.candles || [], request.lead || []);
     process.stdout.write(JSON.stringify({ trades }));
   } catch (error) {
     process.stdout.write(JSON.stringify({ error: reason(error) }));

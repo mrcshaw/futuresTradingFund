@@ -1,0 +1,50 @@
+{
+ "reviewed": [
+  "30 MBT 5m",
+  "365 MNQ 5m",
+  "7 MES 15m"
+ ],
+ "version": 5,
+ "stalled": true,
+ "answer": {
+  "because": "The best 7-day run missed only because its largest loss (-$64) exceeded its largest win ($63), and with this small-stop average-cross entry the strongest measured lever is a shorter bb_length, tested at 8 for a much better 21-session result (3302.5 vs -3172.0).",
+  "script": null,
+  "params": {
+   "stop_dollars": 50,
+   "tp_dollars": 75,
+   "ema_slow": 55,
+   "ema_fast": 22,
+   "ema_backcandles": 5,
+   "bb_length": 8,
+   "bb_std": 1.5,
+   "cooldown_bars": 1,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "use_breakeven": true,
+   "be_trigger_dollars": 150.0,
+   "rev_on_any_loss": false
+  },
+  "settings": {
+   "stop_dollars": 50,
+   "tp_dollars": 75,
+   "ema_slow": 55,
+   "ema_fast": 22,
+   "ema_backcandles": 5,
+   "bb_length": 23,
+   "bb_std": 1.5,
+   "cooldown_bars": 1,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "use_breakeven": true,
+   "be_trigger_dollars": 150.0,
+   "rev_on_any_loss": false
+  },
+  "redesign": false
+ }
+}

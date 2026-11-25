@@ -1,0 +1,110 @@
+//@version=6
+// MNQ. The trade is the EMA crossing the 144 VWMA.
+// Long when EMA crosses above VWMA. Short when EMA crosses below VWMA.
+// Added 2026-11-08: a new entry is taken only when TradingView Technical Ratings on 2m, 15m, 60m and 240m agree
+// with it (Buy for a long, Sell for a short). Higher timeframes use their last closed bar, so it does not repaint.
+// Converted to Pine v6 for the TechnicalRating library; margin_long/margin_short=0 keeps the v5 behaviour. Not backtested.
+strategy("EMA VWMA Cross", overlay=true, default_qty_type=strategy.fixed, default_qty_value=1, initial_capital=50000, process_orders_on_close=true, margin_long=0, margin_short=0)
+
+import TradingView/TechnicalRating/3 as TVtr
+
+// ===== RISK =====
+pv                = input.float(2, "Point Value ($)")
+stop_dollars      = input.int(350, "Stop ($)", minval=250, maxval=1500)
+tp_dollars        = input.int(750, "Take Profit ($)", minval=250, maxval=2000)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+
+// ===== SESSION =====
+use_session = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0, "Session Start Minute")
+sess_end_hr = input.int(8, "Session End Hour (ET)")
+sess_end_mn = input.int(0, "Session End Minute")
+h = hour(time, "America/New_York")
+m = minute(time, "America/New_York")
+in_session = not use_session or (h > sess_start_hr or (h == sess_start_hr and m >= sess_start_mn) or h < sess_end_hr or (h == sess_end_hr and m < sess_end_mn))
+
+// ===== TECHNICAL RATING CONFLUENCE =====
+string TR_GRP   = "Technical Rating Confluence"
+use_tr          = input.bool(true, "Require Technical Rating alignment", group=TR_GRP, tooltip="A new long needs a Buy rating, and a new short a Sell rating, on the timeframes below.")
+tr_source       = input.string("All", "Rating is based on", options=["All", "MAs", "Oscillators"], group=TR_GRP)
+tr_level        = input.float(0.1, "Rating level (Buy above it, Sell below minus it)", minval=0.0, maxval=1.0, step=0.05, group=TR_GRP, tooltip="0.1 = Buy/Sell, 0.5 = Strong Buy/Strong Sell.")
+tr_min_aligned  = input.int(4, "Timeframes that must agree", minval=1, maxval=4, group=TR_GRP)
+tr_use1 = input.bool(true, "TF 1", inline="tr1", group=TR_GRP)
+tr_tf1  = input.timeframe("2", "", inline="tr1", group=TR_GRP)
+tr_use2 = input.bool(true, "TF 2", inline="tr2", group=TR_GRP)
+tr_tf2  = input.timeframe("15", "", inline="tr2", group=TR_GRP)
+tr_use3 = input.bool(true, "TF 3", inline="tr3", group=TR_GRP)
+tr_tf3  = input.timeframe("60", "", inline="tr3", group=TR_GRP)
+tr_use4 = input.bool(true, "TF 4", inline="tr4", group=TR_GRP)
+tr_tf4  = input.timeframe("240", "", inline="tr4", group=TR_GRP)
+
+[tr_total, tr_osc, tr_ma] = TVtr.calcRatingAll()
+tr_pick(float total, float osc, float ma) =>
+    tr_source == "MAs" ? ma : tr_source == "Oscillators" ? osc : total
+float tr_now  = tr_pick(tr_total, tr_osc, tr_ma)
+float tr_prev = tr_pick(tr_total[1], tr_osc[1], tr_ma[1])
+float tr_h1 = request.security(syminfo.tickerid, tr_tf1, tr_prev, lookahead=barmerge.lookahead_on)
+float tr_h2 = request.security(syminfo.tickerid, tr_tf2, tr_prev, lookahead=barmerge.lookahead_on)
+float tr_h3 = request.security(syminfo.tickerid, tr_tf3, tr_prev, lookahead=barmerge.lookahead_on)
+float tr_h4 = request.security(syminfo.tickerid, tr_tf4, tr_prev, lookahead=barmerge.lookahead_on)
+// A timeframe at or below the chart's uses this bar's rating. A higher one uses its last closed bar (no repainting).
+float tr_r1 = timeframe.in_seconds(tr_tf1) <= timeframe.in_seconds() ? tr_now : tr_h1
+float tr_r2 = timeframe.in_seconds(tr_tf2) <= timeframe.in_seconds() ? tr_now : tr_h2
+float tr_r3 = timeframe.in_seconds(tr_tf3) <= timeframe.in_seconds() ? tr_now : tr_h3
+float tr_r4 = timeframe.in_seconds(tr_tf4) <= timeframe.in_seconds() ? tr_now : tr_h4
+tr_bull(bool use, float r) => use and not na(r) and r > tr_level ? 1 : 0
+tr_bear(bool use, float r) => use and not na(r) and r < -tr_level ? 1 : 0
+int tr_used     = (tr_use1 ? 1 : 0) + (tr_use2 ? 1 : 0) + (tr_use3 ? 1 : 0) + (tr_use4 ? 1 : 0)
+int tr_need     = math.min(tr_min_aligned, tr_used)
+int tr_bull_cnt = tr_bull(tr_use1, tr_r1) + tr_bull(tr_use2, tr_r2) + tr_bull(tr_use3, tr_r3) + tr_bull(tr_use4, tr_r4)
+int tr_bear_cnt = tr_bear(tr_use1, tr_r1) + tr_bear(tr_use2, tr_r2) + tr_bear(tr_use3, tr_r3) + tr_bear(tr_use4, tr_r4)
+bool tr_long_ok  = not use_tr or tr_used == 0 or tr_bull_cnt >= tr_need
+bool tr_short_ok = not use_tr or tr_used == 0 or tr_bear_cnt >= tr_need
+
+// ===== SIGNAL =====
+ema_len = input.int(44, "EMA Length", minval=5, maxval=200)
+vwma_len = input.int(144, "VWMA Length", minval=5, maxval=200)
+ema_line = ta.ema(close, ema_len)
+vwma_line = ta.vwma(close, vwma_len)
+plot(ema_line, "EMA", color.yellow, linewidth=1)
+plot(vwma_line, "VWMA", color.blue, linewidth=1)
+bull_cross = ta.crossover(ema_line, vwma_line)
+bear_cross = ta.crossunder(ema_line, vwma_line)
+
+// ===== EXECUTION =====
+// desk indicator ta.rsi
+_desk_gate = ta.rsi(close, 14)
+_desk_long = _desk_gate > 50
+_desk_short = _desk_gate < 50
+if in_session and strategy.position_size == 0 and bull_cross and _desk_long and tr_long_ok
+    strategy.entry("Long", strategy.long)
+    strategy.exit("Long exit", from_entry="Long", stop=long_stop, limit=long_limit)
+if in_session and strategy.position_size == 0 and bear_cross and _desk_short and tr_short_ok
+    strategy.entry("Short", strategy.short)
+    strategy.exit("Short exit", from_entry="Short", stop=short_stop, limit=short_limit)
+if not in_session and strategy.position_size != 0
+    strategy.close_all(comment="Session")
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+// ===== CONFLUENCE DISPLAY =====
+var table tr_table = table.new(position.top_right, 2, 2, bgcolor=color.new(color.black, 70), border_width=1)
+if barstate.islast
+    table.cell(tr_table, 0, 0, "Tech Rating Buy", text_color=color.white, text_size=size.tiny)
+    table.cell(tr_table, 1, 0, str.tostring(tr_bull_cnt) + "/" + str.tostring(tr_need), text_color=tr_long_ok ? color.lime : color.gray, text_size=size.tiny)
+    table.cell(tr_table, 0, 1, "Tech Rating Sell", text_color=color.white, text_size=size.tiny)
+    table.cell(tr_table, 1, 1, str.tostring(tr_bear_cnt) + "/" + str.tostring(tr_need), text_color=tr_short_ok ? color.red : color.gray, text_size=size.tiny)
+plot(tr_r1, "Tech Rating TF 1", display=display.data_window)
+plot(tr_r2, "Tech Rating TF 2", display=display.data_window)
+plot(tr_r3, "Tech Rating TF 3", display=display.data_window)
+plot(tr_r4, "Tech Rating TF 4", display=display.data_window)

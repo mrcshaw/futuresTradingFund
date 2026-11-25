@@ -1,0 +1,47 @@
+{
+ "reviewed": [
+  "30 NQ 5m",
+  "7 ES 5m",
+  "90 GC 5m"
+ ],
+ "answer": {
+  "because": "The 90-day run is below the profit target and fails the biggest-loss rule because the $5,000 stop produced a -$5,071 loss larger than the $2,929 biggest win. Lowering stop_dollars to $2,000 caps the largest loss below the biggest win while keeping the $7,500 take profit larger than the stop.",
+  "script": null,
+  "params": {
+   "profile_lookback": 600,
+   "profile_rows": 100,
+   "lvn_pct": 5.0,
+   "gauss_sigma": 0.16,
+   "cooldown_bars": 12,
+   "ema_len": 112,
+   "ema_slope_len": 5,
+   "min_slope": 0.7188,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 12,
+   "sess_end_mn": 0,
+   "stop_dollars": 2000.0,
+   "tp_dollars": 7500.0,
+   "trail_min_dollars": 200.0
+  },
+  "settings": {
+   "profile_lookback": 600,
+   "profile_rows": 100,
+   "lvn_pct": 5.0,
+   "gauss_sigma": 0.16,
+   "cooldown_bars": 12,
+   "ema_len": 112,
+   "ema_slope_len": 5,
+   "min_slope": 0.7188,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 12,
+   "sess_end_mn": 0,
+   "stop_dollars": 5000.0,
+   "tp_dollars": 7500.0,
+   "trail_min_dollars": 200.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

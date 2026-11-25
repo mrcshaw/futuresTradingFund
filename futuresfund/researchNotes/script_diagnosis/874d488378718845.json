@@ -1,0 +1,49 @@
+{
+ "reviewed": [
+  "90 ES 5m"
+ ],
+ "answer": {
+  "because": "The desk_daily_profit limit of $937 caps winning trades at less than the $5,036 largest loss, preventing the biggest win from exceeding the biggest loss and capping total profit. Raising it to $10,000 allows winners to run larger, potentially satisfying the risk/reward requirement and increasing total profit.",
+  "script": null,
+  "params": {
+   "stop_dollars": 5000,
+   "tp_dollars": 7500,
+   "i_vf_en": false,
+   "i_ce_p1": 14,
+   "i_ce_gam": 0.1,
+   "i_ce_kap": 1,
+   "i_am_cc": false,
+   "i_am_ce": true,
+   "i_am_cf": false,
+   "cooldown_bars": 18,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "desk_daily_loss": 10000,
+   "desk_daily_profit": 10000,
+   "desk_max_trades_day": 3
+  },
+  "settings": {
+   "stop_dollars": 5000,
+   "tp_dollars": 7500,
+   "i_vf_en": false,
+   "i_ce_p1": 14,
+   "i_ce_gam": 0.1,
+   "i_ce_kap": 1,
+   "i_am_cc": false,
+   "i_am_ce": true,
+   "i_am_cf": false,
+   "cooldown_bars": 18,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "desk_daily_loss": 10000,
+   "desk_daily_profit": 937,
+   "desk_max_trades_day": 3
+  },
+  "redesign": false
+ },
+ "version": 5
+}

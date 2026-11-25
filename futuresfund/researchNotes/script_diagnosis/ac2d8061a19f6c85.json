@@ -1,0 +1,40 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "7 ES 15m",
+  "90 NQ 5m"
+ ],
+ "version": 5,
+ "stalled": true,
+ "answer": {
+  "because": "The 30-day run is $3,665 short of the $8,077 target with 8 trades, a 62.5% win rate, and a profit factor of 9.476. The last pivotLength increase from 19 to 28 moved closer, so continue the same direction with a longer pivot length.",
+  "script": null,
+  "params": {
+   "stop_dollars": 250,
+   "tp_dollars": 1750,
+   "pivotLength": 35,
+   "probabilityThreshold": 0.5469,
+   "trade_breaks": true,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_end_hr": 9,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "stop_dollars": 250,
+   "tp_dollars": 1750,
+   "pivotLength": 28,
+   "probabilityThreshold": 0.5469,
+   "trade_breaks": true,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_end_hr": 9,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ }
+}

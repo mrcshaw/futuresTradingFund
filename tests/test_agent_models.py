@@ -1,8 +1,10 @@
 """Each desk has its own model. A log written for one desk stays off the others."""
 
 import json
+import tempfile
 import threading
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from futuresfund.board import Board
@@ -15,14 +17,20 @@ class AgentModelTests(unittest.TestCase):
     def setUp(self):
         self._maintain = patch("futuresfund.llm.maintain_lessons", lambda: None)
         self._maintain.start()
+        # The prompts read the saved acceptance numbers; a fresh book keeps the owner's own book out of the test.
+        self._folder = tempfile.TemporaryDirectory()
+        self._book = patch("futuresfund.book.BOOK_PATH", Path(self._folder.name) / "book.json")
+        self._book.start()
 
     def tearDown(self):
+        self._book.stop()
+        self._folder.cleanup()
         self._maintain.stop()
 
     def test_every_desk_has_a_different_model(self):
         names = [model_name(agent["name"]) for agent in ROSTER]
         self.assertEqual(len(names), len(set(names)))
-        self.assertEqual(len(names), 19)
+        self.assertEqual(len(names), 23)
         self.assertEqual(model_name("Portfolio Manager"), "desk-portfolio")
         self.assertEqual(model_name("2min chart developer"), "desk-developer")
         self.assertEqual(model_name("15 min chart developer"), "desk-developer-15")
@@ -97,7 +105,7 @@ class AgentModelTests(unittest.TestCase):
             _post("desk-researcher", [{"role": "user", "content": "Which result ranks first?"}], think=True)
         self.assertEqual(captured["body"]["think"], "max")
 
-    def test_a_thinking_call_gets_five_minutes(self):
+    def test_a_thinking_call_gets_ten_minutes(self):
         from futuresfund.llm import _post
 
         waits = []
@@ -120,7 +128,7 @@ class AgentModelTests(unittest.TestCase):
             _post("desk-researcher", [{"role": "user", "content": "q"}], think=True)
             _post("desk-researcher", [{"role": "user", "content": "q"}], think=True, timeout=180)
             _post("desk-researcher", [{"role": "user", "content": "q"}])
-        self.assertEqual(waits, [300, 300, 120])
+        self.assertEqual(waits, [600, 600, 120])
 
     def test_the_systems_administrator_chat_uses_thinking(self):
         captured = {}
@@ -139,17 +147,19 @@ class AgentModelTests(unittest.TestCase):
         self.assertTrue(captured["think"])
         self.assertEqual(captured["model"], model_name("Systems Administrator"))
 
-    def test_a_strategy_developer_is_told_to_keep_drawdown_first(self):
+    def test_a_strategy_developer_is_told_the_rules_in_the_charts_own_dollars(self):
         messages = client_for("15 min strategy developer")._messages("Write the next script", fresh=True)
         system = messages[0]["content"]
         self.assertIn("Qwen3.8 27B", system)
         self.assertIn("dense model", system)
-        self.assertIn("The trade count is on as well.", system)
+        # The owner's simpler rules (2026-11-12): chart dollars, more profit is the goal; at least 60 percent of the months make money (2026-11-13).
+        self.assertIn("Results are in the dollars of the chart the script runs on.", system)
         self.assertIn("strategy library page", system)
-        self.assertIn("their boxes are checked", system)
+        self.assertIn("More profit. That is the goal on the scale", system)
+        self.assertIn("On the year, at least 60 percent of the months must make money.", system)
         self.assertIn("Do not invent a profit", system)
         self.assertIn("larger than the stop", system)
-        self.assertIn("more than 1.5 percent of the account", system)
+        self.assertIn("stop on one trade at or under $500", system)
 
     def test_two_desks_do_not_wait_on_each_other(self):
         barrier = threading.Barrier(2)
@@ -184,7 +194,7 @@ class AgentModelTests(unittest.TestCase):
             if calls["n"] == 1:
                 return "TOOL objective"
             self.assertEqual(model, "desk-strategy-developer-15")
-            self.assertIn("meet the trade count", messages[-1]["content"])
+            self.assertRegex(messages[-1]["content"], r"At least \d+ trades")
             return "The scale goal is a win rate of 60 percent and a profit factor above 1.1."
 
         from futuresfund import llm

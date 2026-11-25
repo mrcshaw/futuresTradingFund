@@ -1,0 +1,36 @@
+{
+ "reviewed": [
+  "7 YM 5m",
+  "90 ES 5m"
+ ],
+ "answer": {
+  "because": "The 90-day run misses only profit, $9,336 versus $24,615, and the measured last-21 probe shows sess_end_hr=4 improving profit from -$998 to $388 while raising trades from 8 to 22. Move the session end to 4 to shift the active window toward the overnight session and away from the weak 23:00 close.",
+  "script": null,
+  "params": {
+   "stop_dollars": 1000,
+   "tp_dollars": 1250,
+   "cooldown_bars": 3,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 4,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 3
+  },
+  "settings": {
+   "stop_dollars": 1000,
+   "tp_dollars": 1250,
+   "cooldown_bars": 3,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 3
+  },
+  "redesign": false
+ },
+ "version": 5
+}

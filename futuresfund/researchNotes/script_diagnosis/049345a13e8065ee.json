@@ -1,0 +1,45 @@
+{
+ "reviewed": [
+  "7 MES 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run made only $23.5 with a 1.115 profit factor, below the $231 micro and 1.3 profit-factor targets, so raise the POC delta filter from 5% to 10% to cut weak breakouts.",
+  "script": null,
+  "params": {
+   "profile_lookback": 75,
+   "profile_rows": 33,
+   "min_delta_pct": 10.0,
+   "min_slope": 0.0,
+   "confirm_candles": 1,
+   "cooldown_bars": 20,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 150.0,
+   "tp_dollars": 175.0,
+   "desk_daily_loss": 300,
+   "desk_daily_profit": 2050,
+   "desk_max_trades_day": 0
+  },
+  "settings": {
+   "profile_lookback": 75,
+   "profile_rows": 33,
+   "min_delta_pct": 5.0,
+   "min_slope": 0.0,
+   "confirm_candles": 1,
+   "cooldown_bars": 20,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 150.0,
+   "tp_dollars": 175.0,
+   "desk_daily_loss": 300,
+   "desk_daily_profit": 2050,
+   "desk_max_trades_day": 0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

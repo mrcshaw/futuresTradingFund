@@ -1,0 +1,51 @@
+{
+ "stalled": true,
+ "version": 5,
+ "reviewed": [
+  "30 ES 5m",
+  "365 NQ 5m"
+ ],
+ "answer": {
+  "because": "the 30-day run fails because its $1,500 stop puts per-trade risk above the $500 limit and its $2,990 drawdown is above the $1,000 limit. Lower the existing stop to the largest stop value that meets the risk limit.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 1750,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 10,
+   "adx_smooth": 14,
+   "adx_level": 25.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 189,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 10,
+   "adx_smooth": 14,
+   "adx_level": 25.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 189,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ }
+}

@@ -1,0 +1,1 @@
+{"file": "Liquidity Structure Order Flow POC.txt", "title": "Liquidity Structure Order Flow POC", "owner_answers": {"params": {"desk_max_trades_day": 1, "desk_daily_loss": 150, "desk_daily_profit": 300, "stop_dollars": 50, "tp_dollars": 100}, "questions": ["FFQ-18f8f0"], "updated": "2026-11-09 13:07:18"}}

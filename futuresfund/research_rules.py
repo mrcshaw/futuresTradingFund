@@ -6,8 +6,10 @@ Those inputs then change like any other input: the search can turn them on and
 move the amounts, and a change that raises profit stays for the following runs.
 The take profit stays larger than the stop: a stop of 100 keeps the take
 profit above 100. A larger target is still tried. A stop entered as a percent
-of the account is not larger than 1.4 percent. A leftover dollar stop is not
-larger than $700. There is no maximum on the take profit.
+of the account is not larger than 3 percent. A dollar stop is not larger than
+$5,000. Those are dollars on the full-size chart, where the script runs; its
+trades are counted on the micro, a tenth of them (micro_account.py). There is
+no maximum on the take profit.
 """
 
 from __future__ import annotations
@@ -23,15 +25,59 @@ _TARGET_PCT = ("tp_pct",)
 _TARGET_POINTS = ("take_profit_points", "tp_pts", "tp_points")
 EXIT_DOLLAR_STEP = 50.0
 # The stop is measured on these dollars. The take profit has no maximum, so its steps run on until the search stops gaining.
-STOP_LADDER = (250.0, 500.0, 700.0)
-TARGET_LADDER = (250.0, 500.0, 750.0, 1000.0, 1250.0, 1500.0, 1750.0, 2000.0, 2500.0, 3000.0, 4000.0, 5000.0, 7500.0, 10000.0)
+# A full-size chart starts at the first rung and walks the other two (owner, 2026-11-12). The trades are
+# The stop starts at $100 and works up to $5,000, $10 to $500 on a micro (owner, 2026-11-18: "add 100 and 250";
+# before that it started at $500, owner 2026-11-13: scripts with $500 to $750 did well).
+STOP_LADDER = (100.0, 250.0, 500.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 4000.0, 5000.0)
+# The take profit climbs past $10,000 (owner, 2026-11-13: a $2,000 stop with a $12,500 take profit beat $5,000 and $10,000).
+TARGET_LADDER = (250.0, 500.0, 750.0, 1000.0, 1250.0, 1500.0, 1750.0, 2000.0, 2500.0, 3000.0, 4000.0, 5000.0, 7500.0, 10000.0,
+                 12500.0, 15000.0, 20000.0, 25000.0)
 STOP_CHECKPOINTS = STOP_LADDER
-# A micro contract moves a tenth of the dollars, so its search starts at a $50 stop and a $100 take profit.
+# A micro chart (MNQ, MES, M2K) moves a tenth of the dollars of its full-size chart for the same points, so the
+# researchers use a tenth of every full-size stop and take profit dollar to fit the chart's scale (owner,
+# 2026-11-14): a $500 to $5,000 stop is $50 to $500 on a micro chart, the cap is $500, and a step is $5.
 MICRO_ROOTS = frozenset({"MES", "MNQ", "MYM", "M2K", "MCL", "MGC", "MBT", "SIL"})
-MICRO_STOP_LADDER = (50.0, 100.0, 150.0)
-MICRO_TARGET_LADDER = (100.0, 150.0, 200.0, 250.0, 300.0, 400.0, 500.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 5000.0)
-# The lowest dollar stop or take profit a script's minval may hold, so a micro search is not pushed back up.
+MICRO_SCALE = 0.1
+# A stop under this is not taken for dollars (it may be points), so it is never raised to the ladder.
 EXIT_MINVAL = 50
+# The lowest minval a script's dollar stop or take profit is given, so a micro search can open at its $10
+# stop, a tenth of the full-size $100 (owner, 2026-11-18).
+SCRIPT_MINVAL = 10
+MICRO_STOP_LADDER = tuple(round(rung * MICRO_SCALE, 2) for rung in STOP_LADDER)
+# Crude is $1,000 a point, so $5,000 is only 5 points: CL alone may set and risk a stop up to $10,000
+# (owner, 2026-11-18), and its ladder goes on past $5,000 in $1,000 steps to $10,000.
+WIDE_STOP_CAPS = {"CL": 10000.0}
+WIDE_STOP_RUNGS = (6000.0, 7000.0, 8000.0, 9000.0, 10000.0)
+MICRO_TARGET_LADDER = tuple(round(rung * MICRO_SCALE, 2) for rung in TARGET_LADDER if rung * MICRO_SCALE >= EXIT_MINVAL)
+
+# TradingView looks back at most 5,000 bars (owner, 2026-11-20: a 15,228-bar SMA and a 62,100-bar ATR cannot run
+# there). A length, period or lookback input never goes past this.
+TV_MAX_BARS_BACK = 5000
+_LOOKBACK_WORDS = ("len", "period", "lookback", "window", "bars")
+LOOKBACK_RULE = (f"TradingView looks back at most {TV_MAX_BARS_BACK:,} bars: no length, period or lookback input above "
+                 f"{TV_MAX_BARS_BACK:,} (maxval={TV_MAX_BARS_BACK}), and no history reference x[n] past {TV_MAX_BARS_BACK:,} bars.")
+
+
+def is_lookback(name: str) -> bool:
+    """An input counted in bars of history: a length, period, lookback or window."""
+    compact = (name or "").lower().replace("_", "").replace(" ", "")
+    if exit_step(name) is not None:
+        return False
+    return any(word in compact for word in _LOOKBACK_WORDS) or compact.endswith("lb")
+
+
+def over_lookback(params: dict | None) -> dict:
+    """The lookback inputs set past what TradingView can look back."""
+    return {name: value for name, value in (params or {}).items()
+            if _number(value) and not isinstance(value, bool) and is_lookback(name) and float(value) > TV_MAX_BARS_BACK}
+
+
+def cap_lookbacks(params: dict) -> dict:
+    updated = dict(params)
+    for name in over_lookback(updated):
+        updated[name] = _typed(updated[name], TV_MAX_BARS_BACK)
+    return updated
+
 
 _chart_root: contextvars.ContextVar[str] = contextvars.ContextVar("research_chart_root", default="")
 
@@ -46,16 +92,43 @@ def chart_root(root: str | None):
         _chart_root.reset(token)
 
 
-def is_micro(root: str | None = None) -> bool:
-    """MES, MNQ, and the other micro contracts. With no root, the contract of the search that is running."""
+def _root_name(root: str | None = None) -> str:
     name = str(root if root is not None else _chart_root.get() or "").upper().strip()
     if name.endswith("1!"):
         name = name[:-2]
-    return name.split(":")[-1] in MICRO_ROOTS
+    return name.split(":")[-1]
+
+
+def is_micro(root: str | None = None) -> bool:
+    """MES, MNQ, and the other micro contracts. With no root, the contract of the search that is running."""
+    return _root_name(root) in MICRO_ROOTS
+
+
+def wide_stop_cap(root: str | None = None) -> float | None:
+    """The larger stop and risk cap of a contract that has one (CL $10,000), else None."""
+    name = _root_name(root)
+    if name in WIDE_STOP_CAPS or not name:
+        return WIDE_STOP_CAPS.get(name)
+    try:
+        from futuresfund.contracts import root_of
+
+        return WIDE_STOP_CAPS.get(root_of(name))
+    except ValueError:
+        return None
 
 
 def stop_ladder(root: str | None = None) -> tuple[float, ...]:
-    return MICRO_STOP_LADDER if is_micro(root) else STOP_LADDER
+    from futuresfund.risk_style import LIVE_OPENING, is_live
+
+    if is_micro(root):
+        return MICRO_STOP_LADDER
+    # The live copy keeps the old opening stop (risk_style.live_copy).
+    if is_live():
+        return (float(LIVE_OPENING[0]),)
+    wide = wide_stop_cap(root)
+    if wide:
+        return STOP_LADDER + tuple(rung for rung in WIDE_STOP_RUNGS if rung <= wide)
+    return STOP_LADDER
 
 
 def target_ladder(root: str | None = None) -> tuple[float, ...]:
@@ -63,7 +136,7 @@ def target_ladder(root: str | None = None) -> tuple[float, ...]:
 
 
 def opening_target(root: str | None = None) -> float:
-    """The first take profit larger than the opening stop: $500 on a full contract, $100 on a micro."""
+    """The first take profit larger than the opening stop: $750 on a full-size chart, $100 on a micro chart."""
     first = stop_ladder(root)[0]
     return next(rung for rung in target_ladder(root) if rung > first + 1e-9)
 
@@ -78,8 +151,9 @@ def ladder_text(root: str | None = None) -> str:
     stops = stop_ladder(root)
     if not is_micro(root):
         return (
-            "The stop and the take profit start at the script's own values, with a stop over $700 brought down to $700. "
-            f"A losing start raises the stop through {dollar_list(stops)}, then the take profit rises with no maximum."
+            f"On the full-size chart every dollar stop starts at ${stops[0]:,.0f}, whatever the script wrote, "
+            "and the take profit at the script's own value, raised when it is not larger than the stop. "
+            f"The stop is measured at {dollar_list(stops)}, then the take profit rises with no maximum."
         )
     return (
         f"The stop starts at ${stops[0]:,.0f} and the take profit at ${opening_target(root):,.0f}. "
@@ -135,10 +209,10 @@ def prepare_research(params: dict) -> dict:
 
 
 def hold_reward(params: dict | None) -> dict | None:
-    """Raise the take profit until it is larger than the stop, and keep both inside the dollar caps."""
+    """Raise the take profit until it is larger than the stop, and keep the stop inside risk_style's cap ($5,000 on the full-size chart)."""
     if not params:
         return params
-    updated = _cap_dollars(dict(params))
+    updated = cap_lookbacks(_cap_dollars(dict(params)))
     pair = reward_pair(updated)
     if pair is None:
         return updated
@@ -198,16 +272,21 @@ def next_rung(name: str, current, account_size: float = 50_000.0):
 
 
 def stop_checkpoints(name: str, account_size: float = 50_000.0) -> list[float]:
-    """Dollar stops the search measures: $250, $500, and $700, or $50, $100, and $150 on a micro."""
+    """Dollar stops the search measures: $500, $750, $1,000, $1,500, $2,000, $3,000, $4,000, and $5,000 on a full-size chart, or $50, $100, and $150 on a micro chart."""
     if _exit_kind(name) != "stop":
         return []
     return exit_ladder(name, account_size)
 
 
 def opening_stop_value(name: str, value, account_size: float = 50_000.0):
-    """A full contract starts at the script's own stop and take profit. A stop above the $700 cap starts at $700.
+    """A full-size chart starts at a $500 stop and the script's own take profit. A percent stop starts at 1 percent.
 
-    On a micro every stop above $50 starts at $50, and every take profit above $100 starts at $100.
+    Every dollar stop opens at the first rung, whether the script wrote less or more (owner, 2026-11-12):
+    the $250 many scripts carry is the desk's old template, and the trades are counted on the micro, where
+    $500 is $50. A percent stop opens at the same dollars as a percent of the account. A stop under
+    $50, or one whose name does not say dollars (stop_loss, a multiple), is never raised, because it may
+    not be dollars. Any stop above the first rung is lowered to it.
+    On a micro chart every stop above $50 starts at $50, and every take profit above $100 starts at $100.
     """
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return value
@@ -225,9 +304,14 @@ def opening_stop_value(name: str, value, account_size: float = 50_000.0):
         if not first or number <= first[0] + 1e-9:
             return value
         nxt = first[0]
-    elif not target and stop_checkpoints(name, account_size) and number > (1.4 if percent else 700.0) + 1e-9:
-        # A full contract starts from the script's own stop and take profit. Only a stop over the cap comes down to the cap.
-        nxt = 1.4 if percent else 700.0
+    elif not target and stop_checkpoints(name, account_size):
+        nxt = stop_checkpoints(name, account_size)[0]
+        known = (name or "").lower()
+        # Lowered from any stop above the rung. Raised only when the name says it is dollars (stop_dollars,
+        # sl_dollars) or the account percent: a stop_loss of 40 may be points.
+        raised = (number > 0 and known in _STOP_PCT) if percent else (number >= EXIT_MINVAL and known in _STOP_DOLLARS and "dollar" in known)
+        if abs(number - nxt) <= 1e-9 or (number < nxt and not raised):
+            return value
     else:
         return value
     if isinstance(value, int) and not isinstance(value, bool) and nxt >= 1:
@@ -248,31 +332,38 @@ def exit_step(name: str, account_size: float = 50_000.0) -> float | None:
         account = float(account_size) if account_size else 50_000.0
         if account <= 0:
             return None
-        return round(EXIT_DOLLAR_STEP / account * 100.0, 4)
-    return EXIT_DOLLAR_STEP
+        return round(_scaled(EXIT_DOLLAR_STEP) / account * 100.0, 4)
+    return _scaled(EXIT_DOLLAR_STEP)
+
+
+def _scaled(dollars: float) -> float:
+    """Full-size dollars, or a tenth of them while the search runs on a micro chart."""
+    return round(dollars * MICRO_SCALE, 4) if is_micro() else dollars
 
 
 def exit_cap(name: str) -> float | None:
     """The largest stop or take profit the search may try."""
-    from futuresfund.risk_style import STOP_CAP, STOP_PCT_CAP, TP_CAP, TP_PCT_CAP
+    from futuresfund.risk_style import TP_CAP, TP_PCT_CAP, stop_cap, stop_pct_cap
 
+    STOP_CAP, STOP_PCT_CAP = stop_cap(), stop_pct_cap()
     compact = (name or "").lower().replace("_", "")
     if exit_step(name) is None:
         return None
     percent = compact.endswith("pct") or "percent" in compact
     target = "takeprofit" in compact or "target" in compact or compact.startswith("tp")
     if percent:
-        return TP_PCT_CAP if target else STOP_PCT_CAP
-    return TP_CAP if target else STOP_CAP
+        return TP_PCT_CAP if target else _scaled(STOP_PCT_CAP)
+    return TP_CAP if target else _scaled(STOP_CAP)
 
 
 def _cap_dollars(params: dict) -> dict:
-    """A percent stop stays at or under 1.4 percent of the account. A leftover dollar stop stays at or under $700.
+    """A percent stop stays at or under 10 percent of the account. A dollar stop stays at or under $5,000.
 
-    The take profit has no maximum.
+    Both are risk_style's caps, in dollars on the full-size chart. The take profit has no maximum.
     """
-    from futuresfund.risk_style import STOP_CAP, STOP_PCT_CAP, TP_CAP, TP_PCT_CAP
+    from futuresfund.risk_style import TP_CAP, TP_PCT_CAP, stop_cap, stop_pct_cap
 
+    STOP_CAP, STOP_PCT_CAP = _scaled(stop_cap()), _scaled(stop_pct_cap())
     updated = dict(params)
     for name in _STOP_PCT:
         value = updated.get(name)
@@ -334,9 +425,14 @@ def risk_problems(source: str) -> list[str]:
     The search may still move a stop that is at least one tick. A default under its own minimum,
     or a take profit of hundreds of points on one contract, is sent back to be reasoned out.
     """
+    from futuresfund.risk_style import RISK_DEFAULTS
+
     inputs = _float_inputs(source)
     point = _point_value(inputs)
     tick_dollars = None if point is None else point * 0.25
+    # A micro chart's stops are a tenth of the full-size dollars, so one tick is a tenth too ($10 stop, 2026-11-18).
+    if tick_dollars is not None and is_micro():
+        tick_dollars *= MICRO_SCALE
     problems = []
     for name in _STOP_DOLLARS:
         found = inputs.get(name)
@@ -362,7 +458,10 @@ def risk_problems(source: str) -> list[str]:
             continue
         default, _low, _high = found
         points = default / point
-        if points > SESSION_POINTS:
+        # A take profit up to twice the largest stop is never the problem, though on YM ($5 a point) it is many points.
+        from futuresfund.risk_style import STOP_CAP
+
+        if points > SESSION_POINTS and default > max(RISK_DEFAULTS["tp_dollars"], 2 * STOP_CAP, TARGET_LADDER[-1]):
             problems.append(
                 f"{name} is ${default:g}, {points:.0f} points on one contract. "
                 "The session closes the trade, so the take profit has to be a move that session can reach."

@@ -1,0 +1,39 @@
+{
+ "reviewed": [
+  "30 GC 5m"
+ ],
+ "answer": {
+  "because": "The measured miss is $1,169 profit and 18.18% winners against the $3,231 and 40% 30-day needs. The change is to set desk_max_trades_day to 0, removing the daily trade cap that the search shows moved profit $15,695 on average.",
+  "script": null,
+  "params": {
+   "stop_dollars": 235,
+   "tp_dollars": 750,
+   "ema55_len": 60,
+   "sma_len": 2,
+   "ema55_slope_len": 11,
+   "min_slope": 0.879,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_end_hr": 8,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 3200,
+   "desk_max_trades_day": 0
+  },
+  "settings": {
+   "stop_dollars": 235,
+   "tp_dollars": 750,
+   "ema55_len": 60,
+   "sma_len": 2,
+   "ema55_slope_len": 11,
+   "min_slope": 0.879,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_end_hr": 8,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 3200,
+   "desk_max_trades_day": 3
+  },
+  "redesign": false
+ },
+ "version": 5
+}

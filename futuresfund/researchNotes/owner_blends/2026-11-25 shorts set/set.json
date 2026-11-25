@@ -1,0 +1,31 @@
+{
+  "name": "Shorts set, 2026-11-25",
+  "added": "2026-11-25",
+  "note": "The owner's four shorts-only scripts on the full-size 5-minute charts. TradingView, last 7 days: GC +$23,997 (3/3), NQ +$46,886 (7/9, PF 9.0), SI +$16,898 (6/7, PF 7.6), YM +$15,090 (4/5).",
+  "members": [
+    {
+      "file": "GC 5m.pine",
+      "root": "GC",
+      "timeframe": "5m",
+      "title": "GC 5 min Delta Volume Breakout Redesign 1 short only"
+    },
+    {
+      "file": "NQ 5m.pine",
+      "root": "NQ",
+      "timeframe": "5m",
+      "title": "NQ 5 min EMA BB Mean Reversion"
+    },
+    {
+      "file": "SI 5m.pine",
+      "root": "SI",
+      "timeframe": "5m",
+      "title": "SI 5 min Day shift BOS Profitable 23k Delta Volume Breakout shorts only"
+    },
+    {
+      "file": "YM 5m.pine",
+      "root": "YM",
+      "timeframe": "5m",
+      "title": "YM 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure"
+    }
+  ]
+}

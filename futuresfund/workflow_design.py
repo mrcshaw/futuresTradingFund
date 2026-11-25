@@ -30,7 +30,11 @@ import threading
 import time
 from pathlib import Path
 
+from futuresfund.roster import ENGINE_COUNT, ENGINE_DESKS, ENGINE_TIMEFRAMES
+
 _BOOL, _INT, _FLOAT = "bool", "int", "float"
+# One study for each chart engine: a script is studied on this many charts.
+_CHART_STUDIES = len(ENGINE_DESKS)
 
 
 def _knob(key: str, label: str, node: str, kind: str, module: str, attr: str, help_text: str, *,
@@ -92,7 +96,7 @@ KNOBS: tuple[dict, ...] = (
     _knob(
         "empty_charts", "Empty charts before asking why", "read", _INT, "learn", "EMPTY_CHARTS",
         "The researcher waits until the script has taken no trades on this many charts, then asks why its entry never passes.",
-        low=1, high=21, unit="charts",
+        low=1, high=_CHART_STUDIES, unit="charts",
     ),
     _knob(
         "allow_repair_rewrites", "Let a repair answer rewrite the script", "read", _BOOL, "learn", "ALLOW_REPAIR_REWRITES",
@@ -120,7 +124,7 @@ KNOBS: tuple[dict, ...] = (
     _knob(
         "stage_7_attempts", "7-day stage attempts", "stage7", _INT, "learn", "STAGE_7_ATTEMPTS",
         "Different results the 7-day stage gets on one chart. A pass does not end the stage: it keeps searching for "
-        "more profit with less drawdown until these are spent or the attempts without a better pass run out. A stage "
+        "a higher profit / drawdown until these are spent or the attempts without a better pass run out. A stage "
         "that never passes spends them all. Its engine runs, repeats included, are capped at twice this number.",
         low=1, high=1000, unit="results",
     ),
@@ -138,14 +142,14 @@ KNOBS: tuple[dict, ...] = (
     ),
     _knob(
         "stage_patience", "Attempts without a better pass", "stage7,stage30,stage90", _INT, "learn", "STAGE_PATIENCE",
-        "After a stage passes, it stops when this many attempts in a row, repeats included, found no pass with more "
-        "profit after drawdown. The best pass is the one with the most profit minus its largest drawdown, and on a tie "
-        "the lower drawdown. It carries to the next stage and is saved on the proving ledger.",
+        "After a stage passes, it stops when this many attempts in a row, repeats included, found no pass with a higher "
+        "profit / drawdown. The best pass is the one with the highest profit / drawdown. "
+        "It carries to the next stage and is saved on the proving ledger.",
         low=1, high=1000, unit="attempts",
     ),
     _knob(
         "trade_cut_attempts", "Trade cut attempts", "tradecut", _INT, "learn", "TRADE_CUT_ATTEMPTS",
-        "A run with more than 900 trades, or on a stage a pace over 600 trades a year, starts the trade cut on that chart: "
+        "A run with more than 900 trades, or on a stage a pace over 900 trades a year, starts the trade cut on that chart: "
         "the chart researcher turns on the script's own daily limits, doubles the cooldown, adds the desk daily loss and "
         "profit limits and most trades a day, one step per attempt. After this many cut attempts in a row still over the "
         "cap, the researcher asks the owner instead of parking the script.",
@@ -154,7 +158,7 @@ KNOBS: tuple[dict, ...] = (
     _knob(
         "stage_trades_per_week", "Extra floor of trades a week", "goal", _FLOAT, "objective", "STAGE_TRADES_PER_WEEK",
         "0 is off: the fewest trades come from the trade count on the strategy library page, pro-rated to each test "
-        "(60 a year needs 2 on the 7-day test, 5 on 30 days and 15 on 90). Above 0, every test and the year also "
+        "(50 a year needs 1 on the 7-day test, 5 on 30 days and 13 on 90). Above 0, every test and the year also "
         "need this many trades for each five-session week, when that is more. It counts trades, not the days that traded.",
         low=0, high=10, step=0.5, unit="trades a week",
     ),
@@ -166,7 +170,7 @@ KNOBS: tuple[dict, ...] = (
     _knob(
         "stage_reviews", "Failed-stage reviews per script", "review", _INT, "learn", "STAGE_REVIEWS",
         "The most failed-stage reviews the researcher does on one script, one for each stage and chart.",
-        low=0, high=21, unit="reviews",
+        low=0, high=_CHART_STUDIES, unit="reviews",
     ),
     _knob(
         "review_backlog", "Review backlog limit", "review", _INT, "learn", "REVIEW_BACKLOG",
@@ -198,9 +202,9 @@ KNOBS: tuple[dict, ...] = (
         low=5, high=400, unit="results",
     ),
     _knob(
-        "impact_percent", "Profit drop that ends a climb", "year", _FLOAT, "learn", "IMPACT_PERCENT",
-        "When moving one input lowers the profit by this share or more (0.05 is 5 percent), the search stops moving that input that way.",
-        low=0.01, high=0.5, step=0.01, unit="share of profit",
+        "impact_percent", "Profit / drawdown drop that ends a climb", "year", _FLOAT, "learn", "IMPACT_PERCENT",
+        "When moving one input lowers the profit / drawdown by this share or more (0.05 is 5 percent), the search stops moving that input that way.",
+        low=0.01, high=0.5, step=0.01, unit="share of profit / drawdown",
     ),
     _knob(
         "creation_attempts", "Draft search attempts", "engine4", _INT, "strategy_team", "CREATION_ATTEMPTS",
@@ -238,11 +242,12 @@ KNOBS: tuple[dict, ...] = (
     ),
     _knob(
         "engines_at_once", "Backtests at once", "claim", _INT, "engine_workers", "ENGINES_AT_ONCE",
-        "The 21 chart engines (three per instrument) and the creation engine share this many PineTS worker "
+        f"The {_CHART_STUDIES} chart engines ({len(ENGINE_TIMEFRAMES)} per instrument) and the creation engine share this many PineTS worker "
         "processes, so at most this many backtests run at the same time. An engine whose turn has not come shows "
         "\"Waiting for a free worker\". The code value is one for every core but one, and at least 2. A worker starts "
-        "when a backtest needs one and keeps the bars of two charts. Applies from the next backtest.",
-        low=1, high=64, unit="workers",
+        f"when a backtest needs one and keeps the bars of two charts. More than {ENGINE_COUNT}, one for each engine, is never used. "
+        "Applies from the next backtest.",
+        low=1, high=ENGINE_COUNT, unit="workers",
     ),
 )
 _BY_KEY = {knob["key"]: knob for knob in KNOBS}
@@ -282,7 +287,8 @@ def _shown(knob: dict, raw):
     if knob["type"] == _BOOL:
         return bool(raw)
     if knob["type"] == _INT:
-        return int(raw)
+        # Never above the knob's range: one worker for every core can be more than there are engines.
+        return int(raw) if knob["max"] is None else min(int(raw), int(knob["max"]))
     return float(raw)
 
 
@@ -917,6 +923,8 @@ def _chart_rows(name: str, root: str, timeframe: str, trials: list, when: str, d
             "trades_per_week": weekly,
             "win_rate": _number(row.get("win_rate")),
             "profit_factor": _number(row.get("profit_factor")),
+            # What the dollars are counted on and the solved size, as the engine recorded them.
+            **{key: row.get(key) for key in ("signals_on", "trades_on", "micros", "risk", "sized", "ratio")},
             "d_profit": _delta(profit, _number(before.get("net_profit"))) if prev is not None else None,
             "d_drawdown": _delta(drawdown, _number(before.get("max_drawdown"))) if prev is not None else None,
             "d_trades": _whole(_delta(trades, _number(before.get("trades")))) if prev is not None else None,
@@ -992,7 +1000,7 @@ def _build_changes(limit: int, now: float) -> dict:
     rows.sort(key=lambda item: (item["_dated"], item["_when"], item["file"], item["root"], item["timeframe"], item["_seq"]), reverse=True)
     shown = rows[:limit]
     if shown:
-        from futuresfund import objective
+        from futuresfund import micro_account, objective
         from futuresfund.book import held_reads, strategy_acceptance
         from futuresfund.learn import ACCOUNT_SIZE
 
@@ -1000,7 +1008,8 @@ def _build_changes(limit: int, now: float) -> dict:
         with held_reads():
             limits = strategy_acceptance()
             start = objective.drawdown_start()
-            loss_cap = objective.account_trade_loss_cap()
+            # The risk on one trade is judged against the box saved on the strategy library page.
+            loss_cap = float(micro_account.settings(limits)["risk_cap"])
             for item in shown:
                 _judge(item, limits, start, loss_cap, float(ACCOUNT_SIZE))
     clean = [{key: value for key, value in item.items() if not key.startswith("_")} for item in shown]

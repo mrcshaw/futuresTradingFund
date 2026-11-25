@@ -30,7 +30,7 @@ def chart_payload(contract: str, timeframe: str, limit: int = 160) -> dict:
         "last": last,
         "count": len(candles),
         "indicators": _indicators(shown),
-        "note": "" if shown else f"No market file is loaded for {contract}. ES is read from chartData/es and gold from chartData/gc.",
+        "note": "" if shown else f"No market file is loaded for {contract}. Each instrument is read from its chartData folder, such as chartData/ym.",
     }
 
 
@@ -78,7 +78,7 @@ def _candles(root: str, frame: str) -> list[dict]:
     from futuresfund.chart_feed import _epoch_ms, fold_bars, live_bars
 
     history = _history(root, frame)
-    raw = [bar for bar in live_bars(root) if bar.get("epoch")]
+    raw = _alert_bars(root, live_bars(root))
     live = fold_bars(raw, frame)
     if not live:
         return history
@@ -112,12 +112,46 @@ def _candles(root: str, frame: str) -> list[dict]:
     return [merged[key] for key in sorted(k for k in merged if k is not None)]
 
 
+# The archive is read again at most this often. The live file holds the newest alert candles over it.
+_ARCHIVE_SECONDS = 300
+_ARCHIVE: dict = {}
+
+
+def _alert_bars(root: str, recent: list[dict]) -> list[dict]:
+    """Every TradingView price-alert candle for this root: the archive, then the live file over it.
+
+    The live file keeps only the newest 20,000 candles of all instruments together, so a few days of the
+    other charts push one instrument out of it (YM's Nov 3-6 alerts were only in the archive). The archive
+    keeps every alert candle."""
+    import time
+
+    from futuresfund.chart_feed import _archive_dir, archived_bars
+
+    if not root:
+        return []
+    bucket = int(time.time() // _ARCHIVE_SECONDS)
+    key = (str(_archive_dir()), root)
+    kept = _ARCHIVE.get(key)
+    if kept is None or kept[0] != bucket:
+        try:
+            archived = [bar for bar in archived_bars(root) if bar.get("epoch")]
+        except (OSError, ValueError):
+            archived = []
+        kept = (bucket, archived)
+        _ARCHIVE[key] = kept
+    found = {(bar.get("timeframe"), bar["epoch"]): bar for bar in kept[1]}
+    for bar in recent:
+        if bar.get("epoch"):
+            found[(bar.get("timeframe"), bar["epoch"])] = bar
+    return sorted(found.values(), key=lambda bar: bar["epoch"])
+
+
 _HISTORY: dict = {}
 
 
 def _history(root: str, frame: str) -> list[dict]:
     if root not in _FILED:
-        return []
+        return _research_history(root, frame)
     from futuresfund.charts import chart_paths, load_chart
     from futuresfund.chart_feed import fold_bars
     from futuresfund.timeframe import bar_minutes
@@ -149,9 +183,43 @@ def _history(root: str, frame: str) -> list[dict]:
                         for candle in cached:
                             candle["forming"] = False
                         break
+        if not cached:
+            cached = _research_history(root, frame)
         _HISTORY.clear()
         _HISTORY[key] = cached
     return list(cached)
+
+
+# The chart shows at most 2000 candles, so only the newest of the research series are turned into candles.
+_RESEARCH_TAIL = 2400
+_RESEARCH: dict = {}
+
+
+def _research_history(root: str, frame: str) -> list[dict]:
+    """Candles from the same bars research reads: the chartData/<root> one-minute download (databento-1m.csv)
+    with the TradingView exports over it. YM, MNQ, MES, M2K and the rest have no other chart file."""
+    if not root:
+        return []
+    from futuresfund.research_bars import research_series
+
+    try:
+        rows = research_series(root, frame, include_live=False)
+    except (OSError, ValueError):
+        return []
+    if not rows:
+        return []
+    key = (root, frame)
+    stamp = (len(rows), rows[-1]["t"])
+    kept = _RESEARCH.get(key)
+    if kept is None or kept[0] != stamp:
+        candles = []
+        for row in rows[-_RESEARCH_TAIL:]:
+            moment = datetime.fromtimestamp(int(row["t"]), timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+            candles.append({"t": moment, "et": _eastern(moment), "o": row["o"], "h": row["h"], "l": row["l"],
+                            "c": row["c"], "v": row.get("v") or 0, "forming": False})
+        kept = (stamp, candles)
+        _RESEARCH[key] = kept
+    return list(kept[1])
 
 
 def _candle_from_bar(bar: dict) -> dict:

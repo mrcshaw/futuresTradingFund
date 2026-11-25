@@ -165,9 +165,49 @@
   ]
  },
  "reviewed": [
+  "30 M2K 15m",
   "365 MNQ 15m",
   "7 M2K 15m"
  ],
  "empty_charts": [],
- "version": 3
+ "version": 3,
+ "answer": {
+  "because": "the 30-day run missed with -$194.50, PF 0.593, and WR 38.46 after one $162 stop and 12 session closes. With the micro stop already at $150, the next measured step is to raise tp_dollars from $200 to $250, which improved the 21-session result from -$808.50 to -$793.25.",
+  "script": null,
+  "params": {
+   "profile_lookback": 20,
+   "profile_rows": 22,
+   "min_delta_pct": 25.0,
+   "min_slope": 0.01,
+   "confirm_candles": 2,
+   "cooldown_bars": 40,
+   "use_session": true,
+   "sess_start_hr": 9,
+   "sess_start_mn": 0,
+   "sess_end_hr": 1,
+   "sess_end_mn": 1,
+   "stop_dollars": 150.0,
+   "tp_dollars": 250.0,
+   "use_trail": false,
+   "be_trigger_dollars": 320.0
+  },
+  "settings": {
+   "profile_lookback": 20,
+   "profile_rows": 22,
+   "min_delta_pct": 25.0,
+   "min_slope": 0.01,
+   "confirm_candles": 2,
+   "cooldown_bars": 40,
+   "use_session": true,
+   "sess_start_hr": 9,
+   "sess_start_mn": 0,
+   "sess_end_hr": 1,
+   "sess_end_mn": 1,
+   "stop_dollars": 150.0,
+   "tp_dollars": 200.0,
+   "use_trail": false,
+   "be_trigger_dollars": 320.0
+  },
+  "redesign": false
+ }
 }
