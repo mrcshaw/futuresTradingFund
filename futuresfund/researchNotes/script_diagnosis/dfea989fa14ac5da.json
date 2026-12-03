@@ -1,0 +1,45 @@
+{
+ "reviewed": [
+  "90 MNQ 5m"
+ ],
+ "answer": {
+  "because": "The run is $574.5 short of the $2,954 90-day line and its 52% win rate is below the 61.22% needed at $2,380, so the most responsive input, tp_dollars, should be raised to let the existing winners carry profit past the line.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 400,
+   "tp_dollars": 750,
+   "st_len": 50,
+   "st_mult": 3.5,
+   "pivot_len": 3,
+   "delete_on_break": true,
+   "show_bull_retest": true,
+   "bull_vol_pct": 60.0,
+   "show_bear_retest": true,
+   "bear_vol_pct": 75.0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 400,
+   "tp_dollars": 500,
+   "st_len": 50,
+   "st_mult": 3.5,
+   "pivot_len": 3,
+   "delete_on_break": true,
+   "show_bull_retest": true,
+   "bull_vol_pct": 60.0,
+   "show_bear_retest": true,
+   "bear_vol_pct": 75.0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23
+  },
+  "redesign": false
+ },
+ "version": 5
+}

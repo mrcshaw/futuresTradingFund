@@ -1,6 +1,45 @@
 {
  "reviewed": [
-  "365 GC 5m"
+  "365 GC 5m",
+  "365 NQ 5m",
+  "90 GC 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "The 90-day run failed on profit ($14,002 vs $29,538 required) and the desk_max_trades_day input was the largest mover in the search, indicating that adjusting the daily trade cap is the most effective lever to improve the result.",
+  "script": null,
+  "params": {
+   "ema55_len": 51,
+   "sma_len": 25,
+   "pivot_left": 21,
+   "pivot_right": 7,
+   "use_session": true,
+   "sess_start_hr": 9,
+   "sess_end_hr": 8,
+   "stop_dollars": 750.0,
+   "tp_dollars": 1250.0,
+   "trail_min_dollars": 500.0,
+   "desk_daily_loss": 2000,
+   "desk_daily_profit": 4700,
+   "desk_max_trades_day": 2,
+   "desk_trade_side": "long"
+  },
+  "settings": {
+   "ema55_len": 51,
+   "sma_len": 25,
+   "pivot_left": 21,
+   "pivot_right": 7,
+   "use_session": true,
+   "sess_start_hr": 9,
+   "sess_end_hr": 8,
+   "stop_dollars": 750.0,
+   "tp_dollars": 1250.0,
+   "trail_min_dollars": 500.0,
+   "desk_daily_loss": 2000,
+   "desk_daily_profit": 4700,
+   "desk_max_trades_day": 3,
+   "desk_trade_side": "long"
+  },
+  "redesign": false
+ }
 }

@@ -134,8 +134,37 @@
   ]
  },
  "reviewed": [
-  "30 MES 5m"
+  "30 MES 5m",
+  "7 MBT 15m",
+  "7 MNQ 1h"
  ],
  "empty_charts": [],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "the 7-day run misses on one trade and $99 profit, and the measured min_slope 0.2344 endpoint gives 6 trades and $324 profit, so loosen the slope filter to create the required trades.",
+  "script": null,
+  "params": {
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "ema55_len": 92,
+   "sma_len": 6,
+   "ema55_slope_len": 15,
+   "min_slope": 0.2344,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_end_hr": 8
+  },
+  "settings": {
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "ema55_len": 92,
+   "sma_len": 6,
+   "ema55_slope_len": 15,
+   "min_slope": 0.9376,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_end_hr": 8
+  },
+  "redesign": false
+ }
 }

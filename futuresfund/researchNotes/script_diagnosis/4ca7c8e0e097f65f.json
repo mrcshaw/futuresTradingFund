@@ -1,0 +1,35 @@
+{
+ "reviewed": [
+  "30 YM 15m",
+  "30 YM 5m",
+  "90 ES 5m"
+ ],
+ "answer": {
+  "because": "The measured miss is 8 trades and $5,112 profit, below the 30-day needs of 9 trades and $9,692. The only measured session change that raises the trade count to at least 9 while keeping positive profit is use_session False, with 23 trades and $3,209.5.",
+  "script": null,
+  "params": {
+   "stop_dollars": 2000,
+   "tp_dollars": 2500,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 4.16,
+   "cooldown_bars": 5,
+   "use_session": false,
+   "sess_start_hr": 3,
+   "sess_end_hr": 23
+  },
+  "settings": {
+   "stop_dollars": 2000,
+   "tp_dollars": 2500,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 4.16,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 3,
+   "sess_end_hr": 23
+  },
+  "redesign": false
+ },
+ "version": 5
+}

@@ -138,7 +138,7 @@ class AcceptanceGapTests(unittest.TestCase):
         self.assertIn("function renderGaps(report)", js)
         self.assertIn("renderGaps(lab.acceptance_report)", js)
         self.assertIn("Compared with the bar", js)
-        self.assertIn("app.js?v=205", html)
+        self.assertIn("app.js?v=215", html)
 
     def test_asking_the_portfolio_manager_publishes_the_table(self):
         from futuresfund.desk_chat import answer

@@ -42,10 +42,19 @@ def _read(path: Path) -> tuple[str, dict] | None:
     cannot be read as a book is never returned as an empty book, because the
     next save would write that empty book over every card, trade, and setting.
     """
-    for _attempt in range(_READ_TRIES):
+    for attempt in range(_READ_TRIES):
         present = _present(path)
         if present is False:
-            return None
+            # On the desk's shared folder a file being swapped in by another writer looks missing for a moment
+            # (2026-11-26: 88% of checks during a swap). A book this process has read before is never taken as
+            # gone: that made an empty book whose next save wiped the owner's acceptance criteria.
+            good = _GOOD.get(str(path))
+            if good is None:
+                return None   # never read here: there is no book yet
+            if attempt >= 2:
+                return good, json.loads(good)   # still missing after a moment: the last book this process read
+            time.sleep(0.05)
+            continue
         if present is None:
             time.sleep(0.05)
             continue
@@ -147,7 +156,10 @@ _LOAD = load
 def _load_file() -> dict:
     found = _read(BOOK_PATH)
     if found is None:
-        return _fresh()
+        # A _Book with no read text: its first save only adds what the file lacks; after that save it merges as usual.
+        fresh = _Book(_fresh())
+        fresh._read = None
+        return fresh
     text, data = found
     data = _Book(data)
     data._read = text
@@ -174,8 +186,19 @@ def save(book: dict) -> None:
     with _FILE_LOCK:
         out = book
         loaded = getattr(book, "_read", None)
-        if loaded is not None and _text(path) != loaded:
+        existing = _read(path) if loaded is None else None
+        if existing is not None:
+            # A book that was not read from the file (an empty one, made when the file looked missing for a moment)
+            # only adds parts the file does not have. It never writes over a part that is there: on 2026-11-26 the
+            # book page's read got an empty book, seeded the default strategy card and saved it over the real book,
+            # which dropped the owner's acceptance criteria.
+            out = dict(existing[1])
+            for key, value in book.items():
+                out.setdefault(key, value)
+        elif loaded is not None and _text(path) != loaded:
             current = _read(path)
+            if current is None and str(path) in _GOOD:
+                current = (_GOOD[str(path)], json.loads(_GOOD[str(path)]))
             if current is not None:
                 before = json.loads(loaded)
                 out = dict(current[1])
@@ -184,6 +207,10 @@ def save(book: dict) -> None:
                         out.pop(key, None)
                     elif key not in before or book[key] != before[key]:
                         out[key] = book[key]
+        # The acceptance criteria change only from the strategy library page (owner, 2026-11-26).
+        from futuresfund import acceptance_guard
+
+        out = acceptance_guard.on_save(out)
         text = json.dumps(out, indent=2)
         _write(path, text)
         _GOOD[str(path)] = text
@@ -720,29 +747,30 @@ ACCEPTANCE_SIZING = ("micro_commission", "risk_cap", "max_fall", "max_micros", "
 # that size ($250 a month). The win rate and the scale goal are not rules. Their keys stay for readers
 # that still ask for them: the win rate at 0, its box off, and the goal on the profit.
 MICRO_PROFIT_SHARE = 0.1
+# The owner's criteria from the strategy library page are the defaults too (owner, 2026-11-26).
 ACCEPTANCE_DEFAULTS = {
-    "min_profit": 3_000.0,
-    "profit_factor": 1.1,
-    "win_rate": 0.0,
-    "min_trades": 50,
+    "min_profit": 100_000.0,
+    "profit_factor": 1.3,
+    "win_rate": 40.0,
+    "min_trades": 100,
     "drawdown_pct": 1.5,
     "goal": "min_profit",
     "use_drawdown": True,
     "use_trades": True,
     "use_profit": True,
     "use_factor": True,
-    "use_win_rate": False,
+    "use_win_rate": True,
     "micro_commission": 1.0,   # dollars a side for one micro
-    "risk_cap": 500.0,         # the most one trade may be set to lose, at the solved size
-    "max_fall": 1000.0,        # the deepest drawdown a result may have, at the solved size
+    "risk_cap": 5000.0,        # the most one trade may be set to lose, at the solved size
+    "max_fall": 25000.0,       # the deepest drawdown a result may have, at the solved size
     "max_micros": 10,          # ten micros are one full-size contract
     # The year's profit box for a script on a micro chart (MES, MNQ, MYM, MGC, M2K): always a tenth of
     # min_profit, the full-size charts' box (strategy_acceptance sets it; owner, 2026-11-17).
-    "min_profit_micro": 300.0,
+    "min_profit_micro": 10_000.0,
     # The year's profit must be at least this many times its drawdown, and research ranks a run by its
     # profit less this many drawdowns (owner, 2026-11-13: big profits with big losses are not as good).
     # 0 is off.
-    "drawdown_times": 0.0,
+    "drawdown_times": 4.0,
 }
 
 
@@ -969,7 +997,11 @@ def save_strategy_acceptance(row: dict) -> dict:
         # The micro box follows the full-size one: a tenth of it (owner, 2026-11-17).
         saved["min_profit_micro"] = round(profit * MICRO_PROFIT_SHARE, 2)
         book["strategy_acceptance"] = saved
-        save(book)
+        from futuresfund import acceptance_guard
+
+        with acceptance_guard.page_save():
+            save(book)
+        acceptance_guard.pin(saved, before)
     return saved
 
 

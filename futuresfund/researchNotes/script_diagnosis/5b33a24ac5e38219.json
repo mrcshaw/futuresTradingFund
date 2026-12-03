@@ -1,36 +1,36 @@
 {
  "reviewed": [
+  "365 SI 15m",
   "365 SI 5m",
   "7 NG 5m"
  ],
  "answer": {
-  "because": "The 7-day run made only $72 against the target, and sess_start_hr is the largest measured mover; the current 8:00 start is not the desk's overnight window, so set it to 18:00.",
+  "because": "The 80-bar cooldown and 16:00 desk close leave only the XL stop exit active, so the last stop move from 100 to 250 is the measured miss (profit -284.0 to -744.0). Return to the 100-dollar stop.",
   "script": null,
   "params": {
+   "desk_trade_side": "long",
+   "desk_trade_trend": "adx/4h/14/3",
    "stop_dollars": 100,
    "tp_dollars": 750,
-   "cooldown_bars": 20,
-   "use_session": true,
-   "sess_start_hr": 18,
-   "sess_start_mn": 0,
-   "sess_end_hr": 23,
-   "desk_daily_loss": 37,
-   "desk_daily_profit": 1950,
-   "desk_max_trades_day": 0
-  },
-  "settings": {
-   "stop_dollars": 100,
-   "tp_dollars": 750,
-   "cooldown_bars": 20,
+   "cooldown_bars": 80,
    "use_session": true,
    "sess_start_hr": 8,
    "sess_start_mn": 0,
-   "sess_end_hr": 23,
-   "desk_daily_loss": 37,
-   "desk_daily_profit": 1950,
-   "desk_max_trades_day": 0
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 250,
+   "tp_dollars": 750,
+   "cooldown_bars": 80,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16
   },
   "redesign": false
  },
- "version": 5
+ "version": 5,
+ "stalled": true
 }

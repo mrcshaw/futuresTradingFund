@@ -108,7 +108,7 @@ class ComputeTests(NotesHome):
         pool, store = self._pool()
         board = Board()
         with mock.patch.object(eb, "_BOARD", {"board": board}), \
-                mock.patch.object(wb, "candidates", lambda: pool), \
+                mock.patch.object(wb, "candidates", lambda *_a, **_k: pool), \
                 mock.patch.object(wb, "load_trades", lambda: store), \
                 mock.patch.object(wb, "max_contracts", lambda account: 6), \
                 mock.patch.object(wb, "_micro_fee", lambda limits=None: 1.0):
@@ -130,7 +130,7 @@ class WiringTests(unittest.TestCase):
         app = (static / "app.js").read_text(encoding="utf-8")
         self.assertIn('id="evals-table"', html)
         self.assertIn('<option value="50k">50k live (the PA account)', html)
-        self.assertIn("<th>Profit over the year</th>", html)
+        self.assertIn(">Profit over the year</th>", html)
         self.assertIn('{ name: "Evaluation blends", id: "evals"', app)
         self.assertIn("/api/eval-blends", app)
         paths = {route.path for route in server.app.routes}

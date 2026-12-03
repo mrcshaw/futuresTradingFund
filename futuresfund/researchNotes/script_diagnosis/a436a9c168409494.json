@@ -1,0 +1,33 @@
+{
+ "reviewed": [
+  "365 SI 15m"
+ ],
+ "answer": {
+  "because": "The best run has 92 trades (under 2 per week) and 37.3% up weeks, so the 200-bar cooldown is too restrictive; lowering it to 100 loosens the entry to spread trades toward the 100-trade pace.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 500,
+   "tp_dollars": 25000,
+   "cooldown_bars": 100,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_start_mn": 0,
+   "sess_end_hr": 11
+  },
+  "settings": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 500,
+   "tp_dollars": 25000,
+   "cooldown_bars": 200,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_start_mn": 0,
+   "sess_end_hr": 11
+  },
+  "redesign": false
+ },
+ "version": 5
+}

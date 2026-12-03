@@ -1,6 +1,39 @@
 {
  "reviewed": [
-  "30 SI 5m"
+  "30 SI 5m",
+  "7 NG 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "The 7-day NG run made $1,406, $902 short of the $2,308 target. The largest measured mover is sess_start_hr, and the desk session starts at 18:00, so set it to 18.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "stop_dollars": 83,
+   "tp_dollars": 530,
+   "cooldown_bars": 1,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 125,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "stop_dollars": 83,
+   "tp_dollars": 530,
+   "cooldown_bars": 1,
+   "use_session": true,
+   "sess_start_hr": 2,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 125,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "stalled": true
 }

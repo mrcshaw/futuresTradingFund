@@ -1,0 +1,21 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The current 15-minute gather leaves one stop-out at -511, while the measured gather_min=5 probe made 3 trades and +417 profit, so shorten the gather to 5 minutes.",
+  "script": null,
+  "params": {
+   "sess_end_hr": 16,
+   "mode": "Safe",
+   "gather_min": 5,
+   "entry_end_hr": 14
+  },
+  "settings": {
+   "sess_end_hr": 16,
+   "mode": "Safe",
+   "gather_min": 15,
+   "entry_end_hr": 14
+  },
+  "redesign": false
+ },
+ "version": 5
+}

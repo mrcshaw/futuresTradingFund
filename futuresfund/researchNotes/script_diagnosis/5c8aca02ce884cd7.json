@@ -1,6 +1,47 @@
 {
  "reviewed": [
-  "365 NQ 5m"
+  "30 YM 5m",
+  "365 NQ 5m",
+  "90 NQ 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "the 90-day run has only 8 trades against the required 25, and the measured cooldown_bars=1 endpoint gives 66 trades while keeping profit at 4214.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "lbars": 1,
+   "mxlvl": 22,
+   "mdpct": 90.9117,
+   "delta_agree": false,
+   "cooldown_bars": 1,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 22,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "lbars": 1,
+   "mxlvl": 22,
+   "mdpct": 90.9117,
+   "delta_agree": false,
+   "cooldown_bars": 4,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 22,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ }
 }

@@ -117,9 +117,13 @@
   ]
  },
  "reviewed": [
+  "30 ES 15m",
+  "7 ES 1h",
+  "7 GC 1h",
   "7 GC 5m",
   "7 YM 1h",
-  "90 NQ 1h"
+  "90 NQ 1h",
+  "90 YM 15m"
  ],
  "empty_charts": [],
  "version": 5,

@@ -2,11 +2,11 @@
 strategy("Squeeze Momentum + ADX + WMA 120", overlay=true,
   initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)
-trade_contracts = input.int(1, "Contracts", minval=1, maxval=1, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
 // ===== DOLLAR STOP: the desk converted the ATR exit to this stop =====
 pv = input.float(100, "Point Value ($)")
-stop_dollars = input.int(4000, "Stop ($)", minval=10, maxval=5000, step=10)
-tp_dollars = input.int(10000, "Take Profit ($)", minval=10, step=10)
+stop_dollars = input.int(3750, "Stop ($)", minval=10, maxval=5000, step=10)
+tp_dollars = input.int(7500, "Take Profit ($)", minval=10, step=10)
 long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
 long_limit = close + tp_dollars / pv
 short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
@@ -30,16 +30,16 @@ if not in_session
     strategy.close_all(comment="Session")
 
 // ===== SQUEEZE MOMENTUM =====
-bb_len     = input.int(28, "BB Length", minval=1, group="Squeeze Momentum")
+bb_len     = input.int(20, "BB Length", minval=1, group="Squeeze Momentum")
 kc_len     = input.int(20, "KC Length", minval=1, group="Squeeze Momentum")
 kc_mult    = input.float(1.5, "KC Multiplier", minval=0.1, step=0.1, group="Squeeze Momentum")
 use_tr     = input.bool(true, "Use True Range for KC", group="Squeeze Momentum")
 
 // ===== FIX 1: ADX =====
 use_adx    = input.bool(true, "Fix 1: Require ADX Above Level", group="Fix 1: ADX")
-adx_len    = input.int(10, "ADX Length", minval=1, group="Fix 1: ADX")
-adx_smooth = input.int(7, "ADX Smoothing", minval=1, group="Fix 1: ADX")
-adx_level  = input.float(25, "ADX Level", minval=0, group="Fix 1: ADX")
+adx_len    = input.int(5, "ADX Length", minval=1, group="Fix 1: ADX")
+adx_smooth = input.int(1, "ADX Smoothing", minval=1, group="Fix 1: ADX")
+adx_level  = input.float(20, "ADX Level", minval=0, group="Fix 1: ADX")
 
 // ===== FIX 2: BASELINE =====
 use_wma    = input.bool(true, "Fix 2: Trade With The WMA", group="Fix 2: Baseline")
@@ -93,11 +93,16 @@ if strategy.position_size == 0
     if long_sig
         if in_session
             strategy.entry("Long", strategy.long)
-        strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+            strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
     else if short_sig
         if in_session
             strategy.entry("Short", strategy.short)
-        strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+            strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+
+if strategy.position_size > 0
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+else if strategy.position_size < 0
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
 
 // ===== PLOT =====
 plot(use_wma ? wma_line : na, "WMA", color.orange, linewidth=2)

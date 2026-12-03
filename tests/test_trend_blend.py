@@ -162,7 +162,8 @@ class SettingsTests(NotesHome):
     def test_unknown_settings_fall_back_and_are_saved(self):
         saved = tb.save_settings({"indicator": "magic", "timeframe": "4h", "length": "1",
                                   "overrides": {"MGC": "down", "MNQ": "auto", "NQ": "sideways", "x-y": "up"}})
-        self.assertEqual(saved, {"indicator": "best", "timeframe": "4h", "length": None, "overrides": {"MGC": "down"}})
+        self.assertEqual(saved, {"indicator": "best", "timeframe": "4h", "length": None, "overrides": {"MGC": "down"},
+                                 "sides": "trend"})
         self.assertEqual(tb.settings(), saved)
 
     def test_best_takes_the_top_score(self):

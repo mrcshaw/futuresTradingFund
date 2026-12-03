@@ -135,7 +135,12 @@
   ]
  },
  "reviewed": [
-  "7 ES 5m"
+  "30 GC 1h",
+  "7 ES 15m",
+  "7 ES 1h",
+  "7 ES 5m",
+  "7 YM 15m",
+  "7 YM 5m"
  ],
  "empty_charts": [],
  "version": 5

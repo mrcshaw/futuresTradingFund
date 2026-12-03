@@ -1,8 +1,75 @@
 {
  "sessions": 21,
  "unread": [],
- "moved": {},
- "flat": [],
+ "moved": {
+  "ema_len": {
+   "value": 50,
+   "net_profit": -218.0,
+   "max_drawdown": 538.5,
+   "trades": 2
+  },
+  "ema_slope_bars": {
+   "value": 2,
+   "net_profit": 103.5,
+   "max_drawdown": 217.0,
+   "trades": 1
+  },
+  "ema_min_angle": {
+   "value": 1.6875,
+   "net_profit": 103.5,
+   "max_drawdown": 217.0,
+   "trades": 1
+  },
+  "lookback": {
+   "value": 1200,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "break_buffer": {
+   "value": 3.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "use_trail": {
+   "value": false,
+   "net_profit": 603.5,
+   "max_drawdown": 17.0,
+   "trades": 1
+  },
+  "trail_pct": {
+   "value": 11.25,
+   "net_profit": 603.5,
+   "max_drawdown": 17.0,
+   "trades": 1
+  },
+  "ny_start_hr": {
+   "value": 23,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "ny_end_hr": {
+   "value": 3,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "hard_tp_dollars",
+  "ny_start_mn",
+  "ny_end_mn",
+  "use_fut_sess",
+  "fut_start_hr",
+  "fut_end_hr",
+  "max_trades_day",
+  "cool_bars",
+  "loss_cool_bars",
+  "daily_loss_lim"
+ ],
  "untested": [],
  "baseline": {
   "params": {
@@ -12,7 +79,7 @@
    "ema_min_angle": 6.75,
    "lookback": 300,
    "break_buffer": 0.75,
-   "pv": 1000.0,
+   "pv": 500.0,
    "stop_dollars": 300.0,
    "use_trail": true,
    "trail_pct": 45.0,
@@ -29,16 +96,25 @@
    "loss_cool_bars": 30,
    "daily_loss_lim": 500.0
   },
-  "net_profit": 0.0,
-  "max_drawdown": 0.0,
-  "trades": 0,
-  "win_rate": null,
+  "net_profit": 491.0,
+  "max_drawdown": 17.0,
+  "trades": 1,
+  "win_rate": 100.0,
   "profit_factor": null,
-  "biggest_winner": null,
-  "biggest_loser": null,
-  "held_loser": null,
-  "exits": []
+  "biggest_winner": 491.0,
+  "biggest_loser": 491.0,
+  "held_loser": 491.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": 491.0,
+    "favorable": 1145.5,
+    "adverse": -17.0
+   }
+  ]
  },
+ "reviewed": [],
  "empty_charts": [
   "CL 1h",
   "SI 1h",
@@ -47,7 +123,11 @@
   "CL 15m",
   "NG 5m",
   "SI 15m",
-  "CL 5m"
+  "CL 5m",
+  "SI 5m",
+  "LE 1h",
+  "LE 15m",
+  "GF 1h"
  ],
  "version": 5
 }

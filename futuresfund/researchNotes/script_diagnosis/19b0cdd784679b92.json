@@ -186,50 +186,13 @@
  },
  "reviewed": [
   "30 CL 1h",
+  "365 CL 5m",
+  "7 CL 15m",
   "90 CL 15m",
   "90 CL 1h"
  ],
  "empty_charts": [],
  "version": 5,
- "asks": 1,
- "read": false,
- "answer": {
-  "because": "The 90-day run has only 5 trades against the 13-trade minimum, so loosen the measured cooldown from 100 to 20, the value that produced 15 trades in the 21-session check.",
-  "script": null,
-  "params": {
-   "stop_dollars": 3000,
-   "tp_dollars": 7500,
-   "i_vf_en": true,
-   "i_ce_p1": 175,
-   "i_ce_gam": 6.8265,
-   "i_ce_kap": 3,
-   "i_am_cb": false,
-   "i_am_cc": false,
-   "i_am_cf": true,
-   "cooldown_bars": 20,
-   "use_session": false,
-   "sess_start_hr": 8,
-   "sess_start_mn": 0,
-   "sess_end_hr": 16,
-   "sess_end_mn": 0
-  },
-  "settings": {
-   "stop_dollars": 3000,
-   "tp_dollars": 7500,
-   "i_vf_en": true,
-   "i_ce_p1": 175,
-   "i_ce_gam": 6.8265,
-   "i_ce_kap": 3,
-   "i_am_cb": false,
-   "i_am_cc": false,
-   "i_am_cf": true,
-   "cooldown_bars": 100,
-   "use_session": false,
-   "sess_start_hr": 8,
-   "sess_start_mn": 0,
-   "sess_end_hr": 16,
-   "sess_end_mn": 0
-  },
-  "redesign": false
- }
+ "asks": 2,
+ "read": true
 }

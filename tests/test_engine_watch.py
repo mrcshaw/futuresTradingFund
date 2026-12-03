@@ -471,9 +471,11 @@ class EngineWatchTests(unittest.TestCase):
 
         self.assertTrue(engine_issue_asked("why isn't engine 3 running"))
         self.assertTrue(engine_issue_asked("why isn't engine 35 running?"))
+        # Engines 35-40 are LE and GF since 2026-11-30; 41 does not exist, so it is read as engines 4 and 1.
         self.assertTrue(engine_issue_asked("what wrong with engine 4"))
         self.assertTrue(engine_issue_asked("what's wrong with engine 4?"))
-        self.assertEqual(_engine_ids("why isn't engine 35 running?"), [3, 5])
+        self.assertEqual(_engine_ids("why isn't engine 35 running?"), [35])
+        self.assertEqual(_engine_ids("why isn't engine 41 running?"), [4, 1])
         self.board.agent_tasks["15 min chart developer"] = (
             "The 15-minute chart has finished the learning folder and createdStrategies. "
             "The strategy team is not writing a new strategy."

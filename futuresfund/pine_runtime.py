@@ -1600,11 +1600,12 @@ _EXCHANGE_TZ = {
     "YM": "America/Chicago", "MYM": "America/Chicago", "RTY": "America/Chicago", "M2K": "America/Chicago",
     "QO": "America/New_York", "GC": "America/New_York", "MGC": "America/New_York", "SI": "America/New_York",
     "CL": "America/New_York", "MCL": "America/New_York", "NG": "America/New_York",
-    "MBT": "America/Chicago", "BTC": "America/Chicago",
+    "MBT": "America/Chicago", "BTC": "America/Chicago", "LE": "America/Chicago", "GF": "America/Chicago",
 }
 _TICKER = {
     "ES": "CME_MINI:ES1!", "MES": "CME_MINI:MES1!", "NQ": "CME_MINI:NQ1!", "MNQ": "CME_MINI:MNQ1!", "M2K": "CME_MINI:M2K1!", "YM": "CBOT_MINI:YM1!",
     "QO": "COMEX_MINI:QO1!", "GC": "COMEX:GC1!", "CL": "NYMEX:CL1!", "SI": "COMEX:SI1!", "NG": "NYMEX:NG1!", "MBT": "CME:MBT1!",
+    "LE": "CME:LE1!", "GF": "CME:GF1!",
 }
 _MINUTES = {"1m": 1, "2m": 2, "3m": 3, "5m": 5, "10m": 10, "15m": 15, "30m": 30, "1h": 60, "4h": 240}
 

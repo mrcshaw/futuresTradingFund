@@ -1,0 +1,37 @@
+{
+ "reviewed": [
+  "365 SI 5m",
+  "7 NG 15m",
+  "7 NG 5m"
+ ],
+ "answer": {
+  "because": "The year run has only 21 trades, so the entry is too tight. The measured swingLen=12 move on the last 21 sessions raised profit from -1152 to 2439 with 26 trades, so shorten the swing length.",
+  "script": null,
+  "params": {
+   "stop_dollars": 3000,
+   "tp_dollars": 4000,
+   "swingLen": 12,
+   "use_session": true,
+   "sess_start_hr": 12,
+   "sess_end_hr": 13,
+   "desk_daily_loss": 1,
+   "desk_daily_profit": 18800,
+   "desk_max_trades_day": 2,
+   "desk_trade_side": "long"
+  },
+  "settings": {
+   "stop_dollars": 3000,
+   "tp_dollars": 4000,
+   "swingLen": 25,
+   "use_session": true,
+   "sess_start_hr": 12,
+   "sess_end_hr": 13,
+   "desk_daily_loss": 1,
+   "desk_daily_profit": 18800,
+   "desk_max_trades_day": 2,
+   "desk_trade_side": "long"
+  },
+  "redesign": false
+ },
+ "version": 5
+}

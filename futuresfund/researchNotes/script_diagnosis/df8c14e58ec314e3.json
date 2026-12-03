@@ -1,7 +1,43 @@
 {
  "reviewed": [
+  "30 MES 5m",
+  "7 M2K 5m",
   "7 MBT 5m",
+  "90 MES 5m",
   "90 MNQ 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "The 30-day run made $456 with a 1.257 profit factor and 45% win rate, and the measured sensitivity shows stop_dollars moved profit $3,518 on average, so the $200 stop is cutting the structure-break shorts before they develop; raising it to $250 reduces stop-outs and lifts the profit factor while keeping the $400 take profit above the stop.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 250,
+   "tp_dollars": 400,
+   "buildsweep": false,
+   "cooldown_bars": 9,
+   "use_session": false,
+   "sess_start_hr": 7,
+   "sess_start_mn": 0,
+   "sess_end_hr": 12,
+   "desk_daily_loss": 600,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 200,
+   "tp_dollars": 400,
+   "buildsweep": false,
+   "cooldown_bars": 9,
+   "use_session": false,
+   "sess_start_hr": 7,
+   "sess_start_mn": 0,
+   "sess_end_hr": 12,
+   "desk_daily_loss": 600,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ }
 }

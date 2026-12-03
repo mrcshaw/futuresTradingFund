@@ -144,6 +144,36 @@ def as_row(line: dict) -> dict:
     }
 
 
+# The ledger rotates when it grows past this, so reading it stays quick: the engines write about 90 MB of attempts
+# a day, and by 2026-12-02 the one file had reached 1.9 GB and slowed every failure-reasons report (owner: the
+# application was not responsive). The rotated part is gzipped beside it; reports read the live file only.
+ROTATE_BYTES = 256 * 1024 * 1024
+
+
+def _rotate(target: Path) -> None:
+    """Move a full ledger aside and gzip it in the background. Callers hold _LOCK."""
+    import gzip
+    import shutil
+
+    stamp = time.strftime("%Y-%m-%d_%H%M%S")
+    aside = target.with_name(f"{target.stem}_{stamp}{target.suffix}")
+    number = 1
+    while aside.exists() or Path(f"{aside}.gz").exists():
+        number += 1
+        aside = target.with_name(f"{target.stem}_{stamp}-{number}{target.suffix}")
+    target.replace(aside)
+
+    def pack():
+        try:
+            with open(aside, "rb") as raw, gzip.open(f"{aside}.gz", "wb") as packed:
+                shutil.copyfileobj(raw, packed)
+            aside.unlink()
+        except OSError:
+            pass  # the plain rotated file stays; the next rotation tries again
+
+    threading.Thread(target=pack, daemon=True, name="consistency-rotate").start()
+
+
 def record(row: dict, *, file: str, root: str, timeframe: str, stage_days: int | None, passed: bool, path: Path | None = None, limits: dict | None = None) -> dict | None:
     """Append one counted attempt. A run with an error or no trades is not a result and is not kept."""
     if not isinstance(row, dict) or row.get("error") or not int(row.get("trades") or 0):
@@ -153,6 +183,11 @@ def record(row: dict, *, file: str, root: str, timeframe: str, stage_days: int |
     try:
         with _LOCK:
             target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                if target.stat().st_size > ROTATE_BYTES:
+                    _rotate(target)
+            except OSError:
+                pass
             with open(target, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(line, default=str) + "\n")
     except OSError:

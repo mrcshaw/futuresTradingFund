@@ -1,37 +1,46 @@
 {
  "reviewed": [
+  "7 CL 15m",
   "90 CL 5m"
  ],
  "answer": {
-  "because": "The 90-day drawdown of $10,602 exceeds the $1,000 limit because the current stop of $3,000 allows individual losses to accumulate rapidly, whereas the golden strategy and the desk's risk limits prioritize a small fixed stop ($500) to keep per-trade risk low and drawdown controlled.",
+  "because": "The 7-day run had five trades, zero wins, and a -$121 largest loss against a -$111 largest win, so the $1,750 target is too far for the $85 stop; set the take profit to the measured $188 target that improved the 21-session result.",
   "script": null,
   "params": {
-   "stop_dollars": 500,
-   "tp_dollars": 4000,
+   "stop_dollars": 85,
+   "tp_dollars": 188,
    "min_slope": 0.0,
    "use_session": true,
    "sess_start_hr": 8,
-   "sess_start_mn": 0,
-   "sess_end_hr": 14,
+   "sess_start_mn": 1,
+   "sess_end_hr": 21,
    "sess_end_mn": 0,
-   "profile_lookback": 62,
-   "poc_zone_pct": 3.9062,
-   "delta_min_pct": 2.5,
-   "pivot_len": 40
+   "profile_lookback": 93,
+   "poc_zone_pct": 10.0,
+   "delta_min_pct": 81.2496,
+   "pivot_len": 49,
+   "desk_daily_loss": 187,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 1
   },
   "settings": {
-   "stop_dollars": 3000,
-   "tp_dollars": 4000,
+   "stop_dollars": 85,
+   "tp_dollars": 1750,
    "min_slope": 0.0,
    "use_session": true,
    "sess_start_hr": 8,
-   "sess_start_mn": 0,
-   "sess_end_hr": 14,
+   "sess_start_mn": 1,
+   "sess_end_hr": 21,
    "sess_end_mn": 0,
-   "profile_lookback": 62,
-   "poc_zone_pct": 3.9062,
-   "delta_min_pct": 2.5,
-   "pivot_len": 40
+   "profile_lookback": 93,
+   "poc_zone_pct": 10.0,
+   "delta_min_pct": 81.2496,
+   "pivot_len": 49,
+   "desk_daily_loss": 187,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 1
   },
   "redesign": false
  },

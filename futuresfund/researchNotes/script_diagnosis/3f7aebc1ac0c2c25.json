@@ -2,6 +2,38 @@
  "stalled": true,
  "version": 5,
  "reviewed": [
-  "30 MBT 5m"
- ]
+  "30 M2K 5m",
+  "30 MBT 5m",
+  "30 MNQ 5m",
+  "7 MES 5m"
+ ],
+ "answer": {
+  "because": "The 30-day miss is a 22.7% win rate with 16 of 22 trades closed by the $1 desk_daily_loss halt, so raise that daily loss limit to the desk\u2019s $150 loss-limit scale.",
+  "script": null,
+  "params": {
+   "stop_dollars": 400,
+   "tp_dollars": 500,
+   "cooldown_bars": 100,
+   "use_session": true,
+   "sess_start_hr": 10,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 150,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 3
+  },
+  "settings": {
+   "stop_dollars": 400,
+   "tp_dollars": 500,
+   "cooldown_bars": 100,
+   "use_session": true,
+   "sess_start_hr": 10,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 1,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 3
+  },
+  "redesign": false
+ }
 }

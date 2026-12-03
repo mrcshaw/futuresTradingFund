@@ -83,13 +83,36 @@
   ]
  },
  "reviewed": [
+  "30 MES 5m",
+  "7 M2K 15m",
   "7 MBT 15m",
   "7 MBT 5m",
+  "7 MES 1h",
   "90 MNQ 5m"
  ],
  "empty_charts": [],
  "version": 5,
  "asks": 2,
  "read": true,
- "repairs": 2
+ "repairs": 3,
+ "answer": {
+  "because": "The `lookback` input is declared but never read, so the script's POC volume profile is not built and the entry does not match its description.",
+  "script": "//@version=5\n// Built from: EMA SMA Pivot Filter (atr_len 16 to 14), rsi_3system_v2 (cooldown_bars 376), indicators: ta.ema, ta.rsi, ta.atr, ta.pivothigh, ta.pivotlow, ta.crossover, ta.crossunder.\nstrategy(\"POC Momentum Breakout v1 QO 5min chart\", overlay=true, default_qty_type=strategy.fixed, default_qty_value=1, initial_capital=50000, process_orders_on_close=true, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)\ntrade_contracts = input.int(1, \"Contracts\", minval=1, maxval=10, tooltip=\"Contracts each entry trades. The desk sets default_qty_value to this number.\")\n// ===== DOLLAR STOP: the desk converted the ATR exit to this stop =====\npv = input.float(5, \"Point Value ($)\")\nstop_dollars = input.int(10, \"Stop ($)\", minval=10, maxval=5000, step=10)\ntp_dollars = input.int(50, \"Take Profit ($)\", minval=10, step=10)\nlong_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv\nlong_limit = close + tp_dollars / pv\nshort_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv\nshort_limit = close - tp_dollars / pv\nif strategy.position_size != 0 and not na(stop_dollars)\n    if strategy.openprofit <= -stop_dollars\n        strategy.close_all(comment=\"Open P&L > SL Risk\")\n// ===== SESSION =====\nuse_session   = input.bool(true, \"Use Session Filter\")\nsess_start_hr = input.int(18, \"Session Start Hour (ET)\")\nsess_start_mn = input.int(0,  \"Session Start Minute\")\nsess_end_hr   = input.int(16,  \"Session End Hour (ET)\")\nsess_end_mn   = input.int(0,  \"Session End Minute\")\nsess_bar_hr = hour(time, \"America/New_York\")\nsess_bar_mn = minute(time, \"America/New_York\")\nsess_bar_t = sess_bar_hr * 100 + sess_bar_mn\nsess_clock_start = sess_start_hr * 100 + sess_start_mn\nsess_clock_end = sess_end_hr * 100 + sess_end_mn\nin_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))\nif not in_session\n    strategy.close_all(comment=\"Session\")\n\n// Inputs\nlookback = input.int(60, \"Profile Lookback\", minval=30, maxval=100)\nrsi_len = input.int(14, \"RSI Length\", minval=5, maxval=50)\ncooldown_bars = input.int(3, \"Cooldown Bars\", minval=1, maxval=20)\n\n// Indicators\nrsi_val = ta.rsi(close, rsi_len)\nema_fast = ta.ema(close, 9)\nema_slow = ta.ema(close, 21)\n\n// Pivot Structure\nleft = 5\nright = 5\np_high = ta.pivothigh(high, left, right)\np_low = ta.pivotlow(low, left, right)\n\n// Trend Filter: Higher Lows / Lower Highs structure\nvar float last_pivot_low = na\nvar float last_pivot_high = na\nvar int last_pivot_type = 0 // 1=low, -1=high\n\nif not na(p_low)\n    last_pivot_low := p_low\n    last_pivot_type := 1\nif not na(p_high)\n    last_pivot_high := p_high\n    last_pivot_type := -1\n\n// Momentum Confirmation\nmomentum_up = ta.crossover(ema_fast, ema_slow)\nmomentum_dn = ta.crossunder(ema_fast, ema_slow)\n\n// RSI Filter\nrsi_oversold = rsi_val < 30\nrsi_overbought = rsi_val > 70\n\n// POC Volume Profile\nvar float poc_price = na\nvar float poc_delta = 0.0\nif bar_index >= lookback\n    float min_low = low[lookback - 1]\n    float max_high = high[lookback - 1]\n    for i = 1 to lookback - 1\n        min_low := math.min(min_low, low[i])\n        max_high := math.max(max_high, high[i])\n    int rows = 10\n    float bin_size = (max_high - min_low) / rows\n    if bin_size > 0\n        int poc_idx = 0\n        float max_vol = 0.0\n        for r = 0 to rows - 1\n            float bin_low = min_low + r * bin_size\n            float bin_high = bin_low + bin_size\n            float bin_vol = 0.0\n            for j = 0 to lookback - 1\n                float c = close[j]\n                if c >= bin_low and c < bin_high\n                    bin_vol += volume[j]\n            if bin_vol > max_vol\n                max_vol := bin_vol\n                poc_idx := r\n        poc_price := min_low + (poc_idx + 0.5) * bin_size\n        float vol_above = 0.0\n        float vol_below = 0.0\n        for j = 0 to lookback - 1\n            float c = close[j]\n            if c > poc_price\n                vol_above += volume[j]\n            else if c < poc_price\n                vol_below += volume[j]\n        poc_delta := vol_above - vol_below\n\n// Entry Conditions\nlong_cond = poc_delta > 20 and close > poc_price and close > open\nshort_cond = poc_delta < -20 and close < poc_price and close < open\n\n// Cooldown Logic\nvar int last_entry_bar = -cooldown_bars\n\n// Session Filter\ninSession = not na(time(timeframe.period, \"0930-1600\", \"America/New_York\"))\n\n// Execution\nif long_cond and bar_index >= cooldown_bars and last_entry_bar <= bar_index - cooldown_bars and inSession\n    if in_session\n        strategy.entry(\"Long\", strategy.long)\n        strategy.exit(\"Exit Long\", \"Long\", stop=long_stop, limit=long_limit)\n    last_entry_bar := bar_index\n\nif short_cond and bar_index >= cooldown_bars and last_entry_bar <= bar_index - cooldown_bars and inSession\n    if in_session\n        strategy.entry(\"Short\", strategy.short)\n        strategy.exit(\"Exit Short\", \"Short\", stop=short_stop, limit=short_limit)\n    last_entry_bar := bar_index\n\n// Exits\nstop_dist = stop_dollars / pv\ntp_dist = tp_dollars / pv\n\nstrategy.exit(\"Exit Long\", \"Long\", stop=long_stop, limit=long_limit)\nstrategy.exit(\"Exit Short\", \"Short\", stop=short_stop, limit=short_limit)\n// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====\ndesk_close_t = hour(time_close, \"America/New_York\") * 100 + minute(time_close, \"America/New_York\")\ndesk_closed = desk_close_t >= 1600 and desk_close_t < 1800\nif desk_closed\n    strategy.cancel_all()\n    if strategy.position_size != 0\n        strategy.close_all(comment=\"Desk close 16:00\", immediately=true)",
+  "params": null,
+  "settings": {
+   "trade_contracts": 1,
+   "pv": 2.0,
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "lookback": 60,
+   "rsi_len": 14,
+   "cooldown_bars": 3
+  },
+  "redesign": false
+ }
 }

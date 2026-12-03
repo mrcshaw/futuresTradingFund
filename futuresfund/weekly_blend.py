@@ -48,8 +48,30 @@ from datetime import date, datetime, timedelta
 from itertools import combinations, product
 from pathlib import Path
 
+# The owner's target for a weekly blend (2026-11-27): "over 80% wins and over 40,000 on 2000 draw down".
+TARGET = {"win_rate": 80.0, "profit": 40000.0, "drawdown": 2000.0}
+# A blend is listed only when it makes at least this much a week on average: its profit over every calendar week
+# it covers, quiet weeks included (owner, 2026-11-28: "do not add a weekly blend that makes less than 3000 a week").
+MIN_PER_WEEK = 3000.0
 GOAL_PER_STRATEGY = 250.0      # dollars a week for each strategy in a blend: the floor to aim for, never a cap
-MIN_WEEKS = 26                 # a blend is judged on at least this many traded weeks it was tested on together
+# Recent weeks only (owner, 2026-11-28: "no weekly blend should be testing an entire year. it is called a weekly blend
+# because it is for a week. recent weeks only 4 weeks and 2 weeks is just a gauge for testing the last week"). The year
+# is research's gate: a strategy is only a candidate because it made money on its year. Blends, sizing, limits, the
+# floor and the ranking all read the last WINDOW_WEEKS weeks of each strategy's latest rerun (recent_store).
+WINDOW_WEEKS = 4
+LAST_WEEK_DAYS = 7             # the last week: the last 7 days of the window, the gauge the owner reads on TradingView
+MIN_TRADES_WINDOW = 4          # a strategy took at least this many trades in the window
+# The purpose (owner, 2026-11-29): "not to be profitable over the last 4 weeks, but to trade at a high rate according to
+# the recent market conditions based on a strategy that has been profitable over the last year. if it has a bad week 3
+# weeks ago but the last week has a 100% win rate then that strategy is good from a weekly blend point of view."
+# So the year is the entry ticket (research's test, never run again here), the last week's win rate is the test, and
+# the last 2 and 4 weeks are gauges shown beside it that never drop a strategy or a blend.
+WIN_LINE = 80.0                # a strategy is in for the week when its version won this share of last week's trades
+MIN_LAST_WEEK_TRADES = 3       # on at least this many trades (the owner's example had 3)
+POOL_PER_MARKET = 6            # the best versions on each instrument that go into the week's blends
+VERSIONS = ("both", "short", "long", "trend")
+STALE_DAYS = 3                 # a strategy whose rerun ends more than this many days before the newest is left out
+MIN_WEEKS = 3                  # a blend is judged on at least this many weeks it was tested on together
 MIN_MEMBERS = 2
 MAX_MEMBERS = 4
 SIZED_LIMIT = 150              # kept blends sized for the accounts, the most consistent first
@@ -64,21 +86,95 @@ MIX_LIMITS = {2: 10, 3: 6, 4: 4}   # the largest size of a member in a mix, in o
 SHOWN = 100                    # rows kept for each account
 KEPT_LIMIT = 200000            # kept blends remembered, the most consistent first
 SESSIONS_A_YEAR = 252.0
-REFRESH_SECONDS = 2 * 3600    # the Blend researcher looks again every two hours
+REFRESH_SECONDS = 3600        # the Blend researcher looks again every hour (owner, 2026-12-02: keep up with the day)
 BOOT_DELAY_SECONDS = 300
 
-# The owner's two accounts (owner, 2026-11-15/16). The limits on one strategy and on a blend come from the plan:
-# drawdown at most half the trail, the worst day at most a quarter of it.
+# The owner's two accounts (owner, 2026-11-15/16). The desk once also capped a blend's worst day at a quarter of the
+# trail ($875 / $500); the owner removed that on 2026-11-28 ("there is a limit in place that we do not want"). What
+# holds now: the drawdown he sets on the page, the account's trail (checked from every start day), its contract
+# limit, and no strategy whose stop risks more than STOP_CAP on one trade. The drawdown is $2,000 on both since
+# 2026-11-27 (owner: "over 40,000 on 2000 draw down"); the start-day breach check still reports the 50k trail.
 ACCOUNTS = {
     "100k": {
         "label": "100k", "size": 100000, "trail": 3500.0, "lock_at": 3000.0, "open_profit": False, "end_of_day": True,
-        "target": 6000.0, "drawdown": 1750.0, "worst_day": 875.0, "worst_week": -875.0,
+        "target": 6000.0, "drawdown": 2000.0, "worst_day": None, "worst_week": None,
     },
     "50k": {
         "label": "50k", "size": 50000, "trail": 2000.0, "lock_at": 2600.0, "open_profit": True, "end_of_day": False,
-        "target": None, "drawdown": 1000.0, "worst_day": 500.0, "worst_week": -500.0,
+        "target": None, "drawdown": 2000.0, "worst_day": None, "worst_week": None,
     },
 }
+_BUILT_IN_DRAWDOWN = {name: rule["drawdown"] for name, rule in ACCOUNTS.items()}
+# The owner sets each account's drawdown on the Weekly blends page (2026-11-28). It is kept beside the book, outside
+# the code, and read at the start of every blend run.
+DRAWDOWN_RANGE = (100.0, 100_000.0)
+_SETTINGS_CACHE: dict = {}
+
+
+def settings_path() -> Path:
+    from futuresfund.book import BOOK_PATH
+
+    return Path(BOOK_PATH).parent / "weekly_blend_settings.json"
+
+
+def blend_settings() -> dict:
+    """{"drawdown": {account: dollars}} as saved on the page; an account never saved keeps its built-in drawdown.
+    On the desk's shared folder a file being replaced looks missing for a moment, so a read is retried and then
+    the last good copy is used."""
+    path = settings_path()
+    saved = _SETTINGS_CACHE.get(str(path))
+    for _attempt in range(8):
+        try:
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            _SETTINGS_CACHE[str(path)] = saved
+            break
+        except (OSError, ValueError):
+            time.sleep(0.05)
+    saved = saved if isinstance(saved, dict) else {}
+    chosen = saved.get("drawdown") if isinstance(saved.get("drawdown"), dict) else {}
+    out = {}
+    for name, rule in ACCOUNTS.items():
+        try:
+            value = float(chosen[name])
+        except (KeyError, TypeError, ValueError):
+            value = _BUILT_IN_DRAWDOWN[name]
+        out[name] = value
+    return {"drawdown": out, "changed_at": saved.get("changed_at") or ""}
+
+
+def apply_settings() -> dict:
+    """Put the saved drawdowns on the accounts before a run."""
+    chosen = blend_settings()
+    for name, value in chosen["drawdown"].items():
+        ACCOUNTS[name]["drawdown"] = value
+    return chosen
+
+
+def save_settings(drawdown: dict) -> dict:
+    """Save the drawdown for one or more accounts from the page."""
+    current = blend_settings()["drawdown"]
+    for name, value in (drawdown or {}).items():
+        if name not in ACCOUNTS:
+            raise ValueError(f"There is no {name} account here.")
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"The {name} drawdown must be a dollar amount.") from None
+        low, high = DRAWDOWN_RANGE
+        if not low <= number <= high:
+            raise ValueError(f"The {name} drawdown must be between ${low:,.0f} and ${high:,.0f}.")
+        current[name] = round(number, 2)
+    path = settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {"drawdown": current, "changed_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    os.replace(temp, path)
+    _SETTINGS_CACHE[str(path)] = data
+    apply_settings()
+    return blend_settings()
+
+
 # A strategy on its own (the account-grade guide, by week). Tightened once the table shows what is reachable.
 WEEKS_UP_SHARE = 60.0
 RECENT_WEEKS = 6
@@ -86,12 +182,19 @@ MIN_PROFIT_FACTOR = 1.3
 MIN_TRADES_A_YEAR = 50
 
 GUIDELINES = [
+    "Recent weeks only: a blend is judged on its strategies' last 4 weeks, with the last 2 weeks and the last week as the "
+    "gauges. The year is research's test, and a strategy is here only because it passed it; the blends never test it again.",
+    "Get the most out of the market now, at a very high win rate: the most a week over the last 4 weeks, with the win rate "
+    "counted heavily.",
     "Consistency is the key: look for strategies that make money every week, or at least every two weeks. A blend usually has one strategy going for big wins and steadier ones that cover its losses.",
     "Start from a strategy that already makes money on its own. The job is weeks of $250 or more for each strategy, not rescuing a losing script.",
     "$250 a week is the least to aim for, not a target to stop at. Push each strategy's profit as high as it will go.",
     "Set the stop and the target to whatever the strategy needs to reach the profit goal. There is no limit on what one trade risks.",
     "A blend runs on one account, so its strategies are judged together as one result: the worst week, the worst day, the drawdown and no breach of the 50k or 100k trail on any start day are the blend's, never one strategy's alone.",
     "Change input values only. Each script keeps its own exit, and no entry filter is added.",
+    "Split a strategy by side when one side carries it: a strategy whose longs lost while its shorts made money (or the "
+    "other way) is also measured as a shorts-only (or longs-only) copy, with the desk side switch's Trade side set to "
+    "that side. The copy competes like any other strategy, and its script is handed out with that side set.",
     "One strategy for each instrument, on 2 to 4 instruments. A micro and its full-size contract are the same instrument (MNQ is NQ, MGC is GC), so a blend never holds two strategies on one instrument.",
     "Every instrument is in contention: full-size ES, NQ, YM and GC as well as the micros.",
     "A strategy whose losing weeks fall on different dates from the other members' is worth more than a bigger earner that loses the same weeks. Say which weeks it covers.",
@@ -156,6 +259,33 @@ def fresh_trades() -> dict:
         if not isinstance(mine, dict) or mine.get("error") or not mine.get("trades")                 or str(entry.get("through") or "") > str(mine.get("through") or ""):
             store[key] = entry
     return store
+
+
+def recent_store(store: dict, weeks: int | None = None) -> dict:
+    """Each strategy's trades of the last `weeks` weeks (WINDOW_WEEKS), up to the newest bar any rerun has. A strategy
+    whose rerun stopped more than STALE_DAYS before that is kept out with the reason. None for weeks keeps the store."""
+    weeks = WINDOW_WEEKS if weeks is None else weeks
+    if not weeks:
+        return store
+    ends = [_epoch_of(e.get("through")) for e in store.values() if isinstance(e, dict) and e.get("trades")]
+    ends = [e for e in ends if e]
+    if not ends:
+        return store
+    newest = max(ends)
+    start = _stamp(newest - weeks * 7 * 86400)
+    out = {}
+    for key, entry in store.items():
+        if not isinstance(entry, dict) or entry.get("error") or not entry.get("trades"):
+            out[key] = entry
+            continue
+        through = _epoch_of(entry.get("through")) or 0
+        if newest - through > STALE_DAYS * 86400:
+            out[key] = {**entry, "trades": [], "error": f"its rerun ends {entry.get('through')}, before the last {weeks} weeks"}
+            continue
+        recent = [t for t in entry["trades"] if str(t.get("in") or "") >= start]
+        out[key] = {**entry, "trades": recent, "from": start, "count": len(recent),
+                    **({} if recent else {"error": f"no trades in the last {weeks} weeks"})}
+    return out
 
 
 def distinct(pool_rows: list[dict], store: dict) -> list[dict]:
@@ -232,6 +362,7 @@ def delete_blend(key: str) -> bool:
 MARKETS = {
     "NQ": "Nasdaq", "MNQ": "Nasdaq", "ES": "S&P 500", "MES": "S&P 500", "YM": "Dow", "MYM": "Dow",
     "GC": "Gold", "MGC": "Gold", "RTY": "Russell", "M2K": "Russell", "CL": "Oil", "MCL": "Oil",
+    "LE": "Cattle", "GF": "Cattle",
 }
 
 
@@ -378,15 +509,41 @@ MEASURE_CAPITAL = 100_000_000
 _CAPITAL = re.compile(r"initial_capital\s*=\s*[0-9_.eE+]+")
 
 
-def measure_text(candidate: dict, pine: str | None = None, side: str | None = None) -> str:
-    """The copy the desk measures: run_text on the side asked for, with a backtest account that cannot run out."""
-    text = on_side(run_text(candidate, pine), side)
+def measure_text(candidate: dict, pine: str | None = None, side: str | None = None, trend: dict | None = None) -> str:
+    """The copy the desk measures: run_text on the side asked for (a one-side copy's own side when none is asked),
+    with a backtest account that cannot run out."""
+    side = side or candidate.get("side")
+    if candidate.get("as_written"):
+        # The owner's own script runs as written: only TradingView's own one-side rule is added, as it is handed back.
+        text = on_side(run_text(candidate, pine), side if side in SIDES else None)
+    else:
+        text, _note = with_side(run_text(candidate, pine), side, trend)
     return _CAPITAL.sub(f"initial_capital={MEASURE_CAPITAL}", text, count=1)
 
 
-def candidates() -> list[dict]:
+def with_side(pine: str, side: str | None, trend: dict | None = None) -> tuple[str, str | None]:
+    """The script on one side, or with the trend, through the desk side switch (owner, 2026-11-28).
+
+    Returns the script and None, or, when the switch cannot guard every entry, the script on the one side through
+    TradingView's own rule (on_side) and the reason. With the trend has no such fallback: it raises SwitchError."""
+    from futuresfund import side_switch
+
+    if side not in side_switch.SIDES or side == "both":
+        return pine, None
+    try:
+        return side_switch.add(pine, side, trend), None
+    except side_switch.SwitchError as error:
+        if side == "trend":
+            raise
+        return on_side(pine, side), str(error)
+
+
+def candidates(store: dict | None = None, with_sides: bool = True) -> list[dict]:
     """Every profitable backtested strategy, once each: the owner's own sets first, then the library, the one-year
-    list and the notes. A strategy with a lookback past TradingView's 5,000 bars is left out: it cannot run there."""
+    list and the notes. A strategy with a lookback past TradingView's 5,000 bars is left out: it cannot run there.
+
+    With with_sides, a strategy whose longs lost while its shorts made money (or the other way) also comes as a
+    one-side copy (side_copies), judged from its kept trades in store (fresh_trades when not given)."""
     from futuresfund import library
     from futuresfund.research_rules import over_lookback
 
@@ -424,6 +581,42 @@ def candidates() -> list[dict]:
     return out
 
 
+# --------------------------------------------------------------------------- one-side copies (owner, 2026-11-28)
+
+# "have the researchers consider dividing the scripts up into ones that only take shorts or only take longs for the
+# weekly blends" (owner, 2026-11-28). A strategy whose longs lost money while its shorts made money over its measured
+# year (or the other way) is also measured as a copy that takes only its winning side, with the desk side switch
+# (side_switch.py) set to that side. The copy competes like any other strategy; one strategy per instrument still holds.
+SIDE_COPY_MIN_TRADES = 4        # the winning side took at least this many trades in the recent weeks
+
+
+def side_copy_key(key: str, side: str) -> str:
+    return f"{key}:{side}"
+
+
+def side_copies(pool: list[dict], store: dict) -> list[dict]:
+    """The one-side copies worth measuring: the side that made money when the other side lost."""
+    from futuresfund.side_switch import WORDS
+
+    out = []
+    for cand in pool:
+        if cand.get("as_written") or cand.get("side"):
+            continue
+        entry = store.get(cand["key"])
+        trades = entry.get("trades") if isinstance(entry, dict) and not entry.get("error") else None
+        if not trades or not all(t.get("side") in ("long", "short") for t in trades):
+            continue
+        made = {"long": [0.0, 0], "short": [0.0, 0]}
+        for t in trades:
+            made[t["side"]][0] += float(t.get("pnl") or 0)
+            made[t["side"]][1] += 1
+        for side, other in (("long", "short"), ("short", "long")):
+            if made[side][0] > 0 and made[other][0] < 0 and made[side][1] >= SIDE_COPY_MIN_TRADES:
+                out.append({**cand, "key": side_copy_key(cand["key"], side), "side": side, "side_of": cand["key"],
+                            "title": f"{cand['title']} ({WORDS[side]})"})
+    return out
+
+
 # --------------------------------------------------------------------------- measuring
 
 def _per_contract(trade: dict, root: str) -> dict | None:
@@ -442,6 +635,7 @@ def _per_contract(trade: dict, root: str) -> dict | None:
     adverse = float(adverse) if adverse is not None else min(0.0, pnl)
     favorable = float(favorable) if favorable is not None else max(0.0, pnl)
     return {"in": str(trade.get("entry_time") or ""), "out": str(trade.get("exit_time") or ""),
+            "side": "long" if side > 0 else "short",
             "pnl": round(pnl / qty, 4), "gross": round(gross / qty, 4),
             "adverse": round(min(adverse, 0.0) / qty, 4), "favorable": round(favorable / qty, 4)}
 
@@ -482,17 +676,20 @@ def on_side(pine: str, side: str | None) -> str:
             f"strategy.risk.allow_entry_in({SIDES[side]})\n")
 
 
-def script_view(candidate: dict, side: str | None = None) -> dict | None:
+def script_view(candidate: dict, side: str | None = None, trend: dict | None = None) -> dict | None:
     """The script a blend member runs, as the desk reran it: its settings filled in, the desk's costs and daily close
-    added, and for a trend blend member, the one side its trend allows."""
+    added, and for a one-side copy or a trend blend member, the desk side switch set to its side or to With the trend."""
+    from futuresfund import side_switch
+
     pine = _script_for(candidate)
     if not pine:
         return None
     root = candidate["root"]
-    side = side if side in SIDES else None
+    side = side or candidate.get("side")
+    side = side if side in side_switch.SIDES and side != "both" else None
     if candidate.get("as_written"):
         # The owner's own script: handed back as written, with only the trend's side added when it is not there.
-        own = on_side(pine, side) if side and SIDES[side] not in pine else pine
+        own = on_side(pine, side) if side in SIDES and SIDES[side] not in pine else pine
         return {"title": f"{candidate['title']} — {root} {candidate['timeframe']} (your script)", "pine": own,
                 "note": f"Your own script from {candidate.get('source')}, run as written."}
     header = (
@@ -500,11 +697,29 @@ def script_view(candidate: dict, side: str | None = None) -> dict | None:
         f"// Source file: {candidate.get('file') or 'n/a'}  version (source_sha): {candidate.get('source_sha') or 'n/a'}\n"
         "// The exact copy the desk reran for the blends: the settings filled in, desk costs and the 16:00-18:00 flat added.\n"
     )
+    note = f"Settings: {', '.join(f'{k} {v}' for k, v in sorted((candidate.get('params') or {}).items())) or 'as written'}."
+    body = run_text(candidate, pine)
     if side:
-        header += f"// Trend blend copy: {side}s only, the side of {root}'s trend. A {'long' if side == 'short' else 'short'} signal only closes the open trade.\n"
-    title = f"{candidate['title']} — {root} {candidate['timeframe']}" + (f" ({side}s only)" if side else "")
-    return {"title": title, "pine": header + on_side(run_text(candidate, pine), side),
-            "note": f"Settings: {', '.join(f'{k} {v}' for k, v in sorted((candidate.get('params') or {}).items())) or 'as written'}."}
+        try:
+            text, fallback = with_side(body, side, trend)
+        except side_switch.SwitchError as error:
+            text, fallback, side = body, None, None
+            note += f" The side switch could not be added ({error}), so this copy trades both sides as written."
+        if side and fallback:
+            header += (f"// {side_switch.WORDS[side].capitalize()}: strategy.risk.allow_entry_in at the end, because the side "
+                       f"switch could not be added ({fallback}). A {'long' if side == 'short' else 'short'} signal only "
+                       "closes the open trade.\n")
+        elif side == "trend":
+            header += (f"// Trade side is With the trend in the Desk side switch inputs: longs while {root}'s trend reads up, "
+                       "shorts while it reads down, both while it ranges. Each change of side is labelled on the chart.\n")
+        elif side:
+            header += (f"// Trade side is {side_switch.SIDES[side]} in the Desk side switch inputs: a "
+                       f"{'long' if side == 'short' else 'short'} signal only closes the open trade. Set it to Both sides "
+                       "to trade the script as written, or With the trend to switch sides as the trend turns.\n")
+        body = text
+    words = f" ({side_switch.describe(side, trend)})" if side and not candidate.get("side") else ""
+    title = f"{candidate['title']} — {root} {candidate['timeframe']}{words}"
+    return {"title": title, "pine": header + body, "note": note, "side": side}
 
 
 _KNOWN = {"at": 0.0, "by_key": {}}   # the candidates by key, so a click does not rescan every research note
@@ -516,10 +731,13 @@ def remember(rows: list[dict]) -> None:
 
 
 def script_for_key(key: str, side: str | None = None) -> dict | None:
-    candidate = _KNOWN["by_key"].get(key)
+    # A version's key is its strategy's key and the side: "<key>:short", "<key>:long" or "<key>:trend".
+    base, _colon, own_side = str(key).partition(":")
+    side = side or (own_side if own_side in ("short", "long", "trend") else None)
+    candidate = _KNOWN["by_key"].get(base)
     if candidate is None or time.time() - _KNOWN["at"] > KNOWN_SECONDS:
         remember(candidates())
-        candidate = _KNOWN["by_key"].get(key)
+        candidate = _KNOWN["by_key"].get(base)
     return script_view(candidate, side) if candidate else None
 
 
@@ -584,15 +802,38 @@ def _retry(entry) -> bool:
     return time.time() - at > RETRY_SECONDS
 
 
-def measure_missing(limit: int | None = None, threads: int = MEASURE_THREADS) -> dict:
-    """Measure the candidates with no trades kept yet, a few at a time, saving each as it finishes."""
+def behind(row: dict, entry, frames: dict) -> bool:
+    """True for a strategy the Trend researcher does not rerun (a research note) whose kept trades stop before its
+    chart's newest bars and were measured over a day ago (owner, 2026-12-02: the blends keep improving with the new
+    backtests and price data that come in). The library and the owner's sets are rerun daily by the Trend researcher."""
+    from futuresfund import trend_blend
+
+    if not isinstance(entry, dict) or entry.get("error") or not entry.get("trades") or trend_blend.in_library(row):
+        return False
+    return trend_blend.stale(row, entry, frames)
+
+
+def todo_rows(pool: list[dict], known: dict) -> list[dict]:
+    """The candidates to measure: never measured, failed over a day ago, or behind their chart's newest bars."""
+    frames: dict = {}
+    return [row for row in pool
+            if row["key"] not in known or _retry(known[row["key"]]) or behind(row, known[row["key"]], frames)]
+
+
+def measure_missing(limit: int | None = None, threads: int = MEASURE_THREADS, announce: bool = False) -> dict:
+    """Measure the candidates with no trades kept yet, and rerun on the latest bars the ones that fell behind, a few at
+    a time, saving each as it finishes."""
     from concurrent.futures import ThreadPoolExecutor
 
-    pool = candidates()
     known = fresh_trades()
-    todo = [row for row in pool if row["key"] not in known or _retry(known[row["key"]])]
+    pool = candidates(known)
+    todo = todo_rows(pool, known)
+    again = {row["key"] for row in todo if row["key"] in known and not known[row["key"]].get("error")}
     if limit:
         todo = todo[:limit]
+    if announce and todo:
+        _post(f"Measuring {len(todo)} profitable backtested strategies: {len(todo) - len(again)} new and {len(again)} "
+              f"rerun on the latest bars. The table fills in every {PARTIAL_EVERY}.", "log")
     _STATUS.update({"step": "measuring", "done": 0, "total": len(todo), "current": ""})
     local = threading.local()
     blending = threading.Lock()
@@ -602,9 +843,18 @@ def measure_missing(limit: int | None = None, threads: int = MEASURE_THREADS) ->
         if frames is None:
             frames = local.frames = {}
         _STATUS["current"] = f"{row['title']} {row['root']} {row['timeframe']}"
-        entry = measure_one(row, frames)
+        if row["key"] in again:
+            from futuresfund.trend_blend import rerun
+
+            # On the latest year of its chart, up to the newest bar, like the Trend researcher's daily rerun.
+            entry = rerun(row, frames)
+        else:
+            entry = measure_one(row, frames)
         with _LOCK:
             store = load_trades()
+            if row["key"] in again and entry.get("error") and isinstance(store.get(row["key"]), dict):
+                # A failed rerun keeps the trades already kept, and is tried again after a day.
+                entry = {**store[row["key"]], "at": entry["at"], "rerun_error": entry["error"]}
             store[row["key"]] = entry
             _write(trades_path(), store)
             _STATUS["done"] += 1
@@ -739,10 +989,15 @@ class Blend:
             days.append(day_out)
         self.count = count
         self.days = days
+        # The last day of the window, for the last week's figures (owner, 2026-11-28).
+        self.end = end if span else (max(days) if days else None)
         # Trades in the span on each column: a blend's expectancy is its profit over the trades its sizes take.
         self.N = np.zeros(width)
+        # Winning trades on each column, for the blend's and each member's win rate (owner, 2026-11-27).
+        self.WON = np.zeros(width)
         for row in trades:
             self.N[row[6]] += 1
+            self.WON[row[6]] += row[3] > 0
         # Each session day's first exit, in order: where a day starts and where an account can start.
         self.day_starts = [i for i in range(count) if i == 0 or days[i] != days[i - 1]]
         self.day_list = [days[i] for i in self.day_starts]
@@ -811,6 +1066,34 @@ class Blend:
             "drawdown": max(0.0, drawdown), "worst_day": float(min(0.0, day_low.min())), "weekly": judged, **periods,
         }
 
+    def last_week(self, s, member: int | None = None, days: int | None = None) -> dict:
+        """The last LAST_WEEK_DAYS days of the window at these counts (one member's columns with `member`): the profit,
+        the trades, how many won and how many session days had a trade (owner, 2026-11-28: "a static for what the
+        strategies made over the last week", "there needs to be at least one trade day")."""
+        import numpy as np
+
+        if not self.count or self.end is None:
+            return {"profit": 0.0, "trades": 0, "won": 0, "days": 0}
+        sizes = np.array(s, dtype=float)
+        if member is not None:
+            sizes = np.array([sizes[c] if owner == member else 0.0 for c, (owner, _name) in enumerate(self.columns)])
+        # The first day counts, as in window_stats (owner, 2026-12-02: the TradingView last-7-days reading).
+        since = self.end - timedelta(days=days or LAST_WEEK_DAYS)
+        profit, trades, won, days = 0.0, 0, 0, set()
+        for e in range(self.count):
+            if self.days[e] < since:
+                continue
+            taken = self.P[e] * sizes
+            used = np.nonzero((self.P[e] != 0) & (sizes > 0))[0]
+            if not used.size:
+                continue
+            value = float(taken.sum())
+            profit += value
+            trades += 1
+            won += value > 0
+            days.add(self.days[e])
+        return {"profit": round(profit, 2), "trades": trades, "won": won, "days": len(days)}
+
     def breaches(self, s, account: str) -> dict:
         """Every session day as a start: how many breached the account's trail, and the days to its target."""
         import numpy as np
@@ -872,7 +1155,9 @@ class Blend:
 
 def fits(found: dict, account: str, equivalents: float) -> bool:
     rule = ACCOUNTS[account]
-    return (found["every_period"] and found["drawdown"] <= rule["drawdown"] and -found["worst_day"] <= rule["worst_day"]
+    day_ok = rule.get("worst_day") is None or -found["worst_day"] <= rule["worst_day"]
+    # Sized on the last week (owner, 2026-11-29): it made money there, inside the drawdown the owner set.
+    return (found["profit"] > 0 and found["drawdown"] <= rule["drawdown"] and day_ok
             and equivalents <= max_contracts(account) + 1e-9)
 
 
@@ -928,7 +1213,7 @@ def size_blend(blend: Blend, ladders: list[list[tuple]], account: str, start: li
             trial = list(steps)
             trial[i] -= 1
             t_vec, t_found, t_used = state(trial)
-            if not t_found["every_period"]:
+            if t_found["profit"] <= 0:
                 continue
             t_checked = blend.breaches(t_vec, account)
             score = (t_checked["breaches"], -t_found["profit"])
@@ -950,6 +1235,34 @@ def _span(entry: dict) -> tuple[date, date] | None:
         if not trades:
             return None
         return min(session_day(t["in"]) for t in trades), max(session_day(t["out"]) for t in trades)
+
+
+STOP_CAP = {"full": 5000.0, "micro": 500.0}
+
+
+def stop_over_cap(candidate: dict) -> str | None:
+    """Why a strategy's stop risks too much on one trade, or None. A full-size chart counted on its micro risks a tenth."""
+    from futuresfund.research_rules import is_micro
+
+    risk = stop_risk(candidate)
+    if risk is None:
+        return None
+    cap = STOP_CAP["micro"] if is_micro(candidate["root"]) else STOP_CAP["full"]
+    if risk > cap:
+        return f"its stop risks {_money(risk)} on one trade, over the {_money(cap)} cap for {candidate['root']}"
+    return None
+
+
+def _worst_day(trades: list[dict]) -> float:
+    """The worst day of closed profit, or the worst open loss of one trade when that is worse (open trades count at
+    their worst price, as the blends judge them)."""
+    days: dict = {}
+    for trade in trades:
+        day = session_day(trade["out"])
+        days[day] = days.get(day, 0.0) + float(trade["pnl"])
+    closed = min(days.values()) if days else 0.0
+    opened = min((float(trade.get("adverse") or 0.0) for trade in trades), default=0.0)
+    return min(closed, opened)
 
 
 def _unit(candidate: dict, entry: dict, fee: float) -> list[dict]:
@@ -989,11 +1302,11 @@ def _stats_one(candidate: dict, entry: dict, fee: float) -> dict:
     pnls = [float(t["pnl"]) for t in trades]
     wins = [p for p in pnls if p > 0]
     losses = [p for p in pnls if p <= 0]
-    years = max(1e-9, ((span[1] - span[0]).days if span else 365) / 365.0)
     weekly = found["weekly"]
-    recent = float(np.sum(weekly[-RECENT_WEEKS:])) if weekly.size else 0.0
+    last = blend.last_week(vec)
     out = {
-        "profit": round(found["profit"], 2), "trades": len(pnls), "trades_a_year": round(len(pnls) / years, 1),
+        "profit": round(found["profit"], 2), "trades": len(pnls),
+        "last_week": last["profit"], "last_week_trades": last["trades"], "last_week_days": last["days"],
         # Expectancy: what one trade makes on average after costs (win rate x average win - loss rate x average loss).
         "expectancy": round(sum(pnls) / len(pnls), 2) if pnls else None,
         # In R: the average trade over its dollar stop, both on one contract of its own chart (owner, 2026-11-16).
@@ -1005,7 +1318,7 @@ def _stats_one(candidate: dict, entry: dict, fee: float) -> dict:
         "weeks": found["weeks"], "weeks_up_share": round(100.0 * float(np.sum(weekly > 0)) / weekly.size, 1) if weekly.size else 0.0,
         "average_week": round(float(np.mean(weekly)), 2) if weekly.size else 0.0,
         "worst_week": round(float(np.min(weekly)), 2) if weekly.size else 0.0,
-        "worst_day": round(found["worst_day"], 2), "drawdown": round(found["drawdown"], 2), "recent": round(recent, 2),
+        "worst_day": round(found["worst_day"], 2), "drawdown": round(found["drawdown"], 2), "recent": last["profit"],
         "biggest_win": round(max(wins), 2) if wins else 0.0, "biggest_loss": round(min(losses), 2) if losses else 0.0,
     }
     # Owner, 2026-11-16: the strategies of a blend run on one account, so the account's limits (the worst week,
@@ -1017,7 +1330,7 @@ def _stats_one(candidate: dict, entry: dict, fee: float) -> dict:
         "weeks_up": out["weeks_up_share"] >= WEEKS_UP_SHARE,
         "recent": out["recent"] > 0,
         "profit_factor": (out["profit_factor"] or 0) >= MIN_PROFIT_FACTOR,
-        "trades": out["trades_a_year"] >= MIN_TRADES_A_YEAR,
+        "trades": out["trades"] >= MIN_TRADES_WINDOW,
         "loss_not_over_win": -out["biggest_loss"] <= out["biggest_win"],
     }
     out.update({"checks": checks, "passed": sum(checks.values()), "of": len(checks)})
@@ -1270,12 +1583,25 @@ def _blend_row(members: list[dict], blend: Blend, sized: dict, ladders: list, ac
     goal = GOAL_PER_STRATEGY * len(members)
     to_target = checked["to_target"]
     taken = int(sum(blend.N[c] for c in range(len(vec)) if vec[c] > 0))
+    won = int(sum(blend.WON[c] for c in range(len(vec)) if vec[c] > 0))
+
+    def member_win(index):
+        used = [c for c, (owner, _name) in enumerate(blend.columns) if owner == index and vec[c] > 0]
+        count = sum(blend.N[c] for c in used)
+        return round(100.0 * sum(blend.WON[c] for c in used) / count, 1) if count else None
+
+    win_rate = round(100.0 * won / taken, 1) if taken else None
+    last = blend.last_week(vec)
+    # The drawdown in the target is the account's, as set on the page.
+    meets = bool(win_rate is not None and win_rate >= TARGET["win_rate"] and found["profit"] >= TARGET["profit"]
+                 and found["drawdown"] <= ACCOUNTS[account]["drawdown"])
     return {
-        "trades": taken,
+        "trades": taken, "win_rate": win_rate, "meets_target": meets,
         "expectancy": round(found["profit"] / taken, 2) if taken else None,
         "expectancy_r": round(weighted / counted, 3) if weighted is not None and counted else None,
         "key": blend_key(members), "account": account,
-        "members": [{**_member_row(m, ladders[i][sized["steps"][i]][0]), "role": part}
+        "members": [{**_member_row(m, ladders[i][sized["steps"][i]][0]), "role": part, "win": member_win(i),
+                     "last_week": blend.last_week(vec, i)}
                     for i, (m, part) in enumerate(zip(members, roles([(stats_of or {}).get(m["key"]) for m in members])))],
         "mixed": mixed,
         "every_week": bool(found["every_week"]),
@@ -1287,11 +1613,17 @@ def _blend_row(members: list[dict], blend: Blend, sized: dict, ladders: list, ac
         "goal_share": round(100.0 * float(np.sum(weekly >= goal)) / weekly.size, 1) if weekly.size else 0.0,
         "goal_week": goal,
         "average_week": round(float(np.mean(weekly)), 2) if weekly.size else 0.0,
+        "per_week": round(found["profit"] / len(blend.weeks), 2) if blend.weeks else 0.0,
         "average_per_strategy": round(float(np.mean(weekly)) / len(members), 2) if weekly.size else 0.0,
         "smallest_week": round(float(np.min(weekly)), 2) if weekly.size else 0.0,
         "typical_week": round(float(np.median(weekly)), 2) if weekly.size else 0.0,
         "largest_week": round(float(np.max(weekly)), 2) if weekly.size else 0.0,
         "profit": round(found["profit"], 2), "drawdown": round(found["drawdown"], 2), "worst_day": round(found["worst_day"], 2),
+        "last_week": last["profit"], "last_week_trades": last["trades"], "last_week_days": last["days"],
+        "last_week_win": round(100.0 * last["won"] / last["trades"], 1) if last["trades"] else None,
+        # If every member is stopped once at these sizes: its stop times its contracts (a micro risks a tenth).
+        "at_risk": round(sum((stop_risk(m) or 0.0) * ladders[i][sized["steps"][i]][2]
+                             * (0.1 if ladders[i][sized["steps"][i]][1] == "micro" else 1.0) for i, m in enumerate(members)), 2),
         "breaches": checked["breaches"], "starts": checked["starts"], "first_breach": checked["first_breach"],
         "target_starts": len(to_target),
         "days_to_target": round(sum(to_target) / len(to_target), 1) if to_target else None,
@@ -1302,70 +1634,286 @@ def _blend_row(members: list[dict], blend: Blend, sized: dict, ladders: list, ac
 
 
 def _rank(row: dict) -> tuple:
-    """No breach first, then consistency (every week up, then the share of weeks up), then the goal and the average."""
-    return (row["breaches"] > 0, not row.get("every_week"), -row.get("weeks_up_share", 0.0), -row["weeks_at_goal"],
-            -row["average_week"], -row.get("smallest_period", 0.0))
+    """Last week's win rate first, then last week's profit; the 2- and 4-week win rates only break a tie
+    (owner, 2026-11-29)."""
+    return (-(row.get("last_week_win") or 0.0), -(row.get("last_week") or 0.0),
+            -(row.get("win2") or 0.0), -(row.get("win4") or 0.0))
 
 
-def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limits: dict | None = None) -> dict:
-    """The whole table from the kept trades."""
-    import numpy as np
+def window_stats(trades: list[dict], through: str, days: int) -> dict:
+    """{trades, won, profit, win} of the trades that closed in the last `days` days up to the run's last bar.
 
+    The first day counts (owner, 2026-12-02): TradingView's "Last 7 days" on the GC 15m export kept the trades of
+    the session day 7 days back, so the desk keeps them too; before this the window slid past a -$4,961 trade."""
+    end = session_day(through)
+    kept = [t for t in trades if end - timedelta(days=days) <= session_day(t["out"]) <= end]
+    won = sum(1 for t in kept if float(t["pnl"]) > 0)
+    return {"trades": len(kept), "won": won, "profit": round(sum(float(t["pnl"]) for t in kept), 2),
+            "win": round(100.0 * won / len(kept), 1) if kept else None}
+
+
+def version_runs(candidate: dict, entry: dict, trend_entry: dict | None) -> dict:
+    """A strategy's runs by version: both sides (its own rerun), and from the Trend researcher's reruns its copy with
+    the trend, shorts only and longs only, when they run as far as its own. The owner's own scripts run as written."""
+    out = {"both": entry}
+    if candidate.get("as_written") or not isinstance(trend_entry, dict):
+        return out
+    reach = _epoch_of(entry.get("through")) or 0
+
+    def current(run) -> bool:
+        return (isinstance(run, dict) and not run.get("error") and isinstance(run.get("trades"), list)
+                and (_epoch_of(run.get("through")) or 0) >= reach - STALE_DAYS * 86400)
+
+    own = trend_entry.get("trend_side")
+    if current(own) and own.get("side") == "trend":
+        out["trend"] = own
+    sides = trend_entry.get("side_runs") if isinstance(trend_entry.get("side_runs"), dict) else {}
+    for side in ("short", "long"):
+        if current(sides.get(side)):
+            out[side] = sides[side]
+    return out
+
+
+def pick_version(runs: dict) -> tuple[str, dict]:
+    """The version that won the largest share of its trades last week, on at least MIN_LAST_WEEK_TRADES trades and
+    not at a loss; more profit breaks a tie, and both sides wins an exact tie. With none, both sides and its figures."""
+    best = None
+    for side in VERSIONS:
+        run = runs.get(side)
+        if run is None:
+            continue
+        week = window_stats(run["trades"], run["through"], LAST_WEEK_DAYS)
+        if week["trades"] < MIN_LAST_WEEK_TRADES or week["profit"] <= 0:
+            continue
+        score = (week["win"], week["profit"])
+        if best is None or score > best[0]:
+            best = (score, side, week)
+    if best is None:
+        both = runs["both"]
+        return "both", window_stats(both["trades"], both["through"], LAST_WEEK_DAYS)
+    return best[1], best[2]
+
+
+def as_version(candidate: dict, side: str) -> dict:
+    from futuresfund.side_switch import WORDS
+
+    if side == "both":
+        return candidate
+    return {**candidate, "key": side_copy_key(candidate["key"], side), "side": side, "side_of": candidate["key"],
+            "title": f"{candidate['title']} ({WORDS[side]})"}
+
+
+def single_sizes(candidate: dict, run: dict, fee: float) -> dict:
+    """{account: {size, last_week, trades, won, drawdown, at_risk, breaches, starts}} for one strategy on its own,
+    sized on the last week the way a blend is; an account it does not fit at its smallest size is left out."""
+    out = {}
+    span = _span(run)
+    if not span:
+        return out
+    last = span[1]
+    try:
+        blend = Blend([candidate], [bases(candidate, run["trades"], fee)], (last - timedelta(days=LAST_WEEK_DAYS - 1), last))
+    except Exception:
+        traceback.print_exc()
+        return out
+    for account in ACCOUNTS:
+        ladders = [rungs(candidate, account)]
+        sized = size_blend(blend, ladders, account)
+        if sized is None:
+            continue
+        rung = ladders[0][sized["steps"][0]]
+        week = blend.last_week(sized["vector"])
+        out[account] = {
+            "size": rung[0], "last_week": week["profit"], "trades": week["trades"], "won": week["won"],
+            "drawdown": round(sized["found"]["drawdown"], 2),
+            "at_risk": round((stop_risk(candidate) or 0.0) * rung[2] * (0.1 if rung[1] == "micro" else 1.0), 2),
+            "breaches": sized["checked"]["breaches"], "starts": sized["checked"]["starts"],
+        }
+    return out
+
+
+def strategy_name(candidate: dict) -> str:
+    """The strategy a candidate runs, whatever its values, chart or side: its title without the side words."""
+    title = str(candidate.get("title") or "")
+    side = candidate.get("side")
+    if side:
+        from futuresfund.side_switch import WORDS
+
+        suffix = f" ({WORDS.get(side, side)})"
+        if title.endswith(suffix):
+            title = title[: -len(suffix)]
+    return " ".join(title.lower().split())
+
+
+def week_groups(measured: list[tuple], skip: set[str]) -> tuple[list[tuple], int]:
+    """Every blend of 2 to 4 of the week's strategies on different instruments, the highest last-week win rate first,
+    then the most profit at one of each. Returns the best SIZED_TRIES groups (indexes into measured) and how many
+    were tried. Each instrument offers its POOL_PER_MARKET best versions.
+
+    Each blend holds different strategies (owner, 2026-12-01): one strategy run with other values, on another chart
+    of the same instrument, is offered once, the highest last week, and no blend holds the same strategy twice."""
+    import heapq
+    from itertools import combinations, product
+
+    by_market: dict[str, list[int]] = {}
+    week = {}
+    for index, (cand, entry, unit) in enumerate(measured):
+        week[index] = window_stats(unit, entry["through"], LAST_WEEK_DAYS)
+        by_market.setdefault(cand["market"], []).append(index)
+    name = {index: strategy_name(measured[index][0]) for index in week}
+    for market, items in by_market.items():
+        items.sort(key=lambda i: (-(week[i]["win"] or 0.0), -week[i]["profit"]))
+        seen, best = set(), []
+        for i in items:
+            if name[i] in seen:
+                continue
+            seen.add(name[i])
+            best.append(i)
+        by_market[market] = best[:POOL_PER_MARKET]
+    tried = 0
+    scored = []
+    markets = sorted(by_market)
+    for size in range(MIN_MEMBERS, MAX_MEMBERS + 1):
+        for chosen in combinations(markets, size):
+            for group in product(*(by_market[m] for m in chosen)):
+                tried += 1
+                if len({name[i] for i in group}) < len(group):
+                    continue
+                if skip and blend_key([measured[i][0] for i in group]) in skip:
+                    continue
+                trades = sum(week[i]["trades"] for i in group)
+                won = sum(week[i]["won"] for i in group)
+                profit = sum(week[i]["profit"] for i in group)
+                scored.append((won / trades if trades else 0.0, profit, group))
+    best = heapq.nlargest(SIZED_TRIES, scored, key=lambda item: (item[0], item[1]))
+    return [group for _win, _profit, group in best], tried
+
+
+def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limits: dict | None = None,
+            trend_store: dict | None = None) -> dict:
+    """The whole table (owner, 2026-11-29): each strategy's version is picked on last week's win rate, the strategies
+    that clear WIN_LINE are blended 2 to 4 at a time on different instruments, and each blend is sized, floored and
+    ranked on the last week. The last 2 and 4 weeks are gauges only."""
+    apply_settings()
     store = fresh_trades() if store is None else store
-    pool_rows = distinct(candidates() if pool_rows is None else pool_rows, store)
+    pool_rows = candidates(store) if pool_rows is None else pool_rows
+    if trend_store is None:
+        try:
+            from futuresfund.trend_blend import load_trades as trend_trades
+
+            trend_store = trend_trades()
+        except Exception:
+            traceback.print_exc()
+            trend_store = {}
+    # Every version of every strategy, cut to the recent weeks; a run that stopped days ago is left out.
+    by_version = dict(store)
+    sides_of: dict[str, list[str]] = {}
+    for cand in pool_rows:
+        entry = store.get(cand["key"])
+        if not isinstance(entry, dict) or entry.get("error") or not entry.get("trades"):
+            continue
+        for side, run in version_runs(cand, entry, trend_store.get(cand["key"])).items():
+            if side != "both":
+                by_version[side_copy_key(cand["key"], side)] = run
+                sides_of.setdefault(cand["key"], []).append(side)
+    recent = recent_store(by_version)
+    pool_rows = distinct(pool_rows, recent)
     remember(pool_rows)
     fee = _micro_fee(limits)
     skip = set(deleted())
-    measured, unmeasured, failed, losing = [], [], [], []
+    measured, unmeasured, failed, rows = [], [], [], []
     for cand in pool_rows:
-        entry = store.get(cand["key"])
+        entry = recent.get(cand["key"])
         if not isinstance(entry, dict):
             unmeasured.append(cand)
             continue
-        if entry.get("error") or not entry.get("trades"):
-            failed.append({**_member_row(cand), "error": entry.get("error") or "no trades"})
+        if entry.get("error") and not entry.get("trades") and "no trades in the last" not in str(entry.get("error")):
+            failed.append({**_member_row(cand), "error": entry.get("error")})
             continue
-        unit = _unit(cand, entry, fee)
-        if sum(float(t["pnl"]) for t in unit) <= 0:
-            losing.append(_member_row(cand))
+        # The owner's stop rule (2026-11-28): no trade risks more than $5,000 on a full-size contract or $500 on a micro.
+        over = stop_over_cap(cand)
+        if over:
+            failed.append({**_member_row(cand), "error": over})
             continue
-        measured.append((cand, entry, unit))
-    rows = []
-    r_of = {cand["key"]: expectancy_r(cand, entry) for cand, entry, _unit in measured}
-    for cand, entry, _unit_trades in measured:
-        try:
-            rows.append({**_member_row(cand), **_stats_one(cand, entry, fee)})
-        except Exception:
-            traceback.print_exc()
-    found = _search(measured, skip)
+        runs = {"both": entry}
+        for side in sides_of.get(cand["key"], []):
+            run = recent.get(side_copy_key(cand["key"], side))
+            if isinstance(run, dict) and isinstance(run.get("trades"), list) and "ends" not in str(run.get("error") or ""):
+                runs[side] = run
+        side, week = pick_version(runs)
+        chosen, run = as_version(cand, side), runs[side]
+        gauges = {days: window_stats(run["trades"], run["through"], days) for days in (14, 28)}
+        in_week = bool(week["trades"] >= MIN_LAST_WEEK_TRADES and week["profit"] > 0 and (week["win"] or 0.0) >= WIN_LINE)
+        compared = {name: window_stats(other["trades"], other["through"], LAST_WEEK_DAYS) for name, other in runs.items()}
+        row = {**_member_row(chosen), "version": side, "in_week": in_week, "versions": compared,
+               "win1": week["win"], "trades1": week["trades"], "win2": gauges[14]["win"], "trades2": gauges[14]["trades"],
+               "win4": gauges[28]["win"], "trades4": gauges[28]["trades"],
+               # On one contract of its own chart, the way TradingView shows the script (Weekly strategies tab).
+               "chart_week": week["profit"], "chart_profit2": gauges[14]["profit"], "chart_profit4": gauges[28]["profit"],
+               "market": cand["market"]}
+        if run.get("trades"):
+            try:
+                row.update(_stats_one(chosen, run, fee))
+            except Exception:
+                traceback.print_exc()
+        row["checks"] = {"trades": week["trades"] >= MIN_LAST_WEEK_TRADES, "makes_money": week["profit"] > 0,
+                         "win": (week["win"] or 0.0) >= WIN_LINE}
+        row.update({"passed": sum(row["checks"].values()), "of": len(row["checks"])})
+        rows.append(row)
+        if in_week:
+            measured.append((chosen, run, _unit(chosen, run, fee)))
+            # The strategy alone on each account (owner, 2026-11-30: the Weekly strategies tab, one strategy instead of
+            # a blend): sized on the last week inside the drawdown set and the contract limit, like a blend.
+            row["accounts"] = single_sizes(chosen, run, fee)
+    r_of = {cand["key"]: expectancy_r(cand, entry) for cand, entry, _unit_trades in measured}
+    stats_of = {row["key"]: row for row in rows}
+    groups, tried = week_groups(measured, skip)
     accounts: dict[str, list[dict]] = {name: [] for name in ACCOUNTS}
     unfit = {name: 0 for name in ACCOUNTS}
     sized = 0
-    stats_of = {row["key"]: row for row in rows}
-    for group, mix in found["kept"][:SIZED_TRIES]:
-        if all(len(capped(rows_of, MEMBER_CAP)) >= SIZED_LIMIT for rows_of in accounts.values()):
-            break
+    for group in groups:
         members = [measured[i][0] for i in group]
         member_bases = [bases(measured[i][0], measured[i][1]["trades"], fee) for i in group]
         spans = [_span(measured[i][1]) for i in group]
-        span = (max(s[0] for s in spans), min(s[1] for s in spans)) if all(spans) else None
+        if not all(spans):
+            continue
+        last = min(s[1] for s in spans)
         try:
-            blend = Blend(members, member_bases, span)
+            # Sized and judged on the last week; the same sizes over the 4 weeks give the gauges.
+            week_blend = Blend(members, member_bases, (last - timedelta(days=LAST_WEEK_DAYS - 1), last))
+            month_blend = Blend(members, member_bases, (max(s[0] for s in spans), last))
         except Exception:
             traceback.print_exc()
             continue
         sized += 1
         for account in ACCOUNTS:
             ladders = [rungs(m, account) for m in members]
-            result = size_blend(blend, ladders, account, start_steps(ladders, mix))
+            result = size_blend(week_blend, ladders, account)
             if result is None:
                 unfit[account] += 1
                 continue
-            accounts[account].append(_blend_row(members, blend, result, ladders, account, r_of, stats_of, any(int(u) > 1 for u in mix)))
+            row = _blend_row(members, week_blend, result, ladders, account, r_of, stats_of)
+            for label, days in (("2", 14), ("4", 28)):
+                gauge = month_blend.last_week(result["vector"], days=days)
+                row[f"profit{label}"] = gauge["profit"]
+                row[f"trades{label}"] = gauge["trades"]
+                row[f"win{label}"] = round(100.0 * gauge["won"] / gauge["trades"], 1) if gauge["trades"] else None
+            row["per_week"] = row["last_week"]
+            accounts[account].append(row)
+    below = {name: {"count": 0, "best": None} for name in ACCOUNTS}
+    quiet = {name: 0 for name in ACCOUNTS}
     for account in accounts:
+        # Under MIN_PER_WEEK for the last week a blend is not listed; the page says how many and the best of them.
+        for row in accounts[account]:
+            if row["last_week"] < MIN_PER_WEEK:
+                below[account]["count"] += 1
+                if below[account]["best"] is None or row["last_week"] > below[account]["best"]:
+                    below[account]["best"] = row["last_week"]
+        accounts[account] = [row for row in accounts[account] if row["last_week"] >= MIN_PER_WEEK]
+        quiet[account] = sum(1 for row in accounts[account] if not row.get("last_week_days"))
+        accounts[account] = [row for row in accounts[account] if row.get("last_week_days")]
         accounts[account].sort(key=_rank)
         accounts[account] = capped(accounts[account], MEMBER_CAP)
-    # How many sized blends each strategy is in, on each account.
     used = {name: {} for name in accounts}
     for account, listed in accounts.items():
         for row in listed:
@@ -1375,32 +1923,25 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
         row["in_blends"] = {account: used[account].get(row["key"], 0) for account in accounts}
     summary = {}
     for account, listed in accounts.items():
-        averages = [row["average_per_strategy"] for row in listed]
         summary[account] = {
             "blends": len(listed), "without_breach": sum(1 for row in listed if not row["breaches"]),
-            "lowest_average_per_strategy": round(min(averages), 2) if averages else None,
-            "highest_average_per_strategy": round(max(averages), 2) if averages else None,
-            "goal_half_the_weeks": sum(1 for row in listed if row["goal_share"] >= 50.0),
-            "every_week": sum(1 for row in listed if row.get("every_week")),
             "did_not_fit": unfit[account],
+            "below_per_week": below[account]["count"], "best_below_per_week": below[account]["best"],
+            "quiet_last_week": quiet[account],
         }
-    hindsight = found["hindsight"]
-    if hindsight:
-        hindsight = {**hindsight, "members": [_member_row(measured[i][0]) for i in hindsight.pop("group")]}
-    closest = [{"members": [_member_row(measured[i][0]) for i in group], "losing_periods": losing_periods,
-                "average_per_strategy": round(avg, 2)} for group, losing_periods, avg in found["closest"]]
-    averages = found.get("kept_averages") or []
+    rows.sort(key=lambda row: (not row["in_week"], -(row.get("win1") or 0.0), -(row.get("last_week") or 0.0)))
     return {
         "computed_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "goal_per_strategy": GOAL_PER_STRATEGY, "min_weeks": MIN_WEEKS, "sized_limit": SIZED_LIMIT,
-        "candidates": len(pool_rows), "measured": len(measured), "unmeasured": len(unmeasured),
-        "failed": failed, "losing": losing,
-        "blends_tried": found["tried"], "kept_count": found["kept_count"], "sized": sized,
-        "mixed_count": found.get("mixed_count", 0), "near_count": found.get("near_count", 0), "period_weeks": PERIOD_WEEKS,
-        "unit_average_range": [round(min(averages), 2), round(max(averages), 2)] if averages else None,
+        "goal_per_strategy": GOAL_PER_STRATEGY, "min_per_week": MIN_PER_WEEK, "min_weeks": MIN_WEEKS, "sized_limit": SIZED_LIMIT,
+        "win_line": WIN_LINE, "min_last_week_trades": MIN_LAST_WEEK_TRADES, "window_weeks": WINDOW_WEEKS,
+        "candidates": len(pool_rows), "measured": len(rows), "in_week": len(measured), "unmeasured": len(unmeasured),
+        "versions_picked": {side: sum(1 for cand, _e, _u in measured if (cand.get("side") or "both") == side) for side in VERSIONS},
+        "failed": failed, "losing": [],
+        "blends_tried": tried, "kept_count": len(groups), "sized": sized,
+        "mixed_count": 0, "near_count": 0, "period_weeks": PERIOD_WEEKS, "unit_average_range": None,
         "accounts": {name: listed[:SHOWN] for name, listed in accounts.items()},
-        "summary": summary, "hindsight": hindsight, "closest": closest,
-        "strategies": sorted(rows, key=lambda row: -row["average_week"]),
+        "summary": summary, "hindsight": None, "closest": [],
+        "strategies": rows,
         "rules": _rules(),
     }
 
@@ -1445,11 +1986,7 @@ def refresh(measure: bool = True) -> dict:
     _set_status("working")
     try:
         if measure:
-            known = fresh_trades()
-            missing = sum(1 for row in candidates() if row["key"] not in known or _retry(known[row["key"]]))
-            if missing:
-                _post(f"Measuring {missing} profitable backtested strategies I have not rerun yet. The table fills in every {PARTIAL_EVERY}.", "log")
-            measure_missing()
+            measure_missing(announce=True)
         _STATUS.update({"step": "blending", "current": ""})
         _post(f"Blending: every 2 to 4 instruments, one strategy on each, kept when every {PERIOD_WEEKS}-week stretch made money; "
               "near misses tried again at other size mixes.", "log")
@@ -1512,7 +2049,7 @@ def view() -> dict:
     if saved.get("accounts"):
         saved["accounts"] = {name: [row for row in rows if row.get("key") not in gone] for name, rows in saved["accounts"].items()}
     return {**saved, "status": status(), "guidelines": GUIDELINES, "deleted": len(gone),
-            "rules": saved.get("rules") or _rules()}
+            "rules": saved.get("rules") or _rules(), "settings": blend_settings()}
 
 
 def _rules() -> dict:
@@ -1546,35 +2083,24 @@ def lines(found: dict | None = None, top: int = 3) -> list[str]:
     found = view() if found is None else found
     if not found.get("computed_at"):
         return ["Weekly blends: the first run has not finished yet."]
-    period = int(found.get("period_weeks") or PERIOD_WEEKS)
+    line = found.get("win_line", WIN_LINE)
     out = [
-        f"Weekly blends (computed {found['computed_at']}): {found.get('kept_count', 0):,} blends of 2 to 4 instruments, one strategy on each, "
-        f"made money in every {period}-week stretch at one micro each, and {found.get('mixed_count', 0):,} more with another size mix, "
-        f"out of {found.get('blends_tried', 0):,} tried from {found.get('measured', 0)} profitable backtested strategies. "
-        f"Consistency ranks first; the goal is {_money(GOAL_PER_STRATEGY)} a week for each strategy, and more ranks higher."
+        f"Weekly blends (computed {found['computed_at']}): {found.get('in_week', 0)} of {found.get('measured', 0)} strategies won "
+        f"{line:g}% or more of at least {found.get('min_last_week_trades', MIN_LAST_WEEK_TRADES)} trades last week, each as the version "
+        f"that won the most (both sides, shorts only, longs only or with the trend). {found.get('blends_tried', 0):,} blends of 2 to 4 "
+        "of them on different instruments were tried. Last week's win rate ranks first; the last 2 and 4 weeks are gauges."
     ]
     for account in ("100k", "50k"):
         summary = (found.get("summary") or {}).get(account) or {}
         listed = (found.get("accounts") or {}).get(account) or []
         if not listed:
-            out.append(f"{account}: no blend that made money in every {period}-week stretch fits this account's limits yet.")
+            out.append(f"{account}: no blend made {_money(found.get('min_per_week', MIN_PER_WEEK))} last week inside this account's limits.")
             continue
-        out.append(
-            f"{account}: {summary.get('blends', len(listed))} sized blends, {summary.get('without_breach', 0)} with no breach on any start day, "
-            f"{summary.get('every_week', 0)} up every single week. "
-            f"The average for each strategy runs from {_money(summary.get('lowest_average_per_strategy'))} to "
-            f"{_money(summary.get('highest_average_per_strategy'))} a week; {summary.get('goal_half_the_weeks', 0)} reach the goal in at least half the weeks."
-        )
+        out.append(f"{account}: {summary.get('blends', len(listed))} blends, {summary.get('without_breach', 0)} with no breach on any start day last week.")
         for number, row in enumerate(listed[:top], start=1):
-            target = f", +$6,000 in {row['days_to_target']:g} days on average" if row.get("days_to_target") is not None else ""
-            expectancy = f"expectancy {_cents(row['expectancy'])} a trade, " if row.get("expectancy") is not None else ""
-            if row.get("expectancy_r") is not None:
-                expectancy = expectancy.replace(" a trade, ", f" a trade ({row['expectancy_r']:.2f}R), ")
             out.append(
-                f"  {number}. {_names(row)}: up {row.get('weeks_up', row['weeks'])} of {row['weeks']} weeks"
-                f"{' (every week)' if row.get('every_week') else f', every {period}-week stretch up'}, {row['weeks_at_goal']} at the goal, "
-                f"{_money(row['average_per_strategy'])} a week for each strategy (smallest week {_money(row['smallest_week'])}), "
-                f"{expectancy}drawdown {_money(row['drawdown'])}, worst day {_money(row['worst_day'])}, "
-                f"{row['breaches']} of {row['starts']} start days breached{target}."
+                f"  {number}. {_names(row)}: last week {_money(row.get('last_week'))} on {row.get('last_week_trades')} trades, "
+                f"{row.get('last_week_win')}% won; 2 weeks {row.get('win2')}% won, 4 weeks {row.get('win4')}% won; "
+                f"drawdown {_money(row['drawdown'])}, at risk if every strategy is stopped once {_money(row.get('at_risk'))}."
             )
     return out

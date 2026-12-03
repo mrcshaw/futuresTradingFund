@@ -1,0 +1,183 @@
+// Original indicator "Market Architect [TradeIQ]".
+// Strategy version for the research desk: enters on the indicator's Strong Reversals (srBull: the last Floor swept and
+// closed back above on heavy volume inside Discount; srBear: the mirror at the last Peak inside Premium), with a dollar
+// stop and target, the opposite signal as the script's own exit, a session filter that closes everything at the session
+// end, and a cooldown. Peaks and Floors are confirmed pivots, so nothing reads a later bar. Drawing only (labels, lines,
+// bases, voids, zone ruler, cloud, candles, panel) is left out; every value the signals read is kept.
+//@version=6
+strategy("Market Architect", overlay=true,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, margin_long=0, margin_short=0,
+  max_bars_back=1000)
+// ===== DESK TRADE LIMITS =====
+// The desk added these limits to cut the trade count. 0 turns a limit off. The day starts at 6 pm New York.
+desk_daily_loss = input.int(0, "Desk Daily Loss Limit ($)", minval=0, maxval=20000, step=50)
+desk_daily_profit = input.int(0, "Desk Daily Profit Limit ($)", minval=0, maxval=50000, step=50)
+desk_max_trades_day = input.int(0, "Desk Max Trades a Day", minval=0, maxval=100, step=1)
+desk_shifted = time + 21600000
+desk_session_day = year(desk_shifted, "America/New_York") * 10000 + month(desk_shifted, "America/New_York") * 100 + dayofmonth(desk_shifted, "America/New_York")
+var int desk_day = 0
+var float desk_day_start = 0.0
+var int desk_day_entries = 0
+var int desk_seen_entries = 0
+var int desk_last_entry = -1000000
+var bool desk_halted = false
+desk_entries_now = strategy.closedtrades + strategy.opentrades
+if desk_entries_now > desk_seen_entries
+    desk_last_entry := bar_index
+    desk_seen_entries := desk_entries_now
+if desk_session_day != desk_day
+    desk_day := desk_session_day
+    desk_day_start := strategy.netprofit + strategy.openprofit
+    desk_day_entries := desk_entries_now
+    desk_halted := false
+desk_day_pnl = strategy.netprofit + strategy.openprofit - desk_day_start
+if (desk_daily_loss > 0 and desk_day_pnl <= -desk_daily_loss) or (desk_daily_profit > 0 and desk_day_pnl >= desk_daily_profit)
+    desk_halted := true
+desk_day_full = desk_max_trades_day > 0 and desk_entries_now - desk_day_entries >= desk_max_trades_day
+desk_cooling = false
+desk_locked = desk_halted or desk_day_full or desk_cooling
+if desk_halted and strategy.position_size != 0
+    strategy.close_all(comment="Daily Limit")
+// ===== END DESK TRADE LIMITS =====
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=1, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv                = input.float(50, "Point Value ($)")
+stop_dollars      = input.int(4000, "Stop ($)", minval=10, maxval=5000)
+tp_dollars        = input.int(5000, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+// INPUTS
+G_ST = "1 · Structure"
+swLen    = input.int(10, "Swing length", minval = 3, maxval = 50, group = G_ST)
+G_VS = "4 · Volume Spikes"
+spikeLen = input.int(136, "Average volume over (bars)", minval = 5, maxval = 200, group = G_VS)
+G_SR = "5 · Strong Reversals"
+srWin  = input.int(3, "Sweep within last (bars)", minval = 1, maxval = 10, group = G_SR)
+srVol  = input.float(1.8, "Volume at least average ×", minval = 0, maxval = 10, step = 0.1, group = G_SR)
+srZone = input.bool(true, "Buys only in Discount, sells only in Premium", group = G_SR)
+
+// ===== ENTRY =====
+cooldown_bars = input.int(84, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+
+// ===== SESSION =====
+use_session   = input.bool(false, "Use Session Filter", group="Session")
+sess_start_hr = input.int(23, "Session Start Hour (ET)", group="Session")
+sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
+sess_end_hr   = input.int(1, "Session End Hour (ET)", group="Session")
+sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
+
+float stop_pts = stop_dollars / pv
+float tp_pts   = tp_dollars / pv
+
+// ===== SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// CORE
+ph  = ta.pivothigh(high, swLen, swLen)
+pl  = ta.pivotlow(low, swLen, swLen)
+
+// STRUCTURE: the last Peak and Floor
+var float prevTop = na
+var float prevBot = na
+if not na(ph)
+    prevTop := ph
+if not na(pl)
+    prevBot := pl
+
+// PREMIUM / DISCOUNT: the range runs from the last Floor to the last Peak and stretches on a new extreme
+var float rTop = na
+var float rBot = na
+if not na(ph)
+    rTop := ph
+if not na(pl)
+    rBot := pl
+if na(rTop) or high > rTop
+    rTop := high
+if na(rBot) or low < rBot
+    rBot := low
+float rng = rTop - rBot
+float pos = rng > 0 ? math.max(0.0, math.min(1.0, (close - rBot) / rng)) : 0.5
+
+float volAvg = ta.sma(volume, spikeLen)
+float volRel = not na(volAvg) and volAvg > 0 ? volume / volAvg : na
+
+// STRONG REVERSALS
+var float usedBot = na
+var float usedTop = na
+float swpLow  = ta.lowest(low, srWin)
+float swpHigh = ta.highest(high, srWin)
+float volPeak = ta.highest(nz(volRel), srWin)
+bool  srVolOk = srVol <= 0 or na(volRel) or volPeak >= srVol
+float barRng  = high - low
+bool  bullBar = close > open and (close > high[1] or (math.min(open, close) - low) >= 0.4 * barRng)
+bool  bearBar = close < open and (close < low[1] or (high - math.max(open, close)) >= 0.4 * barRng)
+
+bool srBull = not na(prevBot) and (na(usedBot) or prevBot != usedBot) and swpLow < prevBot and close > prevBot and bullBar and srVolOk and (not srZone or pos <= 0.45)
+bool srBear = not na(prevTop) and (na(usedTop) or prevTop != usedTop) and swpHigh > prevTop and close < prevTop and bearBar and srVolOk and (not srZone or pos >= 0.55)
+
+if srBull
+    usedBot := prevBot
+if srBear
+    usedTop := prevTop
+
+// ------------------------------------------------------------------
+// STRATEGY EXECUTION
+// ------------------------------------------------------------------
+var int last_exit_bar = -1000
+if strategy.closedtrades > 0 and strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1) > last_exit_bar
+    last_exit_bar := strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1)
+bool cooled_down = bar_index - last_exit_bar > cooldown_bars
+
+bool long_sig  = srBull and in_session and cooled_down and strategy.position_size <= 0
+bool short_sig = srBear and in_session and cooled_down and strategy.position_size >= 0
+
+if long_sig
+    if not desk_locked
+        strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+if short_sig
+    if not desk_locked
+        strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+
+// The opposite signal closes the trade, even when that entry is not taken.
+if srBear and strategy.position_size > 0 and not short_sig
+    strategy.close("Long", comment="Close Long Signal")
+if srBull and strategy.position_size < 0 and not long_sig
+    strategy.close("Short", comment="Close Short Signal")
+
+// PLOT
+plotshape(srBull, "Strong ▲", shape.triangleup, location.belowbar, #00E5A0, size = size.small)
+plotshape(srBear, "Strong ▼", shape.triangledown, location.abovebar, #FF3D71, size = size.small)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

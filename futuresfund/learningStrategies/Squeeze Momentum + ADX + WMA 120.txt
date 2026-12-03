@@ -1,33 +1,7 @@
 //@version=5
 strategy("Squeeze Momentum + ADX + WMA 120", overlay=true,
   initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
-  pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)
-trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
-// ===== DOLLAR STOP: the desk converted the ATR exit to this stop =====
-pv = input.float(2, "Point Value ($)")
-stop_dollars = input.int(10, "Stop ($)", minval=10, maxval=5000, step=10)
-tp_dollars = input.int(50, "Take Profit ($)", minval=10, step=10)
-long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
-long_limit = close + tp_dollars / pv
-short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
-short_limit = close - tp_dollars / pv
-if strategy.position_size != 0 and not na(stop_dollars)
-    if strategy.openprofit <= -stop_dollars
-        strategy.close_all(comment="Open P&L > SL Risk")
-// ===== SESSION =====
-use_session   = input.bool(true, "Use Session Filter")
-sess_start_hr = input.int(18, "Session Start Hour (ET)")
-sess_start_mn = input.int(0,  "Session Start Minute")
-sess_end_hr   = input.int(16,  "Session End Hour (ET)")
-sess_end_mn   = input.int(0,  "Session End Minute")
-sess_bar_hr = hour(time, "America/New_York")
-sess_bar_mn = minute(time, "America/New_York")
-sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
-sess_clock_start = sess_start_hr * 100 + sess_start_mn
-sess_clock_end = sess_end_hr * 100 + sess_end_mn
-in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
-if not in_session
-    strategy.close_all(comment="Session")
+  pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false)
 
 // ===== SQUEEZE MOMENTUM =====
 bb_len     = input.int(20, "BB Length", minval=1, group="Squeeze Momentum")
@@ -46,6 +20,10 @@ use_wma    = input.bool(true, "Fix 2: Trade With The WMA", group="Fix 2: Baselin
 wma_len    = input.int(120, "WMA Length", minval=1, group="Fix 2: Baseline")
 
 // ===== RISK =====
+atr_len    = input.int(14, "ATR Length", minval=1, group="Risk")
+stop_atr   = input.float(2.0, "Stop (x ATR)", minval=0.1, step=0.1, group="Risk")
+tp_atr     = input.float(3.0, "Take Profit (x ATR)", minval=0.1, step=0.1, group="Risk")
+max_loss   = input.float(700, "Max Stop Per Trade ($)", minval=1, group="Risk")
 
 // ===== SQUEEZE =====
 // The original indicator uses the KC multiplier for the bands too, so the signals match it.
@@ -87,31 +65,18 @@ short_sig = fired and momentum < 0 and adx_ok and short_ok
 // ===== ENTRIES AND EXITS =====
 // The stop and take profit are set once at entry and stay there for the whole trade.
 // The stop is the ATR stop or the dollar cap, whichever is closer.
-stop_dist = stop_dollars / pv
-tp_dist   = tp_dollars / pv
+atr       = ta.atr(atr_len)
+stop_dist = math.min(stop_atr * atr, max_loss / (syminfo.pointvalue * default_qty_value))
+tp_dist   = tp_atr * atr
 if strategy.position_size == 0
     if long_sig
-        if in_session
-            strategy.entry("Long", strategy.long)
-            strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+        strategy.entry("Long", strategy.long)
+        strategy.exit("XL", "Long", stop=close - stop_dist, limit=close + tp_dist)
     else if short_sig
-        if in_session
-            strategy.entry("Short", strategy.short)
-            strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
-
-if strategy.position_size > 0
-    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
-else if strategy.position_size < 0
-    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+        strategy.entry("Short", strategy.short)
+        strategy.exit("XS", "Short", stop=close + stop_dist, limit=close - tp_dist)
 
 // ===== PLOT =====
 plot(use_wma ? wma_line : na, "WMA", color.orange, linewidth=2)
 plotshape(long_sig, "Buy", shape.labelup, location.belowbar, color.lime, text="BUY", textcolor=color.black)
 plotshape(short_sig, "Sell", shape.labeldown, location.abovebar, color.red, text="SELL", textcolor=color.white)
-// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
-desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
-desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
-if desk_closed
-    strategy.cancel_all()
-    if strategy.position_size != 0
-        strategy.close_all(comment="Desk close 16:00", immediately=true)

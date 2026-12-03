@@ -1,0 +1,41 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "30 GC 15m",
+  "7 GC 15m",
+  "90 GC 5m"
+ ],
+ "answer": {
+  "because": "eod_hr=7 makes at_eod true during the 9:52-13:00 entry window, so trades are flattened by EOD before tp_dollars can be reached, which is why stop/tp and timing changes left the last three runs unchanged.",
+  "script": null,
+  "params": {
+   "stop_dollars": 100,
+   "tp_dollars": 500,
+   "trail_pct": 50.0,
+   "sess_end_hr": 16,
+   "mode": "Profit",
+   "gather_min": 22,
+   "entry_end_hr": 13,
+   "entry_end_mn": 0,
+   "eod_hr": 15,
+   "max_stop": 0.0,
+   "max_attempts": 5
+  },
+  "settings": {
+   "stop_dollars": 100,
+   "tp_dollars": 500,
+   "trail_pct": 50.0,
+   "sess_end_hr": 16,
+   "mode": "Profit",
+   "gather_min": 22,
+   "entry_end_hr": 13,
+   "entry_end_mn": 0,
+   "eod_hr": 7,
+   "max_stop": 0.0,
+   "max_attempts": 5
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

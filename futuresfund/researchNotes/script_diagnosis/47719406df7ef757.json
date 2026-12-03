@@ -1,0 +1,51 @@
+{
+ "reviewed": [
+  "7 CL 5m"
+ ],
+ "answer": {
+  "because": "The measured 7-day run made -$344 with profit factor 0.0 because all four trades were closed by the $25 daily loss limit before the $500 stop or $750 target could work. Set desk_daily_loss to 0 so the stop/target pair, not the daily halt, decides the trades.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 40,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 31,
+   "adx_smooth": 21,
+   "adx_level": 10.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 40,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 31,
+   "adx_smooth": 21,
+   "adx_level": 10.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 25,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5
+}

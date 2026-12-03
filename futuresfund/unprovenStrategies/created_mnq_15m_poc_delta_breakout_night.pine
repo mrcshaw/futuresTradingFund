@@ -1,0 +1,106 @@
+//@version=5
+// Built from: Delta Volume BOS Night Shift and POC Color + Pullback cards, ta.ema and volume profile arrays
+strategy("MNQ 15m POC Delta Breakout Night", overlay=true, default_qty_type=strategy.fixed, default_qty_value=1, initial_capital=50000, pyramiding=0, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1, process_orders_on_close=true, calc_on_every_tick=false, max_bars_back=5000)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv = input.float(2, "Point Value ($)")
+stop_dollars = input.int(500, "Stop ($)", minval=10, maxval=5000)
+tp_dollars = input.int(750, "Take Profit ($)", minval=10)
+use_trail = input.bool(false, "Enable Trailing Stop")
+trail_step_amt = input.int(500, "Trail: Tighten every ($)")
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)")
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+// ===== SESSION =====
+use_session = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0, "Session Start Minute")
+sess_end_hr = input.int(16, "Session End Hour (ET)")
+sess_end_mn = input.int(0, "Session End Minute")
+bar_t = hour(time, "America/New_York") * 100 + minute(time, "America/New_York")
+s_start = sess_start_hr * 100 + sess_start_mn
+s_end = sess_end_hr * 100 + sess_end_mn
+in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+if not in_session and strategy.position_size != 0
+    strategy.close_all(comment="Session")
+// ===== PROFILE =====
+profile_lookback = input.int(96, "Profile Lookback (bars)", minval=20, maxval=5000, step=10)
+profile_rows = input.int(20, "Price Levels (rows)", minval=5, maxval=100, step=5)
+min_delta_pct = input.float(25, "Min Delta Imbalance (%)", minval=0, maxval=80, step=5)
+ema_len = input.int(100, "Trend EMA Length", minval=1, maxval=5000)
+confirm_candles = input.int(2, "Confirmation Candles", minval=1, maxval=10, step=1)
+cooldown_bars = input.int(16, "Cooldown (bars)", minval=0, maxval=100, step=1)
+int lb = math.min(profile_lookback, bar_index)
+int rows = profile_rows
+float hi = ta.highest(high, lb > 0 ? lb : 1)
+float lo = ta.lowest(low, lb > 0 ? lb : 1)
+float step = hi - lo > 0 ? (hi - lo) / rows : na
+array<float> vol_total = array.new_float(rows, 0.0)
+array<float> vol_up = array.new_float(rows, 0.0)
+array<float> vol_dn = array.new_float(rows, 0.0)
+float poc_hi = na
+float poc_lo = na
+float poc_delta_pct = 0.0
+int poc_row = 0
+if not na(step) and lb > 1
+    for iBar = 0 to lb - 1
+        float v = volume[iBar]
+        if v <= 0
+            continue
+        float blo = low[iBar]
+        float bhi = high[iBar]
+        bool up = close[iBar] >= open[iBar]
+        int s = math.max(math.floor((blo - lo) / step), 0)
+        int e = math.min(math.floor((bhi - lo) / step), rows - 1)
+        if e >= s
+            float per = v / (e - s + 1)
+            for k = 0 to e - s
+                int r = s + k
+                vol_total.set(r, vol_total.get(r) + per)
+                if up
+                    vol_up.set(r, vol_up.get(r) + per)
+                else
+                    vol_dn.set(r, vol_dn.get(r) + per)
+    float maxv = 0.0
+    for r = 0 to rows - 1
+        float vv = vol_total.get(r)
+        if vv > maxv
+            maxv := vv
+            poc_row := r
+    poc_lo := lo + poc_row * step
+    poc_hi := lo + (poc_row + 1) * step
+    float pupt = vol_up.get(poc_row)
+    float pdnt = vol_dn.get(poc_row)
+    float ptot = vol_total.get(poc_row)
+    poc_delta_pct := ptot > 0 ? ((pupt - pdnt) / ptot) * 100 : 0.0
+float ema = ta.ema(close, ema_len)
+bool ema_up = ema > ema[5]
+bool ema_dn = ema < ema[5]
+var int last_entry = -9999
+bool cooled = bar_index - last_entry >= cooldown_bars
+bool long_sig = in_session and cooled and strategy.position_size <= 0 and not na(poc_hi) and close > poc_hi and close[1] <= poc_hi and poc_delta_pct > min_delta_pct and ema_up and ta.rising(close, confirm_candles)
+bool short_sig = in_session and cooled and strategy.position_size >= 0 and not na(poc_lo) and close < poc_lo and close[1] >= poc_lo and poc_delta_pct < -min_delta_pct and ema_dn and ta.falling(close, confirm_candles)
+if long_sig
+    last_entry := bar_index
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+else if short_sig
+    last_entry := bar_index
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+if strategy.position_size > 0
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+else if strategy.position_size < 0
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

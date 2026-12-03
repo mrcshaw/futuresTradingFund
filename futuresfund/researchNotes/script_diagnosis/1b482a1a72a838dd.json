@@ -1,0 +1,59 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "30 MES 5m",
+  "30 SI 5m",
+  "7 GC 5m",
+  "7 NG 5m",
+  "7 NQ 5m",
+  "90 MNQ 5m"
+ ],
+ "answer": {
+  "because": "the 30-day run misses on $414.75 profit and 28.57% wins, with 10 Daily Limit trades losing $361.25 under the $25 daily loss limit. Loosen that limit to $150 so trades can reach the $100 take profit or the 16:00 close instead of being cut at a small loss.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 75,
+   "tp_dollars": 100,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 39,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 5,
+   "adx_smooth": 63,
+   "adx_level": 31.25,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 150,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 75,
+   "tp_dollars": 100,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 39,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 5,
+   "adx_smooth": 63,
+   "adx_level": 31.25,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 25,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5
+}

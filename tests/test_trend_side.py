@@ -67,8 +67,11 @@ class SideTextTests(unittest.TestCase):
             view = wb.script_view(gold, "short")
             plain = wb.script_view(gold)
         self.assertIn("shorts only", view["title"])
-        self.assertIn("strategy.risk.allow_entry_in(strategy.direction.short)", view["pine"])
+        # The copy carries the desk side switch set to Shorts only (owner, 2026-11-28).
+        self.assertIn('desk_side = input.string("Shorts only"', view["pine"])
+        self.assertIn("Trade side is Shorts only", view["pine"])
         self.assertNotIn("allow_entry_in", plain["pine"])
+        self.assertNotIn("DESK SIDE SWITCH", plain["pine"])
 
 
 class SideRunTests(unittest.TestCase):
@@ -83,7 +86,7 @@ class SideRunTests(unittest.TestCase):
         entry[tb.SIDE_RUN] = {"side": "short", "trades": shorts, "through_epoch": entry["through_epoch"]}
         plain = entry_of(sided(70, 50, 30))
         hourly = {"MGC": hours(80, falling, -3)}
-        chosen = {"indicator": "ema_slope", "timeframe": "1h"}
+        chosen = {"indicator": "ema_slope", "timeframe": "1h", "sides": "current"}
         sided_result = tb.compute({gold["key"]: entry}, [gold], LIMITS, chosen, hourly)
         filtered = tb.compute({gold["key"]: plain}, [gold], LIMITS, chosen, hourly)
         top, before = sided_result["rows"][0], filtered["rows"][0]
@@ -111,14 +114,15 @@ class SideRunTests(unittest.TestCase):
         store = {gold["key"]: entry, other["key"]: entry_of(sided(70, 50, 30))}
         calls = []
 
-        def fake_rerun(row, frames, side):
+        def fake_rerun(row, frames, side, setting=None):
             calls.append((row["root"], side))
             return {"side": side, "trades": [], "through_epoch": store[row["key"]]["through_epoch"]}
 
         with unittest.mock.patch.object(tb, "trend_candidates", return_value=[gold, other]), \
                 unittest.mock.patch.object(tb, "load_trades", side_effect=lambda: store), \
                 unittest.mock.patch.object(wb, "_write"), \
-                unittest.mock.patch.object(tb, "rerun", side_effect=fake_rerun):
+                unittest.mock.patch.object(tb, "rerun", side_effect=fake_rerun), \
+                unittest.mock.patch.object(tb, "settings", return_value=tb.clean_settings({"sides": "current"})):
             first = tb.rerun_sides(threads=1, sides={"MGC": "short"})
             again = tb.rerun_sides(threads=1, sides={"MGC": "short"})
             turned = tb.rerun_sides(threads=1, sides={"MGC": "long"})

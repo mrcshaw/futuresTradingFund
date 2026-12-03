@@ -1,0 +1,190 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "stop_dollars": {
+   "value": 37.5,
+   "net_profit": -121.0,
+   "max_drawdown": 121.0,
+   "trades": 1
+  },
+  "tp_dollars": {
+   "value": 62.5,
+   "net_profit": -131.0,
+   "max_drawdown": 131.0,
+   "trades": 1
+  },
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": 325.0,
+   "max_drawdown": 196.5,
+   "trades": 5
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 68.0,
+   "max_drawdown": 196.5,
+   "trades": 2
+  },
+  "vwma_len": {
+   "value": 80,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "confirm_candles": {
+   "value": 1,
+   "net_profit": 607.0,
+   "max_drawdown": 15.5,
+   "trades": 3
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -432.0,
+   "max_drawdown": 432.0,
+   "trades": 2
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "sess_end_hr": {
+   "value": 2,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "min_delta_pct": {
+   "value": 28.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "vwma_slope_len": {
+   "value": 1,
+   "net_profit": -508.0,
+   "max_drawdown": 508.0,
+   "trades": 3
+  },
+  "cooldown_bars": {
+   "value": 2,
+   "net_profit": -332.0,
+   "max_drawdown": 332.0,
+   "trades": 2
+  },
+  "sess_end_mn": {
+   "value": 10,
+   "net_profit": -337.0,
+   "max_drawdown": 337.0,
+   "trades": 2
+  }
+ },
+ "flat": [
+  "min_slope",
+  "use_daily_limits",
+  "daily_loss_limit",
+  "daily_profit_cap",
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "sess_start_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 7.0,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "min_slope": 0.2,
+   "confirm_candles": 2,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "pv": 5.0,
+   "stop_dollars": 150.0,
+   "tp_dollars": 250.0,
+   "use_daily_limits": true,
+   "daily_loss_limit": 1000.0,
+   "daily_profit_cap": 2000.0,
+   "use_trail": true,
+   "trail_pct": 75.0,
+   "trail_step_amt": 100.0,
+   "trail_step_pct": 80.0,
+   "trail_min_dollars": 250.0
+  },
+  "net_profit": -166.0,
+  "max_drawdown": 166.0,
+  "trades": 1,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -166.0,
+  "biggest_loser": -166.0,
+  "held_loser": -166.0,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 1,
+    "pnl": -166.0,
+    "favorable": 99.5,
+    "adverse": -160.5
+   }
+  ]
+ },
+ "read": true,
+ "version": 5,
+ "reviewed": [
+  "30 YM 5m",
+  "7 ES 15m",
+  "7 ES 1h",
+  "7 M2K 15m",
+  "7 MES 1h",
+  "90 GC 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run misses only the profit target: $6,037 vs $9,692, while trade count, win rate, and profit factor pass. The last closer step came from lengthening the cooldown, so extend cooldown_bars from 15 to 20.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "profile_lookback": 60,
+   "profile_rows": 10,
+   "min_delta_pct": 2.7343,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "confirm_candles": 1,
+   "cooldown_bars": 20,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 250.0,
+   "tp_dollars": 500.0
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "profile_lookback": 60,
+   "profile_rows": 10,
+   "min_delta_pct": 2.7343,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "confirm_candles": 1,
+   "cooldown_bars": 15,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 250.0,
+   "tp_dollars": 500.0
+  },
+  "redesign": false
+ }
+}

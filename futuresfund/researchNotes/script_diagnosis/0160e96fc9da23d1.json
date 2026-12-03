@@ -1,0 +1,62 @@
+{
+ "reviewed": [
+  "7 CL 5m",
+  "90 CL 5m"
+ ],
+ "answer": {
+  "because": "The best 7-day run made $786 with only 4 trades, so the measured miss is too little profit from too few entries; cooldown_bars at 1 measured $1,930 profit with the same $1,934.5 drawdown and 30 trades, so shorten the cooldown to allow more entries.",
+  "script": null,
+  "params": {
+   "stop_dollars": 1000,
+   "tp_dollars": 1250,
+   "atrPeriod": 60,
+   "factor": 2.0,
+   "k_neighbors": 10,
+   "sampling_window_size": 1000,
+   "momentum_window": 10,
+   "prob_threshold": 0.9,
+   "feat_ma_type": "SMA",
+   "rsi_len": 20,
+   "ma_len": 20,
+   "signal_len": 10,
+   "chop_len": 424,
+   "window_size": 1000,
+   "p_param": 2.0,
+   "w_param": 2.0,
+   "use_pca": true,
+   "cooldown_bars": 1,
+   "use_st_exit": true,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "stop_dollars": 1000,
+   "tp_dollars": 1250,
+   "atrPeriod": 60,
+   "factor": 2.0,
+   "k_neighbors": 10,
+   "sampling_window_size": 1000,
+   "momentum_window": 10,
+   "prob_threshold": 0.9,
+   "feat_ma_type": "SMA",
+   "rsi_len": 20,
+   "ma_len": 20,
+   "signal_len": 10,
+   "chop_len": 424,
+   "window_size": 1000,
+   "p_param": 2.0,
+   "w_param": 2.0,
+   "use_pca": true,
+   "cooldown_bars": 2,
+   "use_st_exit": true,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16
+  },
+  "redesign": false
+ },
+ "version": 5
+}

@@ -125,13 +125,17 @@
   ]
  },
  "reviewed": [
+  "30 MBT 15m",
   "7 MBT 15m",
   "7 MBT 5m",
   "7 MES 15m",
+  "7 MES 5m",
   "7 MNQ 1h"
  ],
  "empty_charts": [
   "M2K 1h"
  ],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": false
 }

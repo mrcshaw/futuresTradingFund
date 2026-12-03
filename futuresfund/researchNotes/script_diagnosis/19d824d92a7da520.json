@@ -182,13 +182,15 @@
   ]
  },
  "reviewed": [
+  "30 M2K 5m",
   "30 MES 5m",
+  "7 MBT 5m",
   "7 MES 1h",
   "90 M2K 5m",
   "90 MES 15m"
  ],
  "empty_charts": [],
  "version": 5,
- "asks": 1,
- "read": false
+ "asks": 2,
+ "read": true
 }

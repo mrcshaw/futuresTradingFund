@@ -541,8 +541,8 @@ class PageTests(unittest.TestCase):
         self.assertIn("engines.length || ENGINE_COUNT", flow)
         self.assertNotIn("Six engines", html)
         self.assertNotIn("Engines 2 and 5", html)
-        self.assertIn("workflow.js?v=17", html)
-        self.assertIn("workflow_catalog.json?v=13", flow)
+        self.assertIn("workflow.js?v=18", html)
+        self.assertIn("workflow_catalog.json?v=14", flow)
         self.assertIn("report.charts", app)
 
     @unittest.skipUnless(shutil.which("node"), "the page text runs in Node")
@@ -579,7 +579,7 @@ class PageTests(unittest.TestCase):
         done = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
         shown = json.loads(done.stdout)
-        self.assertEqual(shown["ids"], list(range(1, 35)))
+        self.assertEqual(shown["ids"], list(range(1, 41)))
         self.assertEqual(shown["creation"], [4])
         self.assertEqual(shown["named"][:5], ["Engine 1 · ES 5m", "Engine 2 · ES 15m", "Engine 3 · GC 5m", "Engine 4 · creation", "Engine 5 · GC 15m"])
         self.assertEqual(shown["named"][14], "Engine 15 · M2K 15m")
@@ -601,15 +601,15 @@ class PageTests(unittest.TestCase):
             "".join(re.search(rf"^const {name} = .+;$", flow, re.MULTILINE).group(0) + "\n" for name in ("ENGINE_ROOTS", "ENGINE_TIMEFRAMES", "ENGINE_LATER_TIMEFRAMES", "ENGINE_ADDED_ROOTS"))
             + "const ui = {live: {lab: null}};\n"
             + helpers
-            + "const before = [1, 3, 4, 5, 7, 9, 16, 22, 23, 28, 31, 32, 34, 35].map(engineChart);\n"
+            + "const before = [1, 3, 4, 5, 7, 9, 16, 22, 23, 28, 31, 32, 34, 35, 41].map(engineChart);\n"
             + "ui.live.lab = {engines: [{id: 6, root: 'NQ', timeframe: '5m', creation: false}, {id: 4, creation: true}]};\n"
             + "console.log(JSON.stringify({before, live: [engineChart(6), engineChart(4)]}));\n"
         )
         done = subprocess.run(["node", "-e", flow_script], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
         shown = json.loads(done.stdout)
-        # Engines 16-22 are the 1-hour charts, 23-31 SI, CL and NG, 32-34 MBT; engine 35 does not exist, so it has no name.
-        self.assertEqual(shown["before"], ["ES 5m", "GC 5m", "creation", "GC 15m", "NQ 15m", "YM 15m", "ES 1h", "M2K 1h", "SI 5m", "CL 1h", "NG 1h", "MBT 5m", "MBT 1h", ""])
+        # Engines 16-22 are the 1-hour charts, 23-31 SI, CL and NG, 32-34 MBT; 35-40 LE and GF; engine 41 does not exist, so it has no name.
+        self.assertEqual(shown["before"], ["ES 5m", "GC 5m", "creation", "GC 15m", "NQ 15m", "YM 15m", "ES 1h", "M2K 1h", "SI 5m", "CL 1h", "NG 1h", "MBT 5m", "MBT 1h", "LE 5m", ""])
         self.assertEqual(shown["live"], ["NQ 5m", "creation"])
 
     def test_the_catalog_describes_the_nine_engines(self):
@@ -619,7 +619,7 @@ class PageTests(unittest.TestCase):
         catalog = json.loads((STATIC / "workflow_catalog.json").read_text(encoding="utf-8"))
         nodes = {node["id"]: node for node in catalog["nodes"]}
         every = [f"E{desk['engine']} {desk['root']} {desk['timeframe']}" for desk in ENGINE_DESKS]
-        self.assertEqual(len(nodes["claim"]["engines"]), 34)
+        self.assertEqual(len(nodes["claim"]["engines"]), 40)
         self.assertEqual(nodes["claim"]["engines"][3], "E4 creation")
         self.assertEqual([item for item in nodes["claim"]["engines"] if item != "E4 creation"], every)
         self.assertEqual(nodes["created"]["engines"], every)

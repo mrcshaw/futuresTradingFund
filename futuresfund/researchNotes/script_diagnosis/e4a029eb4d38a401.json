@@ -120,7 +120,16 @@
    }
   ]
  },
- "reviewed": [],
+ "reviewed": [
+  "30 NQ 5m",
+  "7 ES 15m",
+  "7 ES 1h",
+  "7 GC 1h",
+  "7 NQ 1h",
+  "7 YM 1h"
+ ],
  "empty_charts": [],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true
 }

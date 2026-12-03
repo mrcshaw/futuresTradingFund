@@ -147,13 +147,13 @@ def _eastern_stamp(moment: datetime) -> str:
     return moment.astimezone(_EASTERN).strftime("%Y-%m-%dT%H:%M:%S")
 
 
-# No trade is held past 4:45pm ET (owner, 2026-11-18: "there are not open trades and never will be after
-# 4:45pm est"). A position still open at that time is closed there, at the minute price then.
-DAY_CLOSE = (16, 45)
+# No trade is held past 4pm ET: the market is shut 4pm to 6pm and every strategy is flat by then (owner, 2026-11-26;
+# 4:45pm until then). A position still open is closed at 4pm at the minute price, and the missed alert is emailed.
+DAY_CLOSE = (16, 0)   # every trade is closed by 4pm ET; the market is shut 4pm to 6pm (owner, 2026-11-26)
 
 
 def _day_close_after(moment: datetime) -> datetime:
-    """The first 4:45pm ET after the moment."""
+    """The first 4pm ET after the moment."""
     eastern = moment.astimezone(_EASTERN)
     cut = eastern.replace(hour=DAY_CLOSE[0], minute=DAY_CLOSE[1], second=0, microsecond=0)
     if cut <= eastern:
@@ -161,8 +161,67 @@ def _day_close_after(moment: datetime) -> datetime:
     return cut.astimezone(timezone.utc)
 
 
+_MISSED: list[dict] = []
+
+
+def _mail_missed() -> None:
+    """Email the owner about positions closed at 4pm because their closing alert never arrived."""
+    with _LOCK:
+        missed = list(_MISSED)
+        _MISSED.clear()
+    if not missed:
+        return
+    lines = [f"{t.get('account')} {t.get('instrument')} {t.get('side')} {t.get('qty')}: opened {t.get('opened_et') or t.get('opened')}, "
+             f"closed at 4pm ET at {t.get('exit')}, P&L {t.get('pnl')}" for t in missed]
+    body = ("These positions were still open at 4pm ET. Every strategy is flat by then, so each one's closing alert "
+            "never reached the desk. The desk closed them at the 4pm price.\n\n" + "\n".join(lines) +
+            "\n\nCheck the strategy's TradingView alert and the broker: if the position is really still open there, "
+            "close it, because the market is shut from 4pm to 6pm.")
+    try:
+        from futuresfund import mailer
+
+        mailer.send_report(body, subject=f"Missed closing alert: {len(missed)} position{'s' if len(missed) != 1 else ''} closed at 4pm")
+    except Exception:
+        import traceback
+
+        traceback.print_exc()
+
+
+def sweep(now: datetime | None = None) -> int:
+    """Close what was left open past 4pm and email about it, without waiting for the page or an alert."""
+    with _LOCK:
+        data = _load()
+        before = len(data["trades"])
+        if _close_at_day_end(data, now or _now()):
+            _save(data)
+        closed = len(data["trades"]) - before
+    _mail_missed()
+    return closed
+
+
+def supervise() -> None:
+    """Check for positions left open past 4pm every minute."""
+    import threading as _threading
+    import time as _time
+
+    def loop():
+        while True:
+            try:
+                sweep()
+            except Exception:
+                import traceback
+
+                traceback.print_exc()
+            _time.sleep(60)
+
+    _threading.Thread(target=loop, daemon=True, name="script-trades-day-close").start()
+
+
 def _close_at_day_end(data: dict, now: datetime) -> bool:
-    """Close every position that was open at a 4:45pm ET that has passed. True when one was closed."""
+    """Close every position that was open at a 4pm ET that has passed. True when one was closed.
+
+    Every strategy is flat by 4pm, so a position still open then means its closing alert never arrived. It is closed
+    at the 4pm price and the owner is emailed (owner, 2026-11-26)."""
     changed = False
     for key, held in list(data["positions"].items()):
         try:
@@ -176,8 +235,10 @@ def _close_at_day_end(data: dict, now: datetime) -> bool:
             continue
         price = price_at(held["root"], cut)
         trade = _close(held, price, cut, point_value(held["root"]))
-        trade["note"] = "closed at the 4:45pm ET daily close"
+        trade["note"] = "closed at the 4pm ET daily close: its closing alert never arrived"
+        trade["missed_alert"] = True
         data["trades"].append(trade)
+        _MISSED.append(trade)
         data["positions"].pop(key, None)
         changed = True
     return changed
@@ -444,6 +505,16 @@ def _account_name(name) -> str:
     return text
 
 
+def not_traded(account: dict | None, root: str = "") -> set[str]:
+    """The instruments an account does not trade, by root: an alert naming the account opens nothing in them.
+    A micro and its full-size contract go together (SIL and SI)."""
+    roots = {str(r).upper() for r in ((account or {}).get("not_traded") or [])}
+    out = set()
+    for r in roots:
+        out |= set(family(r)) | {r}
+    return out
+
+
 def add_account(name, balance=None, scripts: str = "") -> dict:
     """Track an account. Saving it again changes its balance and scripts and keeps its trades."""
     account = _account_name(name)
@@ -508,6 +579,10 @@ def record(raw: str, moment: datetime | None = None) -> dict:
         skipped = [account for account in alert["accounts"] if listed and account not in listed]
         for account in alert["accounts"]:
             if account in skipped:
+                continue
+            if alert["root"] in not_traded(listed.get(account), alert["root"]):
+                # The firm does not let this account trade the instrument: the order is rejected there
+                # (owner, 2026-11-25: Tradeify's limit on SIL is 0 contracts), so nothing opens.
                 continue
             key = f"{account}|{alert['root']}"
             held = data["positions"].get(key)

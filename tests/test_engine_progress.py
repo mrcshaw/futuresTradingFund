@@ -300,10 +300,10 @@ class EngineProgressTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         with self.assertRaises(ValueError):
             request_skip(0)
-        # Engines 1-34: three charts on each of eleven roots and the creation engine. There is no engine 35.
-        self.assertTrue(request_skip(34)["ok"])
+        # Engines 1-40: three charts on each of thirteen roots and the creation engine. There is no engine 41.
+        self.assertTrue(request_skip(40)["ok"])
         with self.assertRaises(ValueError):
-            request_skip(35)
+            request_skip(41)
 
     def test_restart_stops_a_hung_engine_and_sends_engine_4_to_the_learning_folder(self):
         from futuresfund.backtrader_engine import begin_study, request_restart, restarted
@@ -354,7 +354,7 @@ class EngineProgressTests(unittest.TestCase):
         self.assertIn("renderEngineResults", js)
         self.assertIn(".hood-result-table", css)
         self.assertIn("box-shadow", css)
-        self.assertIn("app.js?v=205", html)
+        self.assertIn("app.js?v=215", html)
         # Two engines per instrument (5m and 15m), grouped one row per instrument, and the creation engine.
         self.assertIn("Two engines per instrument", html)
         self.assertIn("engines 1 and 2 are ES", html)
@@ -366,7 +366,7 @@ class EngineProgressTests(unittest.TestCase):
         self.assertIn("function hoodGroup", js)
         self.assertIn(".hood-row", css)
         self.assertIn("repeat(auto-fit, minmax(min(100%, max(240px, (100% - 24px) / 3)), 1fr))", css)
-        self.assertIn("styles.css?v=94", html)
+        self.assertIn("styles.css?v=98", html)
         self.assertIn("hood-run", js)
         self.assertIn(".hood-run", css)
         self.assertIn("hood-alert", js)
@@ -393,7 +393,8 @@ class EngineProgressTests(unittest.TestCase):
         # Both library tables show the TradingView Strategy Tester's numbers on the chart the script ran on,
         # with the biggest win and loss and the months to pass (owner, 2026-11-12), and no micro columns.
         for column in ("full_profit", "full_drawdown", "trades", "win_rate", "profit_factor", "biggest_winner", "biggest_loser", "months"):
-            self.assertEqual(html.count(f'data-sort="{column}"'), 2, column)
+            library = html[html.index('id="library"'):html.index('id="untested-table"') + 3000]
+            self.assertEqual(library.count(f'data-sort="{column}"'), 2, column)
         for column in ("size", "risk", "sized_profit", "sized_drawdown", "ratio", "sharpe", "profit_ratio"):
             self.assertNotIn(f'data-sort="{column}"', html)
         self.assertIn('untestedSort: { key: "full_profit", dir: "desc" }', js)

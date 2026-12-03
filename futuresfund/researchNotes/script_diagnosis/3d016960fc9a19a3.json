@@ -158,7 +158,10 @@
  "reviewed": [
   "30 NG 15m",
   "30 SI 15m",
-  "7 NG 15m"
+  "7 NG 15m",
+  "7 NG 5m",
+  "7 SI 15m",
+  "7 SI 1h"
  ],
  "empty_charts": [],
  "version": 5,

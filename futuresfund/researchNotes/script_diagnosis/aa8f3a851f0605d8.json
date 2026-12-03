@@ -103,7 +103,12 @@
   ]
  },
  "reviewed": [
-  "7 SI 15m"
+  "7 LE 15m",
+  "7 NG 15m",
+  "7 NG 1h",
+  "7 NG 5m",
+  "7 SI 15m",
+  "7 SI 1h"
  ],
  "empty_charts": [],
  "version": 5,

@@ -157,7 +157,12 @@
   ]
  },
  "reviewed": [
-  "365 SI 15m"
+  "365 SI 15m",
+  "7 GF 1h",
+  "7 GF 5m",
+  "7 LE 5m",
+  "7 NG 15m",
+  "7 NG 5m"
  ],
  "empty_charts": [],
  "version": 5,

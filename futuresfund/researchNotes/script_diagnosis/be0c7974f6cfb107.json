@@ -1,0 +1,208 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": 343.5,
+   "max_drawdown": 137.0,
+   "trades": 3
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": 200.0,
+   "max_drawdown": 153.0,
+   "trades": 3
+  },
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": -290.0,
+   "max_drawdown": 512.0,
+   "trades": 4
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 557.5,
+   "max_drawdown": 474.0,
+   "trades": 4
+  },
+  "min_delta_pct": {
+   "value": 12.0,
+   "net_profit": 34.0,
+   "max_drawdown": 159.0,
+   "trades": 1
+  },
+  "vwma_len": {
+   "value": 12,
+   "net_profit": 270.0,
+   "max_drawdown": 612.5,
+   "trades": 2
+  },
+  "vwma_slope_len": {
+   "value": 1,
+   "net_profit": 47.5,
+   "max_drawdown": 40.0,
+   "trades": 1
+  },
+  "min_slope": {
+   "value": 8.0,
+   "net_profit": 79.5,
+   "max_drawdown": 88.5,
+   "trades": 2
+  },
+  "confirm_candles": {
+   "value": 1,
+   "net_profit": 2.5,
+   "max_drawdown": 512.0,
+   "trades": 4
+  },
+  "cooldown_bars": {
+   "value": 40,
+   "net_profit": 188.0,
+   "max_drawdown": 474.0,
+   "trades": 2
+  },
+  "pullback_dollars": {
+   "value": 25.0,
+   "net_profit": 179.0,
+   "max_drawdown": 159.0,
+   "trades": 2
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -264.5,
+   "max_drawdown": 688.5,
+   "trades": 3
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": 12.0,
+   "max_drawdown": 622.5,
+   "trades": 4
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": 24.0,
+   "max_drawdown": 169.0,
+   "trades": 2
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 759.0,
+   "max_drawdown": 159.0,
+   "trades": 4
+  }
+ },
+ "flat": [
+  "use_daily_limits",
+  "daily_loss_limit",
+  "daily_profit_cap",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 2.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 3.0,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 2.0,
+   "confirm_candles": 2,
+   "cooldown_bars": 10,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "use_daily_limits": true,
+   "daily_loss_limit": 1000.0,
+   "daily_profit_cap": 6000.0
+  },
+  "net_profit": 514.5,
+  "max_drawdown": 159.0,
+  "trades": 3,
+  "win_rate": 100.0,
+  "profit_factor": null,
+  "biggest_winner": 335.5,
+  "biggest_loser": 34.0,
+  "held_loser": 34.0,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 3,
+    "pnl": 514.5,
+    "favorable": 320.83,
+    "adverse": -90.67
+   }
+  ]
+ },
+ "reviewed": [
+  "7 YM 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "answer": {
+  "because": "The measured 7-day run still has only 1 trade and -$106, so it misses the 2-trade minimum and profit target. Lowering confirm_candles from 2 to 1 loosens the delta breakout entry to one confirming candle, as the desk\u2019s delta breakout description requires.",
+  "script": null,
+  "params": {
+   "stop_dollars": 85,
+   "tp_dollars": 750,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 3.0,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 2.0,
+   "confirm_candles": 1,
+   "cooldown_bars": 10,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "use_daily_limits": false,
+   "daily_loss_limit": 0.0,
+   "daily_profit_cap": 0.0
+  },
+  "settings": {
+   "stop_dollars": 85,
+   "tp_dollars": 750,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 3.0,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 2.0,
+   "confirm_candles": 2,
+   "cooldown_bars": 10,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "use_daily_limits": false,
+   "daily_loss_limit": 0.0,
+   "daily_profit_cap": 0.0
+  },
+  "redesign": false
+ }
+}

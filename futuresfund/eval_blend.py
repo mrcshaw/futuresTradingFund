@@ -48,7 +48,7 @@ SCREEN_MEMBER_CAP = 15
 SCREENED = 150                  # blends sized after the screen
 SHOWN = 100
 FINE_STEPS = 10                 # one-member moves after the all-together climb
-REFRESH_SECONDS = 2 * 3600
+REFRESH_SECONDS = 3600          # hourly, with the weekly blends (owner, 2026-12-02)
 BOOT_DELAY_SECONDS = 600        # after the Blend researcher's first measuring
 RESEARCHER = "Evaluation researcher"
 
@@ -271,7 +271,7 @@ def _rank(row: dict) -> tuple:
 def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limits: dict | None = None) -> dict:
     """The evaluation table from the weekly blends' rerun trades."""
     store = wb.fresh_trades() if store is None else store
-    pool_rows = wb.distinct(wb.candidates() if pool_rows is None else pool_rows, store)
+    pool_rows = wb.distinct(wb.candidates(store, with_sides=False) if pool_rows is None else pool_rows, store)
     fee = wb._micro_fee(limits)
     skip = set(wb.deleted())
     measured = []

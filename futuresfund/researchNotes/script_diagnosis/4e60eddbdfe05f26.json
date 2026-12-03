@@ -1,0 +1,45 @@
+{
+ "reviewed": [
+  "30 CL 5m"
+ ],
+ "answer": {
+  "because": "The measured result shows 9 trades closed by the \"Daily Limit\" with a typical up of $145.61, indicating that the `desk_daily_profit` limit is triggering and closing winning trades prematurely, capping the profit potential. The current setting of 18 is likely a search artifact or error that is too restrictive, and raising it to 300 (consistent with the owner's example and the scale of the other desk limits) will allow the strategy to capture more of the winning momentum before halting for the day",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "lookback": 63,
+   "rsi_len": 35,
+   "cooldown_bars": 11,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 300,
+   "desk_max_trades_day": 1,
+   "session_window": "1800-1600"
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "lookback": 63,
+   "rsi_len": 35,
+   "cooldown_bars": 11,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 18,
+   "desk_max_trades_day": 1,
+   "session_window": "1800-1600"
+  },
+  "redesign": false
+ },
+ "version": 5
+}

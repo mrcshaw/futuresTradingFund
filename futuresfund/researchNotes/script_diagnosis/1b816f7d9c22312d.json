@@ -1,0 +1,45 @@
+{
+ "reviewed": [
+  "30 ES 15m",
+  "30 ES 5m",
+  "30 GC 5m",
+  "30 YM 5m",
+  "365 NQ 5m",
+  "7 ES 5m"
+ ],
+ "answer": {
+  "because": "use_session=False makes sess_start_hr, sess_end_hr, and sess_start_mn dead, and the measured use_session=True run was better than the False run.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 82,
+   "tp_dollars": 782,
+   "buildsweep": true,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 4,
+   "sess_start_mn": 0,
+   "sess_end_hr": 11,
+   "desk_daily_loss": 100,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 82,
+   "tp_dollars": 782,
+   "buildsweep": true,
+   "cooldown_bars": 10,
+   "use_session": false,
+   "sess_start_hr": 4,
+   "sess_start_mn": 0,
+   "sess_end_hr": 11,
+   "desk_daily_loss": 100,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

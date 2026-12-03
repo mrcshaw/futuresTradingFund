@@ -121,10 +121,16 @@
   ]
  },
  "reviewed": [
-  "7 GC 1h"
+  "30 GC 15m",
+  "365 GC 15m",
+  "7 ES 5m",
+  "7 GC 1h",
+  "7 NQ 5m",
+  "90 YM 1h"
  ],
  "empty_charts": [],
  "version": 5,
  "asks": 2,
- "read": true
+ "read": true,
+ "repairs": 2
 }

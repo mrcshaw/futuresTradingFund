@@ -114,12 +114,14 @@
  "reviewed": [
   "365 GC 5m",
   "365 NQ 1h",
+  "7 ES 1h",
   "7 NQ 1h",
-  "7 YM 1h"
+  "7 YM 1h",
+  "90 YM 1h"
  ],
  "empty_charts": [],
  "version": 5,
  "asks": 2,
  "read": true,
- "repairs": 2
+ "repairs": 3
 }

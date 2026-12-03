@@ -1,6 +1,45 @@
 {
  "reviewed": [
-  "365 GC 5m"
+  "365 GC 5m",
+  "7 ES 5m",
+  "7 GC 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "The measured 7-day miss is profit of $1,196 below the required $2,308 with only 4 trades, and the measured st_mult = 0.875 move raised profit to $1,576 over 14 trades.",
+  "script": null,
+  "params": {
+   "stop_dollars": 100,
+   "tp_dollars": 750,
+   "st_len": 50,
+   "st_mult": 0.875,
+   "pivot_len": 5,
+   "delete_on_break": false,
+   "show_bull_retest": true,
+   "bull_vol_pct": 25.0,
+   "show_bear_retest": true,
+   "bear_vol_pct": 100.0,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "stop_dollars": 100,
+   "tp_dollars": 750,
+   "st_len": 50,
+   "st_mult": 3.5,
+   "pivot_len": 5,
+   "delete_on_break": false,
+   "show_bull_retest": true,
+   "bull_vol_pct": 25.0,
+   "show_bear_retest": true,
+   "bear_vol_pct": 100.0,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16
+  },
+  "redesign": false
+ }
 }

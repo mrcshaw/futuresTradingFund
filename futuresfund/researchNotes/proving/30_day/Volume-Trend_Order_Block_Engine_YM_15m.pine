@@ -1,0 +1,209 @@
+// Original indicator "Volume-Trend Order Block Engine".
+// Strategy version for the research desk: enters on the indicator's Bullish / Bearish OB Retest
+// signals, with a dollar stop and target, the opposite retest as the script's own exit, a session
+// filter that closes everything at the session end, and a cooldown.
+// The order-block boxes and their Buy % / Sell % text only draw, so they are left out; the order-block
+// levels, the volume ratio and the custom Supertrend the signals use are kept as written.
+
+//@version=6
+strategy("Volume-Trend Order Block Engine", overlay=true,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, margin_long=0, margin_short=0,
+  max_bars_back=2000)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=1, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv                = input.float(5, "Point Value ($)")
+stop_dollars      = input.int(2000, "Stop ($)", minval=10, maxval=5000)
+tp_dollars        = input.int(2500, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+// INPUTS
+gp_st = 'Custom Supertrend Settings'
+st_len = input.int(14, title = 'Volatility SMA Length', tooltip = 'Number of candles used to calculate the average range (High - Low).', group = gp_st)
+st_mult = input.float(3.5, title = 'Multiplier', step = 0.1, tooltip = 'Multiplication factor for the custom volatility band.', group = gp_st)
+
+gp_ob = 'Order Block Settings'
+pivot_len = input.int(3, title = 'Pivot Strength', minval = 1, tooltip = 'The number of bars required to confirm a swing high or swing low pivot (Left & Right strength).', group = gp_ob)
+delete_on_break = input.bool(false, title = 'Delete OB on Complete Break', tooltip = 'If enabled, order blocks are dropped once price completely breaks past them.', group = gp_ob)
+
+gp_filt = 'Retest Filter Settings'
+show_bull_retest = input.bool(true, title = 'Bullish Retest Signals', group = gp_filt, inline = 'bull_ret')
+bull_vol_pct    = input.float(50, title = 'Min Buy %', minval = 0.0, maxval = 100.0, step = 5.0, tooltip = 'Minimum Buy Volume percentage required in the original pivot window.', group = gp_filt, inline = 'bull_ret')
+bull_sig_col    = input.color(#00ffcc, title = 'Color', group = gp_filt, inline = 'bull_ret')
+
+show_bear_retest = input.bool(true, title = 'Bearish Retest Signals', group = gp_filt, inline = 'bear_ret')
+bear_vol_pct    = input.float(80, title = 'Min Sell %', minval = 0.0, maxval = 100.0, step = 5.0, tooltip = 'Minimum Sell Volume percentage required in the original pivot window.', group = gp_filt, inline = 'bear_ret')
+bear_sig_col    = input.color(#ff007f, title = 'Color', group = gp_filt, inline = 'bear_ret')
+
+// ===== ENTRY =====
+cooldown_bars = input.int(5, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+
+// ===== SESSION =====
+use_session   = input.bool(false, "Use Session Filter", group="Session")
+sess_start_hr = input.int(8, "Session Start Hour (ET)", group="Session")
+sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
+sess_end_hr   = input.int(16, "Session End Hour (ET)", group="Session")
+sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
+
+
+float stop_pts = stop_dollars / pv
+float tp_pts   = tp_dollars / pv
+
+// ===== SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// CALCULATIONS
+src = hl2
+custom_atr = ta.sma(high - low, st_len)
+upper_band = src + st_mult * custom_atr
+lower_band = src - st_mult * custom_atr
+prevLowerBand = nz(lower_band[1])
+prevUpperBand = nz(upper_band[1])
+
+lower_band := lower_band > prevLowerBand or close[1] < prevLowerBand ? lower_band : prevLowerBand
+upper_band := upper_band < prevUpperBand or close[1] > prevUpperBand ? upper_band : prevUpperBand
+int market_trend = na
+float trend_stop = na
+prevSuperTrend = trend_stop[1]
+if na(custom_atr[1])
+    market_trend := 1
+else if prevSuperTrend == prevUpperBand
+    market_trend := close > upper_band ? 1 : -1
+else
+    market_trend := close < lower_band ? -1 : 1
+trend_stop := market_trend == 1 ? lower_band : upper_band
+
+// Pivot & Overlap Logic
+pivot_low = ta.pivotlow(low, pivot_len, pivot_len)
+pivot_high = ta.pivothigh(high, pivot_len, pivot_len)
+
+var float active_top = na
+var float active_bot = na
+var float active_buy_ratio = na
+var int active_ob_trend = 0
+
+is_overlapping(float new_top, float new_bot) =>
+    if na(active_top) or na(active_bot)
+        false
+    else
+        not(new_bot > active_top or new_top < active_bot)
+
+// Local Chart Volume Ratio Calculation
+get_window_volume_ratio(int lookback_len) =>
+    float buy_vol = 0.0
+    float sell_vol = 0.0
+    for i = 0 to lookback_len by 1
+        if close[i] >= open[i]
+            buy_vol := buy_vol + volume[i]
+        else
+            sell_vol := sell_vol + volume[i]
+    total_vol = buy_vol + sell_vol
+    float buy_pct = total_vol > 0 ? buy_vol / total_vol : 0.5
+    buy_pct
+
+// 1. Uptrend Order Blocks (Lower Pivots)
+if market_trend == 1 and not na(pivot_low)
+    ob_top = math.min(open[pivot_len], close[pivot_len])
+    ob_bot = ob_top - custom_atr
+    if not is_overlapping(ob_top, ob_bot)
+        active_top := ob_top
+        active_bot := ob_bot
+        active_ob_trend := 1
+        active_buy_ratio := get_window_volume_ratio(pivot_len)
+
+// 2. Downtrend Order Blocks (High Pivots)
+if market_trend == -1 and not na(pivot_high)
+    ob_bot = math.max(open[pivot_len], close[pivot_len])
+    ob_top = ob_bot + custom_atr
+    if not is_overlapping(ob_top, ob_bot)
+        active_top := ob_top
+        active_bot := ob_bot
+        active_ob_trend := -1
+        active_buy_ratio := get_window_volume_ratio(pivot_len)
+
+// Complete Invalidation
+if delete_on_break and not na(active_top) and not na(active_bot)
+    bool is_broken = (active_ob_trend == 1 and high < active_bot) or (active_ob_trend == -1 and low > active_top)
+    if is_broken
+        active_top := na
+        active_bot := na
+        active_ob_trend := 0
+
+// Retest Signals Logic with Dynamic Independent Filters
+float active_sell_ratio = 1.0 - active_buy_ratio
+float bull_threshold   = bull_vol_pct / 100.0
+float bear_threshold   = bear_vol_pct / 100.0
+
+marketChange = market_trend != market_trend[1]
+
+bool buy_retest = ta.crossover(low, active_top) and show_bull_retest and na(pivot_low) and not na(active_top) and (active_buy_ratio >= bull_threshold) and not marketChange and barstate.isconfirmed
+bool sell_retest = ta.crossunder(high, active_bot) and na(pivot_high) and show_bear_retest and not na(active_bot) and (active_sell_ratio >= bear_threshold) and not marketChange and barstate.isconfirmed
+
+bool longSignal  = buy_retest
+bool shortSignal = sell_retest
+
+// ------------------------------------------------------------------
+// STRATEGY EXECUTION
+// ------------------------------------------------------------------
+
+var int last_exit_bar = -1000
+if strategy.closedtrades > 0 and strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1) > last_exit_bar
+    last_exit_bar := strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1)
+bool cooled_down = bar_index - last_exit_bar > cooldown_bars
+
+bool long_sig  = longSignal and in_session and cooled_down and strategy.position_size <= 0
+bool short_sig = shortSignal and in_session and cooled_down and strategy.position_size >= 0
+
+if long_sig
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+
+if short_sig
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+
+// The indicator's own exit: Close Long on the opposite signal, Close Short on the opposite signal.
+// When the opposite entry is not taken (outside the session or cooling down), the trade still closes.
+if shortSignal and strategy.position_size > 0 and not short_sig
+    strategy.close("Long", comment="Close Long Signal")
+if longSignal and strategy.position_size < 0 and not long_sig
+    strategy.close("Short", comment="Close Short Signal")
+
+// PLOT
+plot(market_trend != market_trend[1] ? float(na) : trend_stop, title = 'Trend Stop', color = market_trend == 1 ? bull_sig_col : bear_sig_col, linewidth = 1, style = plot.style_linebr)
+plotshape(buy_retest, title = "Bullish OB Retest", style = shape.cross, location = location.belowbar, color = bull_sig_col, size = size.tiny)
+plotshape(sell_retest, title = "Bearish OB Retest", style = shape.cross, location = location.abovebar, color = bear_sig_col, size = size.tiny)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

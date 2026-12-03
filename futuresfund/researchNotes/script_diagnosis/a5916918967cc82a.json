@@ -146,12 +146,13 @@
   ]
  },
  "reviewed": [
+  "7 ES 15m",
   "7 ES 5m"
  ],
  "empty_charts": [
   "GC 1h"
  ],
  "version": 5,
- "asks": 1,
- "read": false
+ "asks": 2,
+ "read": true
 }

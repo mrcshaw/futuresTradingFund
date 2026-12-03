@@ -1,0 +1,189 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "i_tp",
+  "i_trail_act",
+  "i_trail_pct",
+  "max_stop"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -4597.5,
+   "max_drawdown": 4597.5,
+   "trades": 35
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -807.0,
+   "max_drawdown": 2252.5,
+   "trades": 37
+  },
+  "gather_min": {
+   "value": 5,
+   "net_profit": -2453.5,
+   "max_drawdown": 6156.5,
+   "trades": 31
+  },
+  "entry_end_hr": {
+   "value": 10,
+   "net_profit": -482.0,
+   "max_drawdown": 2094.0,
+   "trades": 12
+  },
+  "entry_end_mn": {
+   "value": 59,
+   "net_profit": 1237.0,
+   "max_drawdown": 4036.0,
+   "trades": 33
+  },
+  "eod_hr": {
+   "value": 4,
+   "net_profit": -1207.0,
+   "max_drawdown": 1711.0,
+   "trades": 37
+  },
+  "i_margin": {
+   "value": 0.25,
+   "net_profit": -2519.0,
+   "max_drawdown": 4609.0,
+   "trades": 29
+  },
+  "i_or_min": {
+   "value": 10.0,
+   "net_profit": -2298.5,
+   "max_drawdown": 4609.0,
+   "trades": 26
+  },
+  "max_attempts": {
+   "value": 1,
+   "net_profit": -4707.5,
+   "max_drawdown": 4746.5,
+   "trades": 20
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "mode",
+  "eod_mn",
+  "i_or_max",
+  "fvg_lookback",
+  "fvg_min_atr",
+  "atr_len",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 50.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "mode": "Profit",
+   "gather_min": 15,
+   "entry_end_hr": 11,
+   "entry_end_mn": 0,
+   "eod_hr": 16,
+   "eod_mn": 30,
+   "i_tp": 500.0,
+   "i_trail_act": 400.0,
+   "i_trail_pct": 40.0,
+   "max_stop": 0.0,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "i_or_max": 9999.0,
+   "max_attempts": 2,
+   "fvg_lookback": 30,
+   "fvg_min_atr": 0.04,
+   "atr_len": 14
+  },
+  "net_profit": -2644.0,
+  "max_drawdown": 4609.0,
+  "trades": 29,
+  "win_rate": 34.48,
+  "profit_factor": 0.735,
+  "biggest_winner": 1951.5,
+  "biggest_loser": -536.0,
+  "held_loser": -536.0,
+  "exits": [
+   {
+    "exit": "SL",
+    "trades": 17,
+    "pnl": -8899.5,
+    "favorable": 404.06,
+    "adverse": -518.0
+   },
+   {
+    "exit": "Desk close 16:00",
+    "trades": 9,
+    "pnl": 6601.0,
+    "favorable": 1793.11,
+    "adverse": -270.78
+   },
+   {
+    "exit": "Long Exit",
+    "trades": 3,
+    "pnl": -345.5,
+    "favorable": 261.17,
+    "adverse": -368.0
+   }
+  ]
+ },
+ "reviewed": [
+  "7 ES 5m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "answer": {
+  "because": "The 7-day run has no winning trades and a 0.0 profit factor, while the only measured endpoint that turns profit positive is entry_end_mn=59 at +1237, so widen the entry window to 10:59 to add more steady desk-close trades.",
+  "script": null,
+  "params": {
+   "stop_dollars": 100,
+   "tp_dollars": 750,
+   "sess_end_hr": 16,
+   "gather_min": 15,
+   "entry_end_hr": 10,
+   "entry_end_mn": 59,
+   "eod_hr": 16,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "max_attempts": 3
+  },
+  "settings": {
+   "stop_dollars": 100,
+   "tp_dollars": 750,
+   "sess_end_hr": 16,
+   "gather_min": 15,
+   "entry_end_hr": 10,
+   "entry_end_mn": 0,
+   "eod_hr": 16,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "max_attempts": 3
+  },
+  "redesign": false
+ }
+}

@@ -141,7 +141,14 @@
    }
   ]
  },
- "reviewed": [],
+ "reviewed": [
+  "365 M2K 15m",
+  "7 M2K 15m",
+  "7 M2K 5m",
+  "7 MBT 15m",
+  "7 MBT 5m",
+  "7 MES 15m"
+ ],
  "empty_charts": [
   "M2K 1h",
   "MES 1h",
@@ -150,5 +157,6 @@
  ],
  "version": 5,
  "asks": 1,
- "read": true
+ "read": true,
+ "repairs": 3
 }

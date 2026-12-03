@@ -1,29 +1,30 @@
 {
  "reviewed": [
-  "30 M2K 5m"
+  "30 M2K 5m",
+  "7 MES 5m"
  ],
  "answer": {
-  "because": "the 30-day run is $388 against the $808 micro target, and the last closer move was extending sess_end_hr from 10 to 15; set sess_end_hr to 16 to match the mandated 16:00 flatten.",
+  "because": "the 7-day run made $61.25 with a -$63.5 loss bigger than the $63 win, so raise tp_dollars from 75 to 100 to let the winning trade run past the loss.",
   "script": null,
   "params": {
-   "stop_dollars": 100,
-   "tp_dollars": 125,
-   "multi": 0.5157,
+   "stop_dollars": 50,
+   "tp_dollars": 100,
+   "multi": 1.5,
    "filter_sig": true,
-   "cooldown_bars": 100,
+   "cooldown_bars": 10,
    "use_session": true,
    "sess_start_hr": 8,
    "sess_end_hr": 16
   },
   "settings": {
-   "stop_dollars": 100,
-   "tp_dollars": 125,
-   "multi": 0.5157,
+   "stop_dollars": 50,
+   "tp_dollars": 75,
+   "multi": 1.5,
    "filter_sig": true,
-   "cooldown_bars": 100,
+   "cooldown_bars": 10,
    "use_session": true,
    "sess_start_hr": 8,
-   "sess_end_hr": 15
+   "sess_end_hr": 16
   },
   "redesign": false
  },

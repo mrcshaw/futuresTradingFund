@@ -97,3 +97,15 @@ if strategy.position_size != 0 and not na(stop_dollars)
 ## Monthly consistency (owner, 2026-11-12)
 
 The year should grow month by month. A year is filed only when at least 60 percent of its months made money. When too many months lose, prefer a value that takes profit more steadily: a nearer take profit, or a trade-count or session value that spreads the trades across the month.
+
+## Split by side (owner, 2026-11-28)
+
+The owner asked for scripts divided into ones that take only longs and ones that take only shorts, with a switch inside the script and a mark on the chart where the side changes, and said the researchers decide it from the backtest results. The desk side switch does this (futuresfund/side_switch.py). It is a block of inputs written after the strategy() line, with a guard on every strategy.entry:
+
+- Trade side: Both sides trades exactly as written. Longs only or Shorts only takes one side; a signal the other way only closes the open trade, the way TradingView's strategy.risk.allow_entry_in does. With the trend takes longs while the instrument's trend reads up, shorts while it reads down and both while it ranges, the trend read the way the desk reads it (the Trend blends page's indicator, timeframe and length, from closed bars, turning only after 3 closed bars).
+- The chart shows the side: a Shorts only or Longs only label on the bar where the side changes, a box in the bottom-right corner with the side in use and the trend reading, and a shade by side when that input is on.
+- The script's own entries, exits and values are not changed. The side is one more value of the run (desk_trade_side), like any other input.
+
+How research decides: every backtest records what its longs and its shorts made. When the best run of a search has them going opposite ways (one side made money, the other lost it), the search tries the same settings on the winning side only, then with the trend: two attempts at most in one search. Each is ranked like any other run. The better result is kept and the worse one is dropped, so the side stays on only when it beat both sides. A side that wins a stage carries into the next stage and the year, and a filed script keeps its side: its library Copy has the switch set to it. A run with the switch takes about three times as long as one without it, because it reads the trend chart, which is why it is only tried when the sides split.
+
+The blends use it too: the weekly blends also measure a shorts-only (or longs-only) copy of a strategy whose other side lost money over the year, and every trend blend copy is set to With the trend.

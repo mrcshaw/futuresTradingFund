@@ -1,0 +1,350 @@
+// Original indicator "Smart Money Concepts [1.0.0]".
+// Strategy version for the research desk: enters on the indicator's swing market-structure breaks
+// on the bar's close: a bullish BOS or CHoCH goes long, a bearish BOS or CHoCH goes short. A dollar
+// stop and target, the opposite break as the script's own exit, a session filter that closes
+// everything at the session end, and a cooldown.
+// The "Window" option is off (windowsis = false): it limits the structure to bars measured back
+// from last_bar_index, which moves as the chart grows, so a backtest would repaint.
+// The structure calculation is the indicator's. Removed because no signal reads them: the volumetric
+// order blocks, fair value gaps, mapping structure, candle colors, and all drawing (lines, labels,
+// boxes, polylines) of the structure.
+
+//@version=5
+strategy("Smart Money Concepts", overlay=true,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
+  max_bars_back=5000)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=1, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv                = input.float(5, "Point Value ($)")
+stop_dollars      = input.int(735, "Stop ($)", minval=10, maxval=5000)
+tp_dollars        = input.int(1000, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+MSG = "MARKET STRUCTURE"
+
+// The Window option repaints in a backtest, so the structure runs on every bar.
+bool windowsis      = false
+
+string msmode       = input.string("Adjusted Points", "Algorithmic Logic", options=["Extreme Points", "Adjusted Points"], inline="node", group=MSG)
+int mslen           = input.int(5, "", inline="node", group=MSG, minval=2)
+bool buildsweep     = input.bool(true, "Build Sweep (x)", "Build sweep on market structure", "znc", MSG)
+
+// ===== ENTRY =====
+cooldown_bars = input.int(1, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+
+// ===== SESSION =====
+use_session   = input.bool(false, "Use Session Filter", group="Session")
+sess_start_hr = input.int(8, "Session Start Hour (ET)", group="Session")
+sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
+sess_end_hr   = input.int(16, "Session End Hour (ET)", group="Session")
+sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
+
+
+float stop_pts = stop_dollars / pv
+float tp_pts   = tp_dollars / pv
+
+// ===== SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// ------------------------------------------------------------------
+// STRUCTURE (the indicator's swing market structure)
+// ------------------------------------------------------------------
+
+type structure
+    int    zn
+    float  zz
+    float  bos
+    float  choch
+    int    loc
+    int    temp
+    int    trend
+    int    start
+    float  main
+    int    xloc
+    bool   upsweep
+    bool   dnsweep
+    string txt = na
+
+// ms.find: the bar back to the highest high (or lowest low) since the structure point.
+find_idx(int from_loc, bool use_max) =>
+    min = 99999999.
+    max = 0.
+    idx = 0
+    span = (bar_index - from_loc) - 1 > 0 ? (bar_index - from_loc) - 1 : (bar_index - from_loc)
+    if use_max
+        for i = 0 to span
+            max := math.max(high[i], max)
+            min := max ==   high[i] ? low[i] : min
+            idx := max ==   high[i] ?      i : idx
+    else
+        for i = 0 to span
+            min := math.min(low[i], min)
+            max := min ==   low[i] ? high[i] : max
+            idx := min ==   low[i] ?       i : idx
+    idx
+
+var structure ms = structure.new(start = 0)
+bool crossup = false
+bool crossdn = false
+var float up = na
+var float dn = na
+ph = ta.pivothigh(high, mslen, mslen)
+pl = ta.pivotlow (low , mslen, mslen)
+var int  [] phn   = array.new< int >(1, na)
+var int  [] pln   = array.new< int >(1, na)
+var float[] php   = array.new<float>(1, na)
+var float[] plp   = array.new<float>(1, na)
+
+if not na(ph)
+    phn.unshift(bar_index[mslen])
+    php.unshift(high[mslen])
+
+if not na(pl)
+    pln.unshift(bar_index[mslen])
+    plp.unshift(low[mslen])
+
+if php.size() > 0
+    if high > php.get(0)
+        php.clear()
+        phn.clear()
+
+if plp.size() > 0
+    if low < plp.get(0)
+        plp.clear()
+        pln.clear()
+
+if na(up)
+    up := high
+
+if na(dn)
+    dn := low
+
+if high > up
+    up      := high
+    dn      := low
+    crossup := true
+
+if low < dn
+    up      := high
+    dn      := low
+    crossdn := true
+
+// The break on this bar: 1 bullish, -1 bearish, 0 none.
+int brk = 0
+
+if ms.start == 0
+    ms := structure.new(bar_index, na, high, low , bar_index, bar_index, 0, 1, na, bar_index)
+
+ms.upsweep := false
+ms.dnsweep := false
+
+if ms.start == 1
+    if low <= ms.choch and close >= ms.choch and buildsweep
+        ms.dnsweep   := true
+        ms.choch     := low
+        ms.xloc      := bar_index
+    else if high >= ms.bos and close <= ms.bos and buildsweep
+        ms.upsweep   := true
+        ms.bos       := high
+        ms.xloc      := bar_index
+    else if close <= ms.choch
+        ms.txt       := "choch"
+        ms.trend     := -1
+        ms.choch     := ms.bos
+        ms.bos       := na
+        ms.start     := 2
+        ms.loc       := bar_index
+        ms.main      := low
+        ms.temp      := ms.loc
+        ms.xloc      := bar_index
+        brk          := -1
+    else if close >= ms.bos
+        ms.txt       := "choch"
+        ms.trend     := 1
+        ms.choch     := ms.choch
+        ms.bos       := na
+        ms.start     := 2
+        ms.loc       := bar_index
+        ms.main      := high
+        ms.temp      := ms.loc
+        ms.xloc      := bar_index
+        brk          := 1
+
+if ms.start == 2
+    if ms.trend == -1
+        if low <= ms.main
+            ms.main     := low
+            ms.temp     := bar_index
+
+        if bar_index % mslen * 2 == 0
+            if not na(ms.bos) and msmode == "Adjusted Points" and php.size() > 0
+                if php.get(0) < ms.choch
+                    ms.choch := php.get(0)
+                    ms.loc   := phn.get(0)
+                    ms.xloc  := phn.get(0)
+                    ms.temp  := phn.get(0)
+
+        if na(ms.bos)
+            if crossup and close > open and close[1] > open[1]
+                ms.bos  := ms.main
+                ms.loc  := ms.temp
+                ms.xloc := ms.loc
+
+        if low <= ms.bos and close >= ms.bos and not na(ms.bos) and buildsweep
+            ms.dnsweep   := true
+            ms.bos       := low
+            ms.xloc      := bar_index
+        else if close <= ms.bos and not na(ms.bos)
+            ms.txt       := "bos"
+            ms.zz        := ms.bos
+            ms.zn        := bar_index
+            id        = find_idx(ms.loc, true)
+            ms.xloc  := bar_index
+            ms.bos   := na
+            ms.choch := high     [id]
+            ms.loc   := bar_index[id]
+            brk      := -1
+
+        if high >= ms.choch and close <= ms.choch and buildsweep
+            ms.upsweep   := true
+            ms.choch     := high
+            ms.xloc      := bar_index
+        else if close >= ms.choch
+            ms.txt       := "choch"
+            ms.zz        := ms.choch
+            ms.zn        := bar_index
+            id        = find_idx(ms.loc, false)
+            if na(ms.bos)
+                ms.choch := low[id]
+            else
+                ms.choch := ms.bos
+            ms.bos   := na
+            ms.main  := high
+            ms.trend := 1
+            ms.loc   := bar_index
+            ms.xloc  := bar_index
+            ms.temp  := ms.loc
+            brk      := 1
+
+    else if ms.trend == 1
+        if high >= ms.main
+            ms.main     := high
+            ms.temp     := bar_index
+
+        if na(ms.bos)
+            if crossdn and close < open and close[1] < open[1]
+                ms.bos  := ms.main
+                ms.loc  := ms.temp
+                ms.xloc := ms.loc
+
+        if bar_index % mslen * 2 == 0
+            if not na(ms.bos) and msmode == "Adjusted Points" and plp.size() > 0
+                if plp.get(0) > ms.choch
+                    ms.choch := plp.get(0)
+                    ms.loc   := pln.get(0)
+                    ms.xloc  := pln.get(0)
+                    ms.temp  := pln.get(0)
+
+        if high >= ms.bos and close <= ms.bos and not na(ms.bos) and buildsweep
+            ms.upsweep   := true
+            ms.bos       := high
+            ms.xloc      := bar_index
+        else if close >= ms.bos and not na(ms.bos)
+            ms.txt       := "bos"
+            ms.zz        := ms.bos
+            ms.zn        := bar_index
+            id        = find_idx(ms.loc, false)
+            ms.xloc  := bar_index
+            ms.bos   := na
+            ms.choch := low      [id]
+            ms.loc   := bar_index[id]
+            brk      := 1
+
+        if low  <= ms.choch and close >= ms.choch and buildsweep
+            ms.dnsweep   := true
+            ms.choch     := low
+            ms.xloc      := bar_index
+        else if close <= ms.choch
+            ms.txt       := "choch"
+            ms.zz        := ms.choch
+            ms.zn        := bar_index
+            id        = find_idx(ms.loc, true)
+            if na(ms.bos)
+                ms.choch := high[id]
+            else
+                ms.choch := ms.bos
+            ms.bos   := na
+            ms.main  := low
+            ms.trend := -1
+            ms.loc   := bar_index
+            ms.temp  := ms.loc
+            ms.xloc  := bar_index
+            brk      := -1
+
+// ------------------------------------------------------------------
+// SIGNALS
+// ------------------------------------------------------------------
+
+bool longSignal  = brk == 1 and barstate.isconfirmed
+bool shortSignal = brk == -1 and barstate.isconfirmed
+
+// ------------------------------------------------------------------
+// STRATEGY: ENTRIES AND EXITS
+// ------------------------------------------------------------------
+
+var int last_exit_bar = -1000
+if strategy.closedtrades > 0 and strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1) > last_exit_bar
+    last_exit_bar := strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1)
+bool cooled_down = bar_index - last_exit_bar > cooldown_bars
+
+bool long_sig  = longSignal and in_session and cooled_down and strategy.position_size <= 0
+bool short_sig = shortSignal and in_session and cooled_down and strategy.position_size >= 0
+
+if long_sig
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+
+if short_sig
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+
+// The opposite break closes the trade when its own entry is not taken (outside the session or cooling down).
+if shortSignal and strategy.position_size > 0 and not short_sig
+    strategy.close("Long", comment="Close Long Signal")
+if longSignal and strategy.position_size < 0 and not long_sig
+    strategy.close("Short", comment="Close Short Signal")
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

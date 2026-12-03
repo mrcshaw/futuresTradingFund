@@ -1,0 +1,37 @@
+{
+ "reviewed": [
+  "7 ES 5m",
+  "7 MNQ 5m",
+  "7 NQ 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run has four losing trades, profit factor 0, and no win to clear the $6 micro hurdle; raising the VWMA length to 80 is the measured entry-filter change that cut the losing trades and improved profit/drawdown.",
+  "script": null,
+  "params": {
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 7.0,
+   "vwma_len": 80,
+   "vwma_slope_len": 5,
+   "min_slope": 0.2,
+   "confirm_candles": 2,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8
+  },
+  "settings": {
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 7.0,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "min_slope": 0.2,
+   "confirm_candles": 2,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8
+  },
+  "redesign": false
+ },
+ "version": 5
+}

@@ -1,6 +1,30 @@
 {
  "reviewed": [
-  "365 GC 5m"
+  "365 GC 5m",
+  "7 YM 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "the 8:00-16:00 session made 5 straight losses for -605 and PF 0, while the measured sess_start_hr=2 probe moved profit to 772 over 58 trades, so start the session earlier to catch the measured profitable bars.",
+  "script": null,
+  "params": {
+   "stop_dollars": 100,
+   "tp_dollars": 750,
+   "length": 50,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 2,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "stop_dollars": 100,
+   "tp_dollars": 750,
+   "length": 50,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16
+  },
+  "redesign": false
+ }
 }

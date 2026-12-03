@@ -1,0 +1,37 @@
+{
+ "reviewed": [
+  "30 SI 5m",
+  "7 GC 5m",
+  "90 NQ 15m"
+ ],
+ "version": 5,
+ "answer": {
+  "because": "The 30-day run missed the profit target by $3,436, and the take profit input is the second most sensitive lever; raising it allows winners to run further past the current $500 target, which the desk confirms is the intended mechanism for increasing profit.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 250,
+   "tp_dollars": 750,
+   "sess_end_hr": 16,
+   "lookback": 30,
+   "rsi_len": 13,
+   "cooldown_bars": 19,
+   "desk_daily_loss": 800,
+   "desk_daily_profit": 4700,
+   "desk_max_trades_day": 0
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "sess_end_hr": 16,
+   "lookback": 30,
+   "rsi_len": 13,
+   "cooldown_bars": 19,
+   "desk_daily_loss": 800,
+   "desk_daily_profit": 4700,
+   "desk_max_trades_day": 0
+  },
+  "redesign": false
+ }
+}

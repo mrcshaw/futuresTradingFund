@@ -1,0 +1,213 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 40,
+   "net_profit": -859.0,
+   "max_drawdown": 964.5,
+   "trades": 58
+  },
+  "tp_dollars": {
+   "value": 12,
+   "net_profit": -1062.5,
+   "max_drawdown": 1062.5,
+   "trades": 82
+  },
+  "bb_len": {
+   "value": 5,
+   "net_profit": -77.0,
+   "max_drawdown": 79.5,
+   "trades": 9
+  },
+  "kc_len": {
+   "value": 5,
+   "net_profit": -291.5,
+   "max_drawdown": 291.5,
+   "trades": 16
+  },
+  "use_tr": {
+   "value": false,
+   "net_profit": -1128.5,
+   "max_drawdown": 1128.5,
+   "trades": 76
+  },
+  "use_adx": {
+   "value": false,
+   "net_profit": -1919.5,
+   "max_drawdown": 1919.5,
+   "trades": 134
+  },
+  "adx_len": {
+   "value": 4,
+   "net_profit": -1919.5,
+   "max_drawdown": 1919.5,
+   "trades": 134
+  },
+  "adx_smooth": {
+   "value": 4,
+   "net_profit": -1200.5,
+   "max_drawdown": 1206.0,
+   "trades": 93
+  },
+  "adx_level": {
+   "value": 5.0,
+   "net_profit": -1919.5,
+   "max_drawdown": 1919.5,
+   "trades": 134
+  },
+  "use_wma": {
+   "value": false,
+   "net_profit": -1480.5,
+   "max_drawdown": 1480.5,
+   "trades": 92
+  },
+  "wma_len": {
+   "value": 30,
+   "net_profit": -1414.5,
+   "max_drawdown": 1414.5,
+   "trades": 89
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": -863.5,
+   "max_drawdown": 863.5,
+   "trades": 53
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": -1205.5,
+   "max_drawdown": 1205.5,
+   "trades": 74
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -290.0,
+   "max_drawdown": 290.0,
+   "trades": 22
+  }
+ },
+ "flat": [
+  "kc_mult",
+  "use_session",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "pv": 5.0,
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "trade_contracts": 1,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "bb_len": 20,
+   "kc_len": 20,
+   "kc_mult": 1.5,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 14,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120
+  },
+  "net_profit": -441.5,
+  "max_drawdown": 455.75,
+  "trades": 24,
+  "win_rate": 8.33,
+  "profit_factor": 0.146,
+  "biggest_winner": 37.75,
+  "biggest_loser": -23.5,
+  "held_loser": -23.5,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 13,
+    "pnl": -183.0,
+    "favorable": 15.27,
+    "adverse": -17.52
+   },
+   {
+    "exit": "XL",
+    "trades": 11,
+    "pnl": -258.5,
+    "favorable": 8.36,
+    "adverse": -18.0
+   }
+  ]
+ },
+ "read": true,
+ "version": 5,
+ "reviewed": [
+  "30 GC 1h",
+  "30 M2K 5m",
+  "7 ES 1h",
+  "7 MES 1h",
+  "7 SI 1h",
+  "90 NQ 1h"
+ ],
+ "repairs": 1,
+ "answer": {
+  "because": "The last run is stuck at profit 1.5, drawdown 123, and 2 trades because the kc_len 2160 to 4320 step moved farther. Reverse that step by setting kc_len back to 2160, which previously measured profit 88.5, drawdown 51, and 1 trade.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 75,
+   "tp_dollars": 100,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 2,
+   "kc_len": 2160,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 28,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 3,
+   "desk_cooldown_bars": 40
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 75,
+   "tp_dollars": 100,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 2,
+   "kc_len": 4320,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 28,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 3,
+   "desk_cooldown_bars": 40
+  },
+  "redesign": false
+ },
+ "stalled": true
+}

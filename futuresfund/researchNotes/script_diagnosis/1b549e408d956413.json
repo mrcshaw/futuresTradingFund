@@ -140,12 +140,15 @@
   ]
  },
  "reviewed": [
+  "30 GC 5m",
+  "7 ES 15m",
   "7 ES 1h",
   "7 YM 1h",
-  "90 NQ 5m"
+  "90 NQ 5m",
+  "90 YM 5m"
  ],
  "empty_charts": [],
  "version": 5,
- "asks": 1,
- "read": false
+ "asks": 2,
+ "read": true
 }

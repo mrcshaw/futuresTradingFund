@@ -1,0 +1,35 @@
+{
+ "reviewed": [
+  "7 MBT 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run misses the micro profit bar at $153 versus $231, and the measured move of sess_end_mn to 10 raises profit to $254.5 while keeping 4 trades.",
+  "script": null,
+  "params": {
+   "ema55_len": 31,
+   "sma_len": 9,
+   "ema55_slope_len": 5,
+   "min_slope": 1.25,
+   "pivot_left": 10,
+   "pivot_right": 2,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 10
+  },
+  "settings": {
+   "ema55_len": 31,
+   "sma_len": 9,
+   "ema55_slope_len": 5,
+   "min_slope": 1.25,
+   "pivot_left": 10,
+   "pivot_right": 2,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

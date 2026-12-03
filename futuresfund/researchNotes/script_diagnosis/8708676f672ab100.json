@@ -1,0 +1,33 @@
+{
+ "reviewed": [
+  "7 NG 5m",
+  "7 SI 5m",
+  "90 SI 15m"
+ ],
+ "answer": {
+  "because": "The last length=12 run made $1,486 on 4 trades with no measured profit factor, while the measured length=15 run made $1,929 on 11 trades with 54.55% wins and profit factor 3.063, so length 15 moves closer to the $2,308 and profit-factor requirements.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "length": 15,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 12
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "length": 12,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 12
+  },
+  "redesign": false
+ },
+ "version": 5
+}

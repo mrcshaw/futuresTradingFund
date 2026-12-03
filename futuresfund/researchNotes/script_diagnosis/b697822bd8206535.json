@@ -147,9 +147,13 @@
    }
   ]
  },
- "reviewed": [],
+ "reviewed": [
+  "30 CL 1h",
+  "90 CL 15m",
+  "90 CL 5m"
+ ],
  "empty_charts": [],
  "version": 5,
- "asks": 1,
- "read": false
+ "asks": 2,
+ "read": true
 }

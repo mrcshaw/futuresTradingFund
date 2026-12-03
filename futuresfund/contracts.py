@@ -8,6 +8,7 @@ import re
 ROOTS = (
     "MNQ", "MES", "MYM", "M2K", "MCL", "MGC", "MBT", "SIL",
     "NQ", "ES", "YM", "RTY", "CL", "NG", "QG", "QO", "GC", "SI", "HG",
+    "LE", "GF",
     "ZB", "ZN", "ZF", "ZC", "ZS", "ZW",
     "6E", "6J", "6B", "6A", "6C",
     "BTC", "ETH",
@@ -18,6 +19,9 @@ TICK_SIZE = {
     "ES": 0.25, "MES": 0.25, "NQ": 0.25, "MNQ": 0.25, "YM": 1, "MYM": 1,
     "RTY": 0.1, "M2K": 0.1, "CL": 0.01, "MCL": 0.01, "GC": 0.1, "MGC": 0.1, "QO": 0.25,
     "SI": 0.005, "SIL": 0.005, "NG": 0.001, "MBT": 5, "BTC": 5,
+    # Live cattle and feeder cattle (owner, 2026-11-30): 0.025 cents a pound, $10 on LE (40,000 lb) and
+    # $12.50 on GF (50,000 lb). Neither has a micro.
+    "LE": 0.025, "GF": 0.025,
 }
 
 # Dollar value of one point, for the book display only.
@@ -25,11 +29,16 @@ POINT_VALUE = {
     "ES": 50, "MES": 5, "NQ": 20, "MNQ": 2, "YM": 5, "MYM": 0.5,
     "RTY": 50, "M2K": 5, "CL": 1000, "MCL": 10, "NG": 10000, "QG": 2500,
     "GC": 100, "MGC": 10, "QO": 50, "SI": 5000, "SIL": 1000, "HG": 25000,
+    "LE": 400, "GF": 500,
     "ZB": 1000, "ZN": 1000, "ZF": 1000,
     "ZC": 50, "ZS": 50, "ZW": 50,
     "6E": 125000, "6J": 12500000, "6B": 62500, "6A": 100000, "6C": 100000,
     "BTC": 5, "MBT": 0.1, "ETH": 50,
 }
+
+# Markets that trade one day session instead of CME Globex hours: (open, close) in New York minutes of the day,
+# Monday to Friday. Live and feeder cattle trade 8:30 to 13:05 Chicago, 9:30 to 14:05 New York (owner, 2026-11-30).
+DAY_SESSION = {"LE": (9 * 60 + 30, 14 * 60 + 5), "GF": (9 * 60 + 30, 14 * 60 + 5)}
 
 _SAFE_INSTRUMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .!/_\-]{0,40}$")
 

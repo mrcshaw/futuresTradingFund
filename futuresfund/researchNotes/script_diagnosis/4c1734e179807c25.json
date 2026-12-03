@@ -1,0 +1,58 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "30 NG 5m",
+  "365 ES 5m",
+  "365 SI 5m",
+  "7 GC 5m",
+  "7 NG 5m",
+  "90 NG 5m"
+ ],
+ "answer": {
+  "because": "The last run lost $592 on 2 trades and the measured attempts are all closed by Daily Limit, so the $50 desk_daily_loss is firing before stop_dollars, tp_dollars, ADX, cooldown, or max trades can change the trade; turn that limit off.",
+  "script": null,
+  "params": {
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 31,
+   "adx_smooth": 3,
+   "adx_level": 31.25,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 31,
+   "adx_smooth": 3,
+   "adx_level": 31.25,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 50,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

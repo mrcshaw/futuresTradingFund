@@ -2,7 +2,37 @@
  "stalled": true,
  "version": 5,
  "reviewed": [
+  "30 M2K 5m",
   "30 MES 5m",
-  "7 MBT 5m"
- ]
+  "7 MBT 5m",
+  "90 MES 5m",
+  "90 MNQ 5m"
+ ],
+ "answer": {
+  "because": "The best 90-day run made $182.5 with PF 1.079 and a -$470.5 loss against a $249 win while desk_daily_profit=19 is below desk_daily_loss=570, so the day is halted after a tiny profit and winners cannot run. Raising desk_daily_profit to 570 follows the owner's daily-limit rule and gives the biggest win a chance to exceed the biggest loss.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "use_session": true,
+   "sess_start_hr": 6,
+   "sess_start_mn": 0,
+   "sess_end_hr": 4,
+   "desk_daily_loss": 570,
+   "desk_daily_profit": 570,
+   "desk_max_trades_day": 3
+  },
+  "settings": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "use_session": true,
+   "sess_start_hr": 6,
+   "sess_start_mn": 0,
+   "sess_end_hr": 4,
+   "desk_daily_loss": 570,
+   "desk_daily_profit": 19,
+   "desk_max_trades_day": 3
+  },
+  "redesign": false
+ }
 }

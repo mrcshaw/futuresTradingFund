@@ -1,33 +1,38 @@
 {
  "reviewed": [
-  "90 MES 15m"
+  "7 M2K 5m",
+  "7 MBT 5m",
+  "90 MES 15m",
+  "90 MNQ 5m"
  ],
  "answer": {
-  "because": "The 90-day run has only 5 trades and $88.75 profit, so the VIDYA band entry is too tight to reach the 13-trade and $2,462 micro targets. Lowering band_distance from 2.5 to 1.5 continues the last closer move by making the bands cross sooner and adding trades.",
+  "because": "the 7-day run is only $86 micro against the $231 target, and the next largest measured lever that can add the missing trades is cooldown_bars; set cooldown_bars to 1.",
   "script": null,
   "params": {
-   "stop_dollars": 300,
-   "tp_dollars": 400,
+   "stop_dollars": 25,
+   "tp_dollars": 50,
    "vidya_length": 10,
    "vidya_momentum": 20,
-   "band_distance": 1.5,
-   "cooldown_bars": 5,
+   "band_distance": 2.0,
+   "cooldown_bars": 1,
    "use_session": true,
-   "sess_start_hr": 18,
+   "sess_start_hr": 8,
    "sess_start_mn": 0,
-   "sess_end_hr": 23
+   "sess_end_hr": 16,
+   "desk_trade_side": "long"
   },
   "settings": {
-   "stop_dollars": 300,
-   "tp_dollars": 400,
+   "stop_dollars": 25,
+   "tp_dollars": 50,
    "vidya_length": 10,
    "vidya_momentum": 20,
-   "band_distance": 2.5,
+   "band_distance": 2.0,
    "cooldown_bars": 5,
    "use_session": true,
-   "sess_start_hr": 18,
+   "sess_start_hr": 8,
    "sess_start_mn": 0,
-   "sess_end_hr": 23
+   "sess_end_hr": 16,
+   "desk_trade_side": "long"
   },
   "redesign": false
  },

@@ -1,0 +1,38 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "7 MBT 5m",
+  "90 ES 5m",
+  "90 GC 5m"
+ ],
+ "answer": {
+  "because": "the best 30-day run made only $2,045 with 5 trades and no measured profit factor, so loosen the entry one step by lowering confirm_candles from 4 to 3 to add trades and get a measurable profit factor.",
+  "script": null,
+  "params": {
+   "profile_lookback": 120,
+   "profile_rows": 18,
+   "min_delta_pct": 5.0,
+   "ema_len": 20,
+   "confirm_candles": 3,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "stop_dollars": 3000.0
+  },
+  "settings": {
+   "profile_lookback": 120,
+   "profile_rows": 18,
+   "min_delta_pct": 5.0,
+   "ema_len": 20,
+   "confirm_candles": 4,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "stop_dollars": 3000.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

@@ -23,11 +23,11 @@ class EngineTests(unittest.TestCase):
         # Fourteen chart engines since 2026-11-14: the owner put MNQ, MES and M2K back in research. The 1-hour
         # chart came on 2026-11-15 as its own block, engines 16-22, so engines 1-15 kept their numbers.
         # SI, CL and NG joined on 2026-11-17 with their own block, engines 23-31.
-        self.assertEqual(roster.ENGINE_ROOTS, ("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K", "SI", "CL", "NG", "MBT"))
+        self.assertEqual(roster.ENGINE_ROOTS, ("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K", "SI", "CL", "NG", "MBT", "LE", "GF"))
         self.assertEqual(roster.ENGINE_TIMEFRAMES, ("5m", "15m", "1h"))
         self.assertEqual(roster.CREATION_ENGINE_ID, 4)
-        self.assertEqual(len(roster.ENGINE_DESKS), 33)
-        self.assertEqual(roster.ENGINE_COUNT, 34)
+        self.assertEqual(len(roster.ENGINE_DESKS), 39)
+        self.assertEqual(roster.ENGINE_COUNT, 40)
         self.assertEqual(
             [(desk["engine"], desk["root"], desk["timeframe"]) for desk in roster.ENGINE_DESKS],
 [(1, "ES", "5m"), (2, "ES", "15m"), (3, "GC", "5m"), (5, "GC", "15m"),
@@ -37,7 +37,8 @@ class EngineTests(unittest.TestCase):
              (16, "ES", "1h"), (17, "GC", "1h"), (18, "NQ", "1h"), (19, "YM", "1h"), (20, "MNQ", "1h"), (21, "MES", "1h"), (22, "M2K", "1h"),
              (23, "SI", "5m"), (24, "SI", "15m"), (25, "SI", "1h"), (26, "CL", "5m"), (27, "CL", "15m"), (28, "CL", "1h"),
              (29, "NG", "5m"), (30, "NG", "15m"), (31, "NG", "1h"),
-             (32, "MBT", "5m"), (33, "MBT", "15m"), (34, "MBT", "1h")],
+             (32, "MBT", "5m"), (33, "MBT", "15m"), (34, "MBT", "1h"),
+             (35, "LE", "5m"), (36, "LE", "15m"), (37, "LE", "1h"), (38, "GF", "5m"), (39, "GF", "15m"), (40, "GF", "1h")],
         )
         # No chart engine takes the creation engine's number.
         self.assertIsNone(roster.chart_engine(4))
@@ -54,9 +55,9 @@ class EngineTests(unittest.TestCase):
         from futuresfund import roster
 
         self.assertEqual([desk["timeframe"] for desk in roster.CHART_DESKS], ["5m", "15m", "1h"])
-        self.assertEqual(roster.engines_of("5 min chart developer"), [1, 3, 6, 8, 10, 12, 14, 23, 26, 29, 32])
-        self.assertEqual(roster.engines_of("15 min chart developer"), [2, 5, 7, 9, 11, 13, 15, 24, 27, 30, 33])
-        self.assertEqual(roster.engines_of("1 hour chart developer"), [16, 17, 18, 19, 20, 21, 22, 25, 28, 31, 34])
+        self.assertEqual(roster.engines_of("5 min chart developer"), [1, 3, 6, 8, 10, 12, 14, 23, 26, 29, 32, 35, 38])
+        self.assertEqual(roster.engines_of("15 min chart developer"), [2, 5, 7, 9, 11, 13, 15, 24, 27, 30, 33, 36, 39])
+        self.assertEqual(roster.engines_of("1 hour chart developer"), [16, 17, 18, 19, 20, 21, 22, 25, 28, 31, 34, 37, 40])
         # The 1-hour chart is researched only: no strategy developer writes 1-hour scripts.
         self.assertEqual([desk["timeframe"] for desk in roster.creation_desks()], ["5m", "15m"])
         self.assertEqual(roster.engines_of("2min chart developer"), [])
@@ -76,12 +77,12 @@ class EngineTests(unittest.TestCase):
             "Each instrument has 3 chart engines, the 5-minute, 15-minute and 1-hour charts: "
             "engines 1, 2 and 16 are ES, 3, 5 and 17 are GC, 6, 7 and 18 are NQ, 8, 9 and 19 are YM, 10, 11 and 20 are MNQ, "
             "12, 13 and 21 are MES, 14, 15 and 22 are M2K, 23, 24 and 25 are SI, 26, 27 and 28 are CL, "
-            "29, 30 and 31 are NG, 32, 33 and 34 are MBT. Engine 4 is the creation engine.",
+            "29, 30 and 31 are NG, 32, 33 and 34 are MBT, 35, 36 and 37 are LE, 38, 39 and 40 are GF. Engine 4 is the creation engine.",
         )
         roles = {agent["name"]: agent["role"] for agent in roster.ROSTER}
-        self.assertIn("on engines 1, 3, 6, 8, 10, 12, 14, 23, 26, 29 and 32", roles["5 min chart developer"])
-        self.assertIn("on engines 2, 5, 7, 9, 11, 13, 15, 24, 27, 30 and 33", roles["15 min chart developer"])
-        self.assertIn("on engines 16 to 22, 25, 28, 31 and 34", roles["1 hour chart developer"])
+        self.assertIn("on engines 1, 3, 6, 8, 10, 12, 14, 23, 26, 29, 32, 35 and 38", roles["5 min chart developer"])
+        self.assertIn("on engines 2, 5, 7, 9, 11, 13, 15, 24, 27, 30, 33, 36 and 39", roles["15 min chart developer"])
+        self.assertIn("on engines 16 to 22, 25, 28, 31, 34, 37 and 40", roles["1 hour chart developer"])
         self.assertIn("profit / drawdown", roles["Chart researcher"])
         for name, role in roles.items():
             self.assertNotIn("engines 1, 5, 8, 11", role, name)
@@ -99,10 +100,10 @@ class EngineTests(unittest.TestCase):
         knobs = {knob["key"]: knob for knob in workflow_design.KNOBS}
         # A script is studied on 30 charts (SI, CL and NG since 2026-11-17), and no more backtests run at once
         # than there are engines.
-        self.assertEqual(knobs["empty_charts"]["max"], 33)
-        self.assertEqual(knobs["stage_reviews"]["max"], 33)
-        self.assertEqual(knobs["engines_at_once"]["max"], 34)
-        self.assertIn("The 33 chart engines (3 per instrument)", knobs["engines_at_once"]["help"])
+        self.assertEqual(knobs["empty_charts"]["max"], 39)
+        self.assertEqual(knobs["stage_reviews"]["max"], 39)
+        self.assertEqual(knobs["engines_at_once"]["max"], 40)
+        self.assertIn("The 39 chart engines (3 per instrument)", knobs["engines_at_once"]["help"])
         self.assertLessEqual(workflow_design.defaults()["engines_at_once"], 31)
         for knob in workflow_design.KNOBS:
             self.assertNotIn("14 chart engines", knob["help"], knob["key"])
@@ -461,14 +462,14 @@ class TextTests(_EmptyBook):
         self.assertIn("MES for ES, MGC for GC, MNQ for NQ, MYM for YM", text)
         self.assertIn("the risk on one trade at or under $500 and the drawdown at or under $1,000, never more than 10", text)
         self.assertIn("Results are ranked by profit / drawdown, highest first.", text)
-        self.assertIn("on each of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, and MBT, on at least one of the 5-minute, 15-minute and 1-hour charts", text)
+        self.assertIn("on each of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE, and GF, on at least one of the 5-minute, 15-minute and 1-hour charts", text)
         self.assertIn('stop_dollars = input.int(500, "Stop ($)", minval=10, maxval=5000).', text)
         self.assertIn('tp_dollars = input.int(750, "Take Profit ($)", minval=10).', text)
         self.assertIn("The search measures stops of $100, $250, $500, $750, $1,000, $1,500, $2,000, $3,000, $4,000, and $5,000", text)
         self.assertIn("On one micro those stops are $10, $25, $50, $75, $100, $150, $200, $300, $400, and $500, plus the commission.", text)
         self.assertIn("On ES that is at most 100 points.", text)
         self.assertIn("On YM that is at most 1000 points.", text)
-        self.assertIn("The instrument roots are ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, and MBT.", text)
+        self.assertIn("The instrument roots are ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE, and GF.", text)
         self.assertIn("MNQ is $2 a point.", text)
         self.assertIn("so the stop is at most $500: on MNQ 250 points. on MES 100 points. on M2K 100 points.", text)
         # The rules the design drops are not given as rules.
@@ -514,9 +515,9 @@ class TextTests(_EmptyBook):
         self.assertIn("$10, $25, $50, $75, $100, $150, $200, $300, $400, and $500 on one micro", ladder)
         self.assertEqual(
             attempt_reason._roots_line(),
-            "The instrument roots are ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, and MBT. ES is $50 a point. GC is $100 a point. NQ is $20 a point. "
+            "The instrument roots are ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE, and GF. ES is $50 a point. GC is $100 a point. NQ is $20 a point. "
             "YM is $5 a point. MNQ is $2 a point. MES is $5 a point. M2K is $5 a point. SI is $5000 a point. CL is $1000 a point. "
-            "NG is $10000 a point. MBT is $0.1 a point. Gold is GC. Never write GOLD.",
+            "NG is $10000 a point. MBT is $0.1 a point. LE is $400 a point. GF is $500 a point. Gold is GC. Never write GOLD.",
         )
         row = {"change": "len 20 to 30", "net_profit": 360.0, "max_drawdown": 90.0, "trades": 61, "win_rate": 44.0,
                "profit_factor": 1.6, "biggest_loser": -102.0, "trades_on": "MES", "micros": 4, "ratio": 4.0}

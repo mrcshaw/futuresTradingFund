@@ -1,0 +1,172 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -1132.0,
+   "max_drawdown": 1132.0,
+   "trades": 12
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -952.0,
+   "max_drawdown": 952.0,
+   "trades": 12
+  },
+  "length": {
+   "value": 12,
+   "net_profit": -1009.0,
+   "max_drawdown": 2658.5,
+   "trades": 19
+  },
+  "mult1": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "mult2": {
+   "value": 0,
+   "net_profit": -1357.0,
+   "max_drawdown": 2135.5,
+   "trades": 17
+  },
+  "mult3": {
+   "value": 1,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -2693.0,
+   "max_drawdown": 3669.5,
+   "trades": 23
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -2449.0,
+   "max_drawdown": 3278.5,
+   "trades": 19
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -2398.0,
+   "max_drawdown": 2963.0,
+   "trades": 18
+  }
+ },
+ "flat": [
+  "cooldown_bars",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 10000.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "length": 50,
+   "mult1": 1,
+   "mult2": 2,
+   "mult3": 3,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -1191.0,
+  "max_drawdown": 1377.0,
+  "trades": 11,
+  "win_rate": 27.27,
+  "profit_factor": 0.183,
+  "biggest_winner": 99.0,
+  "biggest_loser": -531.0,
+  "held_loser": -531.0,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 7,
+    "pnl": -147.0,
+    "favorable": 158.79,
+    "adverse": -184.07
+   },
+   {
+    "exit": "Long",
+    "trades": 1,
+    "pnl": -81.0,
+    "favorable": 324.5,
+    "adverse": -375.5
+   },
+   {
+    "exit": "Short",
+    "trades": 1,
+    "pnl": 99.0,
+    "favorable": 524.5,
+    "adverse": -175.5
+   },
+   {
+    "exit": "XL",
+    "trades": 1,
+    "pnl": -531.0,
+    "favorable": -5.5,
+    "adverse": -525.5
+   },
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": -531.0,
+    "favorable": 14.5,
+    "adverse": -525.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 NG 5m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "answer": {
+  "because": "the 7-day run missed with 1 trade and a -$121 loss, and the measured length=12 endpoint had 19 trades, so shorten the SMA length to loosen the average-cross entry for the small stop.",
+  "script": null,
+  "params": {
+   "stop_dollars": 90,
+   "tp_dollars": 1250,
+   "length": 12,
+   "mult1": 1,
+   "mult2": 2,
+   "mult3": 3,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "stop_dollars": 90,
+   "tp_dollars": 1250,
+   "length": 150,
+   "mult1": 1,
+   "mult2": 2,
+   "mult3": 3,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16
+  },
+  "redesign": false
+ }
+}

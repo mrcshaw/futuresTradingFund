@@ -1,0 +1,33 @@
+{
+ "reviewed": [
+  "365 ES 5m"
+ ],
+ "answer": {
+  "because": "The best year is 88,646 profit at 3.85x drawdown, below the 4x filing multiple, and multi is the largest measured profit mover with the local multi=1.0 test worse than the current 9.4247, so raise multi.",
+  "script": null,
+  "params": {
+   "stop_dollars": 4660,
+   "tp_dollars": 7480,
+   "multi": 10.0,
+   "filter_sig": false,
+   "cooldown_bars": 75,
+   "use_session": false,
+   "sess_start_hr": 23,
+   "sess_start_mn": 1,
+   "sess_end_hr": 1
+  },
+  "settings": {
+   "stop_dollars": 4660,
+   "tp_dollars": 7480,
+   "multi": 9.4247,
+   "filter_sig": false,
+   "cooldown_bars": 75,
+   "use_session": false,
+   "sess_start_hr": 23,
+   "sess_start_mn": 1,
+   "sess_end_hr": 1
+  },
+  "redesign": false
+ },
+ "version": 5
+}

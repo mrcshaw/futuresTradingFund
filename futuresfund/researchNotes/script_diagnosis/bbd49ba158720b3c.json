@@ -141,13 +141,15 @@
  },
  "reviewed": [
   "30 MBT 15m",
+  "365 M2K 1h",
   "365 MBT 15m",
   "365 MNQ 5m",
+  "7 M2K 1h",
   "7 MBT 5m"
  ],
  "empty_charts": [],
  "version": 5,
  "asks": 2,
  "read": true,
- "repairs": 2
+ "repairs": 3
 }

@@ -112,10 +112,10 @@ def _with_live_tail(root: str, timeframe: str, width: int, rows: list[dict], unt
         now = time.time()
         tail = [
             {"t": epoch, "o": row[0], "h": row[1], "l": row[2], "c": row[3], "v": row[4], "source": "alert"}
-            for epoch, row in sorted(_fold(minutes, width, partial=True).items())
+            for epoch, row in sorted(_fold(minutes, width, partial=True, offset=_open_offset(root, width)).items())
             if epoch + width <= now
         ]
-        kept = (bucket, tail, _hole_at(after, sorted(minutes)))
+        kept = (bucket, tail, _hole_at(after, sorted(minutes), root))
         _LIVE_TAIL[key] = kept
     tail = kept[1]
     if until_hole and kept[2] is not None:
@@ -123,16 +123,29 @@ def _with_live_tail(root: str, timeframe: str, width: int, rows: list[dict], unt
     return list(rows) + list(tail)
 
 
-def _market_open(epoch: int) -> bool:
-    """CME Globex hours in New York time: Sunday 18:00 to Friday 17:00, halted 17:00 to 18:00 each day."""
+def _day_session(root: str | None) -> tuple[int, int] | None:
+    from futuresfund.contracts import DAY_SESSION, product_root
+
+    return DAY_SESSION.get(product_root(root or "")) if root else None
+
+
+def _market_open(epoch: int, root: str | None = None) -> bool:
+    """CME Globex hours in New York time: Sunday 18:00 to Friday 17:00, halted 17:00 to 18:00 each day.
+
+    A day-session market (contracts.DAY_SESSION: live and feeder cattle) is open only in its session, Monday to Friday.
+    """
     moment = datetime.fromtimestamp(epoch, _NEW_YORK)
     day, hour = moment.weekday(), moment.hour
+    session = _day_session(root)
+    if session is not None:
+        minute = hour * 60 + moment.minute
+        return day < 5 and session[0] <= minute < session[1]
     if day == 5 or (day == 6 and hour < 18) or (day == 4 and hour >= 17):
         return False
     return hour != 17
 
 
-def _is_hole(start: int, end: int) -> bool:
+def _is_hole(start: int, end: int, root: str | None = None) -> bool:
     """True when the market was open HOLE_MINUTES or more between start and end and no candle came in.
 
     A stretch that ends at the 18:00 session open is an exchange closure, such as a holiday's early
@@ -143,32 +156,36 @@ def _is_hole(start: int, end: int) -> bool:
     if end - start < limit:
         return False
     reopen = datetime.fromtimestamp(end, _NEW_YORK)
-    if reopen.hour == 18 and reopen.minute == 0:
+    session = _day_session(root)
+    if session is None and reopen.hour == 18 and reopen.minute == 0:
+        return False
+    # A day-session market's stretch that ends at its open is a closure too (an early close before a holiday).
+    if session is not None and reopen.hour * 60 + reopen.minute == session[0]:
         return False
     missing = 0
     for minute in range(start - start % 60, end, 60):
-        if _market_open(minute):
+        if _market_open(minute, root):
             missing += 60
             if missing >= limit:
                 return True
     return False
 
 
-def _hole_at(after: int, stamps: list[int]) -> int | None:
+def _hole_at(after: int, stamps: list[int], root: str | None = None) -> int | None:
     """Where the alert feed stopped before its first hole, as an epoch, or None when it has none.
 
     after is where the bars before the alert minutes end; stamps are the alert minutes, oldest first.
     """
     end = after
     for stamp in stamps:
-        if _is_hole(end, stamp):
+        if _is_hole(end, stamp, root):
             return end
         end = stamp + 60
     return None
 
 
 def _databento_series(root: str, timeframe: str, width: int, historical: dict[int, tuple]) -> list[dict]:
-    folded = dict(historical) if width == 60 else _fold(historical, width, partial=True)
+    folded = dict(historical) if width == 60 else _fold(historical, width, partial=True, offset=_open_offset(root, width))
     source = {epoch: "databento" for epoch in folded}
     # A TradingView export is the chart the Strategy Tester used. Where it
     # covers a bar, that price replaces the front-month series.
@@ -196,14 +213,14 @@ def _export_series(root: str, timeframe: str, width: int, include_live: bool, un
             ends += [max(exported) + width] if exported else []
             if ends:
                 covered = max(ends)
-                hole = _hole_at(covered, sorted(epoch for epoch in live if epoch >= covered))
+                hole = _hole_at(covered, sorted(epoch for epoch in live if epoch >= covered), root)
         for epoch, row in live.items():
             if hole is not None and epoch >= hole:
                 continue
             minutes.setdefault(epoch, row)
     bars = exported
     source = {epoch: "tradingview" for epoch in bars}
-    for epoch, row in _fold(minutes, width).items():
+    for epoch, row in _fold(minutes, width, offset=_open_offset(root, width)).items():
         if epoch in bars:
             continue
         bars[epoch] = row
@@ -222,7 +239,9 @@ def contract_series(symbol: str, timeframe: str) -> list[dict]:
     minutes = load_outright(symbol) if width else None
     if not minutes:
         return []
-    folded = _fold(minutes, width, partial=True)
+    from futuresfund.historical_bars import product_of
+
+    folded = _fold(minutes, width, partial=True, offset=_open_offset(product_of(symbol), width))
     return [
         {"t": epoch, "o": row[0], "h": row[1], "l": row[2], "c": row[3], "v": row[4], "source": "databento"}
         for epoch, row in sorted(folded.items())
@@ -309,7 +328,14 @@ def _live(root: str) -> dict[int, tuple]:
     return found
 
 
-def _fold(minutes: dict[int, tuple], width: int, partial: bool = False) -> dict[int, tuple]:
+def _open_offset(root: str | None, width: int) -> int:
+    """Seconds a bar's start sits past the clock's even step: 0 on CME Globex hours. A day-session market's bars
+    start at its open, as TradingView builds them, so the cattle hour bars run 9:30 to 10:30 New York, not 9:00."""
+    session = _day_session(root)
+    return (session[0] * 60) % width if session and width > 60 else 0
+
+
+def _fold(minutes: dict[int, tuple], width: int, partial: bool = False, offset: int = 0) -> dict[int, tuple]:
     """Fold 1-minute bars into one timeframe.
 
     A TradingView bar with a missing minute is not built. The Databento file
@@ -319,7 +345,7 @@ def _fold(minutes: dict[int, tuple], width: int, partial: bool = False) -> dict[
         return dict(minutes)
     groups: dict[int, list[int]] = {}
     for epoch in minutes:
-        groups.setdefault(epoch - epoch % width, []).append(epoch)
+        groups.setdefault(epoch - (epoch - offset) % width, []).append(epoch)
     need = width // 60
     found = {}
     for bucket, stamps in groups.items():

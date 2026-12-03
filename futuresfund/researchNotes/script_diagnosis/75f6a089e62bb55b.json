@@ -1,0 +1,192 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "i_tp",
+  "i_trail_act",
+  "i_trail_pct",
+  "max_stop",
+  "i_margin",
+  "i_or_min",
+  "i_or_max",
+  "i_poc_filter"
+ ],
+ "moved": {
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -202.0,
+   "max_drawdown": 333.5,
+   "trades": 18
+  },
+  "max_stop": {
+   "value": 10.0,
+   "net_profit": -119.0,
+   "max_drawdown": 363.5,
+   "trades": 22
+  },
+  "mode": {
+   "value": "Balanced",
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "gather_min": {
+   "value": 60,
+   "net_profit": -254.5,
+   "max_drawdown": 276.5,
+   "trades": 11
+  },
+  "entry_end_hr": {
+   "value": 10,
+   "net_profit": 123.5,
+   "max_drawdown": 226.5,
+   "trades": 7
+  },
+  "entry_end_mn": {
+   "value": 59,
+   "net_profit": -271.5,
+   "max_drawdown": 363.5,
+   "trades": 20
+  },
+  "eod_hr": {
+   "value": 4,
+   "net_profit": -166.5,
+   "max_drawdown": 302.5,
+   "trades": 26
+  },
+  "eod_mn": {
+   "value": 11,
+   "net_profit": -306.5,
+   "max_drawdown": 393.0,
+   "trades": 17
+  },
+  "max_attempts": {
+   "value": 1,
+   "net_profit": -118.0,
+   "max_drawdown": 262.5,
+   "trades": 16
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -206.25,
+   "max_drawdown": 615.75,
+   "trades": 20
+  }
+ },
+ "flat": [
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "mode": "Profit",
+   "gather_min": 15,
+   "entry_end_hr": 11,
+   "entry_end_mn": 0,
+   "eod_hr": 15,
+   "eod_mn": 45,
+   "i_tp": 500.0,
+   "i_trail_act": 400.0,
+   "i_trail_pct": 40.0,
+   "max_stop": 0.0,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "i_or_max": 9999.0,
+   "i_poc_filter": false,
+   "max_attempts": 2
+  },
+  "net_profit": -473.75,
+  "max_drawdown": 900.75,
+  "trades": 20,
+  "win_rate": 45.0,
+  "profit_factor": 0.673,
+  "biggest_winner": 366.5,
+  "biggest_loser": -427.25,
+  "held_loser": -427.25,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 20,
+    "pnl": -473.75,
+    "favorable": 143.69,
+    "adverse": -134.56
+   }
+  ]
+ },
+ "read": true,
+ "version": 5,
+ "reviewed": [
+  "30 GF 15m",
+  "7 GF 5m",
+  "7 MBT 15m",
+  "7 MNQ 15m",
+  "7 MNQ 5m",
+  "7 NQ 15m"
+ ],
+ "answer": {
+  "because": "The first measurement is a $473.75 loss with all 20 trades closed at the desk, and the declared i_tp, i_margin, i_or_min, i_or_max, and i_poc_filter inputs are dead, so connect them to the take-profit floor, breakout margin, OR bounds, and POC filter while keeping tp_dollars as the desk target.",
+  "script": "//@version=5\nstrategy(\"Post-Open POC (ORB v5)\", overlay=true,\n  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,\n  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,\n  slippage=1, pyramiding=0, process_orders_on_close=false, calc_on_every_tick=false,\n  max_bars_back=5000)\ntrade_contracts = input.int(1, \"Contracts\", minval=1, maxval=10, tooltip=\"Contracts each entry trades. The desk sets default_qty_value to this number.\")\n// ===== RISK =====\npv                = input.float(2, \"Point Value ($)\")\nstop_dollars      = input.int(500, \"Stop ($)\", minval=10, maxval=5000)\ntp_dollars        = input.int(750, \"Take Profit ($)\", minval=10)\nuse_trail         = input.bool(false, \"Enable Trailing Stop\")\ntrail_pct         = input.float(50, \"Trail keep (%)\", minval=0, maxval=100)\ntrail_step_amt    = input.int(500, \"Trail: Tighten every ($)\", minval=0, maxval=2000)\ntrail_step_pct    = input.float(50, \"Trail step (%)\", minval=0, maxval=100)\ntrail_min_dollars = input.int(1000, \"Trail: Min Profit ($)\", minval=0, maxval=2000)\nlong_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv\nlong_limit = close + tp_dollars / pv\nshort_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv\nshort_limit = close - tp_dollars / pv\nif strategy.position_size != 0 and not na(stop_dollars)\n    if strategy.openprofit <= -stop_dollars\n        strategy.close_all(comment=\"Open P&L > SL Risk\")\n// ===== SESSION =====\nuse_session   = input.bool(true, \"Use Session Filter\")\nsess_start_hr = input.int(18, \"Session Start Hour (ET)\")\nsess_start_mn = input.int(0,  \"Session Start Minute\")\nsess_end_hr   = input.int(16,  \"Session End Hour (ET)\")\nsess_end_mn   = input.int(0,  \"Session End Minute\")\nsess_bar_hr = hour(time, \"America/New_York\")\nsess_bar_mn = minute(time, \"America/New_York\")\nsess_bar_t = sess_bar_hr * 100 + sess_bar_mn\nsess_clock_start = sess_start_hr * 100 + sess_start_mn\nsess_clock_end = sess_end_hr * 100 + sess_end_mn\nin_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))\nif not in_session\n    strategy.close_all(comment=\"Session\")\n\n// ===== MODE PRESETS =====\nmode = input.string(\"Profit\", \"Mode\", options=[\"Profit\",\"Balanced\",\"Safe\"],\n  tooltip=\"Profit: m1.0 no OR filter | 82% win streak\u22641 $12k/60d.\\nBalanced: m1.0 OR 2-30 | 81% win streak\u22641 $8.4k.\\nSafe: m0.5 OR 2-20 | 100% win 0 losses $4.5k.\")\n\n// ===== TIMING =====\ngather_min   = input.int(15, \"Gather Minutes\", minval=5, maxval=60, step=5,\n  tooltip=\"Minutes after 9:30 to build opening range. 15 = optimal.\")\nentry_end_hr = input.int(11, \"Entry End Hour\", minval=10, maxval=14)\nentry_end_mn = input.int(0, \"Entry End Minute\", minval=0, maxval=59, step=5)\neod_hr       = input.int(15, \"EOD Flatten Hour\")\neod_mn       = input.int(45, \"EOD Flatten Min\")\n\ni_tp         = input.float(500.0, \"Take Profit ($)\", tooltip=\"Overridden by mode preset\")\ni_trail_act  = input.float(400.0, \"Trail Activate ($)\")\ni_trail_pct  = input.float(40.0, \"Trail Keep %\")\nmax_stop     = input.float(0.0, \"Max Stop Cap ($)\", minval=0, step=50,\n  tooltip=\"Only cap when OR stop would exceed this. 0=no cap (matches Python $12k). 500=cap wide-OR days.\")\n\n// ===== FILTERS =====\ni_margin     = input.float(1.0, \"Breakout Margin (pts)\", minval=0, step=0.25,\n  tooltip=\"Close must be this many pts beyond OR boundary. 1.0 = best. Eliminates fake breakouts.\")\ni_or_min     = input.float(0.0, \"OR Min Size (pts)\", minval=0, step=1,\n  tooltip=\"Skip days with opening range < this. 2 for Safe/Balanced.\")\ni_or_max     = input.float(9999.0, \"OR Max Size (pts)\", minval=1, step=5,\n  tooltip=\"Skip days with opening range > this. 20-30 filters choppy days.\")\ni_poc_filter = input.bool(false, \"POC Directional Filter\")\nmax_attempts = input.int(2, \"Max Attempts / Day\", minval=1, maxval=5)\n\n// Apply mode presets\nfloat trail_act_d   = 400.0\nfloat margin_pts    = i_margin * (mode == \"Safe\" ? 0.5 : 1.0)\nfloat or_min_pts    = mode == \"Profit\" ? i_or_min : math.max(i_or_min, 2.0)\nfloat or_max_pts    = mode == \"Profit\" ? i_or_max : math.min(i_or_max, mode == \"Balanced\" ? 30.0 : 20.0)\nbool  poc_filter    = i_poc_filter\n\nfloat tp_pts        = math.max(float(tp_dollars), i_tp > 0 ? i_tp : 0.0) / pv\nfloat trail_act_pts = trail_act_d / pv\nfloat max_stop_pts  = max_stop / pv\n\n// ===== PREV DAY POC (pivot approximation) =====\n[prev_hi, prev_lo, prev_cl] = request.security(syminfo.tickerid, \"D\",\n  [high[1], low[1], close[1]], lookahead=barmerge.lookahead_off)\nfloat prev_poc = (prev_hi + prev_lo + prev_cl) / 3.0\n\n// ===== TIME HELPERS =====\nis_new_day = ta.change(time(\"D\")) != 0\nt = time(\"1\", \"0930-1600\", \"America/New_York\")\nin_rth = not na(t)\n\nhrs = hour(time, \"America/New_York\")\nmns = minute(time, \"America/New_York\")\nfloat mins_from_open = (hrs - 9) * 60.0 + (mns - 30)\nbool in_gather = in_rth and mins_from_open >= 0 and mins_from_open < gather_min\nbool gather_done = in_rth and mins_from_open >= gather_min\nint bar_time = hrs * 100 + mns\nbool in_entry_window = gather_done and bar_time < (entry_end_hr * 100 + entry_end_mn)\nbool at_eod = bar_time >= (eod_hr * 100 + eod_mn)\n\n// ===== OPENING RANGE =====\nvar float or_high = na\nvar float or_low  = na\nvar bool  or_built = false\nvar bool  or_valid = false\n\nif is_new_day\n    or_high  := na\n    or_low   := na\n    or_built := false\n    or_valid := false\n\nif in_gather\n    or_high := na(or_high) ? high : math.max(or_high, high)\n    or_low  := na(or_low)  ? low  : math.min(or_low, low)\n\nif gather_done and not or_built\n    or_built := true\n    float or_range = nz(or_high) - nz(or_low)\n    or_valid := or_range >= or_min_pts and or_range <= or_max_pts and or_range > 0\n\n// ===== ATTEMPT COUNTER =====\nvar int day_attempts = 0\nif is_new_day\n    day_attempts := 0\n\n// ===== TRAILING STOP STATE =====\nvar float plot_stop      = na\nvar bool  close_pending  = false  // Prevent repeated strategy.close() on every tick\n\nif is_new_day\n    plot_stop      := na\n    close_pending  := false\n\n// ===== EOD FLATTEN =====\nif at_eod and strategy.position_size != 0\n    strategy.close_all(comment=\"EOD\")\n    plot_stop      := na\n    close_pending  := false\n\n// ===== ENTRY SIGNALS =====\nbool can_trade = in_entry_window and or_built and or_valid and day_attempts < max_attempts\n\n// Breakout with margin: close must be margin_pts beyond OR boundary\nbool breakout_long  = can_trade and close > (or_high + margin_pts)\nbool breakout_short = can_trade and close < (or_low - margin_pts)\n\n// POC directional filter\nif poc_filter and not na(prev_poc)\n    if close <= prev_poc\n        breakout_long := false\n    if close >= prev_poc\n        breakout_short := false\n\n// Only enter when flat \u2014 no reversals.\nbool long_sig  = breakout_long and strategy.position_size == 0\nbool short_sig = breakout_short and strategy.position_size == 0\n\n// ===== ENTRY + EXIT =====\n// Entries: bar close only (barstate.isconfirmed)\n// Exits: check every tick (calc_on_every_tick). Record original stop at entry; exit when price crosses it.\nbool entry_ok = barstate.isconfirmed\n\nif long_sig and entry_ok\n    day_attempts += 1\n    close_pending := false\n    if in_session\n        strategy.entry(\"Long\", strategy.long)\nelse if short_sig and entry_ok\n    day_attempts += 1\n    close_pending := false\n    if in_session\n        strategy.entry(\"Short\", strategy.short)\nelse if strategy.position_size > 0\n    float avg = strategy.position_avg_price\n    float stop_price = avg - stop_dollars / pv\n    float tp_price = close + tp_dollars / pv\n    plot_stop := stop_price\n    if not close_pending\n        if low <= stop_price\n            close_pending := true\n            strategy.close(\"Long\", comment=\"SL\")\n        else if high >= tp_price\n            close_pending := true\n            strategy.close(\"Long\", comment=\"TP\")\nelse if strategy.position_size < 0\n    float avg = strategy.position_avg_price\n    float stop_price = avg + stop_dollars / pv\n    float tp_price = close - tp_dollars / pv\n    plot_stop := stop_price\n    if not close_pending\n        if high >= stop_price\n            close_pending := true\n            strategy.close(\"Short\", comment=\"SL\")\n        else if low <= tp_price\n            close_pending := true\n            strategy.close(\"Short\", comment=\"TP\")\n\n// ===== RESET ON FLAT =====\nif strategy.position_size == 0 and strategy.position_size[1] != 0\n    plot_stop     := na\n    close_pending := false\n\n// ===== PLOTS =====\ncolor or_hi_col = or_built and or_valid ? color.new(color.lime, 20) : or_built ? color.new(color.gray, 60) : na\ncolor or_lo_col = or_built and or_valid ? color.new(color.red, 20) : or_built ? color.new(color.gray, 60) : na\n\nplot(or_built ? or_high : na, \"OR High\", or_hi_col, linewidth=2, style=plot.style_stepline)\nplot(or_built ? or_low : na, \"OR Low\", or_lo_col, linewidth=2, style=plot.style_stepline)\n\n// Margin lines (dashed) \u2014 show where breakout actually triggers\nplot(or_built and or_valid ? or_high + margin_pts : na, \"Breakout Long\", color.new(color.lime, 60), linewidth=1, style=plot.style_stepline)\nplot(or_built and or_valid ? or_low - margin_pts : na, \"Breakout Short\", color.new(color.red, 60), linewidth=1, style=plot.style_stepline)\n\nplot(not na(prev_poc) ? prev_poc : na, \"Prev POC\", color.new(color.fuchsia, 40), linewidth=1, style=plot.style_stepline)\nplot(strategy.position_size != 0 and not na(plot_stop) ? plot_stop : na, \"Stop\", color.orange, linewidth=1, style=plot.style_circles)\n\nbgcolor(in_gather ? color.new(color.blue, 90) : na, title=\"Gather Period\")\nbgcolor(or_built and not or_valid ? color.new(color.red, 95) : na, title=\"Skipped Day (OR out of range)\")\n\n// Mode & OR info label\nvar label info_lbl = na\nif barstate.islast\n    label.delete(info_lbl)\n    string or_info = or_valid ? \"VALID\" : \"SKIPPED\"\n    float or_rng = nz(or_high) - nz(or_low)\n    info_lbl := label.new(bar_index, high,\n      \"Mode: \" + mode +\n      \"\\nOR: \" + str.tostring(or_high, \"#.##\") + \" / \" + str.tostring(or_low, \"#.##\") +\n      \" (\" + str.tostring(or_rng, \"#.#\") + \" pts) \" + or_info +\n      \"\\nMargin: \" + str.tostring(margin_pts, \"#.##\") + \" pts\" +\n      \"\\nPrev POC: \" + str.tostring(prev_poc, \"#.##\") +\n      \"\\nAttempts: \" + str.tostring(day_attempts) + \"/\" + str.tostring(max_attempts),\n      style=label.style_label_down, color=color.new(color.gray, 70), textcolor=color.white, size=size.small)\n// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====\ndesk_close_t = hour(time_close, \"America/New_York\") * 100 + minute(time_close, \"America/New_York\")\ndesk_closed = desk_close_t >= 1600 and desk_close_t < 1800\nif desk_closed\n    strategy.cancel_all()\n    if strategy.position_size != 0\n        strategy.close_all(comment=\"Desk close 16:00\", immediately=true)",
+  "params": null,
+  "settings": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "mode": "Profit",
+   "gather_min": 15,
+   "entry_end_hr": 11,
+   "entry_end_mn": 0,
+   "eod_hr": 15,
+   "eod_mn": 45,
+   "i_tp": 500.0,
+   "i_trail_act": 400.0,
+   "i_trail_pct": 40.0,
+   "max_stop": 0.0,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "i_or_max": 9999.0,
+   "i_poc_filter": false,
+   "max_attempts": 2
+  },
+  "redesign": false
+ },
+ "repairs": 1,
+ "stalled": true
+}

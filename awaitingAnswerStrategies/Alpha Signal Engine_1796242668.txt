@@ -1,0 +1,250 @@
+// Original indicator "Alpha Signal Engine Pro [MarkitTick]".
+// Strategy version for the research desk: enters on the indicator's BUY / SELL signals
+// (the adaptive trend line flips while the Alpha Filtering Matrix is not flat), with a dollar
+// stop and target, the opposite signal as the script's own exit, a session filter that closes
+// everything at the session end, and a cooldown.
+
+//@version=6
+strategy("Alpha Signal Engine", overlay=true,
+  initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, margin_long=0, margin_short=0,
+  max_bars_back=2000)
+
+// ------------------------------------------------------------------
+// INPUTS
+// ------------------------------------------------------------------
+
+var string GRP_VF = "Volatility Fingerprint"
+
+i_vf_en = input.bool(false,  "Enable Volatility Fingerprint", group=GRP_VF)
+i_vf_lb = input.int (300,   "Lookback Length",  minval=50, maxval=500, group=GRP_VF)
+
+
+var string GRP_ST = "Core Engine Parameters"
+
+i_ce_p1  = input.int   (14,  "ATR Period",         minval=2,             group=GRP_ST)
+i_ce_gam = input.float (3.0, "Band Multiplier",    minval=0.1, step=0.1, group=GRP_ST)
+i_ce_phi = input.float (1.0, "ATR Weight",         minval=0.1,           group=GRP_ST)
+i_ce_tau = input.float (5.0, "Price Move Weight",  minval=0.1,           group=GRP_ST)
+i_ce_kap = input.int   (1,   "EMA Smoothing Length", minval=1,           group=GRP_ST)
+
+
+var string GRP_FG = "Alpha Filtering Matrix"
+
+i_am_ca   = input.bool (true,  "Trendline Stall Filter",    group=GRP_FG)
+i_am_ca_q = input.float(0.05,  "  Flatness Threshold",      minval=0.001, maxval=1.0,   step=0.005, group=GRP_FG)
+i_am_cb   = input.bool (true,  "Slope Filter",              group=GRP_FG)
+i_am_cb_n = input.int  (5,     "  Regression Length",       minval=3,     maxval=20,                group=GRP_FG)
+i_am_cb_z = input.float(0.05,  "  Slope Threshold",         minval=0.001, maxval=1.0,   step=0.005, group=GRP_FG)
+i_am_cc   = input.bool (true,  "Volume Filter",             group=GRP_FG)
+i_am_cc_n = input.int  (20,    "  Volume MA Length",        minval=5,     maxval=100,               group=GRP_FG)
+i_am_cd   = input.bool (true,  "Range Filter",              group=GRP_FG)
+i_am_cd_n = input.int  (100,   "  Percentile Lookback",     minval=20,    maxval=500,               group=GRP_FG)
+i_am_cd_p = input.float(20.0,  "  Range Percentile (%)",    minval=5.0,   maxval=50.0,  step=1.0,   group=GRP_FG)
+i_am_ce   = input.bool (true,  "BPS Delta Filter",          group=GRP_FG)
+i_am_ce_q = input.float(1.0,   "  Min BPS Delta",           minval=0.1,   maxval=100.0, step=0.1,   group=GRP_FG)
+i_am_cf   = input.bool (true,  "Breakout Override",         group=GRP_FG)
+i_am_cf_q = input.float(1.5,   "  Breakout ATR Multiple",   minval=0.5,   maxval=10.0,  step=0.1,   group=GRP_FG)
+
+var string GRP_VIS = "Display Configuration"
+
+i_vis_ua  = input.color(#00E5FF,  "Bull Color",              group=GRP_VIS)
+i_vis_da  = input.color(#E040FB,  "Bear Color",              group=GRP_VIS)
+i_vis_cn  = input.color(#546E7A,  "Neutral Color",           group=GRP_VIS)
+i_vis_bc  = input.bool (true,     "Dynamic Bar Coloring",    group=GRP_VIS)
+i_vis_sx  = input.bool (true,     "Show Buy/Sell Signals",   group=GRP_VIS)
+
+// ===== ENTRY =====
+cooldown_bars = input.int(5, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter", group="Session")
+sess_start_hr = input.int(8, "Session Start Hour (ET)", group="Session")
+sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
+sess_end_hr   = input.int(16, "Session End Hour (ET)", group="Session")
+sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
+
+// ===== RISK =====
+pv           = input.float(50.0, "Point Value ($)", group="Risk")
+stop_dollars = input.int(250, "Stop ($)", minval=50, maxval=700, step=10, group="Risk")
+tp_dollars   = input.int(500, "Take Profit ($)", minval=50, step=10, group="Risk")
+
+float stop_pts = stop_dollars / pv
+float tp_pts   = tp_dollars / pv
+
+// ===== SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// ------------------------------------------------------------------
+// CORE CALCULATION ENGINE
+// ------------------------------------------------------------------
+
+float atr = ta.atr(i_ce_p1)[1]
+
+// ------------------------------------------------------------------
+// Quantum Pulse Alignment ENGINE
+// ------------------------------------------------------------------
+
+float _atrPct = atr / math.max(close[1], syminfo.mintick) * 100.0
+
+float _vfP25 = ta.percentile_nearest_rank(_atrPct, i_vf_lb, 25)
+float _vfP50 = ta.percentile_nearest_rank(_atrPct, i_vf_lb, 50)
+float _vfP75 = ta.percentile_nearest_rank(_atrPct, i_vf_lb, 75)
+
+int _vfBucket = _atrPct < nz(_vfP25, _atrPct + 1) ? 0
+     : _atrPct < nz(_vfP50, _atrPct + 1) ? 1
+     : _atrPct < nz(_vfP75, _atrPct + 1) ? 2
+     : 3
+
+float _gamMult = _vfBucket == 0 ? 0.70 : _vfBucket == 1 ? 1.00 : _vfBucket == 2 ? 1.40 : 2.00
+float _phiMult = _vfBucket == 0 ? 0.70 : _vfBucket == 1 ? 1.00 : _vfBucket == 2 ? 1.30 : 1.80
+float _tauMult = _vfBucket == 0 ? 0.60 : _vfBucket == 1 ? 1.00 : _vfBucket == 2 ? 1.35 : 1.70
+
+float _eff_gam = i_vf_en ? i_ce_gam * _gamMult : i_ce_gam
+float _eff_phi = i_vf_en ? i_ce_phi * _phiMult : i_ce_phi
+float _eff_tau = i_vf_en ? i_ce_tau * _tauMult : i_ce_tau
+
+float _eff_kap     = math.max(1.0, i_vf_en ? i_ce_kap  * _gamMult : float(i_ce_kap))
+float _eff_am_ca_q = i_vf_en ? i_am_ca_q * _gamMult : i_am_ca_q
+float _eff_am_cb_z = i_vf_en ? i_am_cb_z * _gamMult : i_am_cb_z
+float _eff_am_ce_q = i_vf_en ? i_am_ce_q * _gamMult : i_am_ce_q
+float _eff_am_cf_q = i_vf_en ? i_am_cf_q * _gamMult : i_am_cf_q
+
+// ------------------------------------------------------------------
+// (continued)
+// ------------------------------------------------------------------
+
+float _pmRaw    = math.abs(close[1] - close[2]) / math.max(close[2], syminfo.mintick)
+float _pmP95    = ta.percentile_nearest_rank(_pmRaw, 100, 95)
+float priceMove = math.min(_pmRaw, nz(_pmP95, _pmRaw))
+
+float dynRaw = _eff_gam + (atr / close[1]) * _eff_phi + priceMove * _eff_tau
+
+float _alpha        = 2.0 / (_eff_kap + 1.0)
+float _rawHalf      = dynRaw * atr
+var float _bandHalf = na
+_bandHalf          := na(_bandHalf[1]) ? _rawHalf : _alpha * _rawHalf + (1.0 - _alpha) * _bandHalf[1]
+
+float _hl2_conf = (high[1] + low[1]) / 2.0
+float upperBand = _hl2_conf + _bandHalf
+float lowerBand = _hl2_conf - _bandHalf
+
+var float trendLine = na
+var int   direction = 1
+
+if na(trendLine)
+    trendLine := upperBand
+
+if close[1] > trendLine[1]
+    direction := 1
+    trendLine := math.max(lowerBand, trendLine)
+else
+    direction := -1
+    trendLine := math.min(upperBand, trendLine)
+
+
+// ------------------------------------------------------------------
+// ALPHA FILTERING MATRIX
+// ------------------------------------------------------------------
+
+bool vtfFlat = i_am_ca ? (math.abs(trendLine[1] - trendLine[2]) < atr * _eff_am_ca_q) : false
+
+float _lrCurr    = ta.linreg(trendLine[1], i_am_cb_n, 0)
+float _lrPrev    = ta.linreg(trendLine[1], i_am_cb_n, 1)
+float _lrSlope   = _lrCurr - _lrPrev
+float _normSlope = math.abs(_lrSlope) / math.max(atr, syminfo.mintick)
+bool  tifFlat    = i_am_cb ? (_normSlope < _eff_am_cb_z) : false
+
+float _volSma    = ta.sma(volume, i_am_cc_n)
+float _eff_volSma = i_vf_en ? _volSma * _gamMult : _volSma
+bool  lqfFlat     = i_am_cc ? (volume[1] <= nz(_eff_volSma[1], volume[1] + 1)) : false
+
+float _hlRange  = high[1] - low[1]
+float _hlPctile = ta.percentile_nearest_rank(_hlRange, i_am_cd_n, i_am_cd_p)
+float _eff_hlPctile = i_vf_en ? _hlPctile * _gamMult : _hlPctile
+bool  cdfFlat       = i_am_cd ? (_hlRange <= nz(_eff_hlPctile, _hlRange + 1)) : false
+
+float _bpsDelta = math.abs(trendLine[1] - trendLine[2]) / math.max(close[2], syminfo.mintick) * 10000.0
+bool  bpfFlat   = i_am_ce ? (_bpsDelta < _eff_am_ce_q) : false
+
+bool breakoutDetected = i_am_cf and (math.abs(close[1] - close[2]) > atr * _eff_am_cf_q)
+
+bool isFlatGuard = (vtfFlat or tifFlat or lqfFlat or cdfFlat or bpfFlat) and not breakoutDetected
+
+var int displayDirection = 1
+if not isFlatGuard
+    displayDirection := direction
+
+
+// ------------------------------------------------------------------
+// SIGNAL DETECTION
+// ------------------------------------------------------------------
+
+float _signalTrendLine = trendLine[0]
+bool longSignal  = displayDirection[0] == 1  and displayDirection[1] == -1
+bool shortSignal = displayDirection[0] == -1 and displayDirection[1] == 1
+
+// ------------------------------------------------------------------
+// STRATEGY: ENTRIES AND EXITS
+// ------------------------------------------------------------------
+
+var int last_exit_bar = -1000
+if strategy.closedtrades > 0 and strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1) > last_exit_bar
+    last_exit_bar := strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1)
+bool cooled_down = bar_index - last_exit_bar > cooldown_bars
+
+bool long_sig  = longSignal and in_session and cooled_down and strategy.position_size <= 0
+bool short_sig = shortSignal and in_session and cooled_down and strategy.position_size >= 0
+
+if long_sig
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=close - stop_pts, limit=close + tp_pts)
+
+if short_sig
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=close + stop_pts, limit=close - tp_pts)
+
+// The indicator's own exit: Close Long on a SELL signal, Close Short on a BUY signal.
+// When the opposite entry is not taken (outside the session or cooling down), the trade still closes.
+if shortSignal and strategy.position_size > 0 and not short_sig
+    strategy.close("Long", comment="Close Long Signal")
+if longSignal and strategy.position_size < 0 and not long_sig
+    strategy.close("Short", comment="Close Short Signal")
+
+// ------------------------------------------------------------------
+// VISUALIZATION
+// ------------------------------------------------------------------
+
+float _rawStrength   = math.abs(close[1] - trendLine[1]) / math.max(atr, syminfo.mintick)
+float _trendStrength = math.min(1.0, _rawStrength / 3.0)
+
+color _cGrad = displayDirection == 1
+     ? color.from_gradient(_trendStrength, 0.0, 1.0, i_vis_cn, i_vis_ua)
+     : color.from_gradient(_trendStrength, 0.0, 1.0, i_vis_cn, i_vis_da)
+
+barcolor(i_vis_bc ? _cGrad : na)
+
+plot(displayDirection == 1  ? trendLine : na, "Up Trend",   color = i_vis_ua, linewidth = 2, style = plot.style_linebr)
+plot(displayDirection == -1 ? trendLine : na, "Down Trend", color = i_vis_da, linewidth = 2, style = plot.style_linebr)
+
+plotshape(i_vis_sx and longSignal  ? _signalTrendLine : na, title = "Buy Signal",  style = shape.labelup,   location = location.absolute, color = color.new(i_vis_ua, 20), textcolor = color.white, text = "BUY",  size = size.small)
+plotshape(i_vis_sx and shortSignal ? _signalTrendLine : na, title = "Sell Signal", style = shape.labeldown, location = location.absolute, color = color.new(i_vis_da, 20), textcolor = color.white, text = "SELL", size = size.small)
+
+alertcondition(longSignal  and barstate.isconfirmed, "BUY Signal",  "BUY Signal Fired")
+alertcondition(shortSignal and barstate.isconfirmed, "SELL Signal", "SELL Signal Fired")

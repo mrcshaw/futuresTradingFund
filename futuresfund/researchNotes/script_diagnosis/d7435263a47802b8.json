@@ -1,0 +1,43 @@
+{
+ "reviewed": [
+  "30 GF 5m"
+ ],
+ "answer": {
+  "because": "The $15 daily loss limit is tighter than the $500 stop and produced 5 Daily Limit closes for -$955, preventing the tested stop from working; raise it to the $500 stop so the stop can function.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "lbars": 14,
+   "mxlvl": 10,
+   "mdpct": 20.0,
+   "delta_agree": false,
+   "cooldown_bars": 3,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 500,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 2
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "lbars": 14,
+   "mxlvl": 10,
+   "mdpct": 20.0,
+   "delta_agree": false,
+   "cooldown_bars": 3,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 15,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 2
+  },
+  "redesign": false
+ },
+ "version": 5
+}

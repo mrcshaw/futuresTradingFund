@@ -146,8 +146,11 @@
  },
  "reviewed": [
   "30 MBT 5m",
+  "30 MNQ 15m",
   "7 M2K 1h",
-  "7 MBT 15m"
+  "7 MBT 15m",
+  "7 MES 1h",
+  "90 MES 15m"
  ],
  "empty_charts": [],
  "version": 5,

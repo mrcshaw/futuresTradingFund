@@ -1,0 +1,42 @@
+{
+ "reviewed": [
+  "365 SI 15m",
+  "90 SI 15m"
+ ],
+ "answer": {
+  "because": "The 90-day run made $7,648 with only 7 trades and a 42.86% win rate, so the band-cross entry is too tight to meet the 25-trade and 48% requirements. Lower band_distance to 0.5, the measured value that increased trades from 2 to 6 in the last 21 sessions.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 1000,
+   "tp_dollars": 4000,
+   "vidya_length": 5,
+   "vidya_momentum": 20,
+   "band_distance": 0.5,
+   "use_session": false,
+   "sess_start_hr": 23,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 1600,
+   "desk_daily_profit": 9400,
+   "desk_max_trades_day": 0
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 1000,
+   "tp_dollars": 4000,
+   "vidya_length": 5,
+   "vidya_momentum": 20,
+   "band_distance": 5.4931,
+   "use_session": false,
+   "sess_start_hr": 23,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 1600,
+   "desk_daily_profit": 9400,
+   "desk_max_trades_day": 0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

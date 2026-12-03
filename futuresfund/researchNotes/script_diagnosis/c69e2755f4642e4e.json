@@ -1,6 +1,43 @@
 {
  "reviewed": [
-  "30 SI 5m"
+  "30 NG 5m",
+  "30 SI 5m",
+  "365 SI 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "The Daily Limit exits lose $104,587 and are the main measured miss behind the $42,196 profit and 1.276 profit factor; turn off desk_daily_loss so the trade\u2019s own $1500 stop, not a $612 daily cut, is the loss exit.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 1500,
+   "tp_dollars": 2500,
+   "buildsweep": false,
+   "cooldown_bars": 100,
+   "use_session": true,
+   "sess_start_hr": 12,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 4000,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 1500,
+   "tp_dollars": 2500,
+   "buildsweep": false,
+   "cooldown_bars": 100,
+   "use_session": true,
+   "sess_start_hr": 12,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 612,
+   "desk_daily_profit": 4000,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ }
 }

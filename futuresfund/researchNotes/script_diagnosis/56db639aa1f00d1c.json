@@ -137,7 +137,13 @@
    }
   ]
  },
- "reviewed": [],
+ "reviewed": [
+  "30 SI 5m",
+  "7 GF 1h",
+  "7 NG 15m",
+  "7 NG 1h",
+  "7 NG 5m"
+ ],
  "empty_charts": [],
  "version": 5,
  "asks": 2,

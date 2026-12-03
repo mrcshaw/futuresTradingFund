@@ -130,7 +130,44 @@
    }
   ]
  },
- "reviewed": [],
+ "reviewed": [
+  "30 CL 15m",
+  "30 CL 1h",
+  "7 CL 15m",
+  "7 CL 1h",
+  "90 CL 15m",
+  "90 CL 1h"
+ ],
  "empty_charts": [],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "repairs": 1,
+ "answer": {
+  "because": "The script uses `close` to calculate the stop price when no position is open, which causes the stop to be set relative to the current price rather than the entry price, allowing losses to exceed `stop_dollars` (e.g., -41.0 with a 10 stop) due to slippage or execution timing.",
+  "script": "//@version=5\nstrategy(\"Squeeze Momentum + ADX + WMA 120\", overlay=true,\n  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,\n  pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)\ntrade_contracts = input.int(1, \"Contracts\", minval=1, maxval=10, tooltip=\"Contracts each entry trades. The desk sets default_qty_value to this number.\")\n// ===== DOLLAR STOP: the desk converted the ATR exit to this stop =====\npv = input.float(1000, \"Point Value ($)\")\nvar float entry_price = na\nstop_dollars = input.int(10, \"Stop ($)\", minval=10, maxval=10000, step=10)\ntp_dollars = input.int(50, \"Take Profit ($)\", minval=10, step=10)\nlong_stop = strategy.position_size > 0 ? entry_price - stop_dollars / pv : close - stop_dollars / pv\nlong_limit = close + tp_dollars / pv\nshort_stop = strategy.position_size < 0 ? entry_price + stop_dollars / pv : close + stop_dollars / pv\nshort_limit = close - tp_dollars / pv\nif strategy.position_size != 0 and not na(stop_dollars)\n    if strategy.openprofit <= -stop_dollars\n        strategy.close_all(comment=\"Open P&L > SL Risk\")\n// ===== SESSION =====\nuse_session   = input.bool(true, \"Use Session Filter\")\nsess_start_hr = input.int(18, \"Session Start Hour (ET)\")\nsess_start_mn = input.int(0,  \"Session Start Minute\")\nsess_end_hr   = input.int(16,  \"Session End Hour (ET)\")\nsess_end_mn   = input.int(0,  \"Session End Minute\")\nsess_bar_hr = hour(time, \"America/New_York\")\nsess_bar_mn = minute(time, \"America/New_York\")\nsess_bar_t = sess_bar_hr * 100 + sess_bar_mn\nsess_clock_start = sess_start_hr * 100 + sess_start_mn\nsess_clock_end = sess_end_hr * 100 + sess_end_mn\nin_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))\nif not in_session\n    strategy.close_all(comment=\"Session\")\n\n// ===== SQUEEZE MOMENTUM =====\nbb_len     = input.int(20, \"BB Length\", minval=1, group=\"Squeeze Momentum\")\nkc_len     = input.int(20, \"KC Length\", minval=1, group=\"Squeeze Momentum\")\nkc_mult    = input.float(1.5, \"KC Multiplier\", minval=0.1, step=0.1, group=\"Squeeze Momentum\")\nuse_tr     = input.bool(true, \"Use True Range for KC\", group=\"Squeeze Momentum\")\n\n// ===== FIX 1: ADX =====\nuse_adx    = input.bool(true, \"Fix 1: Require ADX Above Level\", group=\"Fix 1: ADX\")\nadx_len    = input.int(14, \"ADX Length\", minval=1, group=\"Fix 1: ADX\")\nadx_smooth = input.int(14, \"ADX Smoothing\", minval=1, group=\"Fix 1: ADX\")\nadx_level  = input.float(20, \"ADX Level\", minval=0, group=\"Fix 1: ADX\")\n\n// ===== FIX 2: BASELINE =====\nuse_wma    = input.bool(true, \"Fix 2: Trade With The WMA\", group=\"Fix 2: Baseline\")\nwma_len    = input.int(120, \"WMA Length\", minval=1, group=\"Fix 2: Baseline\")\n\n// ===== RISK =====\n\n// ===== SQUEEZE =====\n// The original indicator uses the KC multiplier for the bands too, so the signals match it.\nbb_basis = ta.sma(close, bb_len)\nbb_dev   = kc_mult * ta.stdev(close, bb_len)\nbb_upper = bb_basis + bb_dev\nbb_lower = bb_basis - bb_dev\n\nkc_basis = ta.sma(close, kc_len)\nkc_range = ta.sma(use_tr ? ta.tr(true) : high - low, kc_len)\nkc_upper = kc_basis + kc_range * kc_mult\nkc_lower = kc_basis - kc_range * kc_mult\n\nsqz_on  = bb_lower > kc_lower and bb_upper < kc_upper\nsqz_off = bb_lower < kc_lower and bb_upper > kc_upper\n\n// ===== MOMENTUM HISTOGRAM =====\nmid = math.avg(math.avg(ta.highest(high, kc_len), ta.lowest(low, kc_len)), ta.sma(close, kc_len))\nmomentum = ta.linreg(close - mid, kc_len, 0)\n\n// ===== SIGNAL: the first gray cross after a black cross =====\nvar bool squeezed = false\nfired = sqz_off and squeezed\nif sqz_on\n    squeezed := true\nelse if sqz_off\n    squeezed := false\n\n// ===== FILTERS =====\n[di_plus, di_minus, adx] = ta.dmi(adx_len, adx_smooth)\nwma_line = ta.wma(close, wma_len)\nadx_ok   = not use_adx or adx > adx_level\nlong_ok  = not use_wma or close > wma_line\nshort_ok = not use_wma or close < wma_line\n\nlong_sig  = fired and momentum > 0 and adx_ok and long_ok\nshort_sig = fired and momentum < 0 and adx_ok and short_ok\n\n// ===== ENTRIES AND EXITS =====\n// The stop and take profit are set once at entry and stay there for the whole trade.\n// The stop is the ATR stop or the dollar cap, whichever is closer.\nstop_dist = stop_dollars / pv\ntp_dist   = tp_dollars / pv\nif strategy.position_size == 0\n    if long_sig\n        if in_session\n            strategy.entry(\"Long\", strategy.long)\n            entry_price := close\n            strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\n    else if short_sig\n        if in_session\n            strategy.entry(\"Short\", strategy.short)\n            entry_price := close\n            strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)\n\nif strategy.position_size > 0\n    strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\nelse if strategy.position_size < 0\n    strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)\n\n// ===== PLOT =====\nplot(use_wma ? wma_line : na, \"WMA\", color.orange, linewidth=2)\nplotshape(long_sig, \"Buy\", shape.labelup, location.belowbar, color.lime, text=\"BUY\", textcolor=color.black)\nplotshape(short_sig, \"Sell\", shape.labeldown, location.abovebar, color.red, text=\"SELL\", textcolor=color.white)\n// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====\ndesk_close_t = hour(time_close, \"America/New_York\") * 100 + minute(time_close, \"America/New_York\")\ndesk_closed = desk_close_t >= 1600 and desk_close_t < 1800\nif desk_closed\n    strategy.cancel_all()\n    if strategy.position_size != 0\n        strategy.close_all(comment=\"Desk close 16:00\", immediately=true)",
+  "params": null,
+  "settings": {
+   "trade_contracts": 1,
+   "pv": 1000.0,
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "bb_len": 20,
+   "kc_len": 20,
+   "kc_mult": 1.5,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 14,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120
+  },
+  "redesign": false
+ }
 }

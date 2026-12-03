@@ -2571,7 +2571,15 @@
         "Volume Order Blocks.txt",
         "ema_bb_mean_reversion_nq_1795088066.pine",
         "ema_bb_mean_reversion_nq_1795233013.pine",
-        "ema_bb_mean_reversion_nq_1795240154.pine"
+        "ema_bb_mean_reversion_nq_1795240154.pine",
+        "created_m2k_5min_delta_poc_breakout.pine",
+        "created_gc_5min_delta_poc_breakout_night.pine",
+        "ema_bb_mean_reversion_nq_1796013685.pine",
+        "created_es_15m_delta_volume_breakout_night.pine",
+        "created_mes_15m_poc_delta_breakout_night.pine",
+        "created_gf_5min_poc_delta_breakout_night.pine",
+        "created_mnq_15m_poc_delta_breakout_night.pine",
+        "ema_bb_mean_reversion_nq_1796246889.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -7188,7 +7196,14 @@
         "Technical Ratings.txt",
         "Volume Order Blocks.txt",
         "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1.txt",
-        "Squeeze Momentum + ADX + WMA 120.txt"
+        "Squeeze Momentum + ADX + WMA 120.txt",
+        "created_m2k_5min_delta_poc_breakout.pine",
+        "created_gc_5min_delta_poc_breakout_night.pine",
+        "POC Momentum Breakout v1 QO 5min chart_Researched_from_firm.txt",
+        "created_es_15m_delta_volume_breakout_night.pine",
+        "created_mes_15m_poc_delta_breakout_night.pine",
+        "created_gf_5min_poc_delta_breakout_night.pine",
+        "created_mnq_15m_poc_delta_breakout_night.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -7537,7 +7552,14 @@
         "Technical Ratings.txt",
         "Volume Order Blocks.txt",
         "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1.txt",
-        "Squeeze Momentum + ADX + WMA 120.txt"
+        "Squeeze Momentum + ADX + WMA 120.txt",
+        "created_m2k_5min_delta_poc_breakout.pine",
+        "created_gc_5min_delta_poc_breakout_night.pine",
+        "POC Momentum Breakout v1 QO 5min chart_Researched_from_firm.txt",
+        "created_es_15m_delta_volume_breakout_night.pine",
+        "created_mes_15m_poc_delta_breakout_night.pine",
+        "created_gf_5min_poc_delta_breakout_night.pine",
+        "created_mnq_15m_poc_delta_breakout_night.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -8241,7 +8263,9 @@
         "Squeeze Momentum + ADX + WMA 120.txt",
         "ema_bb_mean_reversion_nq_1795088066.pine",
         "ema_bb_mean_reversion_nq_1795233013.pine",
-        "ema_bb_mean_reversion_nq_1795240154.pine"
+        "ema_bb_mean_reversion_nq_1795240154.pine",
+        "ema_bb_mean_reversion_nq_1796013685.pine",
+        "ema_bb_mean_reversion_nq_1796246889.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -10875,7 +10899,9 @@
         "Volume Order Blocks.txt",
         "ema_bb_mean_reversion_nq_1795088066.pine",
         "ema_bb_mean_reversion_nq_1795233013.pine",
-        "ema_bb_mean_reversion_nq_1795240154.pine"
+        "ema_bb_mean_reversion_nq_1795240154.pine",
+        "ema_bb_mean_reversion_nq_1796013685.pine",
+        "ema_bb_mean_reversion_nq_1796246889.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -18180,7 +18206,9 @@
         "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign3.pine",
         "ema_bb_mean_reversion_nq_1795088066.pine",
         "ema_bb_mean_reversion_nq_1795233013.pine",
-        "ema_bb_mean_reversion_nq_1795240154.pine"
+        "ema_bb_mean_reversion_nq_1795240154.pine",
+        "ema_bb_mean_reversion_nq_1796013685.pine",
+        "ema_bb_mean_reversion_nq_1796246889.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -20314,6 +20342,11 @@
           "script": "ICT Unicorn + ORB ES 5min 22k.txt",
           "hash": "1d298b19f230",
           "source": "var float or_high = na\nvar float or_low  = na\nvar bool  or_built = false\nvar bool  or_valid = false\n\nif is_new_day\n    or_high  := na\n    or_low   := na\n    or_built := false\n    or_valid := false\n\nif in_gather\n    or_high := na(or_high) ? high : math.max(or_high, high)\n    or_low  := na(or_low)  ? low  : math.min(or_low, low)\n\nif gather_done and not or_built\n    or_built := true\n    float or_range = nz(or_high) - nz(or_low)\n    or_valid := or_range >= i_or_min and or_range <= i_or_max and or_range > 0"
+        },
+        {
+          "script": "Opening Session breeakout detector Massive Gains 18 90days ES 2min.txt",
+          "hash": "5c1ffb398112",
+          "source": "var float or_high = na\nvar float or_low  = na\nvar bool  or_built = false\nvar bool  or_valid = false\n\nif is_new_day\n    or_high  := na\n    or_low   := na\n    or_built := false\n    or_valid := false\n\nif in_gather\n    or_high := na(or_high) ? high : math.max(or_high, high)\n    or_low  := na(or_low)  ? low  : math.min(or_low, low)\n\nif gather_done and not or_built\n    or_built := true\n    float or_range = nz(or_high) - nz(or_low)\n    or_valid := (or_range >= i_or_min and or_range <= i_or_max and or_range > 0)"
         }
       ]
     },
@@ -22740,7 +22773,9 @@
         "Squeeze Momentum + ADX + WMA 120.txt",
         "ema_bb_mean_reversion_nq_1795088066.pine",
         "ema_bb_mean_reversion_nq_1795233013.pine",
-        "ema_bb_mean_reversion_nq_1795240154.pine"
+        "ema_bb_mean_reversion_nq_1795240154.pine",
+        "ema_bb_mean_reversion_nq_1796013685.pine",
+        "ema_bb_mean_reversion_nq_1796246889.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -23572,7 +23607,8 @@
         "created_ema_slope_rsi_pullback_5m.pine",
         "created_ema_structure_rsi_shift.pine",
         "created_ema_trend_rsi_pullback_5.pine",
-        "created_volume_rsi_momentum_shift.pine"
+        "created_volume_rsi_momentum_shift.pine",
+        "created_mnq_15m_poc_delta_breakout_night.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -24117,7 +24153,8 @@
         "created_ema_slope_rsi_pullback_5m.pine",
         "created_ema_structure_rsi_shift.pine",
         "created_ema_trend_rsi_pullback_5.pine",
-        "created_volume_rsi_momentum_shift.pine"
+        "created_volume_rsi_momentum_shift.pine",
+        "created_mnq_15m_poc_delta_breakout_night.pine"
       ],
       "engine": true,
       "added_by": "Systems Administrator",
@@ -28076,7 +28113,8 @@
         "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy_redesign2.pine",
         "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy_redesign3.pine",
         "Squeeze Momentum + ADX + WMA 120.txt",
-        "Main Session breakout catcher big Bigs ES 2min.txt"
+        "Main Session breakout catcher big Bigs ES 2min.txt",
+        "Opening Session breeakout detector Massive Gains 18 90days ES 2min.txt"
       ],
       "engine": true,
       "added_by": "Chart researcher",
@@ -28101,6 +28139,11 @@
           "script": "Main Session breakout catcher big Bigs ES 2min.txt",
           "hash": "22f7aecd4d9d",
           "source": "i_margin     = input.float(1.0, \"Breakout Margin (pts)\", minval=0, step=0.25,\n  tooltip=\"Close must be this many pts beyond OR boundary. 1.0 = best. Eliminates fake breakouts.\")\ni_or_min     = input.float(0.0, \"OR Min Size (pts)\", minval=0, step=1,\n  tooltip=\"Skip days with opening range < this. 2 for Safe/Balanced.\")\ni_or_max     = input.float(9999.0, \"OR Max Size (pts)\", minval=1, step=5,\n  tooltip=\"Skip days with opening range > this. 20-30 filters choppy days.\")\ni_poc_filter = input.bool(false, \"POC Directional Filter\")\nmax_attempts = input.int(2, \"Max Attempts / Day\", minval=1, maxval=5)\n\n// Apply mode presets\nfloat trail_act_d   = mode == \"Profit\" ? 400.0 : mode == \"Balanced\" ? 400.0 : 400.0\nfloat margin_pts    = i_margin\nfloat or_min_pts    = i_or_min\nfloat or_max_pts    = i_or_max\nbool  poc_filter    = i_poc_filter\n\nfloat tp_pts        = tp_dollars / pv\nfloat trail_act_pts = trail_act_d / pv\nfloat max_stop_pts  = max_stop / pv\n\n// Calculate effective stops and targets\nfloat eff_stop_dollars = max_stop > 0 ? math.min(stop_dollars, max_stop) : stop_dollars\nfloat eff_tp_dollars   = math.max(tp_dollars, i_tp)\n\n// Calculate stop and limit prices\nif strategy.position_size != 0 and not na(eff_stop_dollars)\n\nif not in_session\n    strategy.close_all(comment=\"Session\")"
+        },
+        {
+          "script": "Opening Session breeakout detector Massive Gains 18 90days ES 2min.txt",
+          "hash": "fe9dbc3f4f97",
+          "source": "i_margin     = input.float(1.0, \"Breakout Margin (pts)\", minval=0, step=0.25,\n  tooltip=\"Close must be this many pts beyond OR boundary. 1.0 = best. Eliminates fake breakouts.\")\ni_or_min     = input.float(0.0, \"OR Min Size (pts)\", minval=0, step=1,\n  tooltip=\"Skip days with opening range < this. 2 for Safe/Balanced.\")\ni_or_max     = input.float(9999.0, \"OR Max Size (pts)\", minval=1, step=5,\n  tooltip=\"Skip days with opening range > this. 20-30 filters choppy days.\")\ni_poc_filter = input.bool(false, \"POC Directional Filter\")\nmax_attempts = input.int(2, \"Max Attempts / Day\", minval=1, maxval=5)\n\n// Apply mode presets\nfloat trail_act_d   = mode == \"Profit\" ? 400.0 : mode == \"Balanced\" ? 400.0 : 400.0\nfloat margin_pts    = i_margin\nfloat or_min_pts    = i_or_min\nfloat or_max_pts    = i_or_max\nbool  poc_filter    = i_poc_filter\n\nfloat tp_pts        = math.max(tp_dollars, i_tp) / pv\nfloat trail_act_pts = trail_act_d / pv\nfloat max_stop_pts  = max_stop / pv\nfloat stop_pts      = max_stop_pts > 0 ? math.min(stop_dollars / pv, max_stop_pts) : stop_dollars / pv"
         }
       ]
     },
@@ -28590,6 +28633,11 @@
           "script": "SR Logistic Regression.txt",
           "hash": "156159cdc497",
           "source": "updateSRLine (srLine sr) =>\n    _retest = false\n    _break = false\n    if na(sr.endIndex)\n        if sr.isSupport\n            if low < sr.level\n                if close > sr.level\n                    if sr.detectedByRegression and bar_index > sr.latestRetestIndex + retestCooldown and sr.timesRespected + 1 >= targetRespects\n                        _retest := true\n                        sr.latestRetestIndex := bar_index\n                    sr.timesRespected += 1\n                    if sr.timesRespected == targetRespects\n                        respectedPivots.push(sr)\n                else\n                    if sr.detectedByRegression\n                        _break := true\n                    sr.endIndex := bar_index\n                    sr.endTime := time\n        else\n            if high > sr.level\n                if close < sr.level\n                    if sr.detectedByRegression and bar_index > sr.latestRetestIndex + retestCooldown and sr.timesRespected + 1 >= targetRespects\n                        _retest := true\n                        sr.latestRetestIndex := bar_index\n                    sr.timesRespected += 1\n                    if sr.timesRespected == targetRespects\n                        respectedPivots.push(sr)\n                else\n                    if sr.detectedByRegression\n                        _break := true\n                    sr.endIndex := bar_index\n                    sr.endTime := time\n    [_retest, _break]"
+        },
+        {
+          "script": "SR Logistic Regression.txt",
+          "hash": "b198c7f55bcb",
+          "source": "updateSRLine (srLine sr) =>\n    _retest = false\n    _break = false\n    if na(sr.endIndex)\n        if sr.isSupport\n            if low < sr.level\n                if close > sr.level\n                    sr.timesRespected += 1\n                    if sr.detectedByRegression and sr.timesRespected >= targetRespects and bar_index > sr.latestRetestIndex + retestCooldown\n                        _retest := true\n                        sr.latestRetestIndex := bar_index\n                    if sr.timesRespected == targetRespects\n                        respectedPivots.push(sr)\n                else\n                    if sr.detectedByRegression and sr.timesRespected >= targetRespects\n                        _break := true\n                    sr.endIndex := bar_index\n                    sr.endTime := time\n        else\n            if high > sr.level\n                if close < sr.level\n                    sr.timesRespected += 1\n                    if sr.detectedByRegression and sr.timesRespected >= targetRespects and bar_index > sr.latestRetestIndex + retestCooldown\n                        _retest := true\n                        sr.latestRetestIndex := bar_index\n                    if sr.timesRespected == targetRespects\n                        respectedPivots.push(sr)\n                else\n                    if sr.detectedByRegression and sr.timesRespected >= targetRespects\n                        _break := true\n                    sr.endIndex := bar_index\n                    sr.endTime := time\n    [_retest, _break]"
         }
       ]
     },
@@ -28672,6 +28720,64 @@
       "engine": false,
       "added_by": "Chart researcher",
       "added_at": "2026-11-16 08:37"
+    },
+    {
+      "id": "section:profile",
+      "name": "Profile",
+      "kind": "script section",
+      "signature": "Profile",
+      "summary": "Calculated in created_m2k_5min_delta_poc_breakout.pine.",
+      "example": "",
+      "source": "profile_lookback = input.int(120, \"Profile Lookback (bars)\", minval=20, maxval=5000, step=10)\nprofile_rows = input.int(10, \"Price Levels (rows)\", minval=5, maxval=100, step=5)\nmin_delta_pct = input.float(20, \"Min Delta Imbalance (%)\", minval=0, maxval=80, step=5)\nema_len = input.int(50, \"Trend EMA Length\", minval=1, maxval=5000)\nconfirm_candles = input.int(1, \"Confirmation Candles\", minval=1, maxval=10, step=1)\ncooldown_bars = input.int(10, \"Cooldown (bars)\", minval=0, maxval=100, step=1)\nema_val = ta.ema(close, ema_len)\nema_up = ema_val > ema_val[1]\nema_dn = ema_val < ema_val[1]\nlb = math.min(profile_lookback, bar_index)\nrows = profile_rows\nprof_hi = ta.highest(high, lb > 0 ? lb : 1)\nprof_lo = ta.lowest(low, lb > 0 ? lb : 1)\nstep_size = prof_hi - prof_lo > 0 ? (prof_hi - prof_lo) / rows : na\narray<float> vol_total = array.new_float(rows, 0.0)\narray<float> vol_up = array.new_float(rows, 0.0)\narray<float> vol_dn = array.new_float(rows, 0.0)\nfloat poc_price = na\nfloat poc_hi = na\nfloat poc_lo = na\nfloat poc_delta_pct = na\nint poc_row = 0\nif not na(step_size) and lb > 1\n    for iBar = 0 to lb - 1\n        if volume[iBar] <= 0\n            continue\n        bar_lo = low[iBar]\n        bar_hi = high[iBar]\n        bar_up = close[iBar] >= open[iBar]\n        s_row = math.max(math.floor((bar_lo - prof_lo) / step_size), 0)\n        e_row = math.min(math.floor((bar_hi - prof_lo) / step_size), rows - 1)\n        span = e_row - s_row + 1\n        if span <= 0\n            continue\n        per_row = volume[iBar] / span\n        for k = 0 to span - 1\n            r = s_row + k\n            if r >= 0 and r < rows\n                vol_total.set(r, vol_total.get(r) + per_row)\n                if bar_up\n                    vol_up.set(r, vol_up.get(r) + per_row)\n                else\n                    vol_dn.set(r, vol_dn.get(r) + per_row)\n    max_vol = 0.0\n    for r = 0 to rows - 1\n        v = vol_total.get(r)\n        if v > max_vol\n            max_vol := v\n            poc_row := r\n    poc_price := prof_lo + (poc_row + 0.5) * step_size\n    poc_lo := prof_lo + poc_row * step_size\n    poc_hi := prof_lo + (poc_row + 1) * step_size\n    poc_up = vol_up.get(poc_row)\n    poc_dn = vol_dn.get(poc_row)\n    poc_tot = vol_total.get(poc_row)\n    poc_delta_pct := poc_tot > 0 ? ((poc_up - poc_dn) / poc_tot) * 100 : 0.0\nabove_poc = not na(poc_hi) and close > poc_hi and close[1] <= poc_hi\nbelow_poc = not na(poc_lo) and close < poc_lo and close[1] >= poc_lo\ndelta_bull = min_delta_pct <= 0 or (not na(poc_delta_pct) and poc_delta_pct > min_delta_pct)\ndelta_bear = min_delta_pct <= 0 or (not na(poc_delta_pct) and poc_delta_pct < -min_delta_pct)\nvar int armed_dir = 0\nvar int confirm_count = 0\nif above_poc and ema_up and delta_bull\n    armed_dir := 1\n    confirm_count := 0\nelse if below_poc and ema_dn and delta_bear\n    armed_dir := -1\n    confirm_count := 0\nif armed_dir == 1\n    if close > open\n        confirm_count += 1\n    else\n        armed_dir := 0\n        confirm_count := 0\nelse if armed_dir == -1\n    if close < open\n        confirm_count += 1\n    else\n        armed_dir := 0\n        confirm_count := 0\nvar int last_trade_bar = -9999\ncooled_down = bar_index - last_trade_bar >= cooldown_bars\nlong_sig = armed_dir == 1 and confirm_count >= confirm_candles and in_session and cooled_down and strategy.position_size <= 0\nshort_sig = armed_dir == -1 and confirm_count >= confirm_candles and in_session and cooled_down and strategy.position_size >= 0\nif long_sig\n    last_trade_bar := bar_index\n    armed_dir := 0\n    confirm_count := 0\n    strategy.entry(\"Long\", strategy.long)\n    strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\nelse if short_sig\n    last_trade_bar := bar_index\n    armed_dir := 0\n    confirm_count := 0\n    strategy.entry(\"Short\", strategy.short)\n    strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)",
+      "hash": "65eaeeebfe23",
+      "scripts": [
+        "created_m2k_5min_delta_poc_breakout.pine",
+        "created_gc_5min_delta_poc_breakout_night.pine",
+        "created_es_15m_delta_volume_breakout_night.pine",
+        "created_gf_5min_poc_delta_breakout_night.pine",
+        "created_mnq_15m_poc_delta_breakout_night.pine"
+      ],
+      "engine": true,
+      "added_by": "5 min strategy developer",
+      "added_at": "2026-11-27 00:17",
+      "variants": [
+        {
+          "script": "created_gc_5min_delta_poc_breakout_night.pine",
+          "hash": "d93004ac09ab",
+          "source": "profile_lookback = input.int(96, \"Profile Lookback (bars)\", minval=20, maxval=5000, step=10)\nprofile_rows = input.int(12, \"Price Levels (rows)\", minval=5, maxval=100, step=1)\nmin_delta_pct = input.float(15, \"Min Delta Imbalance (%)\", minval=0, maxval=80, step=5)\nema_len = input.int(75, \"Trend EMA Length\", minval=1, maxval=5000)\nconfirm_candles = input.int(2, \"Confirmation Candles\", minval=1, maxval=10, step=1)\ncooldown_bars = input.int(18, \"Cooldown (bars)\", minval=0, maxval=100, step=1)\nlb = math.min(profile_lookback, bar_index)\nrows = profile_rows\nprof_hi = ta.highest(high, lb > 0 ? lb : 1)\nprof_lo = ta.lowest(low, lb > 0 ? lb : 1)\nstep_size = prof_hi > prof_lo ? (prof_hi - prof_lo) / rows : na\nvar array<float> vol_total = array.new_float(100, 0.0)\nvar array<float> vol_up = array.new_float(100, 0.0)\nvar array<float> vol_dn = array.new_float(100, 0.0)\npoc_price = na\npoc_hi = na\npoc_lo = na\npoc_delta_pct = na\npoc_row = 0\nif not na(step_size) and lb > 1\n    for a = 0 to 2\n        arr = a == 0 ? vol_total : a == 1 ? vol_up : vol_dn\n        if arr.size() != rows\n            arr.clear()\n            for i = 0 to rows - 1\n                arr.push(0.0)\n        else\n            for i = 0 to rows - 1\n                arr.set(i, 0.0)\n    for iBar = 0 to lb - 1\n        bar_vol = volume[iBar]\n        if bar_vol <= 0\n            continue\n        bar_lo = low[iBar]\n        bar_hi = high[iBar]\n        bar_up = close[iBar] >= open[iBar]\n        s_row = math.max(math.floor((bar_lo - prof_lo) / step_size), 0)\n        e_row = math.min(math.floor((bar_hi - prof_lo) / step_size), rows - 1)\n        span = e_row - s_row + 1\n        if span <= 0\n            continue\n        per_row = bar_vol / span\n        for k = 0 to span - 1\n            r = s_row + k\n            if r >= 0 and r < rows\n                vol_total.set(r, vol_total.get(r) + per_row)\n                if bar_up\n                    vol_up.set(r, vol_up.get(r) + per_row)\n                else\n                    vol_dn.set(r, vol_dn.get(r) + per_row)\n    max_vol = 0.0\n    for r = 0 to rows - 1\n        v = vol_total.get(r)\n        if v > max_vol\n            max_vol := v\n            poc_row := r\n    poc_price := prof_lo + (poc_row + 0.5) * step_size\n    poc_lo := prof_lo + poc_row * step_size\n    poc_hi := prof_lo + (poc_row + 1) * step_size\n    poc_up = vol_up.get(poc_row)\n    poc_dn = vol_dn.get(poc_row)\n    poc_tot = vol_total.get(poc_row)\n    poc_delta_pct := poc_tot > 0 ? ((poc_up - poc_dn) / poc_tot) * 100 : 0.0\nema_val = ta.ema(close, ema_len)\nema_slope = ema_val - ta.ema(close, ema_len)[5]\nabove_poc = not na(poc_hi) and close > poc_hi and close[1] <= poc_hi\nbelow_poc = not na(poc_lo) and close < poc_lo and close[1] >= poc_lo\ndelta_bull = min_delta_pct <= 0 or (not na(poc_delta_pct) and poc_delta_pct > min_delta_pct)\ndelta_bear = min_delta_pct <= 0 or (not na(poc_delta_pct) and poc_delta_pct < -min_delta_pct)\nvar int armed_dir = 0\nvar int confirm_count = 0\nif above_poc and ema_slope > 0 and delta_bull\n    armed_dir := 1\n    confirm_count := 0\nelse if below_poc and ema_slope < 0 and delta_bear\n    armed_dir := -1\n    confirm_count := 0\nif armed_dir == 1\n    if close > open\n        confirm_count += 1\n    else\n        armed_dir := 0\n        confirm_count := 0\nelse if armed_dir == -1\n    if close < open\n        confirm_count += 1\n    else\n        armed_dir := 0\n        confirm_count := 0\nvar int last_entry_bar = -9999\ncooled = bar_index - last_entry_bar >= cooldown_bars\nlong_sig = armed_dir == 1 and confirm_count >= confirm_candles and in_session and not in_skip and cooled and strategy.position_size <= 0\nshort_sig = armed_dir == -1 and confirm_count >= confirm_candles and in_session and not in_skip and cooled and strategy.position_size >= 0\nif long_sig\n    last_entry_bar := bar_index\n    armed_dir := 0\n    confirm_count := 0\n    strategy.entry(\"Long\", strategy.long)\n    strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\nelse if short_sig\n    last_entry_bar := bar_index\n    armed_dir := 0\n    confirm_count := 0\n    strategy.entry(\"Short\", strategy.short)\n    strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)"
+        },
+        {
+          "script": "created_es_15m_delta_volume_breakout_night.pine",
+          "hash": "58bb2be5fba9",
+          "source": "profile_lookback = input.int(180, \"Profile Lookback (bars)\", minval=20, maxval=5000, step=10)\nprofile_rows = input.int(12, \"Price Levels (rows)\", minval=5, maxval=100, step=1)\nmin_delta_pct = input.float(25, \"Min Delta Imbalance (%)\", minval=0, maxval=80, step=5)\nema_len = input.int(50, \"Trend EMA Length\", minval=1, maxval=5000)\nema_slope_len = input.int(5, \"EMA Slope Lookback (bars)\", minval=1, maxval=5000)\nmin_slope = input.float(0.0, \"Min EMA Slope (pts)\", minval=0.0, maxval=10.0)\nconfirm_candles = input.int(1, \"Confirmation Candles\", minval=1, maxval=10, step=1)\ncooldown_bars = input.int(24, \"Cooldown (bars)\", minval=0, maxval=5000, step=1)\nfloat ema_val = ta.ema(close, ema_len)\nfloat ema_slope = ema_val - ema_val[ema_slope_len]\nbool ema_up = min_slope <= 0 or ema_slope > min_slope\nbool ema_dn = min_slope <= 0 or ema_slope < -min_slope\nint lb = math.min(profile_lookback, bar_index)\nint rows = profile_rows\nfloat prof_hi = ta.highest(high, lb > 0 ? lb : 1)\nfloat prof_lo = ta.lowest(low, lb > 0 ? lb : 1)\nfloat prof_span = prof_hi - prof_lo\nfloat step_size = prof_span > 0 ? prof_span / rows : na\nfloat poc_hi = na\nfloat poc_lo = na\nfloat poc_delta_pct = na\nint poc_row = 0\nif not na(step_size) and prof_span > 0 and lb > 1\n    array<float> vol_total = array.new_float(rows, 0.0)\n    array<float> vol_up = array.new_float(rows, 0.0)\n    array<float> vol_dn = array.new_float(rows, 0.0)\n    for iBar = 0 to lb - 1\n        float bar_vol = volume[iBar]\n        if bar_vol > 0\n            float bar_lo = low[iBar]\n            float bar_hi = high[iBar]\n            bool bar_up = close[iBar] >= open[iBar]\n            int s_row = math.max(math.floor((bar_lo - prof_lo) / step_size), 0)\n            int e_row = math.min(math.floor((bar_hi - prof_lo) / step_size), rows - 1)\n            int span = e_row - s_row + 1\n            if span > 0\n                float per_row = bar_vol / span\n                for k = 0 to span - 1\n                    int r = s_row + k\n                    if r >= 0 and r < rows\n                        vol_total.set(r, vol_total.get(r) + per_row)\n                        if bar_up\n                            vol_up.set(r, vol_up.get(r) + per_row)\n                        else\n                            vol_dn.set(r, vol_dn.get(r) + per_row)\n    float max_vol = 0.0\n    for r = 0 to rows - 1\n        float v = vol_total.get(r)\n        if v > max_vol\n            max_vol := v\n            poc_row := r\n    poc_price := prof_lo + (poc_row + 0.5) * step_size\n    poc_lo := prof_lo + poc_row * step_size\n    poc_hi := prof_lo + (poc_row + 1) * step_size\n    float poc_up = vol_up.get(poc_row)\n    float poc_dn = vol_dn.get(poc_row)\n    float poc_tot = vol_total.get(poc_row)\n    poc_delta_pct := poc_tot > 0 ? ((poc_up - poc_dn) / poc_tot) * 100 : 0.0\nbool above_poc = not na(poc_hi) and close > poc_hi and close[1] <= poc_hi\nbool below_poc = not na(poc_lo) and close < poc_lo and close[1] >= poc_lo\nbool delta_bull = min_delta_pct <= 0 or (not na(poc_delta_pct) and poc_delta_pct > min_delta_pct)\nbool delta_bear = min_delta_pct <= 0 or (not na(poc_delta_pct) and poc_delta_pct < -min_delta_pct)\nvar int armed_dir = 0\nvar int confirm_count = 0\nvar int last_trade_bar = -9999\nif above_poc and ema_up and delta_bull\n    armed_dir := 1\n    confirm_count := 0\nelse if below_poc and ema_dn and delta_bear\n    armed_dir := -1\n    confirm_count := 0\nif armed_dir == 1\n    if close > open\n        confirm_count += 1\n    else\n        armed_dir := 0\n        confirm_count := 0\nelse if armed_dir == -1\n    if close < open\n        confirm_count += 1\n    else\n        armed_dir := 0\n        confirm_count := 0\nbool confirmed_long = armed_dir == 1 and confirm_count >= confirm_candles\nbool confirmed_short = armed_dir == -1 and confirm_count >= confirm_candles\nbool cooled_down = bar_index - last_trade_bar >= cooldown_bars\nbool long_sig = confirmed_long and in_session and not in_skip and cooled_down and strategy.position_size <= 0\nbool short_sig = confirmed_short and in_session and not in_skip and cooled_down and strategy.position_size >= 0\nif long_sig\n    last_trade_bar := bar_index\n    armed_dir := 0\n    confirm_count := 0\n    strategy.entry(\"Long\", strategy.long)\n    strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\nelse if short_sig\n    last_trade_bar := bar_index\n    armed_dir := 0\n    confirm_count := 0\n    strategy.entry(\"Short\", strategy.short)\n    strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)"
+        },
+        {
+          "script": "created_gf_5min_poc_delta_breakout_night.pine",
+          "hash": "6e31ea332059",
+          "source": "profile_lookback = input.int(180, \"Profile Lookback (bars)\", minval=20, maxval=5000, step=10)\nprofile_rows = input.int(12, \"Price Levels (rows)\", minval=5, maxval=100, step=1)\nmin_delta_pct = input.float(25, \"Min Delta Imbalance (%)\", minval=0, maxval=80, step=5)\nema_len = input.int(20, \"Trend EMA Length\", minval=1)\nema_slope_len = input.int(3, \"EMA Slope Lookback (bars)\", minval=1)\ncooldown_bars = input.int(12, \"Cooldown (bars)\", minval=0, maxval=100, step=1)\nint lb = math.min(profile_lookback, bar_index)\nint rows = profile_rows\nfloat prof_hi = ta.highest(high, lb > 0 ? lb : 1)\nfloat prof_lo = ta.lowest(low, lb > 0 ? lb : 1)\nfloat prof_span = prof_hi - prof_lo\nvar float poc_lo = na\nvar float poc_hi = na\nvar float poc_delta_pct = na\nif prof_span > 0 and lb > 1\n    float step_size = prof_span / rows\n    array<float> vt = array.new_float(rows, 0.0)\n    array<float> vu = array.new_float(rows, 0.0)\n    array<float> vd = array.new_float(rows, 0.0)\n    for iBar = 0 to lb - 1\n        float bv = volume[iBar]\n        if bv > 0\n            int sr = math.max(math.floor((low[iBar] - prof_lo) / step_size), 0)\n            int er = math.min(math.floor((high[iBar] - prof_lo) / step_size), rows - 1)\n            int span = er - sr + 1\n            if span > 0\n                float pr = bv / span\n                for k = sr to er\n                    if k >= 0 and k < rows\n                        vt.set(k, vt.get(k) + pr)\n                        if close[iBar] >= open[iBar]\n                            vu.set(k, vu.get(k) + pr)\n                        else\n                            vd.set(k, vd.get(k) + pr)\n    int poc_row = 0\n    float maxv = 0.0\n    for r = 0 to rows - 1\n        if vt.get(r) > maxv\n            maxv := vt.get(r)\n            poc_row := r\n    poc_lo := prof_lo + poc_row * step_size\n    poc_hi := prof_lo + (poc_row + 1) * step_size\n    float pt = vt.get(poc_row)\n    float pu = vu.get(poc_row)\n    float pd = vd.get(poc_row)\n    poc_delta_pct := pt > 0 ? (pu - pd) / pt * 100 : 0.0\nfloat ema_val = ta.ema(close, ema_len)\nfloat ema_slope = ema_val - ta.ema(close, ema_len)[ema_slope_len]\nbool ema_up = ema_slope > 0\nbool ema_dn = ema_slope < 0\nbool above_poc = not na(poc_hi) and close > poc_hi and close[1] <= poc_hi\nbool below_poc = not na(poc_lo) and close < poc_lo and close[1] >= poc_lo\nbool delta_bull = min_delta_pct <= 0 or (not na(poc_delta_pct) and poc_delta_pct > min_delta_pct)\nbool delta_bear = min_delta_pct <= 0 or (not na(poc_delta_pct) and poc_delta_pct < -min_delta_pct)\nvar int last_trade_bar = -9999\nbool cooled_down = bar_index - last_trade_bar >= cooldown_bars\nbool long_sig = above_poc and ema_up and delta_bull and close > open and in_session and cooled_down and strategy.position_size <= 0\nbool short_sig = below_poc and ema_dn and delta_bear and close < open and in_session and cooled_down and strategy.position_size >= 0\nif long_sig\n    last_trade_bar := bar_index\n    strategy.entry(\"Long\", strategy.long)\n    strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\nelse if short_sig\n    last_trade_bar := bar_index\n    strategy.entry(\"Short\", strategy.short)\n    strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)"
+        },
+        {
+          "script": "created_mnq_15m_poc_delta_breakout_night.pine",
+          "hash": "80ad1b3d7172",
+          "source": "profile_lookback = input.int(96, \"Profile Lookback (bars)\", minval=20, maxval=5000, step=10)\nprofile_rows = input.int(20, \"Price Levels (rows)\", minval=5, maxval=100, step=5)\nmin_delta_pct = input.float(25, \"Min Delta Imbalance (%)\", minval=0, maxval=80, step=5)\nema_len = input.int(100, \"Trend EMA Length\", minval=1, maxval=5000)\nconfirm_candles = input.int(2, \"Confirmation Candles\", minval=1, maxval=10, step=1)\ncooldown_bars = input.int(16, \"Cooldown (bars)\", minval=0, maxval=100, step=1)\nint lb = math.min(profile_lookback, bar_index)\nint rows = profile_rows\nfloat hi = ta.highest(high, lb > 0 ? lb : 1)\nfloat lo = ta.lowest(low, lb > 0 ? lb : 1)\nfloat step = hi - lo > 0 ? (hi - lo) / rows : na\narray<float> vol_total = array.new_float(rows, 0.0)\narray<float> vol_up = array.new_float(rows, 0.0)\narray<float> vol_dn = array.new_float(rows, 0.0)\nfloat poc_hi = na\nfloat poc_lo = na\nfloat poc_delta_pct = 0.0\nint poc_row = 0\nif not na(step) and lb > 1\n    for iBar = 0 to lb - 1\n        float v = volume[iBar]\n        if v <= 0\n            continue\n        float blo = low[iBar]\n        float bhi = high[iBar]\n        bool up = close[iBar] >= open[iBar]\n        int s = math.max(math.floor((blo - lo) / step), 0)\n        int e = math.min(math.floor((bhi - lo) / step), rows - 1)\n        if e >= s\n            float per = v / (e - s + 1)\n            for k = 0 to e - s\n                int r = s + k\n                vol_total.set(r, vol_total.get(r) + per)\n                if up\n                    vol_up.set(r, vol_up.get(r) + per)\n                else\n                    vol_dn.set(r, vol_dn.get(r) + per)\n    float maxv = 0.0\n    for r = 0 to rows - 1\n        float vv = vol_total.get(r)\n        if vv > maxv\n            maxv := vv\n            poc_row := r\n    poc_lo := lo + poc_row * step\n    poc_hi := lo + (poc_row + 1) * step\n    float pupt = vol_up.get(poc_row)\n    float pdnt = vol_dn.get(poc_row)\n    float ptot = vol_total.get(poc_row)\n    poc_delta_pct := ptot > 0 ? ((pupt - pdnt) / ptot) * 100 : 0.0\nfloat ema = ta.ema(close, ema_len)\nbool ema_up = ema > ema[5]\nbool ema_dn = ema < ema[5]\nvar int last_entry = -9999\nbool cooled = bar_index - last_entry >= cooldown_bars\nbool long_sig = in_session and cooled and strategy.position_size <= 0 and not na(poc_hi) and close > poc_hi and close[1] <= poc_hi and poc_delta_pct > min_delta_pct and ema_up and ta.rising(close, confirm_candles)\nbool short_sig = in_session and cooled and strategy.position_size >= 0 and not na(poc_lo) and close < poc_lo and close[1] >= poc_lo and poc_delta_pct < -min_delta_pct and ema_dn and ta.falling(close, confirm_candles)\nif long_sig\n    last_entry := bar_index\n    strategy.entry(\"Long\", strategy.long)\n    strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\nelse if short_sig\n    last_entry := bar_index\n    strategy.entry(\"Short\", strategy.short)\n    strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)\nif strategy.position_size > 0\n    strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\nelse if strategy.position_size < 0\n    strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)"
+        }
+      ]
+    },
+    {
+      "id": "section:core",
+      "name": "Core",
+      "kind": "script section",
+      "signature": "Core",
+      "summary": "Calculated in created_mes_15m_poc_delta_breakout_night.pine.",
+      "example": "",
+      "source": "profile_lookback = input.int(96, \"Profile Lookback (bars)\", minval=20, maxval=5000, step=10)\nprofile_rows = input.int(20, \"Price Levels (rows)\", minval=5, maxval=100, step=5)\nmin_delta_pct = input.float(15, \"Min Delta Imbalance (%)\", minval=0, maxval=80, step=5)\nema_len = input.int(50, \"Trend EMA Length\", minval=1, maxval=5000)\nema_slope_len = input.int(5, \"EMA Slope Lookback (bars)\", minval=1, maxval=5000)\nmin_slope = input.float(0, \"Min EMA Slope (pts)\", minval=0.0, maxval=100.0)\nconfirm_candles = input.int(1, \"Confirmation Candles\", minval=1, maxval=10, step=1)\ncooldown_bars = input.int(24, \"Cooldown (bars)\", minval=0, maxval=100, step=1)\nema_val = ta.ema(close, ema_len)\nema_slope = ema_val - ema_val[ema_slope_len]\nema_up = min_slope <= 0 or ema_slope > min_slope\nema_dn = min_slope <= 0 or ema_slope < -min_slope\nlb = math.min(profile_lookback, bar_index)\nrows = profile_rows\nprof_hi = ta.highest(high, lb > 0 ? lb : 1)\nprof_lo = ta.lowest(low, lb > 0 ? lb : 1)\nprof_span = prof_hi - prof_lo\nstep_size = prof_span > 0 ? prof_span / rows : na\nvar float poc_hi = na\nvar float poc_lo = na\nvar float poc_delta_pct = na\nvar int poc_row = 0\nif not na(step_size) and prof_span > 0 and lb > 1\n    array<float> vt = array.new_float(rows, 0.0)\n    array<float> vu = array.new_float(rows, 0.0)\n    array<float> vd = array.new_float(rows, 0.0)\n    for iBar = 0 to lb - 1\n        bar_vol = volume[iBar]\n        if bar_vol > 0\n            bar_lo = low[iBar]\n            bar_hi = high[iBar]\n            bar_up = close[iBar] >= open[iBar]\n            s_row = math.max(math.floor((bar_lo - prof_lo) / step_size), 0)\n            e_row = math.min(math.floor((bar_hi - prof_lo) / step_size), rows - 1)\n            span = e_row - s_row + 1\n            if span > 0\n                per_row = bar_vol / span\n                for k = 0 to span - 1\n                    r = s_row + k\n                    if r >= 0 and r < rows\n                        vt.set(r, vt.get(r) + per_row)\n                        if bar_up\n                            vu.set(r, vu.get(r) + per_row)\n                        else\n                            vd.set(r, vd.get(r) + per_row)\n    max_vol = 0.0\n    for r = 0 to rows - 1\n        v = vt.get(r)\n        if v > max_vol\n            max_vol := v\n            poc_row := r\n    poc_hi := prof_lo + (poc_row + 1) * step_size\n    poc_lo := prof_lo + poc_row * step_size\n    poc_tot = vt.get(poc_row)\n    poc_delta_pct := poc_tot > 0 ? (vu.get(poc_row) - vd.get(poc_row)) / poc_tot * 100 : 0.0\nabove_poc = not na(poc_hi) and close > poc_hi and close[1] <= poc_hi\nbelow_poc = not na(poc_lo) and close < poc_lo and close[1] >= poc_lo\ndelta_bull = min_delta_pct <= 0 or (not na(poc_delta_pct) and poc_delta_pct > min_delta_pct)\ndelta_bear = min_delta_pct <= 0 or (not na(poc_delta_pct) and poc_delta_pct < -min_delta_pct)\nvar int armed_dir = 0\nvar int confirm_count = 0\nif above_poc and ema_up and delta_bull\n    armed_dir := 1\n    confirm_count := 0\nelse if below_poc and ema_dn and delta_bear\n    armed_dir := -1\n    confirm_count := 0\nif armed_dir == 1\n    if close > open\n        confirm_count += 1\n    else\n        armed_dir := 0\n        confirm_count := 0\nelse if armed_dir == -1\n    if close < open\n        confirm_count += 1\n    else\n        armed_dir := 0\n        confirm_count := 0\nvar int last_trade_bar = -9999\ncooled_down = bar_index - last_trade_bar >= cooldown_bars\nlong_sig = armed_dir == 1 and confirm_count >= confirm_candles and in_session and cooled_down and strategy.position_size <= 0\nshort_sig = armed_dir == -1 and confirm_count >= confirm_candles and in_session and cooled_down and strategy.position_size >= 0\nif long_sig\n    last_trade_bar := bar_index\n    armed_dir := 0\n    confirm_count := 0\n    strategy.entry(\"Long\", strategy.long)\n    strategy.exit(\"XL\", \"Long\", stop=long_stop, limit=long_limit)\nelse if short_sig\n    last_trade_bar := bar_index\n    armed_dir := 0\n    confirm_count := 0\n    strategy.entry(\"Short\", strategy.short)\n    strategy.exit(\"XS\", \"Short\", stop=short_stop, limit=short_limit)",
+      "hash": "095d05bb4d08",
+      "scripts": [
+        "created_mes_15m_poc_delta_breakout_night.pine"
+      ],
+      "engine": true,
+      "added_by": "15 min strategy developer",
+      "added_at": "2026-12-01 00:48"
     }
   ]
 }

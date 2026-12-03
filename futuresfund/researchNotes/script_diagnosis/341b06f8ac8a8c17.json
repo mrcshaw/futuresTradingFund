@@ -1,0 +1,37 @@
+{
+ "reviewed": [
+  "30 MES 5m",
+  "7 MBT 5m",
+  "90 MNQ 15m"
+ ],
+ "answer": {
+  "because": "the 7-day run misses on profit and win rate ($23, 20% winners), and the measured entry_end_hr=10 probe is the best available change, lifting profit to $123.5 with fewer trades.",
+  "script": null,
+  "params": {
+   "sess_end_hr": 16,
+   "mode": "Profit",
+   "gather_min": 18,
+   "entry_end_hr": 10,
+   "entry_end_mn": 0,
+   "eod_hr": 16,
+   "i_tp": 500.0,
+   "i_trail_act": 400.0,
+   "max_stop": 10.0,
+   "max_attempts": 2
+  },
+  "settings": {
+   "sess_end_hr": 16,
+   "mode": "Profit",
+   "gather_min": 18,
+   "entry_end_hr": 11,
+   "entry_end_mn": 0,
+   "eod_hr": 16,
+   "i_tp": 500.0,
+   "i_trail_act": 400.0,
+   "max_stop": 10.0,
+   "max_attempts": 2
+  },
+  "redesign": false
+ },
+ "version": 5
+}

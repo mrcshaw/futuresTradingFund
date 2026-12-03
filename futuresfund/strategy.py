@@ -604,9 +604,11 @@ def _apply_inputs(text: str, params: dict) -> str:
             count=1,
         )
     from futuresfund.contract_size import sync_contracts
+    from futuresfund.side_switch import apply_param
 
-    # The strategy() header trades the number of contracts the Contracts input holds.
-    return sync_contracts(_legal_defaults(text))
+    # The strategy() header trades the number of contracts the Contracts input holds. A side research chose from its
+    # backtests (side_switch.PARAM) puts the desk side switch in, set to that side (owner, 2026-11-28).
+    return apply_param(sync_contracts(_legal_defaults(text)), params)
 
 
 def _clamp_default(text: str, key: str, value):

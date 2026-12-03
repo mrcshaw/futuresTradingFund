@@ -1,0 +1,48 @@
+{
+ "reviewed": [
+  "7 CL 5m"
+ ],
+ "answer": {
+  "because": "The last run's four trades were all closed by the $50 Daily Limit, so the $500 stop, $750 target, cooldown, max-trades, and ADX changes never controlled the exit; set desk_daily_loss to 0 so stop_dollars and tp_dollars are the tested exits.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 20,
+   "use_adx": true,
+   "adx_len": 31,
+   "adx_smooth": 14,
+   "adx_level": 10.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 20,
+   "use_adx": true,
+   "adx_len": 31,
+   "adx_smooth": 14,
+   "adx_level": 10.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 50,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

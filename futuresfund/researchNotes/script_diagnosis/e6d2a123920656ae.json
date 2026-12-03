@@ -50,7 +50,16 @@
   "CL 15m",
   "NG 5m",
   "SI 15m",
-  "CL 5m"
+  "CL 5m",
+  "SI 5m",
+  "LE 1h",
+  "GF 1h",
+  "LE 15m",
+  "GF 15m",
+  "LE 5m",
+  "GF 5m"
  ],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true
 }

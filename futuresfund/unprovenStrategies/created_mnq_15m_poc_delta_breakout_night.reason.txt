@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the MNQ 15-minute chart. The library keeps a strategy after at least 100 trades. This run has 53, so it was not filed. created_mnq_15m_poc_delta_breakout_night.pine was kept in unprovenStrategies and is not tested again.

@@ -1,0 +1,175 @@
+{
+ "sessions": 21,
+ "unread": [
+  "i_tp",
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "i_trail_act",
+  "i_trail_pct"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -622.0,
+   "max_drawdown": 1265.5,
+   "trades": 2
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": 368.0,
+   "max_drawdown": 225.5,
+   "trades": 2
+  },
+  "i_margin": {
+   "value": 0.25,
+   "net_profit": 6788.0,
+   "max_drawdown": 405.5,
+   "trades": 2
+  },
+  "i_or_min": {
+   "value": 10.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "entry_end_hr": {
+   "value": 10,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "eod_hr": {
+   "value": 4,
+   "net_profit": 498.0,
+   "max_drawdown": 225.5,
+   "trades": 2
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "i_or_max",
+  "i_poc_filter",
+  "mode",
+  "gather_min",
+  "entry_end_mn",
+  "eod_mn",
+  "max_attempts",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 400.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "i_tp": 500.0,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "i_or_max": 9999.0,
+   "i_poc_filter": false,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "mode": "Profit",
+   "gather_min": 15,
+   "entry_end_hr": 11,
+   "entry_end_mn": 0,
+   "eod_hr": 15,
+   "eod_mn": 45,
+   "i_trail_act": 400.0,
+   "i_trail_pct": 40.0,
+   "max_attempts": 2
+  },
+  "net_profit": 3609.0,
+  "max_drawdown": 405.5,
+  "trades": 1,
+  "win_rate": 100.0,
+  "profit_factor": null,
+  "biggest_winner": 3609.0,
+  "biggest_loser": 3609.0,
+  "held_loser": 3609.0,
+  "exits": [
+   {
+    "exit": "TP",
+    "trades": 1,
+    "pnl": 3609.0,
+    "favorable": 4764.5,
+    "adverse": -405.5
+   }
+  ]
+ },
+ "reviewed": [
+  "30 GC 15m",
+  "7 MNQ 5m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "answer": {
+  "because": "The 30-day run is short on profit ($2,531 vs $9,692) because seven of the nine trades are closed by the 11:22 EOD flatten before the 16:00 session close, so move eod_hr to 16 to let those trades run to the required close.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 250,
+   "tp_dollars": 750,
+   "i_margin": 0.75,
+   "i_or_min": 0.0,
+   "i_or_max": 9999.0,
+   "i_poc_filter": true,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "mode": "Profit",
+   "gather_min": 49,
+   "entry_end_hr": 13,
+   "entry_end_mn": 0,
+   "eod_hr": 16,
+   "eod_mn": 22,
+   "max_attempts": 1
+  },
+  "settings": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 250,
+   "tp_dollars": 750,
+   "i_margin": 0.75,
+   "i_or_min": 0.0,
+   "i_or_max": 9999.0,
+   "i_poc_filter": true,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "mode": "Profit",
+   "gather_min": 49,
+   "entry_end_hr": 13,
+   "entry_end_mn": 0,
+   "eod_hr": 11,
+   "eod_mn": 22,
+   "max_attempts": 1
+  },
+  "redesign": false
+ }
+}

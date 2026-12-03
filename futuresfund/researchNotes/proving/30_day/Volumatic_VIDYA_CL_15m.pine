@@ -1,0 +1,179 @@
+// Original indicator "Volumatic Variable Index Dynamic Average" (Volumatic VIDYA).
+// Strategy version for the research desk: enters on the indicator's Trend Up / Trend Down markers
+// (the source crossing the VIDYA ATR bands), with a dollar stop and target, the opposite marker as
+// the script's own exit, a session filter that closes everything at the session end, and a cooldown.
+// The liquidity lines, their volume labels and the volume statistics label only draw, so they are left out.
+// The VIDYA is worked out at the top level instead of inside a function, with the same formula.
+
+//@version=6
+strategy("Volumatic VIDYA", overlay=true,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, margin_long=0, margin_short=0,
+  max_bars_back=2000)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv                = input.float(1000, "Point Value ($)")
+stop_dollars      = input.int(2000, "Stop ($)", minval=10, maxval=10000)
+tp_dollars        = input.int(2500, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+var float long_trail_stop = na
+var float short_trail_stop = na
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+// INPUTS
+int vidya_length = input.int(10, 'VIDYA Length') // Length of the VIDYA calculation
+int vidya_momentum = input.int(20, 'VIDYA Momentum') // Momentum length for VIDYA
+float band_distance = input.float(1.25, 'Distance factor for upper/lower bands', step = 0.1) // Distance factor for upper/lower bands
+float source = input.source(close, 'Source') // Source for VIDYA calculation
+
+color up_trend_color = input(#17dfad, '+', group = 'Color', inline = 'c') // Color for uptrend
+color down_trend_color = input(#dd326b, '-', group = 'Color', inline = 'c') // Color for downtrend
+bool shadow = input.bool(true, 'Shadow', group = 'Color', inline = 'c')
+
+var bool is_trend_up = false // Boolean variable for tracking trend direction
+float smoothed_value = na // Smoothing variable for VIDYA trend levels
+
+// ===== ENTRY =====
+cooldown_bars = input.int(100, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter", group="Session")
+sess_start_hr = input.int(2, "Session Start Hour (ET)", group="Session")
+sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
+sess_end_hr   = input.int(23, "Session End Hour (ET)", group="Session")
+sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
+
+
+float stop_pts = stop_dollars / pv
+float tp_pts   = tp_dollars / pv
+
+// ===== SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// CALCULATIONS
+// Average True Range with length 200
+float atr_value = ta.atr(200)
+
+// VIDYA (Variable Index Dynamic Average)
+float momentum = ta.change(source)
+float sum_pos_momentum = math.sum(momentum >= 0 ? momentum : 0.0, vidya_momentum)
+float sum_neg_momentum = math.sum(momentum >= 0 ? 0.0 : -momentum, vidya_momentum)
+float abs_cmo = math.abs(100 * (sum_pos_momentum - sum_neg_momentum) / (sum_pos_momentum + sum_neg_momentum))
+float alpha = 2 / (vidya_length + 1)
+var float vidya_raw = 0.0
+vidya_raw := alpha * abs_cmo / 100 * source + (1 - alpha * abs_cmo / 100) * nz(vidya_raw[1])
+float vidya_value = ta.sma(vidya_raw, 15)
+
+// Upper and lower bands
+float upper_band = vidya_value + atr_value * band_distance
+float lower_band = vidya_value - atr_value * band_distance
+
+// Trend direction from crossovers of the source with the bands
+if ta.crossover(source, upper_band)
+    is_trend_up := true
+if ta.crossunder(source, lower_band)
+    is_trend_up := false
+
+// Trend-based smoothing value
+if is_trend_up
+    smoothed_value := lower_band
+if not is_trend_up
+    smoothed_value := upper_band
+if ta.change(is_trend_up)
+    smoothed_value := na
+
+// Changes in the trend direction: the indicator's Trend Up / Trend Down markers
+bool trend_cross_up = not is_trend_up[1] and is_trend_up
+bool trend_cross_down = not is_trend_up and is_trend_up[1]
+
+bool longSignal  = trend_cross_up
+bool shortSignal = trend_cross_down
+
+// ------------------------------------------------------------------
+// STRATEGY EXECUTION
+// ------------------------------------------------------------------
+
+var int last_exit_bar = -1000
+if strategy.closedtrades > 0 and strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1) > last_exit_bar
+    last_exit_bar := strategy.closedtrades.exit_bar_index(strategy.closedtrades - 1)
+bool cooled_down = bar_index - last_exit_bar > cooldown_bars
+
+bool long_sig  = longSignal and in_session and cooled_down and strategy.position_size <= 0
+bool short_sig = shortSignal and in_session and cooled_down and strategy.position_size >= 0
+
+if long_sig
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+
+if short_sig
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+
+// The indicator's own exit: Close Long on the opposite signal, Close Short on the opposite signal.
+// When the opposite entry is not taken (outside the session or cooling down), the trade still closes.
+if shortSignal and strategy.position_size > 0 and not short_sig
+    strategy.close("Long", comment="Close Long Signal")
+if longSignal and strategy.position_size < 0 and not long_sig
+    strategy.close("Short", comment="Close Short Signal")
+
+// Trailing Stop Logic
+if strategy.position_size == 0
+    long_trail_stop := na
+    short_trail_stop := na
+
+if strategy.position_size > 0
+    base_long_stop = strategy.position_avg_price - stop_dollars / pv
+    if use_trail and strategy.openprofit >= trail_min_dollars
+        trail_buffer_pts = (strategy.openprofit * trail_pct / 100 + (trail_step_amt > 0 ? math.floor(strategy.openprofit / trail_step_amt) * stop_dollars * trail_step_pct / 100 : 0)) / pv
+        long_trail_stop := math.max(base_long_stop, math.max(nz(long_trail_stop[1]), close - trail_buffer_pts))
+        if use_trail and not na(long_trail_stop) and close <= long_trail_stop
+            strategy.close_all(comment="Trail Long")
+
+if strategy.position_size < 0
+    base_short_stop = strategy.position_avg_price + stop_dollars / pv
+    if use_trail and strategy.openprofit >= trail_min_dollars
+        trail_buffer_pts = (strategy.openprofit * trail_pct / 100 + (trail_step_amt > 0 ? math.floor(strategy.openprofit / trail_step_amt) * stop_dollars * trail_step_pct / 100 : 0)) / pv
+        short_trail_stop := math.min(base_short_stop, math.min(nz(short_trail_stop[1]), close + trail_buffer_pts))
+        if use_trail and not na(short_trail_stop) and close >= short_trail_stop
+            strategy.close_all(comment="Trail Short")
+
+// PLOT
+color trend_color = is_trend_up ? up_trend_color : down_trend_color
+plot(smoothed_value, "VIDYA", color = trend_color, linewidth = 2, style = plot.style_linebr)
+plot(upper_band, "Upper Band", color = shadow ? color.new(color.gray, 90) : na, linewidth = 1, style = plot.style_linebr)
+plot(lower_band, "Lower Band", color = shadow ? color.new(color.gray, 90) : na, linewidth = 1, style = plot.style_linebr)
+plotshape(trend_cross_up, title = 'Trend Up', style = shape.labelup, location = location.belowbar, color = color.new(up_trend_color, 50), text = '▲')
+plotshape(trend_cross_down, title = 'Trend Down', style = shape.labeldown, location = location.abovebar, color = color.new(down_trend_color, 50), text = '▼')
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

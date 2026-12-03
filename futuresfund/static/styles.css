@@ -26,7 +26,7 @@ body {
 
 .app {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) var(--report-width, 320px);
+  grid-template-columns: 260px minmax(0, 1fr);
   height: 100%;
   min-height: 0;
 }
@@ -1351,7 +1351,7 @@ ul.gap-scripts li {
 .blends-page a.script-link:hover { text-decoration: underline; }
 
 /* Long vs short and Trend blends (owner, 2026-11-19). */
-#sides-table th[data-sort], #sides-blends th[data-sort], #trends-table th[data-sort] { cursor: pointer; user-select: none; }
+#sides-table th[data-sort], #sides-blends th[data-sort], #trends-table th[data-sort], #blends-table th[data-sort] { cursor: pointer; user-select: none; }
 #sides-table th.sorted, #sides-blends th.sorted, #trends-table th.sorted { color: var(--text); }
 #sides-table th.sorted[data-dir="asc"]::after, #sides-blends th.sorted[data-dir="asc"]::after, #trends-table th.sorted[data-dir="asc"]::after { content: " \25B2"; font-size: 0.75em; }
 #sides-table th.sorted[data-dir="desc"]::after, #sides-blends th.sorted[data-dir="desc"]::after, #trends-table th.sorted[data-dir="desc"]::after { content: " \25BC"; font-size: 0.75em; }
@@ -1360,5 +1360,26 @@ ul.gap-scripts li {
 .blends-page .trend-range { color: var(--muted); font-weight: 600; }
 .blends-page tr.trend-in-use td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .blends-page tr.trend-owner td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.blends-page tr.blend-target td { background: color-mix(in srgb, var(--buy, #2e7d32) 12%, transparent); }
 .blends-page tr.trend-owner td:first-child { border-left: 3px solid var(--accent); }
 .blends-page h3 { margin: 1.2em 0 0.4em; }
+.notify-panel { display: grid; gap: 10px; max-width: 640px; margin: 8px 0 20px; }
+.notify-pick { display: grid; gap: 4px; max-width: 360px; }
+.notify-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.notify-add input { flex: 1 1 240px; min-width: 0; }
+.notify-note { font-size: 0.9em; }
+.notify-table { width: 100%; border-collapse: collapse; }
+.notify-table td, .notify-table th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #d8dde3); }
+.notify-table td:last-child { text-align: right; width: 1%; white-space: nowrap; }
+#notify-sent table { width: 100%; border-collapse: collapse; }
+#notify-sent td, #notify-sent th { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line, #d8dde3); vertical-align: top; }
+.blends-drawdown { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.blends-drawdown input { width: 9em; }
+
+/* Weekly strategies (owner, 2026-11-30) */
+.check-inline { display: inline-flex; align-items: center; gap: 6px; }
+#singles-table td small { display: block; color: var(--muted); }
+#singles-table th[data-sort] { cursor: pointer; user-select: none; }
+#singles-table th.sorted { color: var(--text); }
+#singles-table th.sorted[data-dir="asc"]::after { content: " \25B2"; font-size: 0.75em; }
+#singles-table th.sorted[data-dir="desc"]::after { content: " \25BC"; font-size: 0.75em; }

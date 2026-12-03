@@ -1,0 +1,43 @@
+{
+ "reviewed": [
+  "7 NQ 5m"
+ ],
+ "answer": {
+  "because": "the best 7-day run has 6 wins and no loss, so profit factor is None, and the take-profit input is the largest measured lever; raising hard_tp_dollars from 562.5 to 750 lets some trades run past the current target so a loss can be measured.",
+  "script": null,
+  "params": {
+   "lookback": 300,
+   "break_buffer": 0.9,
+   "stop_dollars": 500.0,
+   "hard_tp_dollars": 750.0,
+   "ny_start_hr": 9,
+   "ny_start_mn": 0,
+   "ny_end_hr": 13,
+   "ny_end_mn": 0,
+   "use_fut_sess": true,
+   "fut_start_hr": 20,
+   "fut_end_hr": 8,
+   "max_trades_day": 3,
+   "daily_loss_lim": 0.0,
+   "desk_trade_side": "short"
+  },
+  "settings": {
+   "lookback": 300,
+   "break_buffer": 0.9,
+   "stop_dollars": 500.0,
+   "hard_tp_dollars": 562.5,
+   "ny_start_hr": 9,
+   "ny_start_mn": 0,
+   "ny_end_hr": 13,
+   "ny_end_mn": 0,
+   "use_fut_sess": true,
+   "fut_start_hr": 20,
+   "fut_end_hr": 8,
+   "max_trades_day": 3,
+   "daily_loss_lim": 0.0,
+   "desk_trade_side": "short"
+  },
+  "redesign": false
+ },
+ "version": 5
+}

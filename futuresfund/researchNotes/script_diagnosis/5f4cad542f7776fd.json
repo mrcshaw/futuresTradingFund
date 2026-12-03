@@ -1,6 +1,40 @@
 {
  "reviewed": [
-  "365 GC 5m"
+  "365 GC 5m",
+  "90 ES 15m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "The 90-day run misses with 10 trades and $1,715, and the measured keyValue 16.4885 run had 19 trades and $2,041, so loosen keyValue from 32.977 to 16.4885 while keeping stop 250 and tp 500.",
+  "script": null,
+  "params": {
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "keyValue": 16.4885,
+   "atrPeriod": 1,
+   "volMult": 1.2,
+   "ribFast": 6,
+   "ribSlow": 57,
+   "cooldown_bars": 1,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 12
+  },
+  "settings": {
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "keyValue": 32.977,
+   "atrPeriod": 1,
+   "volMult": 1.2,
+   "ribFast": 6,
+   "ribSlow": 57,
+   "cooldown_bars": 1,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 12
+  },
+  "redesign": false
+ }
 }

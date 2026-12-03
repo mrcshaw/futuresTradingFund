@@ -28,7 +28,8 @@ _STAND_INS = {"donchian", "ema_cross", "rsi_revert", "vwap_side", "bollinger", "
 LIBRARY_ENGINE = "pinets-1"
 OBJECTIVE_TAG = "micro-ratio"   # how the shelf is folded and sorted; see objective.py (objective.stamp adds the headquarters figures)
 _RESEARCH_ROOT = {"ES1!": "ES", "NQ1!": "NQ", "MNQ1!": "MNQ", "MES1!": "MES", "GC1!": "GC", "M2K1!": "M2K", "YM1!": "YM",
-                  "SI1!": "SI", "CL1!": "CL", "NG1!": "NG", "MBT1!": "MBT"}
+                  "SI1!": "SI", "CL1!": "CL", "NG1!": "NG", "MBT1!": "MBT",
+                  "LE1!": "LE", "GF1!": "GF"}
 _NOTES = Path(__file__).resolve().parent / "researchNotes"
 _CACHE: dict = {"stamp": None, "rows": [], "index_mtime": None}
 _INDEX_LOCK = threading.Lock()
@@ -45,6 +46,8 @@ _NAMED = (
     ("SI1!", "Silver", ("silver", "si")),
     ("NG1!", "Natural gas", ("natgas", "ng")),
     ("MBT1!", "Micro bitcoin", ("bitcoin", "btc", "mbt")),
+    ("LE1!", "Live cattle", ("live cattle", "le")),
+    ("GF1!", "Feeder cattle", ("feeder cattle", "feeder", "gf")),
     ("ES1!", "ES", ("es",)),
 )
 _DEFAULT = ("ES1!", "ES")

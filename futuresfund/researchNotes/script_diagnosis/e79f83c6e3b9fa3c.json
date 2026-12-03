@@ -136,11 +136,15 @@
   ]
  },
  "reviewed": [
+  "30 GF 1h",
   "30 SI 1h",
-  "7 NG 1h"
+  "7 LE 15m",
+  "7 NG 15m",
+  "7 NG 1h",
+  "90 NG 15m"
  ],
  "empty_charts": [],
  "version": 5,
- "asks": 1,
- "read": false
+ "asks": 2,
+ "read": true
 }

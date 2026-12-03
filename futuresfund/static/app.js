@@ -208,8 +208,10 @@ function renderChannels() {
     { name: "Golden strategy", id: "golden", role: "How this desk trades.", responsibilities: ["The idea every researcher and strategy developer builds on", "The engine checks the script against its TradingView export"] },
     { name: "Research workflow Design", id: "workflow", role: "Every research step, agent, engine and file, live, with the settings that change how research runs.", responsibilities: ["Every step a script goes through, from the learning folder to the library", "Live engines, agents and proving counts on the map", "What each recent change did to profit, drawdown and trades", "Change the research settings and the queue order"] },
     { name: "Chart", id: "chart", role: "Candles for each futures contract.", responsibilities: ["Candles for each futures contract"] },
+    { name: "Notifications", id: "notifications", role: "Who gets each kind of email: new strategies in the library, and strategies that won every trade for five days.", responsibilities: ["Set the addresses for each kind of notification", "New strategies added to the strategy library", "A strategy whose five most recent days with trades were all winners, with its name, timeframe and instrument"] },
     { name: "Live trades", id: "live", role: "The trades the TradingView scripts place on the prop accounts. Tracking only.", responsibilities: ["Each script trade on its chart with the live profit or loss", "Every account's positions and numbers", "The profit and drawdown of all the strategies combined", "Never sends an order"] },
     { name: "Weekly blends", id: "blends", role: "The Blend researcher's table: profitable backtested strategies run together, the most consistent blends first, sized for the 100k and 50k accounts.", responsibilities: ["The Blend researcher runs it on its own, every two hours", "Every blend of 2 to 4 instruments, one strategy on each, kept when every 2-week stretch made money", "Near misses tried again at other size mixes", "Consistency first: every week up, then the most weeks up", "Sized from one micro up to full-size contracts inside each account's limits", "Every start day tried against the account's trail"] },
+    { name: "Weekly strategies", id: "singles", role: "The weekly blends one strategy at a time, by instrument: the version of each strategy that won the most last week, highest win rate first, then the most profit.", responsibilities: ["Every strategy that made money on its year, measured four ways on its latest bars", "The version that won the largest share of last week's trades is shown", "In for the week at 80% or more of at least 3 trades", "Pick an instrument from the dropdown", "Sized alone on the 50k and the 100k", "The last 2 and 4 weeks are gauges only"] },
     { name: "Evaluation blends", id: "evals", role: "The Evaluation researcher's table: blends sized to make +$6,000 within 30 days on a 100k evaluation, on a $3,500 or a $3,000 trail.", responsibilities: ["The Evaluation researcher runs it on its own, every two hours", "Every blend of 1 to 4 instruments, one strategy on each, screened for speed against the trail", "Sized inside the 100k contract limit for each trail", "Every start day tried: +$6,000 within 30 days passes", "The weekly blends stay for the live accounts"] },
     { name: "Long vs short", id: "sides", role: "The Trend researcher's report: what each strategy's longs and shorts made over the last 2, 4 and 8 weeks and the year, from reruns on the latest bars.", responsibilities: ["Every profitable backtested strategy rerun on its latest bars, each trade with its side", "Longs against shorts over 2, 4 and 8 weeks and the year", "The top weekly and evaluation blends at their sizes, split the same way", "Shows which strategies make their money on the short side lately"] },
     { name: "Trend blends", id: "trends", role: "The Trend researcher's blends that trade with the market trend: shorts in a down trend, longs in an up trend, both while ranging.", responsibilities: ["Reads each instrument's trend on the 1-hour chart or higher, adjustable", "Scores which trend indicator suits this desk's own trades", "Blends 1 to 4 instruments that trade with the trend, judged on recent weeks and the year", "The Trend column: Short, Long or Mixed"] },
@@ -228,9 +230,9 @@ function renderChannels() {
   channelsEl.innerHTML = groups.map((group) => `
     <div class="team-label">${group.team}</div>
     ${group.agents.map((agent) => {
-      const key = ["headquarters", "book", "rnd", "engine", "active", "library", "indicators", "proving", "golden", "workflow", "chart", "live", "blends", "evals", "sides", "trends"].includes(agent.id) ? agent.id : agent.name;
+      const key = ["headquarters", "book", "rnd", "engine", "active", "library", "indicators", "proving", "golden", "workflow", "chart", "live", "blends", "singles", "evals", "sides", "trends", "notifications"].includes(agent.id) ? agent.id : agent.name;
       const active = state.channel === key;
-      const dot = ["headquarters", "book", "rnd", "engine", "active", "library", "indicators", "proving", "golden", "workflow", "chart", "live", "blends", "evals", "sides", "trends"].includes(key) ? "" : `<span class="dot ${statusOf(agent.name)}"></span>`;
+      const dot = ["headquarters", "book", "rnd", "engine", "active", "library", "indicators", "proving", "golden", "workflow", "chart", "live", "blends", "singles", "evals", "sides", "trends", "notifications"].includes(key) ? "" : `<span class="dot ${statusOf(agent.name)}"></span>`;
       const lines = state.snapshot.agent_logs?.[agent.name];
       const ownLine = lines && lines.length ? lines[lines.length - 1] : "";
       const taskText = ownLine || state.snapshot.agent_tasks?.[agent.name] || "";
@@ -457,7 +459,7 @@ function goalLabel() {
 // then the 1h engines in their own block (16-22, in the same instrument order), then SI, CL and NG with their
 // 5m, 15m and 1h engines together (23-31), as roster.ENGINE_DESKS lays them out.
 const ENGINE_ROOTS = ["ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K"];
-const ENGINE_ADDED_ROOTS = ["SI", "CL", "NG", "MBT"];
+const ENGINE_ADDED_ROOTS = ["SI", "CL", "NG", "MBT", "LE", "GF"];
 const ENGINE_TIMEFRAMES = ["5m", "15m"];
 const ENGINE_LATER_TIMEFRAMES = ["1h"];
 const ENGINE_DEVELOPERS = { "5m": "5 min chart developer", "15m": "15 min chart developer", "1h": "1 hour chart developer" };
@@ -657,12 +659,14 @@ function renderFeed() {
     chart: { name: "chart", team: "Floor", role: "Candles for each futures contract." },
     blends: { name: "weekly blends", team: "Floor", role: "The Blend researcher's blends of profitable backtested strategies: every 2-week stretch up, the most consistent first, sized for the 100k and 50k accounts. Apart from research." },
     evals: { name: "evaluation blends", team: "Floor", role: "The Evaluation researcher's blends for a 100k evaluation: +$6,000 within 30 days without touching the trail. The weekly blends stay for the live accounts." },
+    singles: { name: "weekly strategies", team: "Floor", role: "The weekly blends one strategy at a time, by instrument: the strategy library for the market as it is now." },
     sides: { name: "long vs short", team: "Floor", role: "The Trend researcher's report: longs against shorts for every strategy and the top blends over the last 2, 4 and 8 weeks and the year." },
     trends: { name: "trend blends", team: "Floor", role: "The Trend researcher's blends that trade with each instrument's trend on the 1-hour chart or higher: shorts while it trends down, longs while it trends up, both while it ranges." },
     live: { name: "live trades", team: "Floor", role: "The trades the TradingView scripts place on the prop accounts. Tracking only: no order is sent from here." },
+    notifications: { name: "notifications", team: "Floor", role: "Who gets each kind of email the desk sends." },
   };
   const current = pages[state.channel] || state.roster.find((agent) => agent.name === state.channel);
-  const deskPage = ["book", "engine", "rnd", "active", "library", "indicators", "proving", "golden", "workflow", "chart", "live", "blends", "evals", "sides", "trends"].includes(state.channel);
+  const deskPage = ["book", "engine", "rnd", "active", "library", "indicators", "proving", "golden", "workflow", "chart", "live", "blends", "singles", "evals", "sides", "trends", "notifications"].includes(state.channel);
   document.querySelector("#feed").hidden = deskPage;
   const callMeeting = document.querySelector("#call-meeting");
   if (callMeeting) callMeeting.hidden = state.channel !== "headquarters";
@@ -692,8 +696,12 @@ function renderFeed() {
   if (state.channel === "chart") ensureChart();
   document.querySelector("#live-trades").hidden = state.channel !== "live";
   if (state.channel === "live") ensureTrades();
+  document.querySelector("#notifications").hidden = state.channel !== "notifications";
+  if (state.channel === "notifications") ensureNotifications();
   document.querySelector("#blends").hidden = state.channel !== "blends";
   if (state.channel === "blends") ensureBlends();
+  document.querySelector("#singles").hidden = state.channel !== "singles";
+  if (state.channel === "singles") ensureSingles();
   document.querySelector("#evals").hidden = state.channel !== "evals";
   if (state.channel === "evals") ensureEvals();
   document.querySelector("#sides").hidden = state.channel !== "sides";
@@ -787,8 +795,8 @@ function renderFeed() {
   if (state.channel !== "headquarters" && state.channel !== "book") {
     const owned = state.snapshot.reports || {};
     const agent = state.roster.find((item) => item.name === state.channel);
-    reportEl.textContent = (agent && owned[agent.report]) || last?.text || "No report from this desk yet.";
-  } else if (last) {
+    if (reportEl) reportEl.textContent = (agent && owned[agent.report]) || last?.text || "No report from this desk yet.";
+  } else if (last && reportEl) {
     reportEl.textContent = last.text;
   }
 
@@ -1093,6 +1101,7 @@ async function refreshOnce() {
   if (state.channel === "chart") ensureChart();
   if (state.channel === "live") ensureTrades();
   if (state.channel === "blends") ensureBlends();
+  if (state.channel === "singles") ensureSingles();
   if (state.channel === "evals") ensureEvals();
   if (state.channel === "sides" || state.channel === "trends") ensureTrends();
   if (state.channel === "engine") loadChecks();
@@ -3610,11 +3619,12 @@ setInterval(loadGauge, 60000);
 // The trades the TradingView scripts place on the prop accounts, read from their alerts (owner, 2026-11-14).
 // This page only shows them. Nothing here sends an order.
 // Weekly blends (owner, 2026-11-16): its own workflow. The page reads the saved table; the desk measures and blends in the background.
-const blendsState = { data: null, at: 0, busy: false, account: "50k" };
+const blendsState = { data: null, at: 0, busy: false, account: "50k", sort: { key: "rank", dir: "asc" } };
+const BLEND_LOW_FIRST = new Set(["rank", "blend", "drawdown", "breaches", "days_to_target", "correlation"]);
 // What a strategy is checked on by itself. The account's limits are the blend's, judged as one account.
+const VERSION_WORDS = { both: "Both sides", short: "Shorts only", long: "Longs only", trend: "With the trend" };
 const BLEND_CHECKS = {
-  makes_money: "makes money", goal_week: "$250 a week", weeks_up: "60% of weeks up", recent: "last 6 weeks up",
-  profit_factor: "profit factor 1.3", trades: "50 trades a year", loss_not_over_win: "loss no bigger than win",
+  win: "80% won last week", trades: "3 trades last week", makes_money: "made money last week",
 };
 
 async function ensureBlends(force = false) {
@@ -3636,7 +3646,7 @@ async function ensureBlends(force = false) {
 }
 
 function blendMembers(row) {
-  return (row.members || []).map((member) => `<div><strong>${escapeHtml(member.size || "")}</strong> <a href="#" class="script-link" data-blend-script="${escapeHtml(member.key)}" title="View or copy the script">${escapeHtml(member.title)}</a>${member.role ? ` <em class="blend-role">${escapeHtml(member.role)}</em>` : ""} <small>${escapeHtml(member.root)} ${escapeHtml(member.timeframe)} · ${escapeHtml(member.source || "")}</small></div>`).join("")
+  return (row.members || []).map((member) => `<div><strong>${escapeHtml(member.size || "")}</strong> <a href="#" class="script-link" data-blend-script="${escapeHtml(member.key)}" title="View or copy the script">${escapeHtml(member.title)}</a>${member.role ? ` <em class="blend-role">${escapeHtml(member.role)}</em>` : ""} <small>${escapeHtml(member.root)} ${escapeHtml(member.timeframe)}${member.win == null ? "" : ` · won ${member.win}%`}${member.last_week ? ` · last week ${wholeDollars(member.last_week.profit)} on ${member.last_week.trades} ${member.last_week.trades === 1 ? "trade" : "trades"}` : ""} · ${escapeHtml(member.source || "")}</small></div>`).join("")
     + (row.mixed ? `<small>A size mix: the sizes above make every stretch money where one micro of each did not.</small>` : "");
 }
 
@@ -3660,22 +3670,43 @@ function renderBlends() {
   document.querySelector("#blends-refresh").disabled = Boolean(status.running);
   const summary = (data.summary || {})[account] || {};
   const rule = (data.rules || {})[account] || {};
-  const rows = (data.accounts || {})[account] || [];
-  const limits = rule.trail ? ` Limits on this account: drawdown ${wholeDollars(rule.drawdown)}, worst day ${wholeDollars(rule.worst_day)}, ${rule.max_contracts ? `at most ${rule.max_contracts} contracts (a micro counts a tenth)` : "contracts within the account maximum"}.` : "";
+  const rows = ((data.accounts || {})[account] || []).map((row, index) => ({ ...row, _rank: index + 1 }));
+  // The drawdown the owner set for this account (2026-11-28); the table shows the last run's until it blends again.
+  const setDrawdown = data.settings?.drawdown?.[account];
+  const drawdownInput = document.querySelector("#blends-drawdown");
+  if (drawdownInput && setDrawdown != null && document.activeElement !== drawdownInput && drawdownInput.dataset.account !== account + setDrawdown) {
+    drawdownInput.value = setDrawdown;
+    drawdownInput.dataset.account = account + setDrawdown;
+  }
+  const drawdownNote = document.querySelector("#blends-drawdown-note");
+  if (drawdownNote && !drawdownNote.dataset.fresh) {
+    drawdownNote.textContent = setDrawdown != null && rule.drawdown != null && Number(setDrawdown) !== Number(rule.drawdown)
+      ? `The table below was blended at ${wholeDollars(rule.drawdown)}. ${wholeDollars(setDrawdown)} is used from the next run.`
+      : "";
+  }
+  sortBy(rows, blendsState.sort, (row, key) => key === "rank" ? row._rank
+    : key === "blend" ? (row.members || []).map((m) => m.title).join(" + ") : row[key]);
+  markSorted("#blends-table", blendsState.sort);
+  const limits = rule.trail ? ` Limits on this account: drawdown ${wholeDollars(rule.drawdown)}, trail ${wholeDollars(rule.trail)}, ${rule.worst_day != null ? `worst day ${wholeDollars(rule.worst_day)}, ` : ""}${rule.max_contracts ? `at most ${rule.max_contracts} contracts (a micro counts a tenth)` : "contracts within the account maximum"}.` : "";
+  const picked = data.versions_picked || {};
+  const head = `${data.in_week ?? 0} of ${data.measured ?? 0} strategies are in for the week: they won ${data.win_line ?? 80}% or more of at least ${data.min_last_week_trades ?? 3} trades last week (${picked.both ?? 0} both sides, ${picked.short ?? 0} shorts only, ${picked.long ?? 0} longs only, ${picked.trend ?? 0} with the trend).`;
   document.querySelector("#blends-summary").textContent = rows.length
-    ? `${summary.blends || rows.length} blends made money in every ${data.period_weeks || 2}-week stretch at this account's sizes, ${summary.every_week || 0} of them every single week; ${summary.without_breach || 0} never breached on any start day. The most consistent come first. Each strategy averages ${wholeDollars(summary.lowest_average_per_strategy)} to ${wholeDollars(summary.highest_average_per_strategy)} a week; ${summary.goal_half_the_weeks || 0} reach $250 a week for each strategy in at least half the weeks.${summary.did_not_fit ? ` ${summary.did_not_fit} kept blends did not fit this account even at their smallest sizes.` : ""}${limits}`
-    : `No blend that made money every week fits this account yet.${limits}`;
-  document.querySelector("#blends-table tbody").innerHTML = rows.map((row, index) => `
+    ? `${head} ${summary.blends || rows.length} blends of them fit this account, ranked by last week's win rate, then last week's profit; ${summary.without_breach || 0} never breached the trail on any start day last week.${limits}`
+    : `${head} No blend of them fits this account yet.${limits}`;
+  const floor = data.min_per_week || 3000;
+  if (summary.below_per_week && !rows.length) document.querySelector("#blends-summary").textContent = `${head} No blend made ${wholeDollars(floor)} last week on this account.${limits}`;
+  if (summary.quiet_last_week) document.querySelector("#blends-summary").textContent += ` ${summary.quiet_last_week} blends were left out for having no trade day in the last week.`;
+  if (summary.below_per_week) document.querySelector("#blends-summary").textContent += ` ${summary.below_per_week} blends were left out for making under ${wholeDollars(floor)} last week; the best of them made ${wholeDollars(summary.best_below_per_week)}.`;
+  document.querySelector("#blends-table tbody").innerHTML = rows.map((row) => `
     <tr class="${row.breaches ? "blend-breached" : ""}">
-      <td>${index + 1}</td>
+      <td>${row._rank}</td>
       <td>${blendMembers(row)}<small>${row.contracts} ${Number(row.contracts) === 1 ? "contract" : "contracts"} (a micro counts a tenth) · ${escapeHtml(row.from || "")} to ${escapeHtml(row.through || "")}</small></td>
-      <td>${row.weeks_up ?? row.weeks} of ${row.weeks} up${row.every_week ? " <small>every week</small>" : row.periods ? ` <small>all ${row.periods} ${data.period_weeks || 2}-week stretches up</small>` : ""}${row.quiet_weeks ? ` <small>${row.quiet_weeks} quiet</small>` : ""}</td>
-      <td>${row.weeks_at_goal} <small>${row.goal_share}% at ${wholeDollars(row.goal_week)}+</small></td>
-      <td><strong>${wholeDollars(row.average_per_strategy)}</strong> <small>${wholeDollars(row.average_week)} together</small></td>
-      <td><strong>${wholeDollars(row.profit)}</strong> <small>${escapeHtml(row.from || "")} to ${escapeHtml(row.through || "")}</small></td>
-      <td>${row.expectancy == null ? "—" : money(row.expectancy)} <small>${row.trades == null ? "" : `a trade over ${row.trades}`}</small></td>
-      <td>${row.expectancy_r == null ? "—" : rMultiple(row.expectancy_r)}</td>
-      <td>${wholeDollars(row.smallest_week)} · ${wholeDollars(row.typical_week)} · ${wholeDollars(row.largest_week)}${row.smallest_period == null ? "" : ` <small>smallest ${data.period_weeks || 2} weeks ${wholeDollars(row.smallest_period)}</small>`}</td>
+      <td><strong>${row.last_week_win == null ? "—" : `${row.last_week_win}%`}</strong> <small>${row.last_week_trades ?? 0} trades on ${row.last_week_days ?? 0} ${row.last_week_days === 1 ? "day" : "days"}</small></td>
+      <td><strong>${row.last_week == null ? "—" : wholeDollars(row.last_week)}</strong></td>
+      <td>${row.win2 == null ? "—" : `${row.win2}%`} <small>${row.trades2 ?? 0} trades, ${wholeDollars(row.profit2)}</small></td>
+      <td>${row.win4 == null ? "—" : `${row.win4}%`} <small>${row.trades4 ?? 0} trades, ${wholeDollars(row.profit4)}</small></td>
+      <td>${row.expectancy == null ? "—" : money(row.expectancy)}${row.expectancy_r == null ? "" : ` <small>${rMultiple(row.expectancy_r)}</small>`}</td>
+      <td>${row.at_risk == null ? "—" : wholeDollars(row.at_risk)} <small>if every strategy is stopped once</small></td>
       <td>${wholeDollars(row.worst_day)}</td>
       <td>${wholeDollars(row.drawdown)}</td>
       <td>${row.breaches} of ${row.starts}${row.first_breach ? ` <small>first ${escapeHtml(row.first_breach)}</small>` : ""}</td>
@@ -3685,7 +3716,7 @@ function renderBlends() {
     </tr>`).join("");
   const hind = data.hindsight;
   const closest = data.closest || [];
-  document.querySelector("#blends-hindsight").textContent = hind && hind.after
+  document.querySelector("#blends-hindsight").textContent = false && hind && hind.after
     ? `Hindsight test at one micro each: picked on the first half of its weeks, ${(hind.members || []).map((m) => `${m.title} ${m.root} ${m.timeframe}`).join(" + ")} averaged ${wholeDollars(hind.first_average_per_strategy)} a week for each strategy. On the second half it was up ${hind.after.weeks_up} of ${hind.after.weeks} weeks and averaged ${wholeDollars(hind.after.average_per_strategy)}, worst week ${wholeDollars(hind.after.worst_week)}. Expect running it to look more like the second half.`
     : closest.length
       ? `No blend made money in every ${data.period_weeks || 2}-week stretch yet. Nearest: ${closest.slice(0, 3).map((item) => `${item.members.map((m) => `${m.title} ${m.root}`).join(" + ")} (${item.losing_periods ?? item.losing_weeks} losing stretches)`).join("; ")}.`
@@ -3702,19 +3733,15 @@ function renderBlends() {
       <td><a href="#" class="script-link" data-blend-script="${escapeHtml(row.key)}" title="View or copy the script">${escapeHtml(row.title)}</a></td>
       <td>${escapeHtml(row.root)} ${escapeHtml(row.timeframe)}</td>
       <td><small>${escapeHtml(row.source || "")}</small></td>
-      <td>${wholeDollars(row.profit)}</td>
-      <td>${row.expectancy == null ? "—" : money(row.expectancy)}${row.win_rate == null ? "" : ` <small>${row.win_rate}% won · ${money(row.average_win)} / ${money(row.average_loss)}</small>`}</td>
-      <td>${row.expectancy_r == null ? "—" : rMultiple(row.expectancy_r)}${row.risk == null ? "" : ` <small>1R ${money(row.risk)}</small>`}</td>
-      <td>${wholeDollars(row.average_week)}</td>
-      <td>${row.weeks_up_share}%</td>
-      <td>${wholeDollars(row.worst_week)}</td>
-      <td>${wholeDollars(row.worst_day)}</td>
-      <td>${wholeDollars(row.drawdown)}</td>
-      <td>${wholeDollars(row.recent)}</td>
-      <td>${row.trades_a_year}</td>
-      <td>${row.profit_factor == null ? "—" : row.profit_factor}</td>
+      <td>${escapeHtml(VERSION_WORDS[row.version] || "Both sides")}</td>
+      <td><strong>${row.win1 == null ? "—" : `${row.win1}%`}</strong> <small>${row.trades1 ?? 0} trades</small></td>
+      <td>${row.last_week == null ? "—" : wholeDollars(row.last_week)}</td>
+      <td><small>${Object.entries(row.versions || {}).map(([name, v]) => `${escapeHtml(VERSION_WORDS[name] || name)}: ${v.win == null ? "no trades" : `${v.win}% of ${v.trades}`}`).join(" · ")}</small></td>
+      <td>${row.win2 == null ? "—" : `${row.win2}%`} <small>${row.trades2 ?? 0} trades</small></td>
+      <td>${row.win4 == null ? "—" : `${row.win4}%`} <small>${row.trades4 ?? 0} trades</small></td>
+      <td>${row.worst_day == null ? "—" : wholeDollars(row.worst_day)}</td>
       <td>${inBlends == null ? "—" : inBlends}</td>
-      <td>${judged.length ? `${passed} of ${judged.length}` : "—"}${missed.length ? ` <small>missed: ${escapeHtml(missed.join(", "))}</small>` : ""}</td>
+      <td>${row.in_week ? "<strong>In</strong>" : "Not this week"}${missed.length ? ` <small>missed: ${escapeHtml(missed.join(", "))}</small>` : ""}</td>
     </tr>`;
   }).join("");
   const left = [];
@@ -3722,6 +3749,43 @@ function renderBlends() {
   if ((data.failed || []).length) left.push(`${data.failed.length} could not be rerun (tried again after a day)`);
   document.querySelector("#blends-left-out").textContent = left.length ? `${left.join("; ")}.` : "";
 }
+
+document.querySelector("#blends-table thead").addEventListener("click", (event) => {
+  const th = event.target.closest("th[data-sort]");
+  if (!th) return;
+  const key = th.dataset.sort;
+  if (blendsState.sort.key === key) blendsState.sort.dir = blendsState.sort.dir === "asc" ? "desc" : "asc";
+  else blendsState.sort = { key, dir: BLEND_LOW_FIRST.has(key) ? "asc" : "desc" };
+  renderBlends();
+});
+
+document.querySelector("#blends-drawdown-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const account = blendsState.account;
+  const input = document.querySelector("#blends-drawdown");
+  const note = document.querySelector("#blends-drawdown-note");
+  note.dataset.fresh = "1";
+  note.textContent = "Saving…";
+  try {
+    const response = await fetch("/api/weekly-blends/settings", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ drawdown: { [account]: Number(input.value) } }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      note.textContent = typeof body.detail === "string" ? body.detail : "Not saved.";
+      return;
+    }
+    blendsState.data = body;
+    blendsState.at = Date.now();
+    note.textContent = `Saved: ${wholeDollars(body.settings?.drawdown?.[account])} on the ${account}. Used from the next run; press "Measure and blend again" to blend now.`;
+    renderBlends();
+  } catch (error) {
+    note.textContent = "Not saved: the desk did not answer.";
+  } finally {
+    setTimeout(() => { delete note.dataset.fresh; }, 15000);
+  }
+});
 
 document.querySelector("#blends-account").addEventListener("change", (event) => {
   blendsState.account = event.target.value;
@@ -4012,6 +4076,7 @@ function fillTrendControls(data) {
   indicator.value = saved.indicator || "best";
   document.querySelector("#trends-timeframe").value = saved.timeframe || "best";
   document.querySelector("#trends-length").value = saved.length || "";
+  document.querySelector("#trends-sides").value = saved.sides || "trend";
   const used = data.used || {};
   document.querySelector("#trends-length").placeholder = used.indicator ? `${choices.default_lengths?.[used.indicator] ?? "default"} (default)` : "default";
 }
@@ -4105,7 +4170,7 @@ function renderTrends() {
   let rising = 0;
   rows.forEach((row) => { counts[row.trend] = (counts[row.trend] || 0) + 1; rising += row.improving ? 1 : 0; });
   document.querySelector("#trends-summary").textContent = rows.length
-    ? `The top ${rows.length} blends by the last 4 weeks' profit times their win rate squared, all-trend-side blends first, that made money over the last 8, 4 and 2 weeks and lost money in none of the last 4 weeks to ${data.recent_through}: ${counts.Short} short, ${counts.Long} long, ${counts.Mixed} mixed; ${rising} with a rising weekly pace. ${(data.tried || 0).toLocaleString("en-US")} blends tried from the best ${data.pool || 0} strategies.${data.dropped_for_trail ? ` ${data.dropped_for_trail} blends were dropped because they would breach both trails even on micros.` : ""}${data.quiet_last_week ? ` ${data.quiet_last_week} had no trade day in the last week.` : ""}${data.losing_week ? ` ${data.losing_week} lost money in one of the last 4 weeks.` : ""}${data.left_out?.length ? ` Left out, data behind: ${data.left_out.join(", ")}.` : ""}`
+    ? `The top ${rows.length} blends by the last 4 weeks' profit times their win rate squared, all-trend-side blends first, that made money over the last 8, 4 and 2 weeks and lost money in none of the last 4 weeks to ${data.recent_through}: ${counts.Short} short, ${counts.Long} long, ${counts.Mixed} mixed; ${rising} with a rising weekly pace. ${(data.tried || 0).toLocaleString("en-US")} blends tried from the best ${data.pool || 0} strategies.${data.dropped_for_trail ? ` ${data.dropped_for_trail} blends were dropped because they would breach both trails even on micros.` : ""}${data.quiet_last_week ? ` ${data.quiet_last_week} had fewer than 5 trades in the last 7 days.` : ""}${data.losing_week ? ` ${data.losing_week} lost money in one of the last 4 weeks.` : ""}${data.left_out?.length ? ` Left out, data behind: ${data.left_out.join(", ")}.` : ""}`
     : (data.computed_at ? "No blend made money over each of the last 8, 4 and 2 weeks with the trend rule yet." : "");
   document.querySelector("#trends-table tbody").innerHTML = rows.map((row) => row.owner && !(row.members || []).length ? `
     <tr class="trend-owner">
@@ -4114,7 +4179,7 @@ function renderTrends() {
     </tr>` : `
     <tr class="${row.owner ? "trend-owner" : ""}">
       <td>${row._rank}</td>
-      <td>${(row.members || []).map((m) => `<div><strong>${escapeHtml(m.size || "")}</strong> <a href="#" class="script-link" data-blend-script="${escapeHtml(m.key)}" data-blend-side="${m.type === "Short" ? "short" : m.type === "Long" ? "long" : ""}" title="View or copy the script, on its trend's side only">${escapeHtml(m.title)}</a> <em class="blend-role">${escapeHtml(m.type)}</em> <small>${escapeHtml(m.root)} ${escapeHtml(m.timeframe)} · trend ${escapeHtml(m.trend)} · ${escapeHtml(m.source || "")}</small>${memberStats(m)}</div>`).join("")}${accountLine(row)}</td>
+      <td>${(row.members || []).map((m) => `<div><strong>${escapeHtml(m.size || "")}</strong> <a href="#" class="script-link" data-blend-script="${escapeHtml(m.key)}" data-blend-side="${m.copy_side != null ? m.copy_side : m.type === "Short" ? "short" : m.type === "Long" ? "long" : ""}" title="${m.copy_side === "trend" ? "View or copy the script, with the desk side switch set to With the trend" : "View or copy the script, on its trend's side only"}">${escapeHtml(m.title)}</a> <em class="blend-role">${escapeHtml(m.type)}</em> <small>${escapeHtml(m.root)} ${escapeHtml(m.timeframe)} · trend ${escapeHtml(m.trend)} · ${escapeHtml(m.source || "")}</small>${memberStats(m)}</div>`).join("")}${accountLine(row)}</td>
       <td><strong>${escapeHtml(row.trend)}</strong>${row.owner ? `<small>Your set: ${escapeHtml(row.owner)}${ownerChecks(row)}</small>` : ""}</td>
       ${windowCell(row, "8")}
       ${windowCell(row, "4")}
@@ -4125,7 +4190,7 @@ function renderTrends() {
       <td>${wholeDollars(row.drawdown)} <small>worst day ${wholeDollars(row.worst_day)}</small></td>
       <td>${row.days_up == null ? "—" : `${row.days_up}%`}</td>
       <td class="${pnlClass(row.since_profit)}">${wholeDollars(row.since_profit)}<small>won ${row.since_win == null ? "—" : `${row.since_win}%`} of ${row.since_trades} · drawdown ${wholeDollars(row.since_drawdown)}</small><small>since ${escapeHtml(row.since || "—")}</small></td>
-      <td>${row.recent_trades}</td>
+      <td>${row.recent_trades}${row.trades_a_day == null ? "" : `<small>${row.trades_a_day} a day over 4 weeks</small>`}</td>
       <td>${row.expectancy == null ? "—" : money(row.expectancy)}</td>
     </tr>`).join("");
   document.querySelector("#trends-guidelines").innerHTML = (data.guidelines || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
@@ -4180,6 +4245,7 @@ async function saveTrendSettings() {
         timeframe: document.querySelector("#trends-timeframe").value,
         length: length ? Number(length) : null,
         overrides,
+        sides: document.querySelector("#trends-sides").value,
       }),
     });
   } finally {
@@ -4188,7 +4254,7 @@ async function saveTrendSettings() {
   ensureTrends(true);
 }
 
-["#trends-indicator", "#trends-timeframe", "#trends-length"].forEach((id) => document.querySelector(id).addEventListener("change", saveTrendSettings));
+["#trends-indicator", "#trends-timeframe", "#trends-length", "#trends-sides"].forEach((id) => document.querySelector(id).addEventListener("change", saveTrendSettings));
 document.querySelector("#trends-markets").addEventListener("change", (event) => {
   if (event.target.closest("select.trend-override")) saveTrendSettings();
 });
@@ -4218,6 +4284,119 @@ function easternTime(iso) {
   if (Number.isNaN(moment.getTime())) return "—";
   return moment.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
 }
+
+// The Notifications page (owner, 2026-11-27): pick a notification, see its addresses in a table, add one above it.
+const notifyState = { data: null, at: 0, busy: false, kind: "" };
+
+async function ensureNotifications(force = false) {
+  if (!notifyState.busy && (force || Date.now() - notifyState.at >= 30000)) {
+    notifyState.busy = true;
+    try {
+      const response = await fetch("/api/notifications");
+      if (response.ok) {
+        notifyState.data = await response.json();
+        notifyState.at = Date.now();
+      }
+    } catch (error) {
+      // The next refresh tries again.
+    } finally {
+      notifyState.busy = false;
+    }
+  }
+  renderNotifications();
+}
+
+function notifyKind() {
+  const kinds = notifyState.data?.kinds || [];
+  return kinds.find((kind) => kind.key === notifyState.kind) || kinds[0] || null;
+}
+
+function renderNotifications() {
+  const data = notifyState.data;
+  const select = document.querySelector("#notify-kind");
+  if (!select || !data) return;
+  const kinds = data.kinds || [];
+  const options = kinds.map((kind) => `<option value="${escapeHtml(kind.key)}">${escapeHtml(kind.title)}</option>`).join("");
+  if (select.dataset.options !== options) {
+    select.innerHTML = options;
+    select.dataset.options = options;
+  }
+  const kind = notifyKind();
+  if (!kind) return;
+  notifyState.kind = kind.key;
+  select.value = kind.key;
+  document.querySelector("#notify-about").textContent = kind.about || "";
+  const emails = kind.emails || [];
+  document.querySelector("#notify-emails").innerHTML = emails.length
+    ? `<table class="notify-table"><thead><tr><th>Email</th><th></th></tr></thead><tbody>${emails.map((email) => `
+      <tr><td>${escapeHtml(email)}</td><td><button type="button" class="ghost" data-notify-remove="${escapeHtml(email)}">Remove</button></td></tr>`).join("")}</tbody></table>`
+    : `<p class="role">No address gets this notification yet.</p>`;
+  const checked = document.querySelector("#notify-checked");
+  if (checked) checked.textContent = data.checked_at
+    ? `Checked every ${data.check_minutes} minutes. Last checked ${data.checked_at}.`
+    : `Checked every ${data.check_minutes} minutes, starting a minute after the desk starts.`;
+  const sent = document.querySelector("#notify-sent");
+  if (sent) {
+    const rows = data.sent || [];
+    sent.innerHTML = rows.length ? `<table><thead><tr><th>When</th><th>Notification</th><th>Subject</th><th>To</th><th>Sent</th></tr></thead><tbody>${rows.map((row) => `
+      <tr><td>${escapeHtml(row.time)}</td><td>${escapeHtml(kinds.find((k) => k.key === row.kind)?.title || row.kind)}</td>
+      <td>${escapeHtml(row.subject)}</td><td>${escapeHtml(row.to)}</td><td>${row.sent ? "Yes" : escapeHtml(`No: ${row.reason || ""}`)}</td></tr>`).join("")}</tbody></table>`
+      : `<p class="role">No notification email yet.</p>`;
+  }
+}
+
+async function saveNotification(emails, done) {
+  const kind = notifyKind();
+  const note = document.querySelector("#notify-note");
+  if (!kind) return;
+  note.textContent = "Saving…";
+  try {
+    const response = await fetch("/api/notifications", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: kind.key, emails }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      note.textContent = body.detail || "Not saved.";
+      return;
+    }
+    notifyState.data = body;
+    notifyState.at = Date.now();
+    note.textContent = done;
+    renderNotifications();
+  } catch (error) {
+    note.textContent = "Not saved: the desk did not answer.";
+  }
+}
+
+document.querySelector("#notify-kind")?.addEventListener("change", (event) => {
+  notifyState.kind = event.target.value;
+  document.querySelector("#notify-note").textContent = "";
+  renderNotifications();
+});
+
+document.querySelector("#notify-add")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = document.querySelector("#notify-email");
+  const email = input.value.trim();
+  const kind = notifyKind();
+  if (!email || !kind) return;
+  if ((kind.emails || []).some((known) => known.toLowerCase() === email.toLowerCase())) {
+    document.querySelector("#notify-note").textContent = `${email} already gets this notification.`;
+    return;
+  }
+  await saveNotification([...(kind.emails || []), email], `Added ${email}.`);
+  if (notifyKind()?.emails?.includes(email)) input.value = "";
+});
+
+document.querySelector("#notify-emails")?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-notify-remove]");
+  const kind = notifyKind();
+  if (!button || !kind) return;
+  const email = button.dataset.notifyRemove;
+  if (!window.confirm(`Stop sending "${kind.title}" to ${email}?`)) return;
+  saveNotification((kind.emails || []).filter((known) => known !== email), `Removed ${email}.`);
+});
 
 async function ensureTrades() {
   if (!tradesState.busy && Date.now() - tradesState.at >= 2000) {
@@ -4288,11 +4467,25 @@ function renderTrades() {
   const cell = (value, tone = "") => `<td class="${tone}">${escapeHtml(value)}</td>`;
   const price = (value) => (value == null ? "—" : Number(value).toFixed(2));
   const remove = (row) => (row.listed ? `<td><button type="button" class="ghost trades-remove" data-remove-account="${escapeHtml(row.account)}" aria-label="Stop tracking ${escapeHtml(row.account)}">Delete</button></td>` : "<td>not listed</td>");
-  table("#trades-accounts", ["Account", "Scripts", "Balance", "Equity", "Profit", "Open positions", "Open P&L", "Today", "Trades today", "Closed P&L", "Trades", "Win rate", ""],
-    (data.accounts || []).map((row) => `<tr>${cell(row.account)}${cell(row.scripts || "—")}${cell(row.balance == null ? "—" : money(row.balance))}${cell(row.equity == null ? "—" : money(row.equity))}${cell(signedMoney(row.profit), pnlClass(row.profit))}${cell(String(row.open))}${cell(signedMoney(row.open_pnl), pnlClass(row.open_pnl))}${cell(signedMoney(row.day_pnl), pnlClass(row.day_pnl))}${cell(String(row.day_trades))}${cell(signedMoney(row.total_pnl), pnlClass(row.total_pnl))}${cell(String(row.trades))}${cell(row.win_rate == null ? "—" : `${row.win_rate}%`)}${remove(row)}</tr>`),
+  // Owner, 2026-11-26: the account, its balance, and its open and closed P&L. Closed P&L counts the trades closed
+  // since the balance was entered, so balance + closed + open is the account now.
+  table("#trades-accounts", ["Account", "Balance", "Open P&L", "Closed P&L", ""],
+    (data.accounts || []).map((row) => `<tr>${cell(row.account)}${cell(row.balance == null ? "—" : money(row.balance))}${cell(signedMoney(row.open_pnl), pnlClass(row.open_pnl))}${cell(signedMoney(row.since_pnl), pnlClass(row.since_pnl))}${remove(row)}</tr>`),
     "No account is tracked yet. Add one above.");
-  table("#trades-positions", ["Account", "Strategy", "Contract", "Side", "Qty", "Entry", "Last", "Open P&L", "Opened (ET)"],
-    (data.positions || []).map((row) => `<tr>${cell(row.account)}${cell(row.strategy || "—")}${cell(row.instrument)}${cell(row.side, row.side === "long" ? "buy" : "sell")}${cell(String(row.qty))}${cell(price(row.entry))}${cell(`${price(row.last)}${row.price_from && row.price_from !== row.root ? ` (${row.price_from})` : ""}${row.stale ? " (stale)" : ""}`)}${cell(signedMoney(row.pnl), pnlClass(row.pnl))}${cell(easternTime(row.opened))}</tr>`),
+  // Owner, 2026-11-26: each contract with its open P&L, and under it the accounts holding it.
+  const byContract = {};
+  (data.positions || []).forEach((row) => {
+    const group = byContract[row.instrument] = byContract[row.instrument] || { instrument: row.instrument, pnl: 0, rows: [], known: true };
+    group.rows.push(row);
+    if (row.pnl == null) group.known = false; else group.pnl += Number(row.pnl);
+  });
+  table("#trades-positions", ["Contract", "Open P&L", "Side", "Qty", "Entry", "Last", "Opened (ET)"],
+    Object.values(byContract).sort((a, b) => a.instrument.localeCompare(b.instrument)).flatMap((group) => {
+      const first = group.rows[0];
+      const pnl = group.known ? Math.round(group.pnl * 100) / 100 : null;
+      const head = `<tr class="trades-contract"><td><strong>${escapeHtml(group.instrument)}</strong> <small>${group.rows.length} account${group.rows.length === 1 ? "" : "s"}</small></td>${cell(signedMoney(pnl), pnlClass(pnl))}<td></td><td></td><td></td>${cell(`${price(first.last)}${first.price_from && first.price_from !== first.root ? ` (${first.price_from})` : ""}${first.stale ? " (stale)" : ""}`)}<td></td></tr>`;
+      return [head, ...group.rows.map((row) => `<tr class="trades-contract-account"><td>&nbsp;&nbsp;${escapeHtml(row.account)}</td>${cell(signedMoney(row.pnl), pnlClass(row.pnl))}${cell(row.side, row.side === "long" ? "buy" : "sell")}${cell(String(row.qty))}${cell(price(row.entry))}<td></td>${cell(easternTime(row.opened))}</tr>`)];
+    }),
     "No live positions.");
   table("#trades-strategies", ["Strategy", "Accounts", "Open", "Profit", "Closed", "Max drawdown", "Drawdown now", "Trades", "Win rate", "Expectancy", "Expectancy (R, 1R = average loss)"],
     (data.strategies || []).map((row) => `<tr>${cell(row.strategy)}${cell((row.accounts || []).join(", "))}${cell(String(row.open))}${cell(signedMoney(row.profit), pnlClass(row.profit))}${cell(signedMoney(row.realized), pnlClass(row.realized))}${cell(money(row.max_drawdown))}${cell(money(row.drawdown_now))}${cell(String(row.trades))}${cell(row.win_rate == null ? "—" : `${row.win_rate}%`)}${cell(row.expectancy == null ? "—" : signedMoney(row.expectancy), pnlClass(row.expectancy))}${cell(row.expectancy_r == null ? "—" : rMultiple(row.expectancy_r), pnlClass(row.expectancy_r))}</tr>`),
@@ -4971,3 +5164,123 @@ if (researchRootsEl) {
   loadResearchRoots();
   setInterval(loadResearchRoots, 30000);
 }
+
+
+// Weekly strategies (owner, 2026-11-30): the weekly blends one strategy at a time, by instrument. It reads the same
+// saved table as the Weekly blends tab: each strategy's version that won the most last week.
+const singlesState = { market: "", inWeek: true, sort: { key: "rank", dir: "asc" } };
+// Text columns and the rank read A to Z / 1 first; every number column reads highest first on the first click.
+const SINGLES_LOW_FIRST = new Set(["rank", "title", "chart", "version"]);
+
+function singlesValue(row, key) {
+  if (key === "rank") return row._rank;
+  if (key === "chart") return `${row.root} ${row.timeframe}`;
+  if (key === "version") return (typeof VERSION_WORDS !== "undefined" && VERSION_WORDS[row.version]) || "Both sides";
+  if (key === "in_week") return row.in_week ? 1 : 0;
+  if (key === "best_version") {
+    const wins = Object.values(row.versions || {}).map((v) => v.win).filter((w) => w != null);
+    return wins.length ? Math.max(...wins) : null;
+  }
+  if (key === "size50k" || key === "size100k") {
+    const sized = row.in_week ? (row.accounts || {})[key === "size50k" ? "50k" : "100k"] : null;
+    return sized ? sized.last_week : null;
+  }
+  return row[key];
+}
+
+async function ensureSingles(force = false) {
+  if (!blendsState.data || force || Date.now() - blendsState.at >= 15000) {
+    if (!blendsState.busy) {
+      blendsState.busy = true;
+      try {
+        const response = await fetch("/api/weekly-blends");
+        if (response.ok) {
+          blendsState.data = await response.json();
+          blendsState.at = Date.now();
+        }
+      } catch (error) {
+        // The next refresh tries again.
+      } finally {
+        blendsState.busy = false;
+      }
+    }
+  }
+  renderSingles();
+}
+
+function singleSize(sized) {
+  if (!sized) return `<span class="muted">does not fit</span>`;
+  const won = sized.trades ? ` · ${Math.round(100 * sized.won / sized.trades)}% of ${sized.trades}` : "";
+  return `<strong>${escapeHtml(sized.size)}</strong> ${wholeDollars(sized.last_week)}<small>at risk ${wholeDollars(sized.at_risk)} if stopped once${won}${sized.breaches ? ` · trail breached on ${sized.breaches} of ${sized.starts} start days` : ""}</small>`;
+}
+
+function renderSingles() {
+  const data = blendsState.data || {};
+  const rows = data.strategies || [];
+  const select = document.querySelector("#singles-market");
+  const counts = {};
+  rows.forEach((row) => {
+    const market = row.market || row.root;
+    if (!counts[market]) counts[market] = { all: 0, week: 0 };
+    counts[market].all += 1;
+    if (row.in_week) counts[market].week += 1;
+  });
+  const markets = Object.keys(counts).sort();
+  const options = `<option value="">All instruments (${rows.filter((r) => r.in_week).length} in for the week)</option>` + markets.map((market) => `<option value="${escapeHtml(market)}">${escapeHtml(market)} (${counts[market].week} in for the week of ${counts[market].all})</option>`).join("");
+  if (select.dataset.options !== options) {
+    select.innerHTML = options;
+    select.dataset.options = options;
+    select.value = markets.includes(singlesState.market) ? singlesState.market : "";
+  }
+  document.querySelector("#singles-in-week").checked = singlesState.inWeek;
+  const shown = rows
+    .filter((row) => !singlesState.market || (row.market || row.root) === singlesState.market)
+    .filter((row) => !singlesState.inWeek || row.in_week)
+    .sort((a, b) => (b.in_week - a.in_week) || ((b.win1 ?? -1) - (a.win1 ?? -1)) || ((b.chart_week ?? -1e12) - (a.chart_week ?? -1e12)))
+    .map((row, index) => ({ ...row, _rank: index + 1 }));
+  // The desk's order (in for the week, last week's win rate, then profit) is the rank; a column click re-sorts.
+  sortBy(shown, singlesState.sort, singlesValue);
+  markSorted("#singles-table", singlesState.sort);
+  const status = data.status || {};
+  document.querySelector("#singles-status").textContent = data.computed_at
+    ? `Computed ${data.computed_at} from ${data.measured ?? rows.length} strategies; ${data.in_week ?? 0} are in for the week.${status.running ? " The Blend researcher is working on the next run." : ""}`
+    : "The first run has not finished yet.";
+  const words = typeof VERSION_WORDS !== "undefined" ? VERSION_WORDS : {};
+  document.querySelector("#singles-table tbody").innerHTML = shown.map((row, index) => {
+    const versions = Object.entries(row.versions || {}).map(([name, v]) => `${escapeHtml(words[name] || name)}: ${v.win == null ? "no trades" : `${v.win}% of ${v.trades}, ${wholeDollars(v.profit)}`}`).join("<br>");
+    const accounts = row.accounts || {};
+    return `<tr>
+      <td>${row._rank}</td>
+      <td><a href="#" class="script-link" data-blend-script="${escapeHtml(row.key)}" title="View or copy the script, with its version set">${escapeHtml(row.title)}</a><small>${escapeHtml(row.source || "")}</small></td>
+      <td>${escapeHtml(row.root)} ${escapeHtml(row.timeframe)}</td>
+      <td>${escapeHtml(words[row.version] || "Both sides")}</td>
+      <td><strong>${row.win1 == null ? "—" : `${row.win1}%`}</strong><small>${row.trades1 ?? 0} trades</small></td>
+      <td><strong>${row.chart_week == null ? "—" : wholeDollars(row.chart_week)}</strong><small>one ${escapeHtml(row.root)}</small></td>
+      <td><small>${versions}</small></td>
+      <td>${row.win2 == null ? "—" : `${row.win2}%`}<small>${row.trades2 ?? 0} trades, ${wholeDollars(row.chart_profit2)}</small></td>
+      <td>${row.win4 == null ? "—" : `${row.win4}%`}<small>${row.trades4 ?? 0} trades, ${wholeDollars(row.chart_profit4)}</small></td>
+      <td>${row.in_week ? singleSize(accounts["50k"]) : "—"}</td>
+      <td>${row.in_week ? singleSize(accounts["100k"]) : "—"}</td>
+      <td>${row.in_week ? "<strong>In</strong>" : "Not this week"}</td>
+    </tr>`;
+  }).join("");
+  document.querySelector("#singles-empty").textContent = shown.length ? ""
+    : singlesState.inWeek ? "No strategy on this instrument won 80% or more of at least 3 trades last week. Untick the box to see them all." : "No strategy on this instrument yet.";
+}
+
+document.querySelector("#singles-market").addEventListener("change", (event) => {
+  singlesState.market = event.target.value;
+  renderSingles();
+});
+document.querySelector("#singles-table thead").addEventListener("click", (event) => {
+  const th = event.target.closest("th[data-sort]");
+  if (!th) return;
+  const key = th.dataset.sort;
+  if (singlesState.sort.key === key) singlesState.sort.dir = singlesState.sort.dir === "asc" ? "desc" : "asc";
+  else singlesState.sort = { key, dir: SINGLES_LOW_FIRST.has(key) ? "asc" : "desc" };
+  renderSingles();
+});
+document.querySelector("#singles-in-week").addEventListener("change", (event) => {
+  singlesState.inWeek = event.target.checked;
+  renderSingles();
+});

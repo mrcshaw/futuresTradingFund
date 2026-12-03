@@ -1264,6 +1264,10 @@ def execute_script(source: str, bars: list[dict], timeframe: str, inputs: dict |
     from futuresfund.script_diagnosis import exit_summary
 
     measured["exits"] = exit_summary(trades)
+    from futuresfund.side_switch import side_split
+
+    # What the longs and the shorts each made, so research can see a script whose sides go opposite ways (owner, 2026-11-28).
+    measured["sides"] = side_split(trades)
     from futuresfund.skip_window import clock
 
     # Profit by the half hour each trade entered, so a researcher can find the time of day that keeps losing.

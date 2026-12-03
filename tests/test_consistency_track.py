@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from futuresfund import consistency_track as track
@@ -123,6 +124,34 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(missing[("YM", "5m")]["small_stop_attempts"], 1)
         self.assertNotIn(("GC", "15m"), missing)
         self.assertIn("Sized on micros", text)
+
+
+class RotationTests(unittest.TestCase):
+    def test_a_full_ledger_is_rotated_aside_and_gzipped(self):
+        """Owner, 2026-12-02: the one attempts file reached 1.9 GB and slowed the desk; it now rotates at 256 MB."""
+        import gzip
+        import time
+
+        row = {"trades": 3, "net_profit": 900.0, "stop_dollars": 400}
+        with tempfile.TemporaryDirectory() as home:
+            target = Path(home) / "attempts.jsonl"
+            with mock.patch.object(track, "ROTATE_BYTES", 200):
+                for _n in range(3):
+                    track.record(row, file="a.txt", root="ES", timeframe="5m", stage_days=7, passed=True, path=target)
+            # One line is bigger than the limit, so the second and third append each rotated the file first:
+            # the live ledger keeps only the newest line, and the rest gzip in the background.
+            self.assertEqual(len(track.load(target)), 1)
+            for _wait in range(200):
+                packed = sorted(Path(home).glob("attempts_*.jsonl.gz"))
+                if len(packed) == 2 and not [p for p in Path(home).glob("attempts_*.jsonl") if p != target]:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(len(packed), 2)
+            lines = 0
+            for part in packed:
+                with gzip.open(part, "rt", encoding="utf-8") as handle:
+                    lines += sum(1 for _line in handle)
+            self.assertEqual(lines, 2)
 
 
 if __name__ == "__main__":

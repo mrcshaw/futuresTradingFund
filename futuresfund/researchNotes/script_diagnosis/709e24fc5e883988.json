@@ -1,0 +1,49 @@
+{
+ "reviewed": [
+  "30 GC 5m"
+ ],
+ "answer": {
+  "because": "the 30-day drawdown is $1,518 above the $1,000 limit, so enable the POC Reject filter to cut contradictory breakout trades.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "gather_min": 8,
+   "entry_end_hr": 14,
+   "entry_end_mn": 0,
+   "eod_hr": 15,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "i_or_max": 50.0,
+   "max_attempts": 2,
+   "poc_filter_mode": "Reject",
+   "i_tp": 1000.0,
+   "i_trail_act": 350.0,
+   "i_trail_pct": 45.0,
+   "i_be_trigger": 292.9688,
+   "max_stop": 100.0
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "gather_min": 8,
+   "entry_end_hr": 14,
+   "entry_end_mn": 0,
+   "eod_hr": 15,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "i_or_max": 50.0,
+   "max_attempts": 2,
+   "poc_filter_mode": "Off",
+   "i_tp": 1000.0,
+   "i_trail_act": 350.0,
+   "i_trail_pct": 45.0,
+   "i_be_trigger": 292.9688,
+   "max_stop": 100.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

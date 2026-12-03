@@ -1,0 +1,485 @@
+//@version=5
+strategy("Day Shift Delta Volume Breakout colored Back ground Good Copy", overlay=true,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
+  max_bars_back=5000, max_boxes_count=500)
+// ===== DESK SIDE SWITCH: which side this script trades (owner, 2026-11-28) =====
+// Both sides trades as written. Longs only or Shorts only takes one side: a signal the other way only closes
+// the open trade on that side, as TradingView's strategy.risk.allow_entry_in does. With the trend takes longs
+// while the trend chart reads up, shorts while it reads down and both while it ranges. The trend is read from
+// closed trend bars only and turns once a new reading holds for the set number of closed bars in a row.
+// A label marks each bar where the side changes; the box in the bottom-right corner shows the side in use.
+desk_side = input.string("Shorts only", "Trade side", options=["Both sides", "Longs only", "Shorts only", "With the trend"], group="Desk side switch")
+desk_trend_tf = input.timeframe("240", "Trend chart", group="Desk side switch")
+desk_trend_ind = input.string("ADX / DMI", "Trend indicator", options=["EMA slope", "EMA cross", "ADX / DMI", "Supertrend", "Regression slope"], group="Desk side switch")
+desk_trend_len = input.int(14, "Trend length", minval=2, group="Desk side switch")
+desk_trend_hold = input.int(3, "Closed trend bars before the trend turns", minval=1, group="Desk side switch")
+desk_side_shade = input.bool(false, "Shade the chart by side", group="Desk side switch")
+
+// The trend as the desk reads it (futuresfund/trend.py): 1 up, -1 down, 0 ranging, na while warming up.
+// EMAs start at the first close; the ATR and the ADX lines are Wilder averages that start at their first value.
+desk_trend_read(string ind, int len, int hold) =>
+    float desk_tr = na(close[1]) ? high - low : math.max(high - low, math.abs(high - close[1]), math.abs(low - close[1]))
+    // No var inside the function: each running value starts from its own last bar (x[1]), which every engine runs.
+    float desk_atr14 = na
+    desk_atr14 := na(desk_atr14[1]) ? desk_tr : desk_atr14[1] + (desk_tr - desk_atr14[1]) / 14.0
+    float desk_atrn = na
+    desk_atrn := na(desk_atrn[1]) ? desk_tr : desk_atrn[1] + (desk_tr - desk_atrn[1]) / len
+    float desk_slow = na
+    desk_slow := na(desk_slow[1]) ? close : desk_slow[1] + 2.0 / (len + 1.0) * (close - desk_slow[1])
+    int desk_fast_len = math.max(2, math.round(len * 0.4))
+    float desk_fast = na
+    desk_fast := na(desk_fast[1]) ? close : desk_fast[1] + 2.0 / (desk_fast_len + 1.0) * (close - desk_fast[1])
+    // EMA slope: close above a rising EMA is up, below a falling EMA is down.
+    int desk_step = math.max(1, int(math.floor(len / 10)))
+    float desk_es = bar_index < math.max(len, desk_step) ? na : close > desk_slow and desk_slow > desk_slow[desk_step] ? 1.0 : close < desk_slow and desk_slow < desk_slow[desk_step] ? -1.0 : 0.0
+    // EMA cross: the fast EMA against the slow one; within a quarter of an ATR is ranging.
+    float desk_gap = desk_fast - desk_slow
+    float desk_ec = bar_index < len ? na : desk_gap > 0.25 * desk_atr14 ? 1.0 : desk_gap < -0.25 * desk_atr14 ? -1.0 : 0.0
+    // ADX / DMI: ADX at 20 or more is a trend, its direction from +DI against -DI.
+    float desk_up = high - high[1]
+    float desk_dn = low[1] - low
+    float desk_pdm = na(high[1]) ? 0.0 : desk_up > desk_dn and desk_up > 0 ? desk_up : 0.0
+    float desk_mdm = na(high[1]) ? 0.0 : desk_dn > desk_up and desk_dn > 0 ? desk_dn : 0.0
+    float desk_p = na
+    desk_p := na(desk_p[1]) ? desk_pdm : desk_p[1] + (desk_pdm - desk_p[1]) / len
+    float desk_m = na
+    desk_m := na(desk_m[1]) ? desk_mdm : desk_m[1] + (desk_mdm - desk_m[1]) / len
+    float desk_pdi = desk_atrn != 0 ? 100.0 * desk_p / desk_atrn : 0.0
+    float desk_mdi = desk_atrn != 0 ? 100.0 * desk_m / desk_atrn : 0.0
+    float desk_dx = desk_pdi + desk_mdi != 0 ? 100.0 * math.abs(desk_pdi - desk_mdi) / (desk_pdi + desk_mdi) : 0.0
+    float desk_adx = na
+    desk_adx := na(desk_adx[1]) ? desk_dx : desk_adx[1] + (desk_dx - desk_adx[1]) / len
+    float desk_ad = bar_index < 2 * len ? na : desk_adx >= 20 ? (desk_pdi > desk_mdi ? 1.0 : -1.0) : 0.0
+    // Supertrend: ATR times 3 around the bar's middle; it always picks a side.
+    float desk_mid = (high + low) / 2.0
+    float desk_band_up = desk_mid + 3.0 * desk_atrn
+    float desk_band_lo = desk_mid - 3.0 * desk_atrn
+    float desk_upper = desk_band_up
+    float desk_lower = desk_band_lo
+    float desk_dir_st = 1.0
+    if not na(desk_upper[1])
+        desk_upper := desk_band_up < desk_upper[1] or close[1] > desk_upper[1] ? desk_band_up : desk_upper[1]
+        desk_lower := desk_band_lo > desk_lower[1] or close[1] < desk_lower[1] ? desk_band_lo : desk_lower[1]
+        desk_dir_st := desk_dir_st[1]
+        if desk_dir_st == 1.0 and close < desk_lower
+            desk_dir_st := -1.0
+        else if desk_dir_st == -1.0 and close > desk_upper
+            desk_dir_st := 1.0
+    float desk_su = bar_index < 2 * len ? na : desk_dir_st
+    // Regression slope: the least-squares slope over the length, as a move in ATRs; within one ATR is ranging.
+    float desk_rg = na
+    if bar_index >= len
+        float desk_sum = 0.0
+        for desk_j = 0 to len - 1
+            desk_sum := desk_sum + (desk_j - (len - 1) / 2.0) * close[len - 1 - desk_j]
+        float desk_move = desk_atr14 != 0 ? desk_sum / (len * (len * len - 1) / 12.0) * len / desk_atr14 : 0.0
+        desk_rg := desk_move > 1.0 ? 1.0 : desk_move < -1.0 ? -1.0 : 0.0
+    float desk_raw = ind == "EMA slope" ? desk_es : ind == "EMA cross" ? desk_ec : ind == "ADX / DMI" ? desk_ad : ind == "Supertrend" ? desk_su : desk_rg
+    // The trend turns only once the new reading has held for hold closed bars in a row.
+    float desk_kept = na
+    desk_kept := desk_kept[1]
+    float desk_run_side = na
+    desk_run_side := desk_run_side[1]
+    int desk_run = 0
+    desk_run := nz(desk_run[1])
+    if not na(desk_raw)
+        if na(desk_kept)
+            desk_kept := desk_raw
+        if desk_raw == desk_kept
+            desk_run_side := na
+            desk_run := 0
+        else
+            desk_run := not na(desk_run_side) and desk_raw == desk_run_side ? desk_run + 1 : 1
+            desk_run_side := desk_raw
+            if desk_run >= hold
+                desk_kept := desk_raw
+                desk_run_side := na
+                desk_run := 0
+    desk_kept[1]
+
+// The last trend bar that had closed when this bar opened, so a backtest never sees the future and a live chart never repaints.
+desk_trend = request.security(syminfo.tickerid, desk_trend_tf, desk_trend_read(desk_trend_ind, desk_trend_len, desk_trend_hold), lookahead=barmerge.lookahead_on)
+desk_dir = desk_side == "Longs only" ? 1.0 : desk_side == "Shorts only" ? -1.0 : desk_side == "With the trend" and not na(desk_trend) ? desk_trend : 0.0
+desk_long_ok = desk_dir >= 0
+desk_short_ok = desk_dir <= 0
+
+// The change on the chart: a label where the side changes, the box with the side in use, and the shade when asked.
+desk_side_changed = bar_index > 0 and desk_dir != desk_dir[1]
+plotshape(desk_side_changed and desk_dir < 0, "Desk side: shorts only from here", shape.labeldown, location.abovebar, color.new(color.red, 0), text="Shorts only", textcolor=color.white, size=size.small)
+plotshape(desk_side_changed and desk_dir > 0, "Desk side: longs only from here", shape.labelup, location.belowbar, color.new(color.green, 0), text="Longs only", textcolor=color.white, size=size.small)
+plotshape(desk_side_changed and desk_dir == 0, "Desk side: both sides from here", shape.diamond, location.top, color.new(color.gray, 0), text="Both sides", textcolor=color.gray, size=size.tiny)
+bgcolor(desk_side_shade and desk_dir < 0 ? color.new(color.red, 90) : desk_side_shade and desk_dir > 0 ? color.new(color.green, 90) : na, title="Desk side shade")
+var table desk_side_box = table.new(position.bottom_right, 1, 2, border_width=1)
+if barstate.islast
+    desk_now = desk_dir < 0 ? "Shorts only" : desk_dir > 0 ? "Longs only" : "Both sides"
+    desk_read = na(desk_trend) ? "warming up" : desk_trend > 0 ? "up" : desk_trend < 0 ? "down" : "ranging"
+    table.cell(desk_side_box, 0, 0, "Trade side: " + desk_side + (desk_side == "With the trend" ? " - now " + desk_now : ""), text_color=color.white, bgcolor=desk_dir < 0 ? color.new(color.red, 20) : desk_dir > 0 ? color.new(color.green, 20) : color.new(color.gray, 20), text_size=size.small)
+    table.cell(desk_side_box, 0, 1, "Trend " + desk_trend_ind + " " + str.tostring(desk_trend_len) + " on " + desk_trend_tf + ": " + desk_read, text_color=color.white, bgcolor=color.new(color.gray, 30), text_size=size.small)
+// ===== END DESK SIDE SWITCH =====
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+
+// ===== VOLUME PROFILE =====
+profile_lookback = input.int(180, "Profile Lookback (bars)", minval=20, maxval=2000, step=10)
+profile_rows     = input.int(10, "Price Levels (rows)", minval=5, maxval=100, step=5, tooltip="More rows = finer resolution but slower.")
+
+// ===== DELTA VOLUME =====
+min_delta_pct = input.float(3, "Min Delta Imbalance (%)", minval=0, maxval=80, step=5, tooltip="Net delta at POC must exceed this % of total POC volume to confirm direction. 0 = disabled.")
+
+// ===== TREND FILTER =====
+vwma_len       = input.int(50, "Trend VWMA Length", minval=1)
+vwma_slope_len = input.int(5, "VWMA Slope Lookback (bars)", minval=1)
+min_slope      = input.float(0.1, "Min VWMA Slope (pts)", minval=0.0, tooltip="0 = disabled.")
+
+// ===== ENTRY =====
+confirm_candles = input.int(1, "Confirmation Candles", minval=1, maxval=10, step=1, tooltip="Number of consecutive bars with rising (long) or falling (short) closes. Candle color ignored.")
+cooldown_bars   = input.int(10, "Cooldown (bars)", minval=0, maxval=100, step=1)
+pullback_dollars = input.float(100, "Pullback Zone ($)", minval=0, tooltip="Enter when price returns within this distance of the VWMA. 0 = enter immediately after confirmation.")
+
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(8, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+
+// ===== RISK =====
+pv                = input.float(5, "Point Value ($)")
+stop_dollars      = input.float(25, "Stop ($)")
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+tp_dollars        = input.float(3000, "Take Profit ($)")
+use_trail         = input.bool(true, "Enable Trailing Stop")
+trail_pct         = input.float(75, "Trail: Keep % of Peak Profit")
+trail_step_amt    = input.float(500, "Trail: Tighten every $X profit")
+trail_step_pct    = input.float(50, "Trail: Tighten by X% per step")
+trail_min_dollars = input.float(450, "Trail: Min Profit Before Trailing ($)")
+
+// ===== DAILY LIMITS =====
+use_daily_limits  = input.bool(true, "Enable Daily Limits")
+daily_loss_limit  = input.float(1000, "Daily Loss Limit ($)", minval=0, tooltip="Stop trading for the day after losing this much. 0 = disabled.")
+daily_profit_cap  = input.float(6000, "Daily Profit Cap ($)", minval=0, tooltip="Stop trading for the day after making this much. 0 = disabled.")
+
+// ===== COMPUTED =====
+float stop_pts       = stop_dollars / pv
+float tp_pts         = tp_dollars / pv
+float pullback_pts   = pullback_dollars / pv
+
+// ===== SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// ===== DAILY P&L =====
+var float daily_pnl      = 0.0
+var int   daily_trades    = 0
+var int   last_reset_day  = -1
+var bool  daily_locked    = false
+
+int today = dayofweek(time, "America/New_York") * 10000 + year(time) * 100 + dayofmonth(time, "America/New_York")
+if today != last_reset_day
+    daily_pnl     := 0.0
+    daily_trades  := 0
+    daily_locked  := false
+    last_reset_day := today
+
+if strategy.closedtrades > 0
+    int total_closed = strategy.closedtrades
+    float running = 0.0
+    for i = 0 to total_closed - 1
+        int trade_day = dayofweek(strategy.closedtrades.exit_time(i), "America/New_York") * 10000 + year(strategy.closedtrades.exit_time(i)) * 100 + dayofmonth(strategy.closedtrades.exit_time(i), "America/New_York")
+        if trade_day == today
+            running += strategy.closedtrades.profit(i)
+    daily_pnl := running
+
+if use_daily_limits
+    if (daily_loss_limit > 0 and daily_pnl <= -daily_loss_limit) or (daily_profit_cap > 0 and daily_pnl >= daily_profit_cap)
+        daily_locked := true
+        if strategy.position_size != 0
+            strategy.close_all(comment="Daily Limit")
+
+// ===== VWMA TREND =====
+float vwma_val   = ta.vwma(close, vwma_len)
+float vwma_slope = vwma_val - vwma_val[vwma_slope_len]
+bool  vwma_up    = min_slope <= 0 or vwma_slope > min_slope
+bool  vwma_dn    = min_slope <= 0 or vwma_slope < -min_slope
+bool near_vwma = pullback_pts <= 0 or math.abs(close - vwma_val) <= pullback_pts
+
+// ===== VOLUME PROFILE WITH DELTA =====
+int lb   = math.min(profile_lookback, bar_index)
+int rows = profile_rows
+
+float prof_hi   = ta.highest(high, lb > 0 ? lb : 1)
+float prof_lo   = ta.lowest(low, lb > 0 ? lb : 1)
+float prof_span = prof_hi - prof_lo
+float step_size = prof_span > 0 ? prof_span / rows : na
+
+var array<float> vol_total = array.new_float(100, 0.0)
+var array<float> vol_up    = array.new_float(100, 0.0)
+var array<float> vol_dn    = array.new_float(100, 0.0)
+
+float poc_price = na
+float poc_hi    = na
+float poc_lo    = na
+float poc_delta_pct = na
+int   poc_row   = 0
+
+if not na(step_size) and prof_span > 0 and lb > 1
+    for a = 0 to 2
+        arr = a == 0 ? vol_total : a == 1 ? vol_up : vol_dn
+        if arr.size() != rows
+            arr.clear()
+            for i = 0 to rows - 1
+                arr.push(0.0)
+        else
+            for i = 0 to rows - 1
+                arr.set(i, 0.0)
+
+    for iBar = 0 to lb - 1
+        float bar_vol = volume[iBar]
+        if bar_vol <= 0
+            continue
+
+        float bar_lo  = low[iBar]
+        float bar_hi  = high[iBar]
+        bool  bar_up  = close[iBar] >= open[iBar]
+
+        int s_row = math.max(math.floor((bar_lo - prof_lo) / step_size), 0)
+        int e_row = math.min(math.floor((bar_hi - prof_lo) / step_size), rows - 1)
+        int span  = e_row - s_row + 1
+
+        if span <= 0
+            continue
+
+        float per_row = bar_vol / span
+        for k = 0 to span - 1
+            int r = s_row + k
+            if r >= 0 and r < rows
+                vol_total.set(r, vol_total.get(r) + per_row)
+                if bar_up
+                    vol_up.set(r, vol_up.get(r) + per_row)
+                else
+                    vol_dn.set(r, vol_dn.get(r) + per_row)
+
+    // Find POC
+    float max_vol = 0.0
+    for r = 0 to rows - 1
+        float v = vol_total.get(r)
+        if v > max_vol
+            max_vol := v
+            poc_row := r
+
+    poc_price := prof_lo + (poc_row + 0.5) * step_size
+    poc_lo    := prof_lo + poc_row * step_size
+    poc_hi    := prof_lo + (poc_row + 1) * step_size
+
+    // Delta at POC
+    float poc_up  = vol_up.get(poc_row)
+    float poc_dn  = vol_dn.get(poc_row)
+    float poc_tot = vol_total.get(poc_row)
+    poc_delta_pct := poc_tot > 0 ? ((poc_up - poc_dn) / poc_tot) * 100 : 0.0
+
+// ===== BREAKOUT SIGNALS =====
+// ===== BREAKOUT DETECTION =====
+bool above_poc = not na(poc_hi) and close > poc_hi and close[1] <= poc_hi
+bool below_poc = not na(poc_lo) and close < poc_lo and close[1] >= poc_lo
+
+// POC channel color must align: buying pressure for long, selling pressure for short
+bool delta_bull = not na(poc_delta_pct) and poc_delta_pct > 0 and (min_delta_pct <= 0 or poc_delta_pct > min_delta_pct)
+bool delta_bear = not na(poc_delta_pct) and poc_delta_pct < 0 and (min_delta_pct <= 0 or poc_delta_pct < -min_delta_pct)
+
+// ===== CONFIRMATION: arm on breakout, or when in colored channel (so we can count the run-up) =====
+bool in_poc_channel = not na(poc_lo) and not na(poc_hi) and close >= poc_lo and close <= poc_hi
+
+var int armed_dir     = 0
+var int skip_count   = 0
+var int confirm_count = 0
+var bool armed_long_pullback  = false
+var bool armed_short_pullback = false
+
+// Arm when in colored channel (no breakout required — avoids entering at worse price)
+if in_poc_channel and delta_bull and vwma_up and armed_dir != 1
+    armed_dir     := 1
+    confirm_count := 0
+    skip_count    := 0
+else if in_poc_channel and delta_bear and vwma_dn and armed_dir != -1
+    armed_dir     := -1
+    confirm_count := 0
+    skip_count    := 0
+
+// Rising closes for long, falling closes for short (candle color doesn't matter)
+// Allow one non-qualifying bar without reset (handles e.g. teal candle in a falling sequence)
+if armed_dir == 1
+    if close > close[1]
+        confirm_count += 1
+        skip_count    := 0
+    else
+        if skip_count < 1
+            skip_count += 1
+        else
+            armed_dir     := 0
+            confirm_count := 0
+            skip_count    := 0
+else if armed_dir == -1
+    if close < close[1]
+        confirm_count += 1
+        skip_count    := 0
+    else
+        if skip_count < 1
+            skip_count += 1
+        else
+            armed_dir     := 0
+            confirm_count := 0
+            skip_count    := 0
+
+bool confirmed_long  = armed_dir == 1 and confirm_count >= confirm_candles
+bool confirmed_short = armed_dir == -1 and confirm_count >= confirm_candles
+
+// Arm for pullback when confirmed; enter when price returns near VWMA
+if confirmed_long
+    armed_long_pullback  := true
+    armed_dir            := 0
+    confirm_count        := 0
+if confirmed_short
+    armed_short_pullback := true
+    armed_dir            := 0
+    confirm_count        := 0
+
+if vwma_dn
+    armed_long_pullback := false
+if vwma_up
+    armed_short_pullback := false
+
+var int last_trade_bar = -9999
+bool cooled_down = bar_index - last_trade_bar >= cooldown_bars
+
+bool long_sig  = armed_long_pullback and near_vwma and vwma_up and in_session and cooled_down and not daily_locked and strategy.position_size <= 0
+bool short_sig = armed_short_pullback and near_vwma and vwma_dn and in_session and cooled_down and not daily_locked and strategy.position_size >= 0
+
+// ===== ENTRIES =====
+var float current_stop    = 0.0
+var float peak_profit_pts = 0.0
+
+if long_sig
+    current_stop        := close - stop_pts
+    peak_profit_pts     := 0.0
+    last_trade_bar      := bar_index
+    armed_long_pullback := false
+    if desk_long_ok
+        strategy.entry("Long", strategy.long)
+    else if strategy.position_size < 0
+        strategy.close_all(comment="Long" + " (shorts only)")
+    strategy.exit("XL", "Long", stop=current_stop, limit=close + tp_pts)
+else if short_sig
+    current_stop         := close + stop_pts
+    peak_profit_pts       := 0.0
+    last_trade_bar       := bar_index
+    armed_short_pullback := false
+    if desk_short_ok
+        strategy.entry("Short", strategy.short)
+    else if strategy.position_size > 0
+        strategy.close_all(comment="Short" + " (longs only)")
+    strategy.exit("XS", "Short", stop=current_stop, limit=close - tp_pts)
+
+// ===== TRAILING STOP =====
+if use_trail
+    if strategy.position_size > 0
+        float avg        = strategy.position_avg_price
+        float profit_now = high - avg
+        if profit_now > peak_profit_pts
+            peak_profit_pts := profit_now
+        if peak_profit_pts >= trail_min_dollars / pv
+            float peak_dollars = peak_profit_pts * pv
+            int   steps        = math.floor(peak_dollars / trail_step_amt)
+            float keep_pct     = math.min(trail_pct + steps * trail_step_pct, 95.0)
+            float new_stop     = avg + peak_profit_pts * (keep_pct / 100.0)
+            if new_stop > current_stop
+                current_stop := new_stop
+                strategy.exit("XL", "Long", stop=current_stop, limit=avg + tp_pts)
+    else if strategy.position_size < 0
+        float avg        = strategy.position_avg_price
+        float profit_now = avg - low
+        if profit_now > peak_profit_pts
+            peak_profit_pts := profit_now
+        if peak_profit_pts >= trail_min_dollars / pv
+            float peak_dollars = peak_profit_pts * pv
+            int   steps        = math.floor(peak_dollars / trail_step_amt)
+            float keep_pct     = math.min(trail_pct + steps * trail_step_pct, 95.0)
+            float new_stop     = avg - peak_profit_pts * (keep_pct / 100.0)
+            if new_stop < current_stop
+                current_stop := new_stop
+                strategy.exit("XS", "Short", stop=current_stop, limit=avg - tp_pts)
+
+// ===== POC PRESSURE — fill only when delta meets min_delta_pct threshold =====
+float delta_strength = 0.0
+color channel_fill = na
+if not na(poc_delta_pct) and min_delta_pct > 0
+    if poc_delta_pct > min_delta_pct
+        delta_strength := math.min(1.0, poc_delta_pct / min_delta_pct)
+        channel_fill := color.new(color.green, 95 - math.round(delta_strength * 45))
+    else if poc_delta_pct < -min_delta_pct
+        delta_strength := math.min(1.0, -poc_delta_pct / min_delta_pct)
+        channel_fill := color.new(color.red, 95 - math.round(delta_strength * 45))
+
+// ===== POC DELTA LABEL — single label, current bar only =====
+var label lbl_poc = na
+if not na(poc_hi) and not na(poc_lo) and not na(poc_delta_pct)
+    float mid_y = (poc_lo + poc_hi) / 2
+    string txt = poc_delta_pct >= 0 ? "+" + str.tostring(poc_delta_pct, "#.#") + "%" : str.tostring(poc_delta_pct, "#.#") + "%"
+    if na(lbl_poc)
+        lbl_poc := label.new(bar_index, mid_y, txt, style=label.style_label_center, color=color.new(color.gray, 70), textcolor=color.white, size=size.normal)
+    else
+        label.set_xy(lbl_poc, bar_index, mid_y)
+        label.set_text(lbl_poc, txt)
+
+// ===== PLOT =====
+plot(vwma_val, "VWMA", vwma_up ? color.lime : vwma_dn ? color.red : color.gray, linewidth=2)
+float plo  = not na(poc_lo) ? poc_lo : na
+float ppoc = not na(poc_price) ? poc_price : na
+float phi  = not na(poc_hi) ? poc_hi : na
+plot_lo  = plot(plo, "POC Low", #2962FF, style=plot.style_stepline, linewidth=2)
+plot_poc = plot(ppoc, "POC", color.yellow, style=plot.style_stepline, linewidth=1)
+plot_hi  = plot(phi, "POC High", #2962FF, style=plot.style_stepline, linewidth=2)
+fill(plot_lo, plot_hi, channel_fill)
+plot(strategy.position_size != 0 ? current_stop : na, "Stop", color.fuchsia, style=plot.style_stepline, linewidth=2)
+
+plotshape(long_sig, "Long Signal", shape.triangleup, location.belowbar, color.lime, size=size.small)
+plotshape(short_sig, "Short Signal", shape.triangledown, location.abovebar, color.red, size=size.small)
+
+plot(not na(poc_delta_pct) ? poc_delta_pct : na, "POC Delta %", color.orange, display=display.data_window)
+plot(daily_pnl, "Daily P&L", daily_pnl >= 0 ? color.lime : color.red, display=display.data_window)
+
+// Confirmation set: one rectangle at high/low of the set, blue when meets trading criteria
+float set_hi = ta.highest(high, confirm_candles)
+float set_lo = ta.lowest(low, confirm_candles)
+var array<box> confirm_boxes = array.new<box>()
+if confirmed_long or confirmed_short
+    int left  = bar_index - confirm_candles + 1
+    int right = bar_index + 1
+    box b = box.new(left, set_hi, right, set_lo, border_color=color.blue, border_width=2, bgcolor=color.new(color.blue, 75))
+    array.push(confirm_boxes, b)
+    if array.size(confirm_boxes) > 50
+        box.delete(array.shift(confirm_boxes))
+bgcolor(daily_locked ? color.new(color.red, 85) : na)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

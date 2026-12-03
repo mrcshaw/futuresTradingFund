@@ -1,6 +1,47 @@
 {
  "reviewed": [
-  "365 SI 5m"
+  "365 SI 5m",
+  "7 NG 5m",
+  "90 SI 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "The 90-day run fails on trade count and profit with only 4 trades and $531 profit, and the $1 desk daily profit limit is halting after the first positive bar, so raise desk_daily_profit to 50000 to stop that limit from cutting the run.",
+  "script": null,
+  "params": {
+   "stop_dollars": 5000,
+   "tp_dollars": 7500,
+   "keyValue": 37.7048,
+   "atrPeriod": 5000,
+   "volMult": 1.2,
+   "ribFast": 19,
+   "ribSlow": 34,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 39,
+   "desk_daily_profit": 50000,
+   "desk_max_trades_day": 0
+  },
+  "settings": {
+   "stop_dollars": 5000,
+   "tp_dollars": 7500,
+   "keyValue": 37.7048,
+   "atrPeriod": 5000,
+   "volMult": 1.2,
+   "ribFast": 19,
+   "ribSlow": 34,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 39,
+   "desk_daily_profit": 1,
+   "desk_max_trades_day": 0
+  },
+  "redesign": false
+ }
 }

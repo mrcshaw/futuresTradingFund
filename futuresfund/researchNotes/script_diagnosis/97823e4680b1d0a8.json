@@ -1,0 +1,36 @@
+{
+ "reviewed": [
+  "30 CL 15m",
+  "30 CL 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run misses on 8 trades and $5,432 profit versus the 9-trade and $9,692 bars, so loosen the entry by lowering cooldown_bars from 4 to 0.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 500,
+   "tp_dollars": 10000,
+   "vidya_length": 49,
+   "vidya_momentum": 20,
+   "band_distance": 2.1875,
+   "cooldown_bars": 0,
+   "use_session": false,
+   "sess_start_hr": 23,
+   "sess_end_hr": 22
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 500,
+   "tp_dollars": 10000,
+   "vidya_length": 49,
+   "vidya_momentum": 20,
+   "band_distance": 2.1875,
+   "cooldown_bars": 4,
+   "use_session": false,
+   "sess_start_hr": 23,
+   "sess_end_hr": 22
+  },
+  "redesign": false
+ },
+ "version": 5
+}

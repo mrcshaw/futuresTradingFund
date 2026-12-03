@@ -165,7 +165,12 @@
  },
  "reviewed": [
   "30 YM 1h",
-  "365 NQ 5m"
+  "365 GC 5m",
+  "365 NQ 5m",
+  "7 GC 1h",
+  "7 NQ 1h",
+  "7 YM 15m",
+  "90 ES 15m"
  ],
  "empty_charts": [],
  "version": 5,

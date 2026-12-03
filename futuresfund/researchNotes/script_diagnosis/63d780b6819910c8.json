@@ -141,5 +141,54 @@
   ]
  },
  "read": true,
- "version": 5
+ "version": 5,
+ "reviewed": [
+  "30 M2K 1h",
+  "30 SI 1h",
+  "365 GC 1h",
+  "7 ES 1h",
+  "7 MES 1h",
+  "7 SI 1h",
+  "90 GC 1h",
+  "90 SI 1h"
+ ],
+ "repairs": 2,
+ "stalled": true,
+ "answer": {
+  "because": "The no-trade run shows the ADX gate at level 20 is blocking entries, so stop_dollars, tp_dollars, and adx_len are downstream and inert; lower adx_level to the measured 5.0 to let the entry pass.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 14,
+   "adx_level": 5.0,
+   "use_wma": true,
+   "wma_len": 120
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 14,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120
+  },
+  "redesign": false
+ }
 }

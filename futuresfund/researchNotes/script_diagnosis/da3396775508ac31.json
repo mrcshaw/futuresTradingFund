@@ -3,6 +3,44 @@
  "version": 5,
  "reviewed": [
   "30 MES 5m",
-  "7 MES 15m"
- ]
+  "7 MES 15m",
+  "90 MES 5m"
+ ],
+ "answer": {
+  "because": "the best 90-day run has 12 trades, one below the 13-trade minimum, so loosen the ORB entry window by one hour from 10 to 11.",
+  "script": null,
+  "params": {
+   "stop_dollars": 300,
+   "sess_end_hr": 14,
+   "sess_end_mn": 0,
+   "gather_min": 22,
+   "entry_end_hr": 11,
+   "entry_end_mn": 0,
+   "eod_hr": 22,
+   "eod_mn": 45,
+   "i_margin": 0.8,
+   "max_attempts": 1,
+   "poc_filter_mode": "Off",
+   "i_tp": 750.0,
+   "i_trail_act": 400.0,
+   "i_trail_pct": 40.0
+  },
+  "settings": {
+   "stop_dollars": 300,
+   "sess_end_hr": 14,
+   "sess_end_mn": 0,
+   "gather_min": 22,
+   "entry_end_hr": 10,
+   "entry_end_mn": 0,
+   "eod_hr": 22,
+   "eod_mn": 45,
+   "i_margin": 0.8,
+   "max_attempts": 1,
+   "poc_filter_mode": "Off",
+   "i_tp": 750.0,
+   "i_trail_act": 400.0,
+   "i_trail_pct": 40.0
+  },
+  "redesign": false
+ }
 }

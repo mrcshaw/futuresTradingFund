@@ -1,6 +1,39 @@
 {
  "reviewed": [
+  "30 NG 5m",
+  "7 SI 5m",
   "90 SI 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "The 30-day run has only 5 trades and no measured profit factor, so the POC delta filter is too tight. Lowering min_delta_pct from 10.0 to 0.0 loosens the entry requirement to allow more qualifying breakouts.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "profile_lookback": 218,
+   "profile_rows": 14,
+   "min_delta_pct": 0.0,
+   "min_slope": 0.0,
+   "confirm_candles": 2,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "stop_dollars": 500.0,
+   "tp_dollars": 750.0
+  },
+  "settings": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "profile_lookback": 218,
+   "profile_rows": 14,
+   "min_delta_pct": 10.0,
+   "min_slope": 0.0,
+   "confirm_candles": 2,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "stop_dollars": 500.0,
+   "tp_dollars": 750.0
+  },
+  "redesign": false
+ }
 }

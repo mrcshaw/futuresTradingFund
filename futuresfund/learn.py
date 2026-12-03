@@ -3458,6 +3458,7 @@ def _search_inputs_run(base, execute, account_size, limit, board, path, pause, f
             cut_plan, cut_text, cut_said = picked
             cut_attempt = True
         phase = None if cut_attempt else (_exit_phase_plan(trials, seen | blocked, choices, original_daily, account_size) if trials else None)
+        side_pick = None if (cut_attempt or phase is not None) else _side_plan(trials, seen | blocked, _holder_text(execute) or script)
         reason = ""
         raw = None
         if cut_attempt:
@@ -3477,6 +3478,8 @@ def _search_inputs_run(base, execute, account_size, limit, board, path, pause, f
         elif raw is None and phase is not None:
             raw = phase
             reason = _exit_phase_reason(trials, phase)
+        elif raw is None and side_pick is not None:
+            raw, reason = side_pick
         elif raw is None:
             paced_change = frequency_plan(origin, trials, script, bounds, seen | blocked, carried, spent | set(tracker.removed if tracker is not None else ()))
             if paced_change is not None:
@@ -3516,6 +3519,8 @@ def _search_inputs_run(base, execute, account_size, limit, board, path, pause, f
         plan = _clamp_plan(raw, bounds)
         if pinned_text:
             plan = {**pinned_text, **plan}
+        # The side the best run so far trades (side_switch.PARAM) stays on every plan that does not set its own.
+        plan = {**_side_in_use(trials, base, stage_days), **plan}
         holder = getattr(execute, "source", None)
         stamp = int(holder.get("stamp") or 0) if isinstance(holder, dict) else 0
         mark = _key(plan) if stamp == 0 else f"{stamp}:{_key(plan)}"
@@ -3779,6 +3784,8 @@ def _search_inputs_run(base, execute, account_size, limit, board, path, pause, f
             # Week by week, so the weekly filing rules, the search order and the researcher's text see it.
             # It was measured from 2026-11-09 but never kept on the row until 2026-11-11.
             "weekly": measured.get("weekly") or {},
+            # What the longs and the shorts each made (owner, 2026-11-28), so the search can see the sides split.
+            "sides": measured.get("sides") or {},
         }
         # What the engine adds for a full-size chart whose trades are counted on its micro: the two
         # contracts, the one-micro risk, the solved size, the full-size figures and the ratio the search
@@ -4978,6 +4985,70 @@ def stage_attempts(days: int | None) -> int:
     return int(ATTEMPT_LIMIT)
 
 
+# One side carrying a script (owner, 2026-11-28): "have the researchers consider dividing the scripts up into ones that
+# only take shorts or only take longs", and "it should be decided by the researchers based on the results of the
+# backtesting". When the best run so far has its longs and shorts going opposite ways (one side made money, the other
+# lost it), the search tries the same settings with the desk side switch on the winning side, then With the trend.
+# Each is one more attempt, ranked like any other run: the better result is kept, the worse one is not.
+SIDE_TRIES = 2              # side attempts in one search
+SIDE_MIN_TRADES = 2         # the winning side took at least this many trades
+
+
+def _side_best(trials, stage_days=None) -> dict | None:
+    """The run the side is judged on: the stage's best pass, else the best run that traded."""
+    if stage_days:
+        passed = _best_pass(trials)
+        if passed is not None:
+            return passed
+    rows = [row for row in trials or () if _traded(row) and not row.get("over_cap")]
+    return max(rows, key=_rank) if rows else None
+
+
+def _side_in_use(trials, base: dict | None, stage_days=None) -> dict:
+    """The side values every plan carries: the best run's, or the starting settings' while nothing has run."""
+    from futuresfund.side_switch import side_params
+
+    best = _side_best(trials, stage_days)
+    return side_params((best or {}).get("params") if best is not None else base)
+
+
+def _side_plan(trials, tried: set, script: str) -> tuple[dict, str] | None:
+    """The settings of the best run with the switch on one side, when that run's sides went opposite ways."""
+    from futuresfund import side_switch
+
+    if int(getattr(trials, "side_tries", 0) or 0) >= SIDE_TRIES:
+        return None
+    rows = [row for row in trials or () if _traded(row) and not row.get("over_cap") and isinstance(row.get("sides"), dict)
+            and not (row.get("params") or {}).get(side_switch.PARAM)]
+    if not rows:
+        return None
+    best = max(rows, key=_rank)
+    longs = best["sides"].get("long") or [0.0, 0, 0]
+    shorts = best["sides"].get("short") or [0.0, 0, 0]
+    long_made, short_made = float(longs[0]), float(shorts[0])
+    if not (long_made > 0 > short_made or short_made > 0 > long_made):
+        return None
+    winner = "long" if long_made > 0 else "short"
+    if int((longs if winner == "long" else shorts)[1]) < SIDE_MIN_TRADES:
+        return None
+    for side in (winner, "trend"):
+        if side == "trend" and not side_switch.can_switch(script, "trend"):
+            continue
+        plan = {key: value for key, value in dict(best.get("params") or {}).items() if key != side_switch.TREND_PARAM}
+        plan[side_switch.PARAM] = side
+        if side == "trend":
+            plan[side_switch.TREND_PARAM] = side_switch.trend_text(None)
+        if _key(plan) in tried:
+            continue
+        trials.side_tries = int(getattr(trials, "side_tries", 0) or 0) + 1
+        words = side_switch.describe(side, side_switch.parse_trend(plan.get(side_switch.TREND_PARAM)))
+        reason = (f"Its best run's longs {'made' if long_made > 0 else 'lost'} ${abs(long_made):,.0f} while its shorts "
+                  f"{'made' if short_made > 0 else 'lost'} ${abs(short_made):,.0f}, so I try the same settings with the "
+                  f"desk side switch set to {words}; the better result is kept")
+        return plan, reason
+    return None
+
+
 def _pass_score(row: dict) -> tuple:
     """How good a passing run is: its profit / drawdown ratio (_ratio), then the larger profit.
 
@@ -5358,6 +5429,9 @@ def _resume_settings(base: dict, params: dict, facts: dict | None, root: str | N
         if name not in known:
             continue
         settings[name] = _limit_value(name, _as_input_type(known[name], value, choices.get(name)), bounds)
+    from futuresfund.side_switch import side_params
+
+    settings.update(side_params(params))
     return _with_contract_point(settings, root) if root else settings
 
 
@@ -6502,6 +6576,10 @@ def _engine_execute(text: str, frames: dict, facts: dict, board, instrument: str
             current["facts"] = pine_facts(current["text"])
             current["facts_stamp"] = current["stamp"]
         overrides = _input_overrides(current.get("facts") or facts, params)
+        from futuresfund.side_switch import side_params
+
+        # A side research chose from its backtests: the engine's copy gets the desk side switch set to it.
+        overrides.update(side_params(params))
         cancel = None if board is None else board.cancel
         title = facts.get("title") or "the script"
         shelf = "GC1!" if instrument in {"QO", "GC", "MGC"} else f"{instrument}1!"

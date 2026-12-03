@@ -8,7 +8,7 @@
 // feed the module polls them itself every 3 s. Everything here is local: no fonts, scripts or images
 // load from the internet.
 
-const CATALOG_URL = "/static/workflow_catalog.json?v=13";
+const CATALOG_URL = "/static/workflow_catalog.json?v=14";
 const API = "/api/workflow-design";
 const CARD_W = 280;
 const CARD_H = 170;
@@ -51,7 +51,7 @@ const ENGINE_TIMEFRAMES = ["5m", "15m"];
 // A chart added later has its own block after engine 15 (roster.ENGINE_LATER_TIMEFRAMES): 16-22 are the 1h charts.
 const ENGINE_LATER_TIMEFRAMES = ["1h"];
 // SI, CL and NG (2026-11-17): each has its 5m, 15m and 1h engines together after engine 22 (23-31).
-const ENGINE_ADDED_ROOTS = ["SI", "CL", "NG", "MBT"];
+const ENGINE_ADDED_ROOTS = ["SI", "CL", "NG", "MBT", "LE", "GF"];
 const ENGINE_COUNT = (ENGINE_ROOTS.length + ENGINE_ADDED_ROOTS.length) * (ENGINE_TIMEFRAMES.length + ENGINE_LATER_TIMEFRAMES.length) + 1;
 // Engine chips on one card before the rest fold into "+N".
 const CARD_CHIPS = 6;

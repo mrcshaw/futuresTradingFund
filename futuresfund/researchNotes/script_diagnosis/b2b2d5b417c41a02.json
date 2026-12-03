@@ -1,0 +1,50 @@
+{
+ "reviewed": [
+  "365 SI 5m",
+  "7 NG 5m"
+ ],
+ "answer": {
+  "because": "The year misses only the 4x profit/drawdown rule at 3.68x with a $27,668 drawdown, so tightening the daily loss limit to $1,500 caps the daily loss that builds that drawdown without changing the entry or the stop/tp pair.",
+  "script": null,
+  "params": {
+   "stop_dollars": 3000,
+   "tp_dollars": 4000,
+   "st_len": 50,
+   "st_mult": 3.5,
+   "pivot_len": 5,
+   "delete_on_break": false,
+   "show_bull_retest": true,
+   "bull_vol_pct": 100.0,
+   "show_bear_retest": true,
+   "bear_vol_pct": 47.6836,
+   "cooldown_bars": 60,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 1500,
+   "desk_daily_profit": 4000,
+   "desk_max_trades_day": 0
+  },
+  "settings": {
+   "stop_dollars": 3000,
+   "tp_dollars": 4000,
+   "st_len": 50,
+   "st_mult": 3.5,
+   "pivot_len": 5,
+   "delete_on_break": false,
+   "show_bull_retest": true,
+   "bull_vol_pct": 100.0,
+   "show_bear_retest": true,
+   "bear_vol_pct": 47.6836,
+   "cooldown_bars": 60,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "desk_daily_loss": 3000,
+   "desk_daily_profit": 4000,
+   "desk_max_trades_day": 0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

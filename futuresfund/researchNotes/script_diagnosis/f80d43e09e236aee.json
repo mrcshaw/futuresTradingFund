@@ -1,6 +1,47 @@
 {
  "reviewed": [
+  "30 MNQ 5m",
   "90 MBT 15m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "the 30-day run fails because the largest loss (-$414) exceeds the largest win ($240), so the stop must be lowered to cap the risk below the biggest win.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "sensitivity": 1,
+   "min_score": 2,
+   "ema_len": 2,
+   "ema_slope_len": 1250,
+   "min_slope": 1.0,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 11,
+   "sess_start_mn": 0,
+   "sess_end_hr": 4,
+   "sess_end_mn": 0,
+   "stop_dollars": 200.0,
+   "tp_dollars": 500.0,
+   "trail_min_dollars": 200.0
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "sensitivity": 1,
+   "min_score": 2,
+   "ema_len": 2,
+   "ema_slope_len": 1250,
+   "min_slope": 1.0,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 11,
+   "sess_start_mn": 0,
+   "sess_end_hr": 4,
+   "sess_end_mn": 0,
+   "stop_dollars": 400.0,
+   "tp_dollars": 500.0,
+   "trail_min_dollars": 200.0
+  },
+  "redesign": false
+ },
+ "stalled": true
 }

@@ -179,5 +179,6 @@
  "empty_charts": [],
  "version": 5,
  "asks": 2,
- "read": true
+ "read": true,
+ "repairs": 1
 }

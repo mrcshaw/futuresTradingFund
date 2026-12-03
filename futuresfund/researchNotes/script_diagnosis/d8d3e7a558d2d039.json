@@ -1,7 +1,40 @@
 {
  "reviewed": [
+  "30 ES 5m",
   "365 GC 5m",
   "7 NQ 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "Profit 956.5 against drawdown 1168 is capped because the $18 desk_daily_profit closes 20 of 21 trades by Daily Limit before stop/tp/cooldown/session can matter.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "cooldown_bars": 100,
+   "use_session": false,
+   "sess_start_hr": 19,
+   "sess_start_mn": 0,
+   "sess_end_hr": 1,
+   "desk_daily_loss": 1500,
+   "desk_daily_profit": 1500,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "cooldown_bars": 100,
+   "use_session": false,
+   "sess_start_hr": 19,
+   "sess_start_mn": 0,
+   "sess_end_hr": 1,
+   "desk_daily_loss": 1500,
+   "desk_daily_profit": 18,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "stalled": true
 }

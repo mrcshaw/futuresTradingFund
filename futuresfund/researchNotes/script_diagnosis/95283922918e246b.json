@@ -13,8 +13,46 @@
   "i_or_max",
   "i_poc_filter"
  ],
- "moved": {},
- "flat": [],
+ "moved": {
+  "mode": {
+   "value": "Balanced",
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "gather_min": {
+   "value": 5,
+   "net_profit": 417.0,
+   "max_drawdown": 980.5,
+   "trades": 3
+  },
+  "entry_end_hr": {
+   "value": 10,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "tp_dollars",
+  "max_stop",
+  "trail_pct",
+  "entry_end_mn",
+  "eod_hr",
+  "eod_mn",
+  "max_attempts",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
  "untested": [],
  "baseline": {
   "params": {
@@ -48,16 +86,32 @@
    "i_poc_filter": false,
    "max_attempts": 2
   },
-  "net_profit": 0.0,
-  "max_drawdown": 0.0,
-  "trades": 0,
-  "win_rate": null,
-  "profit_factor": null,
-  "biggest_winner": null,
-  "biggest_loser": null,
-  "held_loser": null,
-  "exits": []
+  "net_profit": -786.0,
+  "max_drawdown": 1430.5,
+  "trades": 1,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -786.0,
+  "biggest_loser": -786.0,
+  "held_loser": -786.0,
+  "exits": [
+   {
+    "exit": "Open P&L > SL Risk",
+    "trades": 1,
+    "pnl": -786.0,
+    "favorable": 44.5,
+    "adverse": -1430.5
+   }
+  ]
  },
+ "reviewed": [
+  "30 GF 15m",
+  "7 GF 1h",
+  "7 GF 5m",
+  "7 LE 15m",
+  "7 LE 1h",
+  "7 LE 5m"
+ ],
  "empty_charts": [
   "SI 1h",
   "NG 1h",
@@ -65,5 +119,8 @@
   "NG 5m",
   "SI 15m"
  ],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "repairs": 1
 }

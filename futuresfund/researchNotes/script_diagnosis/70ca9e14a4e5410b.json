@@ -1,6 +1,42 @@
 {
  "reviewed": [
+  "30 MNQ 5m",
   "7 MNQ 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "the 30-day run has only 8 trades and $131 profit, and desk_max_trades_day=8 is the cap that can hold the trade count at 8, so raise it to 12 to allow the required 9+ trades.",
+  "script": null,
+  "params": {
+   "stop_dollars": 75,
+   "tp_dollars": 100,
+   "swLen": 15,
+   "spikeLen": 200,
+   "srWin": 1,
+   "srVol": 0.384,
+   "srZone": true,
+   "use_session": true,
+   "sess_start_hr": 3,
+   "sess_end_hr": 6,
+   "desk_daily_loss": 140,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 12
+  },
+  "settings": {
+   "stop_dollars": 75,
+   "tp_dollars": 100,
+   "swLen": 15,
+   "spikeLen": 200,
+   "srWin": 1,
+   "srVol": 0.384,
+   "srZone": true,
+   "use_session": true,
+   "sess_start_hr": 3,
+   "sess_end_hr": 6,
+   "desk_daily_loss": 140,
+   "desk_daily_profit": 1950,
+   "desk_max_trades_day": 8
+  },
+  "redesign": false
+ }
 }

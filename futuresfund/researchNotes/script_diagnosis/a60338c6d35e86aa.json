@@ -154,10 +154,14 @@
   ]
  },
  "reviewed": [
-  "7 CL 15m"
+  "30 CL 5m",
+  "7 CL 15m",
+  "90 CL 5m"
  ],
  "empty_charts": [
   "CL 1h"
  ],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true
 }

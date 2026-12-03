@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Cache-Control" content="no-store" />
   <title>Futures desk</title>
-  <link rel="stylesheet" href="/static/styles.css?v=94" />
+  <link rel="stylesheet" href="/static/styles.css?v=98" />
   <link rel="stylesheet" href="/static/workflow.css?v=4" />
 </head>
 <body>
@@ -267,7 +267,7 @@
           <button type="button" id="trades-price-copy" class="ghost">Copy price alert</button>
         </details>
         <h3>Accounts</h3>
-        <p class="hint">Only the accounts listed here are tracked. An alert for another account is left out and noted in the ingestion channel. With no account listed, every account an alert names is tracked. Equity is the balance entered here plus what the tracked trades made since.</p>
+        <p class="hint">Only the accounts listed here are tracked. An alert for another account is left out and noted in the ingestion channel. With no account listed, every account an alert names is tracked. Open P&amp;L is the trades open now; closed P&amp;L is what the tracked trades made since the balance was entered.</p>
         <form id="trades-account-form" class="library-tools trades-account-form">
           <label>Account <input name="account" type="text" maxlength="64" required placeholder="APEX4415870000062" /></label>
           <label>Balance ($) <input name="balance" type="number" min="0" step="0.01" placeholder="50000" /></label>
@@ -295,7 +295,7 @@
           <div>
             <p class="kicker">Floor</p>
             <h2>Weekly blends</h2>
-            <p class="role">For the live accounts already passed, first the 50k live PA account: steady blends, not the fastest. The 30-day evaluation has its own table, Evaluation blends. Its own workflow, apart from research. Every strategy the desk backtested on a year that made money on its own is rerun once, then blends of 2 to 4 instruments, one strategy on each instrument (a micro and its full-size contract are one instrument), are kept when every 2-week stretch in a row made money. A near miss is tried again at other size mixes. Consistency is the key: blends up every week come first, then the most weeks up. The Blend researcher runs all of this on its own, every two hours. A blend runs on one account, so its strategies are judged together as one result: its weeks, drawdown, worst day and trail are the blend's. The goal is $250 a week for each strategy in the blend: more is better and ranks higher. Each kept blend is sized for each account, from one micro up to full-size contracts, inside the account's drawdown, worst day and contract limits, and every session day is tried as a start against the account's trail. Open trades count at their worst price.</p>
+            <p class="role">For the live accounts. The purpose: trade at a high win rate in the market as it is now, with strategies that already made money on their year. The year is research's test and is never run again here. Each strategy is measured four ways on its latest bars: both sides, shorts only, longs only and with the trend. The version that won the largest share of its trades last week is the one used. A strategy is in for the week when that version won 80% or more of at least 3 trades and made money; a bad week before that does not count against it. Blends of 2 to 4 of those strategies, one on each instrument, are sized on the last week inside the drawdown you set and the account's contract limit, must make your $3,000 for the last week, and are ranked by last week's win rate, then last week's profit. The last 2 and 4 weeks are shown as gauges only. At risk is what the blend loses if every strategy is stopped once at its size. The Blend researcher runs this on its own, every two hours.</p>
           </div>
           <button type="button" id="blends-refresh">Measure and blend again</button>
         </div>
@@ -307,26 +307,32 @@
               <option value="100k">100k after its evaluation: $3,500 end-of-day trail</option>
             </select>
           </label>
+          <form id="blends-drawdown-form" class="blends-drawdown">
+            <label>Drawdown for this account ($)
+              <input id="blends-drawdown" type="number" min="100" max="100000" step="50" inputmode="numeric" required />
+            </label>
+            <button type="submit">Save drawdown</button>
+            <span class="hint" id="blends-drawdown-note" role="status"></span>
+          </form>
         </div>
         <p class="hint" id="blends-summary"></p>
         <div class="table-scroll">
           <table id="blends-table">
             <thead>
               <tr>
-                <th>#</th>
-                <th>Blend and sizes</th>
-                <th>Weeks up</th>
-                <th>Weeks at goal</th>
-                <th>Each strategy a week</th>
-                <th>Profit over the year</th>
-                <th>Expectancy</th>
-                <th>Expectancy (R)</th>
-                <th>Smallest · typical · largest week</th>
-                <th>Worst day</th>
-                <th>Drawdown</th>
-                <th>Start days breached</th>
-                <th>To +$6,000</th>
-                <th>Most alike</th>
+                <th data-sort="rank">#</th>
+                <th data-sort="blend">Blend and sizes</th>
+                <th data-sort="last_week_win">Last week won</th>
+                <th data-sort="last_week">Last week</th>
+                <th data-sort="win2">2 weeks (gauge)</th>
+                <th data-sort="win4">4 weeks (gauge)</th>
+                <th data-sort="expectancy">Expectancy</th>
+                <th data-sort="at_risk">At risk</th>
+                <th data-sort="worst_day">Worst day</th>
+                <th data-sort="drawdown">Drawdown</th>
+                <th data-sort="breaches">Start days breached</th>
+                <th data-sort="days_to_target">To +$6,000</th>
+                <th data-sort="correlation">Most alike</th>
                 <th></th>
               </tr>
             </thead>
@@ -339,7 +345,7 @@
           <ul id="blends-guidelines"></ul>
         </details>
         <h3>Strategies in contention</h3>
-        <p class="hint">Each strategy alone at its smallest size (one micro; a full-size chart counted on its micro). A strategy needs only to make money on its own to be blended. The guide checks only what a strategy does by itself; the account's limits (the worst week, the worst day, the drawdown and the trail) are judged on each blend as one account, in the table above. Its own worst week, worst day and drawdown are shown for reference.</p>
+        <p class="hint">Every strategy on current bars, the ones in for the week first. Version used is the one that won the largest share of its trades last week. Each version last week shows every version measured, so you can see why. The 2- and 4-week columns are gauges and never keep a strategy out.</p>
         <div class="table-scroll">
           <table id="blends-strategies">
             <thead>
@@ -347,25 +353,59 @@
                 <th>Strategy</th>
                 <th>Chart</th>
                 <th>From</th>
-                <th>Profit</th>
-                <th>Expectancy</th>
-                <th>Expectancy (R)</th>
-                <th>Average week</th>
-                <th>Weeks up</th>
-                <th>Worst week</th>
+                <th>Version used</th>
+                <th>Last week won</th>
+                <th>Last week</th>
+                <th>Each version last week</th>
+                <th>2 weeks (gauge)</th>
+                <th>4 weeks (gauge)</th>
                 <th>Worst day</th>
-                <th>Drawdown</th>
-                <th>Last 6 weeks</th>
-                <th>Trades a year</th>
-                <th>Profit factor</th>
                 <th>In blends</th>
-                <th>Guide</th>
+                <th>This week</th>
               </tr>
             </thead>
             <tbody></tbody>
           </table>
         </div>
         <p class="hint" id="blends-left-out"></p>
+      </section>
+      <section class="book blends-page" id="singles" hidden>
+        <div class="book-head">
+          <div>
+            <p class="kicker">Floor</p>
+            <h2>Weekly strategies</h2>
+            <p class="role">The weekly blends, one strategy at a time: the strategy library for the market as it is now. Every strategy here made money on its year (research's test). Each is measured four ways on its latest bars: both sides, shorts only, longs only and with the trend, and the version that won the largest share of its trades last week is the one shown. A strategy is in for the week when that version won 80% or more of at least 3 trades and made money. Pick an instrument; the highest win rate last week comes first, then the most profit. Profits are on one contract of the strategy's own chart, the way TradingView shows the script; each account column shows it sized alone on that account, inside the drawdown you set on the Weekly blends tab and the account's contract limit. The last 2 and 4 weeks are gauges only. The Blend researcher updates this with the weekly blends, every two hours.</p>
+          </div>
+        </div>
+        <p class="hint" id="singles-status"></p>
+        <div class="library-tools">
+          <label>Instrument
+            <select id="singles-market"><option value="">All instruments</option></select>
+          </label>
+          <label class="check-inline"><input type="checkbox" id="singles-in-week" checked /> Only strategies in for the week</label>
+        </div>
+        <div class="table-scroll">
+          <table id="singles-table">
+            <thead>
+              <tr>
+                <th data-sort="rank">#</th>
+                <th data-sort="title">Strategy</th>
+                <th data-sort="chart">Chart</th>
+                <th data-sort="version">Version</th>
+                <th data-sort="win1">Last week won</th>
+                <th data-sort="chart_week">Last week</th>
+                <th data-sort="best_version">Each version last week</th>
+                <th data-sort="win2">2 weeks (gauge)</th>
+                <th data-sort="win4">4 weeks (gauge)</th>
+                <th data-sort="size50k">50k sized alone</th>
+                <th data-sort="size100k">100k sized alone</th>
+                <th data-sort="in_week">This week</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="hint" id="singles-empty"></p>
       </section>
       <section class="book blends-page" id="evals" hidden>
         <div class="book-head">
@@ -484,7 +524,7 @@
           <div>
             <p class="kicker">Floor</p>
             <h2>Trend blends</h2>
-            <p class="role">Blends that trade with the market: each strategy takes only its shorts while its instrument trends down, only its longs while it trends up, and both while it ranges. The trend is read on the 1-hour chart or higher, from closed bars only. You can set an instrument's trend by hand in the Market trend table, such as gold down for shorts only. Every blend of 1 to 4 instruments, one strategy on each, at one micro each, must make money over the last 8, 4 and 2 weeks of the Trend researcher's reruns on the latest bars. A strategy takes only the side of its instrument's trend now in every window: no longs at all while the trend is down. Each strategy trades full size where the blend still fits a trail; the one with the worst open loss steps down to its micro (MES, MNQ, MGC, SIL, MCL, MNG) first, one at a time. A blend that would breach both the 50k and the 100k trail even on micros is dropped, and so is one with no trade day in the last week. The top 15 come first by profit and win rate: the profit with the last 2 weeks counted most, times the 8-week win rate, the R a trade breaking a tie. Each window shows its win rate; a weekly pace rising from 8 weeks to 4 to 2 confirms the trend. Each profit is also shown at one full-size contract. The Trend column says Short when every member now takes only shorts, Long when every member takes only longs, and Mixed otherwise. The scripts are not changed; the trend only picks which of their own trades count. Trading a blend this way live needs the desk to pass only those sides to the broker; that switch is not built yet.</p>
+            <p class="role">Blends that trade with the market: each strategy takes only its shorts while its instrument trends down, only its longs while it trends up, and both while it ranges. The trend is read on the 1-hour chart or higher, from closed bars only. You can set an instrument's trend by hand in the Market trend table, such as gold down for shorts only. Every blend of 1 to 4 instruments, one strategy on each, at one micro each, must make money over the last 8, 4 and 2 weeks of the Trend researcher's reruns on the latest bars. By default each strategy trades with the trend: its script carries the desk side switch set to With the trend, so it takes only longs while its instrument's trend reads up and only shorts while it reads down, week by week, and switches by itself when the trend turns, with a label on the chart where the side changes. Strategies trade can be set to the trend's side now instead, which counts only today's side in every window. Each strategy trades full size where the blend still fits a trail; the one with the worst open loss steps down to its micro (MES, MNQ, MGC, SIL, MCL, MNG) first, one at a time. A blend that would breach both the 50k and the 100k trail even on micros is dropped, and so is one with fewer than 5 trades in the last 7 days. The top 15 come first by profit and win rate: the profit with the last 2 weeks counted most, times the 8-week win rate, the R a trade breaking a tie. Each window shows its win rate; a weekly pace rising from 8 weeks to 4 to 2 confirms the trend. Each profit is also shown at one full-size contract. The Trend column says Short when every member now takes only shorts, Long when every member takes only longs, and Mixed otherwise. The scripts keep their own entries, exits and values; the side switch only stops an entry against the trend, and a signal the other way only closes the open trade. The script you copy is the one measured, with the switch set.</p>
           </div>
           <button type="button" id="trends-refresh">Rerun and read again</button>
         </div>
@@ -503,6 +543,12 @@
           </label>
           <label>Length
             <input type="number" id="trends-length" min="2" max="400" step="1" placeholder="default" />
+          </label>
+          <label title="With the trend: each script carries the desk side switch and switches sides by itself as its instrument's trend turns, with a label on the chart where the side changes. The trend's side now: every week counts only the side of the trend today.">Strategies trade
+            <select id="trends-sides">
+              <option value="trend">With the trend (switch sides as the trend turns)</option>
+              <option value="current">The trend's side now, in every week</option>
+            </select>
           </label>
         </div>
         <p class="hint" id="trends-used"></p>
@@ -577,6 +623,30 @@
           <summary>Guidelines for the Trend researcher</summary>
           <ul id="trends-guidelines"></ul>
         </details>
+      </section>
+      <section class="book" id="notifications" hidden>
+        <div class="book-head">
+          <div>
+            <p class="kicker">Floor</p>
+            <h2>Notifications</h2>
+            <p class="role">Choose a notification to see who gets it. Add an address above the table, or remove one from it. A notification with no address sends nothing.</p>
+          </div>
+        </div>
+        <div class="notify-panel">
+          <label class="notify-pick">Notification
+            <select id="notify-kind"></select>
+          </label>
+          <p class="role" id="notify-about"></p>
+          <form id="notify-add" class="notify-add">
+            <input id="notify-email" type="email" placeholder="name@example.com" aria-label="New email address" autocomplete="off" required />
+            <button type="submit">Add email</button>
+            <span class="notify-note" id="notify-note" role="status"></span>
+          </form>
+          <div id="notify-emails"></div>
+        </div>
+        <h3>Recent notification emails</h3>
+        <p class="role" id="notify-checked"></p>
+        <div id="notify-sent"></div>
       </section>
       <section class="book" id="library" hidden>
         <div class="book-head">
@@ -869,11 +939,6 @@
         </div>
       </form>
     </main>
-    <aside class="report">
-      <button type="button" class="column-handle" id="report-handle" aria-label="Resize the report column" aria-expanded="true"></button>
-      <h2>Latest report</h2>
-      <div id="report-body" class="report-body">Pick a desk to read its report.</div>
-    </aside>
   </div>
   <div class="meeting-room" id="meeting-room" hidden>
     <div class="meeting-stage">
@@ -914,7 +979,7 @@
     </div>
   </div>
   <div id="agent-tip" class="agent-tip" hidden></div>
-  <script type="module" src="/static/workflow.js?v=17"></script>
-  <script type="module" src="/static/app.js?v=205"></script>
+  <script type="module" src="/static/workflow.js?v=18"></script>
+  <script type="module" src="/static/app.js?v=215"></script>
 </body>
 </html>

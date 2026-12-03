@@ -319,7 +319,13 @@
         "E31 NG 1h",
         "E32 MBT 5m",
         "E33 MBT 15m",
-        "E34 MBT 1h"
+        "E34 MBT 1h",
+        "E35 LE 5m",
+        "E36 LE 15m",
+        "E37 LE 1h",
+        "E38 GF 5m",
+        "E39 GF 15m",
+        "E40 GF 1h"
       ],
       "files": [
         "futuresfund/learningStrategies/",
@@ -2039,7 +2045,13 @@
         "E31 NG 1h",
         "E32 MBT 5m",
         "E33 MBT 15m",
-        "E34 MBT 1h"
+        "E34 MBT 1h",
+        "E35 LE 5m",
+        "E36 LE 15m",
+        "E37 LE 1h",
+        "E38 GF 5m",
+        "E39 GF 15m",
+        "E40 GF 1h"
       ],
       "files": [
         "futuresfund/createdStrategies/"

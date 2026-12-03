@@ -52,14 +52,30 @@ from futuresfund import weekly_blend as wb
 WINDOWS = (1, 2, 4, 8)              # weeks in the long vs short report
 PATTERN = (8, 4, 2, 1)              # weeks a trend blend is shown over, with its win rate in each (owner, 2026-11-19)
 RISING = (8, 4, 2)                  # weeks a trend blend must make money in; a weekly pace rising over them confirms the trend
+# A trend blend should average one trade a session day (owner, 2026-11-27: "try to average one trade a day"). A
+# blend under that pace has its score cut in proportion; at or over it, no cut.
+TRADES_A_DAY = 1.0
+SESSIONS_A_WEEK = 5
 WEEK_BY_WEEK = 4                    # a trend blend loses money in none of the last 4 weeks, each week on its own (owner, 2026-11-25)
 OVERRIDES = {"auto": None, "down": -1, "up": 1, "range": 0}   # the owner's trend for one instrument
-DEFAULT_SETTINGS = {"indicator": "best", "timeframe": "best", "length": None, "overrides": {}}
+# How a trend blend's strategies take their side (owner, 2026-11-28: trading with the trend is the default for the
+# trend blends). "trend": each script carries the desk side switch set to With the trend (side_switch.py), so it takes
+# longs while its instrument's trend reads up and shorts while it reads down, week by week, and switches by itself when
+# the trend turns; it is measured and handed out that way. "current": the side of the trend now, in every week, as
+# before. An instrument whose trend the owner set by hand, and the owner's own scripts, always take the side set.
+SIDE_MODES = {
+    "trend": "With the trend: each script switches sides as its instrument's trend turns",
+    "current": "The trend's side now, in every week",
+}
+DEFAULT_SETTINGS = {"indicator": "best", "timeframe": "best", "length": None, "overrides": {}, "sides": "trend"}
 MIN_MEMBERS = 1
 MAX_MEMBERS = 4
 POOL_PER_MARKET = 10                # the best strategies on each instrument that go into the blends, one of each title
 MEMBER_CAP = 3                      # a strategy is in at most this many of the shown trend blends (owner, 2026-11-20)
 MIN_RECENT_TRADES = 2
+# "the trend blends needs to have at least 5 trades in the last 7 days. one trade in 7 days is not much of a strategy"
+# (owner, 2026-11-29): a blend with fewer trades over its last week is not listed.
+MIN_LAST_WEEK_TRADES = 5
 # The screen keeps SCREEN_SPREAD times the blends it sizes, then sizes the best with no strategy in more than
 # SCREEN_MEMBER_CAP of them (owner, 2026-11-20: more strategies in the blends).
 SCREEN_SPREAD = 10
@@ -68,9 +84,11 @@ SCREENED = 400
 SHOWN = 15                          # the top trend blends by profit and win rate (owner, 2026-11-19: the top 15)
 BLEND_SPLIT_ROWS = 20               # weekly and evaluation blends shown in the long vs short report, per table
 FRESH_DAYS = 3                      # a chart whose last bar is more than this behind the newest is left out of trend blends
-RERUN_AFTER_SECONDS = 24 * 3600     # a strategy is rerun at most once a day
+# A strategy is rerun once its run is 2 hours old and its chart has newer bars, so the tables follow the trading day
+# (owner, 2026-12-02: a daily rerun left the weekly table 19 hours behind, showing 100% while the script was losing).
+RERUN_AFTER_SECONDS = 2 * 3600
 RETRY_SECONDS = 24 * 3600
-RERUN_THREADS = 2
+RERUN_THREADS = 4
 PARTIAL_EVERY = 25
 REFRESH_SECONDS = 3600
 BOOT_DELAY_SECONDS = 900
@@ -78,8 +96,10 @@ RESEARCHER = "Trend researcher"
 
 GUIDELINES = [
     "Trade with the market: shorts while an instrument trends down, longs while it trends up, both while it ranges.",
-    "A strategy on a trending instrument runs taking only the trend's side: in a down trend it takes no longs at all, and a "
-    "long signal only closes its short. A strategy that takes both sides is for a ranging market.",
+    "Each strategy trades with the trend by default: its script carries the desk side switch set to With the trend, so it "
+    "takes only longs while its instrument's trend reads up, only shorts while it reads down and both while it ranges, and "
+    "switches by itself when the trend turns, with a label on the chart where the side changes. A signal against the trend "
+    "only closes the open trade. The page can set every strategy to the trend's side now instead.",
     "The trend turns only once the new reading holds for 3 closed bars in a row, so a bar or two the other way does not flip it.",
     "The trend is read on the 1-hour chart or higher, from closed bars only, so a backtest never sees the future.",
     "Best means the indicator and timeframe that would have helped the desk's own trades most in both halves of the year.",
@@ -87,6 +107,7 @@ GUIDELINES = [
     "Week by week: a blend loses money in none of the last 4 weeks, and it wins a very high share of its trades. The 4 weeks' "
     "profit times the win rate squared ranks the blends.",
     "A blend whose members all trade their trend's side (all shorts in a down market) comes before a mixed one.",
+    "Trade often: a blend takes at least 5 trades in the last 7 days, and should average one trade a session day. Under that pace its score is cut in proportion.",
     "A weekly pace that rises from 8 weeks to 4 to 2 confirms the trend's direction; a pace that falls is a warning.",
     "The owner can set an instrument's trend by hand, such as gold down: then only its shorts are taken.",
     "A few weeks of one market is a short test: expect less going forward than the recent weeks show.",
@@ -114,7 +135,7 @@ def in_library(candidate: dict) -> bool:
 
 def trend_candidates() -> list[dict]:
     """The strategies the Trend researcher reruns and blends: the strategy library and the owner's own sets."""
-    return [row for row in wb.candidates() if in_library(row)]
+    return [row for row in wb.candidates(with_sides=False) if in_library(row)]
 
 
 def trades_path():
@@ -176,6 +197,8 @@ def clean_settings(raw: dict) -> dict:
     overrides = raw.get("overrides") if isinstance(raw.get("overrides"), dict) else {}
     out["overrides"] = {str(root).upper()[:6]: str(value) for root, value in overrides.items()
                         if str(value) in OVERRIDES and str(value) != "auto" and str(root).isalnum()}
+    sides = str(raw.get("sides") or "trend")
+    out["sides"] = sides if sides in SIDE_MODES else "trend"
     return out
 
 
@@ -201,14 +224,14 @@ def resolve(chosen: dict, scores: list[dict]) -> dict:
 
 # --------------------------------------------------------------------------- current reruns
 
-def _holes(run: list, width: int) -> list[tuple[int, int]]:
+def _holes(run: list, width: int, root: str | None = None) -> list[tuple[int, int]]:
     """Stretches with the market open and no bar for HOLE_MINUTES or more: (start, end) epochs."""
     from futuresfund.research_bars import _is_hole
 
     out = []
     for prev, nxt in zip(run, run[1:]):
         start, end = int(prev.epoch) + width, int(nxt.epoch)
-        if end - start > 0 and _is_hole(start, end):
+        if end - start > 0 and _is_hole(start, end, root):
             out.append((start, end))
     return out
 
@@ -221,11 +244,16 @@ def _spans_hole(entry_epoch: int, exit_epoch: int, holes: list[tuple[int, int]])
     return False
 
 
-def rerun(candidate: dict, frames: dict | None = None, side: str | None = None) -> dict:
+def rerun(candidate: dict, frames: dict | None = None, side: str | None = None, setting: dict | None = None,
+          days: int | None = None, keep_days: int | None = None) -> dict:
     """Rerun one strategy on the latest year of its chart and keep every trade with its side.
 
-    With a side, the script takes only that side (weekly_blend.on_side), as the trend blends trade it.
+    With a side, the script takes only that side through the desk side switch (weekly_blend.with_side), as the trend
+    blends trade it. With side "trend", the switch is set to With the trend on this trend setting; a script the switch
+    cannot take comes back with "refused" and its reason.
     """
+    from futuresfund.side_switch import SwitchError
+
     from futuresfund.backtrader_engine import _chart_of
     from futuresfund.pinets_engine import run_pinets
     from futuresfund.research_bars import _WIDTH, research_series
@@ -235,6 +263,8 @@ def rerun(candidate: dict, frames: dict | None = None, side: str | None = None) 
     entry = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "root": root, "timeframe": timeframe}
     if side:
         entry["side"] = side
+    if side == "trend":
+        entry["setting"] = setting_key(setting)
     try:
         pine = wb._script_for(candidate)
         if not pine:
@@ -247,10 +277,19 @@ def rerun(candidate: dict, frames: dict | None = None, side: str | None = None) 
             raise ValueError("no bars")
         chart = _chart_of(bars)
         run = chart.bars(chart.first(None))
+        if run and days:
+            # A short rerun: only the last `days` of bars, the earlier ones there as history for the recent weeks.
+            first = int(run[-1].epoch) - int(days) * 86400
+            run = [bar for bar in run if bar.epoch >= first]
         if not run:
             raise ValueError("no bars")
-        raw = run_pinets(wb.measure_text(candidate, pine, side), run, timeframe, root)
-        holes = _holes(run, _WIDTH.get(timeframe, 300))
+        try:
+            text = wb.measure_text(candidate, pine, side, setting if side == "trend" else None)
+        except SwitchError as refused:
+            entry["refused"] = str(refused)[:300]
+            return entry
+        raw = run_pinets(text, run, timeframe, root)
+        holes = _holes(run, _WIDTH.get(timeframe, 300), root)
         trades, dropped = [], 0
         for item in raw:
             kept = wb._per_contract(item, root)
@@ -262,6 +301,9 @@ def rerun(candidate: dict, frames: dict | None = None, side: str | None = None) 
                 dropped += 1
                 continue
             trades.append(kept)
+        if keep_days:
+            since = wb._stamp(int(run[-1].epoch) - int(keep_days) * 86400)
+            trades = [t for t in trades if t["in"] >= since]
         entry.update({
             "trades": trades, "count": len(trades), "dropped": dropped,
             "net_profit": round(sum(t["pnl"] for t in trades), 2),
@@ -357,6 +399,9 @@ def rerun_stale(limit: int | None = None, threads: int = RERUN_THREADS) -> dict:
 # --------------------------------------------------------------------------- one side, as the trend blends trade it
 
 SIDE_RUN = "trend_side"   # a store entry's rerun on its instrument's trend side only (owner, 2026-11-21)
+# Why the desk side switch could not take this script (an entry it cannot guard), so it trades the trend's side now
+# through TradingView's own rule instead of With the trend. The daily rerun replaces the entry, so it is checked again daily.
+TREND_REFUSED = "trend_refused"
 
 
 def side_of(state) -> str | None:
@@ -374,7 +419,33 @@ def sides_in_use(result: dict | None = None) -> dict[str, str]:
     return out
 
 
-def side_run(entry, side: str | None, within: int = 0) -> dict | None:
+def trend_setting(result: dict | None = None) -> dict:
+    """The trend setting the side runs use: the last trend blends' indicator, timeframe and length, held CONFIRM_BARS."""
+    result = wb._read(result_path(), {}) if result is None else result
+    used = (result or {}).get("used") or {}
+    return {"indicator": used.get("indicator") or "adx", "timeframe": used.get("timeframe") or "4h",
+            "length": int(used.get("length") or trend.INDICATORS[used.get("indicator") or "adx"]["length"]),
+            "hold": trend.CONFIRM_BARS}
+
+
+def setting_key(setting: dict | None) -> str:
+    setting = setting or {}
+    return f"{setting.get('indicator')}|{setting.get('timeframe')}|{setting.get('length')}|{setting.get('hold')}"
+
+
+def wanted_side(candidate: dict, mode: str, sides: dict, overrides: dict) -> str | None:
+    """The run a strategy needs in the trend blends: "trend" (the switch set to With the trend), "short" or "long"
+    (one side), or None (its both-way run). The owner's hand-set trend and the owner's own scripts take the side set."""
+    root = candidate["root"]
+    manual = (overrides or {}).get(root)
+    if manual:
+        return side_of(OVERRIDES.get(manual))
+    if mode == "trend" and not candidate.get("as_written"):
+        return "trend"
+    return sides.get(root)
+
+
+def side_run(entry, side: str | None, within: int = 0, setting: dict | None = None) -> dict | None:
     """The entry's one-side rerun when it is for this side and runs at least as far as the entry, else None.
 
     The side rerun comes after the daily rerun, so it usually has a few newer bars. Until 2026-11-25 only a run on
@@ -387,10 +458,17 @@ def side_run(entry, side: str | None, within: int = 0) -> dict | None:
     own = entry.get(SIDE_RUN)
     if not isinstance(own, dict) or own.get("side") != side or own.get("error") or not isinstance(own.get("trades"), list):
         return None
+    if side == "trend" and own.get("setting") != setting_key(setting):
+        return None
     behind = int(entry.get("through_epoch") or 0) - int(own.get("through_epoch") or 0)
     if behind > within:
         return None
     return own
+
+
+def _needs_side_run(entry: dict, side: str, setting: dict | None) -> bool:
+    """True unless the entry has this side run on its bars."""
+    return side_run(entry, side, setting=setting) is None
 
 
 def rerun_sides(limit: int | None = None, threads: int = RERUN_THREADS, sides: dict | None = None) -> dict:
@@ -400,15 +478,21 @@ def rerun_sides(limit: int | None = None, threads: int = RERUN_THREADS, sides: d
     from concurrent.futures import ThreadPoolExecutor
 
     sides = sides_in_use() if sides is None else sides
+    chosen = settings()
+    setting = trend_setting()
     pool = trend_candidates()
     known = load_trades()
     todo = []
     for row in pool:
-        side = sides.get(row["root"])
+        side = wanted_side(row, chosen["sides"], sides, chosen.get("overrides") or {})
         entry = known.get(row["key"])
-        if not side or not isinstance(entry, dict) or entry.get("error") or not entry.get("trades"):
+        if not isinstance(entry, dict) or entry.get("error") or not entry.get("trades"):
             continue
-        if side_run(entry, side) is None:
+        if side == "trend" and entry.get(TREND_REFUSED):
+            side = sides.get(row["root"])   # the switch cannot take it: the trend's side now, through TradingView's rule
+        if not side:
+            continue
+        if _needs_side_run(entry, side, setting):
             todo.append((row, side))
     todo.sort(key=lambda pair: _order(pair[0]))
     if limit:
@@ -423,17 +507,82 @@ def rerun_sides(limit: int | None = None, threads: int = RERUN_THREADS, sides: d
         own = getattr(local, "frames", None)
         if own is None:
             own = local.frames = {}
-        _STATUS["current"] = f"{row['title']} {row['root']} {row['timeframe']} {side}s only"
-        found = rerun(row, own, side)
+        _STATUS["current"] = f"{row['title']} {row['root']} {row['timeframe']} " + ("with the trend" if side == "trend" else f"{side}s only")
+        found = rerun(row, own, side, setting if side == "trend" else None)
         with _LOCK:
             entry = saver.store.get(row["key"])
             if isinstance(entry, dict):
-                entry[SIDE_RUN] = found
+                if found.get("refused"):
+                    entry[TREND_REFUSED] = found["refused"]
+                else:
+                    entry[SIDE_RUN] = found
                 saver.changed()
             _STATUS["done"] += 1
 
     try:
         with ThreadPoolExecutor(max_workers=max(1, int(threads)), thread_name_prefix="trend-side") as workers:
+            list(workers.map(one, todo))
+    finally:
+        with _LOCK:
+            saver.flush()
+    _STATUS["current"] = ""
+    return {"rerun": len(todo), "candidates": len(pool)}
+
+
+# --------------------------------------------------------------------------- shorts only and longs only, recent weeks
+
+# Each strategy's shorts-only and longs-only runs on its latest bars, for the weekly blends (owner, 2026-11-29: the
+# weekly blends pick the version that won the most last week). A one-side copy is not the both-way run with one side
+# left out: it also never takes the script's own reversal entries the other way, so it is rerun. Only the recent
+# weeks are read, so the run is short: the last SIDE_RUN_DAYS of bars, the first 90 days of them there as history
+# (that reproduced a year-long run's last week exactly), and the trades of the last SIDE_KEEP_DAYS are kept.
+SIDE_RUNS = "side_runs"
+SIDE_RUN_DAYS = 28 + 90
+SIDE_KEEP_DAYS = 35
+
+
+def rerun_recent_sides(limit: int | None = None, threads: int = RERUN_THREADS) -> dict:
+    """Rerun shorts only and longs only for every strategy whose latest rerun is newer than its one-side runs."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    pool = [row for row in trend_candidates() if not row.get("as_written")]
+    known = load_trades()
+    todo = []
+    for row in pool:
+        entry = known.get(row["key"])
+        if not isinstance(entry, dict) or entry.get("error") or not entry.get("trades"):
+            continue
+        runs = entry.get(SIDE_RUNS) if isinstance(entry.get(SIDE_RUNS), dict) else {}
+        for side in ("short", "long"):
+            own = runs.get(side)
+            if not isinstance(own, dict) or int(own.get("through_epoch") or 0) < int(entry.get("through_epoch") or 0):
+                todo.append((row, side))
+    todo.sort(key=lambda pair: _order(pair[0]))
+    if limit:
+        todo = todo[:limit]
+    _STATUS.update({"step": "rerunning shorts only and longs only", "done": 0, "total": len(todo), "current": ""})
+    local = threading.local()
+    with _LOCK:
+        saver = _Saver(load_trades())
+
+    def one(pair):
+        row, side = pair
+        own = getattr(local, "frames", None)
+        if own is None:
+            own = local.frames = {}
+        _STATUS["current"] = f"{row['title']} {row['root']} {row['timeframe']} {side}s only"
+        found = rerun(row, own, side, None, days=SIDE_RUN_DAYS, keep_days=SIDE_KEEP_DAYS)
+        with _LOCK:
+            entry = saver.store.get(row["key"])
+            if isinstance(entry, dict):
+                # A run that failed is kept too, so it is tried again only when the strategy has newer bars.
+                found.setdefault("through_epoch", int(entry.get("through_epoch") or 0))
+                entry.setdefault(SIDE_RUNS, {})[side] = found
+                saver.changed()
+            _STATUS["done"] += 1
+
+    try:
+        with ThreadPoolExecutor(max_workers=max(1, int(threads)), thread_name_prefix="trend-recent-side") as workers:
             list(workers.map(one, todo))
     finally:
         with _LOCK:
@@ -646,10 +795,12 @@ def no_losing_week(found: list[dict]) -> bool:
     return sum(row["profit"] for row in found) > 0 and all(row["profit"] >= 0 for row in found)
 
 
-def week_score(profit: float, rate: float | None) -> float:
-    """The weeks' profit times the win rate squared (owner, 2026-11-25: a very high share of the trades won)."""
+def week_score(profit: float, rate: float | None, trades: int | None = None) -> float:
+    """The weeks' profit times the win rate squared (owner, 2026-11-25: a very high share of the trades won), cut in
+    proportion when the blend averages under one trade a session day (owner, 2026-11-27)."""
     share = (rate or 0.0) / 100.0
-    return profit * share * share
+    pace = 1.0 if trades is None else min(1.0, trades / (TRADES_A_DAY * SESSIONS_A_WEEK * WEEK_BY_WEEK))
+    return profit * share * share * pace
 
 
 def drawdowns(trades: list[dict], end: date) -> dict[int, float]:
@@ -729,7 +880,8 @@ def _screen(pool: list[dict], recent_days: list[date], end: date) -> tuple[list,
                 # Profit worth the exposure (owner, 2026-11-19): the 4 weeks' profit times their win rate squared
                 # (owner, 2026-11-25), over the drawdown it took.
                 rate = winners / np.maximum(trades, 1)
-                score = p4 * rate * rate / np.maximum(drop, 100.0)
+                pace = np.minimum(1.0, trades / (TRADES_A_DAY * SESSIONS_A_WEEK * WEEK_BY_WEEK))
+                score = p4 * rate * rate * pace / np.maximum(drop, 100.0)
                 steady = np.all([total[:, week].sum(axis=1) >= 0 for week in each_week], axis=0)
                 for j in np.nonzero((p8 > 0) & (p4 > 0) & (p2 > 0) & steady)[0]:
                     item = (float(score[j]), tuple(sorted(heads + [tail[int(j)]])))
@@ -825,30 +977,51 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
     def state_in_use(root):
         manual = overrides.get(root)
         return OVERRIDES.get(manual) if manual else (now_by_root.get(root) or {}).get("state")
+
+    # With the trend (owner, 2026-11-28): the trend run is the script switching sides by itself, so its trades count as
+    # it took them. Until that run is in, each both-way trade counts when the trend at its entry allowed it.
+    mode = chosen.get("sides") or "trend"
+    setting = {"indicator": used["indicator"], "timeframe": used["timeframe"], "length": int(used["length"]),
+               "hold": trend.CONFIRM_BARS}
+
+    def timed_reader(root):
+        found = found_by_root.get(root)
+        return (lambda epoch: trend.state_at(found, epoch) if epoch is not None else None) if found else (lambda _epoch: None)
     pool, stale_roots = [], set()
     recent_from = newest_day - timedelta(days=7 * PATTERN[0]) if newest_day else None
 
     def make_item(cand, entry, unit) -> dict:
         read = readers[cand["root"]]
         # On a trending instrument, the script as it trades with only the trend's side, once that rerun is in
-        # (owner, 2026-11-21). Until then, its both-way trades with the other side left out.
-        side = side_of(state_in_use(cand["root"]))
-        own = side_run(entry, side, within=FRESH_DAYS * 86400)
+        # (owner, 2026-11-21). Until then, its both-way trades with the other side left out. With the trend
+        # (owner, 2026-11-28), the script's own switch picks the side week by week.
+        now_side = side_of(state_in_use(cand["root"]))
+        side = wanted_side(cand, mode, {cand["root"]: now_side} if now_side else {}, overrides)
+        if side == "trend" and entry.get(TREND_REFUSED):
+            # The switch could not guard this script's entries: it counts, and is handed out, on the trend's side now
+            # (TradingView's own one-side rule), as before.
+            side = now_side
+        own = side_run(entry, side, within=FRESH_DAYS * 86400, setting=setting if side == "trend" else None)
         source, source_unit = entry, unit
         if own:
             source = {**entry, "trades": own["trades"]}
             source_unit = unit_trades(cand, source, fee)
-        gated = _with_trend(source_unit, read)
+        if side == "trend":
+            timed = timed_reader(cand["root"])
+            gate = (lambda trades: trades) if own else (lambda trades: _with_trend(trades, timed))
+        else:
+            gate = lambda trades: _with_trend(trades, read)  # noqa: E731
+        gated = gate(source_unit)
         recent = [t for t in gated if wb.session_day(t["out"]) > recent_from]
         found = pattern(recent, newest_day)
         full = _full_size(cand, source, source_unit, fee)
-        full_gated = _with_trend(full, read) if full else gated
+        full_gated = gate(full) if full else gated
         full_recent = [t for t in full_gated if wb.session_day(t["out"]) > recent_from]
         return {"candidate": cand, "entry": entry, "gated": gated, "recent": recent, "full_recent": full_recent,
                 "full_gated": full_gated, "has_full": bool(full),
                 "daily": _daily(recent), "full_daily": _daily(full_recent), "pattern": found, "rising": improving(found),
                 "score": rank_score(found, wins(recent, newest_day)), "sides": {t["side"] for t in unit},
-                "side_run": side if own else None,
+                "side_run": side if own else None, "copy_side": side or "",
                 "passes": not any(found[weeks] <= 0 for weeks in RISING) and len(recent) >= MIN_RECENT_TRADES}
 
     if newest_day:
@@ -911,7 +1084,7 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
             word = trend.WORDS.get(state, "—") if state is not None else "—"
             stats = member_stats(cand, item["recent"], item["full_recent"], newest_day)
             members.append({**wb._member_row(cand, _size_text(cand, pick)), "type": kind, "pick": pick,
-                            "side_run": item["side_run"],
+                            "side_run": item["side_run"], "copy_side": item["copy_side"],
                             "trend": f"{word} (set by hand)" if manual else word, **stats,
                             "risk_now": stats["full_risk"] if pick == "full" else stats["risk"]})
         sides = split(recent, newest_day)
@@ -944,7 +1117,8 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
             "since_win": round(100.0 * since_won / len(since), 1) if since else None,
             # The last 4 weeks' profit on the full-size charts and the win rate decide (owner, 2026-11-19 and
             # 2026-11-25); the R breaks a tie.
-            "score": round(week_score(full_found[WEEK_BY_WEEK], win_rate(won, WEEK_BY_WEEK)), 2),
+            "trades_a_day": round(won[WEEK_BY_WEEK][1] / (SESSIONS_A_WEEK * WEEK_BY_WEEK), 2),
+            "score": round(week_score(full_found[WEEK_BY_WEEK], win_rate(won, WEEK_BY_WEEK), won[WEEK_BY_WEEK][1]), 2),
         }
 
     rows, dropped, quiet, losing_week = [], 0, 0, 0
@@ -957,8 +1131,8 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
             dropped += 1
             continue
         row = build(items, picks)
-        if row["wins"]["1"][1] < 1:
-            quiet += 1  # no trade day in the last week (owner, 2026-11-19)
+        if row["wins"]["1"][1] < MIN_LAST_WEEK_TRADES:
+            quiet += 1  # under 5 trades in the last 7 days (owner, 2026-11-29; a trade day since 2026-11-19)
             continue
         if not no_losing_week(row["weeks"]):
             losing_week += 1   # one of the last 4 weeks lost money on the full-size charts
@@ -1218,8 +1392,15 @@ def refresh(rerun: bool = True) -> dict:
                 _post(f"Reran {done['rerun']} strategies on their latest bars, keeping each trade's side.", "log")
             sided = rerun_sides()
             if sided["rerun"]:
-                _post(f"Reran {sided['rerun']} strategies on trending instruments taking only the trend's side: shorts in a "
-                      "down trend, longs in an up trend.", "log")
+                if settings()["sides"] == "trend":
+                    _post(f"Reran {sided['rerun']} strategies with the desk side switch set to With the trend: longs while "
+                          "the instrument's trend reads up, shorts while it reads down, switching as the trend turns.", "log")
+                else:
+                    _post(f"Reran {sided['rerun']} strategies on trending instruments taking only the trend's side: shorts in a "
+                          "down trend, longs in an up trend.", "log")
+            recent = rerun_recent_sides()
+            if recent["rerun"]:
+                _post(f"Reran {recent['rerun']} shorts-only and longs-only copies on their latest bars, for the weekly blends.", "log")
         _STATUS["step"] = "blending"
         result = compute()
         _save(result)
@@ -1270,7 +1451,7 @@ def view() -> dict:
     return {**saved, "status": dict(_STATUS), "guidelines": GUIDELINES, "choices": {
         "indicators": {key: value["label"] for key, value in trend.INDICATORS.items()},
         "default_lengths": {key: value["length"] for key, value in trend.INDICATORS.items()},
-        "timeframes": list(trend.TIMEFRAMES), "overrides": list(OVERRIDES)},
+        "timeframes": list(trend.TIMEFRAMES), "overrides": list(OVERRIDES), "sides": SIDE_MODES},
         "saved_settings": settings()}
 
 

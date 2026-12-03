@@ -191,8 +191,11 @@
   ]
  },
  "reviewed": [
+  "30 GC 15m",
+  "30 GC 5m",
   "7 ES 15m",
-  "7 ES 5m"
+  "7 ES 5m",
+  "7 GC 15m"
  ],
  "empty_charts": [
   "NQ 5m",

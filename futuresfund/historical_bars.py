@@ -51,13 +51,13 @@ def expiry_key(symbol: str) -> tuple[int, int]:
 
 def organize() -> dict[str, int]:
     """Move each symbol file into chartData/es, nq, gc, mnq, mes, m2k, or ym. Spreads go in spreads/."""
-    counts = {"ES": 0, "NQ": 0, "GC": 0, "MNQ": 0, "MES": 0, "M2K": 0, "YM": 0, "SI": 0, "CL": 0, "NG": 0, "MBT": 0, "spreads": 0, "left": 0}
+    counts = {"ES": 0, "NQ": 0, "GC": 0, "MNQ": 0, "MES": 0, "M2K": 0, "YM": 0, "SI": 0, "CL": 0, "NG": 0, "MBT": 0, "LE": 0, "GF": 0, "spreads": 0, "left": 0}
     if not HISTORY.is_dir():
         return counts
     for path in sorted(HISTORY.glob("*.csv")):
         symbol = path.stem.split(".")[-1]
         product = product_of(symbol)
-        if product not in {"ES", "NQ", "GC", "MNQ", "MES", "M2K", "YM", "SI", "CL", "NG", "MBT"}:
+        if product not in {"ES", "NQ", "GC", "MNQ", "MES", "M2K", "YM", "SI", "CL", "NG", "MBT", "LE", "GF"}:
             counts["left"] += 1
             continue
         folder_name = "gc" if product == "GC" else product.lower()

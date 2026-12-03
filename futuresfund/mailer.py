@@ -365,9 +365,16 @@ def label_test(body: str, subject: str) -> tuple[str, str]:
     return text, shown
 
 
-def _send_report(body: str, subject: str, headers: dict | None = None) -> dict:
+def send_to(recipients: list[str], body: str, subject: str) -> dict:
+    """Send to these addresses instead of the report address (the Notifications page). Logged like every report."""
+    result = _send_report(body, subject, recipients=recipients)
+    _record(subject, {**result, "to": result.get("to") or ", ".join(recipients)})
+    return result
+
+
+def _send_report(body: str, subject: str, headers: dict | None = None, recipients: list[str] | None = None) -> dict:
     host, port, user, password, sender = _smtp_settings()
-    recipients = report_recipients()
+    recipients = list(recipients) if recipients else report_recipients()
     if not password.strip():
         return {
             "sent": False,

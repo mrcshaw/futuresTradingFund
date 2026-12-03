@@ -1,39 +1,40 @@
 {
  "reviewed": [
   "365 ES 5m",
+  "365 NQ 15m",
   "90 ES 15m",
   "90 ES 5m"
  ],
  "answer": {
-  "because": "The year is at $64,996, below the $100,000 target, and desk_max_trades_day is the largest measured mover while the run is capped at one trade per day; raising it to 2 is the one setting change to add trades.",
+  "because": "The run has 89 trades, below the 100-trade requirement, and desk_max_trades_day is the largest measured profit mover; raising it from 2 to 3 targets the trade-count miss without repeating the last daily-limit change.",
   "script": null,
   "params": {
-   "stop_dollars": 1500,
-   "tp_dollars": 5000,
-   "multi": 0.3758,
+   "stop_dollars": 5000,
+   "tp_dollars": 7500,
+   "multi": 6.25,
    "filter_sig": true,
-   "cooldown_bars": 40,
-   "use_session": false,
+   "cooldown_bars": 100,
+   "use_session": true,
    "sess_start_hr": 23,
    "sess_start_mn": 0,
-   "sess_end_hr": 12,
-   "desk_daily_loss": 2000,
-   "desk_daily_profit": 2500,
-   "desk_max_trades_day": 2
+   "sess_end_hr": 16,
+   "desk_daily_loss": 94,
+   "desk_daily_profit": 102,
+   "desk_max_trades_day": 3
   },
   "settings": {
-   "stop_dollars": 1500,
-   "tp_dollars": 5000,
-   "multi": 0.3758,
+   "stop_dollars": 5000,
+   "tp_dollars": 7500,
+   "multi": 6.25,
    "filter_sig": true,
-   "cooldown_bars": 40,
-   "use_session": false,
+   "cooldown_bars": 100,
+   "use_session": true,
    "sess_start_hr": 23,
    "sess_start_mn": 0,
-   "sess_end_hr": 12,
-   "desk_daily_loss": 2000,
-   "desk_daily_profit": 2500,
-   "desk_max_trades_day": 1
+   "sess_end_hr": 16,
+   "desk_daily_loss": 94,
+   "desk_daily_profit": 102,
+   "desk_max_trades_day": 2
   },
   "redesign": false
  },

@@ -83,10 +83,42 @@
   ]
  },
  "reviewed": [
-  "7 YM 1h"
+  "30 ES 15m",
+  "30 GC 5m",
+  "7 ES 1h",
+  "7 GC 1h",
+  "7 YM 15m",
+  "7 YM 1h",
+  "7 YM 5m"
  ],
  "empty_charts": [],
  "version": 5,
  "asks": 2,
- "read": true
+ "read": true,
+ "repairs": 1,
+ "answer": {
+  "because": "The 7-day run made $91 with a 1.254 profit factor and 25% win rate after the last step cut stop_dollars from 750 to 96, so reverse that stop to 750 to allow trades to finish before the small stop triggers.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "sess_end_hr": 13,
+   "rsi_len": 5,
+   "cooldown_bars": 3,
+   "session_window": "1800-1600"
+  },
+  "settings": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 96,
+   "tp_dollars": 1000,
+   "sess_end_hr": 13,
+   "rsi_len": 5,
+   "cooldown_bars": 3,
+   "session_window": "1800-1600"
+  },
+  "redesign": false
+ }
 }

@@ -150,7 +150,10 @@
    }
   ]
  },
- "reviewed": [],
+ "reviewed": [
+  "7 CL 15m",
+  "7 CL 5m"
+ ],
  "empty_charts": [
   "CL 1h"
  ],

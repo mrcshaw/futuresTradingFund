@@ -1,0 +1,47 @@
+{
+ "reviewed": [
+  "7 CL 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run is short at $1,076 versus the $2,308 profit need, and the last closer move came from lengthening ADX from 14 to 28, so lengthen ADX again to filter the losing trades.",
+  "script": null,
+  "params": {
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 20,
+   "use_adx": true,
+   "adx_len": 56,
+   "adx_smooth": 14,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 20,
+   "use_adx": true,
+   "adx_len": 28,
+   "adx_smooth": 14,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5
+}

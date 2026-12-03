@@ -1,0 +1,57 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "30 SI 5m",
+  "7 NQ 5m",
+  "90 MNQ 5m"
+ ],
+ "answer": {
+  "because": "The no-effect moves show those inputs are not the active miss in the current 7-day sample, but the last measured take-profit step from 750 to 500 cut profit from $806 to $306 and the profit factor from 2.296 to 1.492. Restoring tp_dollars to 750 returns the best measured stop/take-profit pair.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "stop_dollars": 250,
+   "tp_dollars": 750,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 28,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 28,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

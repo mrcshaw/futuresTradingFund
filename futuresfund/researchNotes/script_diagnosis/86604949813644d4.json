@@ -1,0 +1,45 @@
+{
+ "reviewed": [
+  "30 YM 15m",
+  "30 YM 5m",
+  "7 M2K 5m",
+  "7 NQ 15m",
+  "90 GC 5m",
+  "90 SI 15m"
+ ],
+ "answer": {
+  "because": "The last step, vidya_length 15 to 22, moved farther by taking the measured run from profit 613.0 / drawdown 171.5 to profit -242.0 / drawdown 242.0 on two losing shorts. Reverse that step to vidya_length 15 while keeping the $100 stop and $750 target.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 100,
+   "tp_dollars": 750,
+   "vidya_length": 15,
+   "vidya_momentum": 20,
+   "band_distance": 0.5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 9,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 100,
+   "tp_dollars": 750,
+   "vidya_length": 22,
+   "vidya_momentum": 20,
+   "band_distance": 0.5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 9,
+   "desk_daily_loss": 200,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

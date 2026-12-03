@@ -1,0 +1,63 @@
+{
+ "reviewed": [
+  "7 MBT 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run made only $62.5 with a 25% win rate, and its two ST Flip exits lost $48.5, so turn off use_st_exit and let the dollar stop and target decide.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 100,
+   "tp_dollars": 125,
+   "atrPeriod": 5,
+   "factor": 1.0,
+   "k_neighbors": 10,
+   "sampling_window_size": 1000,
+   "momentum_window": 10,
+   "prob_threshold": 0.9,
+   "feat_ma_type": "SMA",
+   "rsi_len": 20,
+   "ma_len": 20,
+   "signal_len": 10,
+   "chop_len": 7,
+   "window_size": 1000,
+   "p_param": 2.0,
+   "w_param": 2.0,
+   "use_pca": true,
+   "cooldown_bars": 5,
+   "use_st_exit": false,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 100,
+   "tp_dollars": 125,
+   "atrPeriod": 5,
+   "factor": 1.0,
+   "k_neighbors": 10,
+   "sampling_window_size": 1000,
+   "momentum_window": 10,
+   "prob_threshold": 0.9,
+   "feat_ma_type": "SMA",
+   "rsi_len": 20,
+   "ma_len": 20,
+   "signal_len": 10,
+   "chop_len": 7,
+   "window_size": 1000,
+   "p_param": 2.0,
+   "w_param": 2.0,
+   "use_pca": true,
+   "cooldown_bars": 5,
+   "use_st_exit": true,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16
+  },
+  "redesign": false
+ },
+ "version": 5
+}

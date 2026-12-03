@@ -906,6 +906,22 @@ def weekly_blends_view():
     return weekly_blend.view()
 
 
+class BlendSettings(BaseModel):
+    drawdown: dict[str, float]
+
+
+@app.post("/api/weekly-blends/settings")
+def weekly_blends_settings(row: BlendSettings):
+    """The drawdown for each account, set on the Weekly blends page. Used from the next blend run."""
+    from futuresfund import weekly_blend
+
+    try:
+        weekly_blend.save_settings(row.drawdown)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return weekly_blend.view()
+
+
 @app.post("/api/weekly-blends/refresh")
 def weekly_blends_refresh():
     """Measure the candidates not kept yet and compute the table again, in the background."""
@@ -951,6 +967,7 @@ class TrendSettings(BaseModel):
     timeframe: str = "best"
     length: int | None = None
     overrides: dict[str, str] = Field(default_factory=dict)
+    sides: str = "trend"   # With the trend (the desk side switch) or the trend's side now (owner, 2026-11-28)
 
 
 @app.get("/api/trend-blends")
@@ -1172,6 +1189,30 @@ def _track_script_trade(raw: str) -> dict:
             channel="Ingestion",
         )
     return result
+
+
+@app.get("/api/notifications")
+def notifications_view():
+    from futuresfund import notifications
+
+    return notifications.view()
+
+
+class NotificationEmails(BaseModel):
+    kind: str
+    emails: list[str] | str = []
+
+
+@app.post("/api/notifications")
+def notifications_save(row: NotificationEmails):
+    """The addresses that get one kind of notification email (the Notifications page)."""
+    from futuresfund import notifications
+
+    try:
+        notifications.set_recipients(row.kind, row.emails)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return notifications.view()
 
 
 @app.get("/api/script-trades")
@@ -1503,7 +1544,25 @@ def _startup():
     from futuresfund.crew import get_crew
     from futuresfund.engine_workers import start_engines
     from futuresfund.learn import load_hold
+    from futuresfund import acceptance_guard
 
+    # First, before anything at startup can save the book: on 2026-11-26 a save within seconds of the desk
+    # starting dropped the owner's acceptance criteria. The guard keeps them and logs the code that tried.
+    acceptance_guard.supervise(board)
+    try:
+        from futuresfund import script_trades
+
+        # Live trades: a position left open past 4pm ET is closed and emailed as a missed alert (owner, 2026-11-26).
+        script_trades.supervise()
+    except Exception as exc:
+        board.post("Systems Administrator", f"The 4pm close of live trades could not start: {exc}", kind="error", channel="Systems Administrator")
+    try:
+        from futuresfund import notifications
+
+        # The Notifications page's emails: new library strategies, five days of winning trades (owner, 2026-11-27).
+        notifications.supervise()
+    except Exception as exc:
+        board.post("Systems Administrator", f"The notification emails could not start: {exc}", kind="error", channel="Systems Administrator")
     if load_hold():
         board.set_hold_new(True)
     start_engines()
@@ -1576,6 +1635,14 @@ def _startup():
             trend_blend.supervise(board)
         except Exception as exc:
             board.post("Systems Administrator", f"The trend blends could not start: {exc}", kind="error", channel="Systems Administrator")
+        try:
+            from futuresfund import acceptance_guard
+
+            # The acceptance criteria change only from the strategy library page: any other change is put back,
+            # logged and emailed with why (owner, 2026-11-26).
+            acceptance_guard.supervise(board)
+        except Exception as exc:
+            board.post("Systems Administrator", f"The acceptance criteria could not be guarded: {exc}", kind="error", channel="Systems Administrator")
         try:
             from futuresfund import memory_watch
 

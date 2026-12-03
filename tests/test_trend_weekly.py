@@ -9,7 +9,8 @@ from futuresfund import weekly_blend as wb
 from tests.test_trend_blend import entry_of, falling, hours, micro, sided
 from tests.test_weekly_blend import LIMITS, NotesHome
 
-CHOSEN = {"indicator": "ema_slope", "timeframe": "1h"}
+# The trend's side now, in every week (the "current" side mode; With the trend is in tests/test_side_switch.py).
+CHOSEN = {"indicator": "ema_slope", "timeframe": "1h", "sides": "current"}
 
 
 class WeekByWeekTests(unittest.TestCase):
@@ -68,7 +69,8 @@ class WeekByWeekTests(unittest.TestCase):
         from unittest import mock
         with mock.patch.object(tb, "trend_candidates", return_value=[gold]), \
                 mock.patch.object(tb, "load_trades", side_effect=lambda: store), \
-                mock.patch.object(wb, "_write"), mock.patch.object(tb, "rerun") as rerun:
+                mock.patch.object(wb, "_write"), mock.patch.object(tb, "rerun") as rerun, \
+                mock.patch.object(tb, "settings", return_value=tb.clean_settings(CHOSEN)):
             done = tb.rerun_sides(threads=1, sides={"MGC": "short"})
         self.assertEqual(done["rerun"], 0)
         rerun.assert_not_called()

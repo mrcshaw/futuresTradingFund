@@ -1,0 +1,43 @@
+{
+ "reviewed": [
+  "90 CL 15m"
+ ],
+ "answer": {
+  "because": "The 90-day run made $19,484, missing the $29,538 target, and `stop_dollars` is the largest measured lever with a huge impact on profit, so widening the stop to the next scale value allows breakout trades to survive adverse moves.",
+  "script": null,
+  "params": {
+   "stop_dollars": 1500,
+   "tp_dollars": 1250,
+   "lbars": 1,
+   "mxlvl": 10,
+   "mdpct": 5.0,
+   "delta_agree": true,
+   "cooldown_bars": 24,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 3000,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 3
+  },
+  "settings": {
+   "stop_dollars": 1000,
+   "tp_dollars": 1250,
+   "lbars": 1,
+   "mxlvl": 10,
+   "mdpct": 5.0,
+   "delta_agree": true,
+   "cooldown_bars": 24,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 3000,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 3
+  },
+  "redesign": false
+ },
+ "version": 5
+}

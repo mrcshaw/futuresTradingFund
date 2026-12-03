@@ -53,6 +53,21 @@ class ScriptTradesTest(unittest.TestCase):
         self.assertNotIn("NOT-A-REAL-KEY", str(parsed))
         self.assertIn("key=(hidden)", script_trades.redact(ALERT))
 
+    def test_an_account_that_does_not_trade_silver_opens_nothing_in_it(self):
+        # Owner, 2026-11-25: one alert names all three accounts, but Tradeify rejects SIL (its limit is 0).
+        for name in ("PAAPEX4415870000007", "APEX4415870000061"):
+            script_trades.add_account(name, 50000)
+        with script_trades._LOCK:
+            data = script_trades._load()
+            data["accounts"]["APEX4415870000061"]["not_traded"] = ["SIL"]
+            script_trades._save(data)
+        self.assertEqual(script_trades.not_traded({"not_traded": ["SIL"]}), {"SIL", "SI"})
+        silver = ALERT.replace("instrument=MNQZ2026", "instrument=SILZ2026").replace("qty=5", "qty=1")
+        script_trades.record(silver, START)
+        script_trades.record(ALERT, START)
+        held = {(row["account"], row["root"]) for row in script_trades.view(START + timedelta(seconds=30))["positions"]}
+        self.assertEqual(held, {("PAAPEX4415870000007", "SIL"), ("PAAPEX4415870000007", "MNQ"), ("APEX4415870000061", "MNQ")})
+
     def test_a_long_then_flat_is_one_closed_trade_per_account(self):
         result = script_trades.record(ALERT, START)
         self.assertFalse(result["sent"])
@@ -334,22 +349,28 @@ if __name__ == "__main__":
 
 
 class DayCloseTest(ScriptTradesTest):
-    """No trade is held past 4:45pm ET (owner, 2026-11-18)."""
+    """No trade is held past 4pm ET: the market is shut 4pm to 6pm (owner, 2026-11-26; 4:45pm before)."""
 
-    def test_a_position_open_at_445_is_closed_there(self):
+    def test_a_position_open_at_4pm_is_closed_there_and_the_missed_alert_is_emailed(self):
         script_trades.record(ALERT, START)  # 10:00am ET on Nov 16
-        with mock.patch.object(script_trades, "price_at", lambda root, moment: 20020.0):
-            before = script_trades.view(START + timedelta(hours=6, minutes=40))  # 4:40pm ET
+        sent = []
+        with mock.patch.object(script_trades, "price_at", lambda root, moment: 20020.0),                 mock.patch("futuresfund.mailer.send_report", side_effect=lambda body, subject="": sent.append((subject, body))):
+            before = script_trades.view(START + timedelta(hours=5, minutes=55))  # 3:55pm ET
             self.assertEqual(len(before["positions"]), 2)
-            after = script_trades.view(START + timedelta(hours=7))  # 5:00pm ET
+            self.assertEqual(script_trades.sweep(START + timedelta(hours=6, minutes=5)), 2)  # 4:05pm ET
+            after = script_trades.view(START + timedelta(hours=7))
         self.assertEqual(after["positions"], [])
         closed = after["trades"][0]
-        self.assertEqual(closed["closed_et"], "2026-11-16T16:45:00")
+        self.assertEqual(closed["closed_et"], "2026-11-16T16:00:00")
         self.assertEqual(closed["exit"], 20020.0)
         self.assertEqual(closed["pnl"], 200.0)
-        self.assertEqual(closed["note"], "closed at the 4:45pm ET daily close")
+        self.assertTrue(closed["missed_alert"])
+        self.assertIn("closing alert never arrived", closed["note"])
+        self.assertEqual(len(sent), 1)
+        self.assertIn("Missed closing alert: 2 positions", sent[0][0])
+        self.assertIn("APEX4415870000061", sent[0][1])
 
-    def test_an_evening_entry_stays_open_until_the_next_445(self):
+    def test_an_evening_entry_stays_open_until_the_next_4pm(self):
         evening = datetime(2026, 11, 16, 23, 30, tzinfo=timezone.utc)  # 6:30pm ET
         script_trades.record(ALERT, evening)
         seen = script_trades.view(evening + timedelta(hours=12))

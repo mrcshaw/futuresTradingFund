@@ -138,9 +138,13 @@
   ]
  },
  "reviewed": [
+  "30 ES 5m",
   "365 NQ 5m",
   "7 ES 15m",
-  "7 ES 1h"
+  "7 ES 1h",
+  "7 ES 5m",
+  "7 YM 1h",
+  "90 NQ 5m"
  ],
  "empty_charts": [],
  "version": 5,

@@ -1,0 +1,33 @@
+{
+ "reviewed": [
+  "7 MBT 5m"
+ ],
+ "answer": {
+  "because": "the 7-day run's profit is $62, below the $231 micro target, and the measured session-start change to 2:00 ET produced $1,520.50 profit on 49 trades while keeping the 16:00 close.",
+  "script": null,
+  "params": {
+   "stop_dollars": 50,
+   "tp_dollars": 75,
+   "length": 50,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 2,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "desk_trade_side": "short"
+  },
+  "settings": {
+   "stop_dollars": 50,
+   "tp_dollars": 75,
+   "length": 50,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "desk_trade_side": "short"
+  },
+  "redesign": false
+ },
+ "version": 5
+}

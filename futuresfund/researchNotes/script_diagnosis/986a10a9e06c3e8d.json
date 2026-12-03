@@ -1,0 +1,39 @@
+{
+ "reviewed": [
+  "30 CL 5m",
+  "365 CL 15m",
+  "90 CL 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run has only 5 trades against the 9-trade minimum, and the $1 desk_daily_loss is halting after tiny losses (two Daily Limit closes for -$182); turning it off lets the existing signals produce more trades.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "swingLen": 244,
+   "cooldown_bars": 11,
+   "use_session": true,
+   "sess_start_hr": 2,
+   "sess_end_hr": 9,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 6
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "swingLen": 244,
+   "cooldown_bars": 11,
+   "use_session": true,
+   "sess_start_hr": 2,
+   "sess_end_hr": 9,
+   "desk_daily_loss": 1,
+   "desk_daily_profit": 0,
+   "desk_max_trades_day": 6
+  },
+  "redesign": false
+ },
+ "version": 5
+}

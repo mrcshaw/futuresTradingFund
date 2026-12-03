@@ -212,9 +212,9 @@ ROSTER = [
         "id": "developer_2",
         "name": "5 min chart developer",
         "team": "Technology & Operations",
-        "role": "Runs the 5-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG and MBT, on engines 1, 3, 6, 8, 10, 12, 14, 23, 26, 29 and 32, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
+        "role": "Runs the 5-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE and GF, on engines 1, 3, 6, 8, 10, 12, 14, 23, 26, 29, 32, 35 and 38, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
         "responsibilities": [
-            "Runs the 5-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG and MBT, on engines 1, 3, 6, 8, 10, 12, 14, 23, 26, 29 and 32",
+            "Runs the 5-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE and GF, on engines 1, 3, 6, 8, 10, 12, 14, 23, 26, 29, 32, 35 and 38",
             "Looks for the highest profit / drawdown, with the trades counted on the micro",
             "Adds a script's entry rule when that rule is missing",
         ],
@@ -225,9 +225,9 @@ ROSTER = [
         "id": "developer_15",
         "name": "15 min chart developer",
         "team": "Technology & Operations",
-        "role": "Runs the 15-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG and MBT, on engines 2, 5, 7, 9, 11, 13, 15, 24, 27, 30 and 33, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
+        "role": "Runs the 15-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE and GF, on engines 2, 5, 7, 9, 11, 13, 15, 24, 27, 30, 33, 36 and 39, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
         "responsibilities": [
-            "Runs the 15-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG and MBT, on engines 2, 5, 7, 9, 11, 13, 15, 24, 27, 30 and 33",
+            "Runs the 15-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE and GF, on engines 2, 5, 7, 9, 11, 13, 15, 24, 27, 30, 33, 36 and 39",
             "Looks for the highest profit / drawdown, with the trades counted on the micro",
             "Adds a script's entry rule when that rule is missing",
         ],
@@ -238,9 +238,9 @@ ROSTER = [
         "id": "developer_1h",
         "name": "1 hour chart developer",
         "team": "Technology & Operations",
-        "role": "Runs the 1-hour chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG and MBT, on engines 16 to 22, 25, 28, 31 and 34, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
+        "role": "Runs the 1-hour chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE and GF, on engines 16 to 22, 25, 28, 31, 34, 37 and 40, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
         "responsibilities": [
-            "Runs the 1-hour chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG and MBT, on engines 16 to 22, 25, 28, 31 and 34",
+            "Runs the 1-hour chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE and GF, on engines 16 to 22, 25, 28, 31, 34, 37 and 40",
             "Looks for the highest profit / drawdown, with the trades counted on the micro",
             "Adds a script's entry rule when that rule is missing",
         ],
@@ -354,8 +354,9 @@ def creation_desks() -> tuple[dict, ...]:
 # folders for us to start back testing against"). Each takes its own block of three engines, 5m, 15m and
 # 1h, after engine 22 (ENGINE_ADDED_ROOTS), so no engine number in use shifts.
 ENGINE_FIRST_ROOTS = ("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K")
-# Micro bitcoin (MBT) joined on 2026-11-18 with engines 32-34.
-ENGINE_ADDED_ROOTS = ("SI", "CL", "NG", "MBT")
+# Micro bitcoin (MBT) joined on 2026-11-18 with engines 32-34. Live cattle (LE) and feeder cattle (GF) joined on
+# 2026-11-30 (owner: "add LE and GF to the desk") with engines 35-37 and 38-40.
+ENGINE_ADDED_ROOTS = ("SI", "CL", "NG", "MBT", "LE", "GF")
 ENGINE_ROOTS = ENGINE_FIRST_ROOTS + ENGINE_ADDED_ROOTS
 # The 5- and 15-minute engines alternate per instrument (1-15); a chart added later gets its own block after
 # them (ENGINE_LATER_TIMEFRAMES: the 1-hour chart on 16-22), so no engine number in use ever shifts.

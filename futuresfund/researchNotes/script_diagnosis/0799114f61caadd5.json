@@ -83,11 +83,14 @@
   ]
  },
  "reviewed": [
+  "7 NG 15m",
   "7 NG 5m",
+  "7 SI 1h",
   "7 SI 5m"
  ],
  "empty_charts": [],
  "version": 5,
  "asks": 2,
- "read": true
+ "read": true,
+ "repairs": 1
 }

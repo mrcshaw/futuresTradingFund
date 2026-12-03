@@ -1,42 +1,42 @@
 {
  "reviewed": [
   "30 ES 5m",
-  "7 ES 5m"
+  "30 YM 5m",
+  "7 ES 5m",
+  "90 YM 5m"
  ],
  "answer": {
-  "because": "the 30-day run missed with $104 profit, a 1.05 profit factor, and a -$1,436 loss larger than the $826 win, while the measured profile_rows=5 end test improved profit to $189 with fewer trades, so coarsen the POC rows to filter weak breakouts.",
+  "because": "The 30-day run has only 6 trades and $5,374 profit, below the 9-trade and $9,692 requirements, and confirm_candles is the largest measured trade/profit mover, so lower it from 4 to 2 to add entries.",
   "script": null,
   "params": {
-   "profile_lookback": 84,
-   "profile_rows": 5,
-   "min_delta_pct": 16.0,
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "profile_lookback": 78,
+   "profile_rows": 15,
+   "min_delta_pct": 20.0,
    "min_slope": 0.0,
-   "confirm_candles": 3,
+   "confirm_candles": 2,
    "use_session": true,
-   "sess_start_hr": 9,
-   "sess_end_hr": 4,
-   "sess_end_mn": 1,
-   "stop_dollars": 3000.0,
-   "tp_dollars": 4000.0,
-   "desk_daily_loss": 6000,
-   "desk_daily_profit": 8000,
-   "desk_max_trades_day": 2
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 1500.0,
+   "tp_dollars": 1750.0
   },
   "settings": {
-   "profile_lookback": 84,
-   "profile_rows": 10,
-   "min_delta_pct": 16.0,
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "profile_lookback": 78,
+   "profile_rows": 15,
+   "min_delta_pct": 20.0,
    "min_slope": 0.0,
-   "confirm_candles": 3,
+   "confirm_candles": 4,
    "use_session": true,
-   "sess_start_hr": 9,
-   "sess_end_hr": 4,
-   "sess_end_mn": 1,
-   "stop_dollars": 3000.0,
-   "tp_dollars": 4000.0,
-   "desk_daily_loss": 6000,
-   "desk_daily_profit": 8000,
-   "desk_max_trades_day": 2
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 1500.0,
+   "tp_dollars": 1750.0
   },
   "redesign": false
  },

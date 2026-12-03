@@ -1,4 +1,30 @@
 {
  "stalled": true,
- "version": 5
+ "version": 5,
+ "reviewed": [
+  "7 GF 1h"
+ ],
+ "answer": {
+  "because": "The 7-day run has only 1 trade and $1,239 profit, missing the 2-trade and $2,308 full-size targets; length 12 measured 20 trades and $2,030 profit over 21 sessions, so shorten the SMA to loosen the cross.",
+  "script": null,
+  "params": {
+   "stop_dollars": 700,
+   "tp_dollars": 1251,
+   "length": 12,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "stop_dollars": 700,
+   "tp_dollars": 1251,
+   "length": 14,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16
+  },
+  "redesign": false
+ }
 }

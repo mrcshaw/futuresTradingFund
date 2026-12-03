@@ -1,4 +1,34 @@
 {
  "stalled": true,
- "version": 5
+ "version": 5,
+ "reviewed": [
+  "7 ES 15m"
+ ],
+ "answer": {
+  "because": "The 7-day run missed with -$131.5, a 0.847 profit factor, and a 25% win rate after the last change left the session open to 23:00, adding losing trades past the required 16:00 flatten.",
+  "script": null,
+  "params": {
+   "stop_dollars": 250,
+   "tp_dollars": 750,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 2.0,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "stop_dollars": 250,
+   "tp_dollars": 750,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 2.0,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 23
+  },
+  "redesign": false
+ }
 }

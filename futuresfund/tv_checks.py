@@ -24,7 +24,7 @@ _WIDTH = {"1m": 60, "2m": 120, "3m": 180, "5m": 300, "15m": 900, "30m": 1800, "1
 _ROOTS = (
     ("ES1!", "ES"), ("NQ1!", "NQ"), ("MNQ1!", "MNQ"), ("MES1!", "MES"), ("M2K1!", "M2K"), ("YM1!", "YM"),
     ("GC1!", "GC"), ("MGC1!", "GC"), ("QO1!", "QO"),
-    ("SI1!", "SI"), ("CL1!", "CL"), ("NG1!", "NG"), ("MBT1!", "MBT"),
+    ("SI1!", "SI"), ("CL1!", "CL"), ("NG1!", "NG"), ("MBT1!", "MBT"), ("LE1!", "LE"), ("GF1!", "GF"),
 )
 # A dated contract in the export name, such as CME_MINI_MNQZ2026: root, month code, four-digit year.
 _CONTRACT = re.compile(r"_([A-Z]{1,4}?)([FGHJKMNQUVXZ])(20\d{2})(?:_|$)")
@@ -139,7 +139,7 @@ def check_export(path: Path, source: str | None = None, title: str = "") -> dict
     on_chart = [trade for trade in window if comparable and comparable <= trade["entry_time"] <= covered_to]
     missed = [trade for trade in tv if _key(trade) not in engine_keys and trade not in outside]
     extras = [trade for trade in on_chart if _key(trade) not in tv_keys]
-    gaps = _missing_spans(series, _WIDTH[timeframe], start, end, _traded(root))
+    gaps = _missing_spans(series, _WIDTH[timeframe], start, end, _traded(root), root)
     agree_from = _agree_from(tv, window, missed, extras)
     report.update({
         "range": [start, end],
@@ -265,7 +265,7 @@ def _traded(root: str) -> list[int]:
     return sorted(found)
 
 
-def _missing_spans(series: list[dict], width: int, start: str, end: str, traded: list[int] | None = None) -> list[tuple[str, str]]:
+def _missing_spans(series: list[dict], width: int, start: str, end: str, traded: list[int] | None = None, root: str | None = None) -> list[tuple[str, str]]:
     """Stretches inside the range where TradingView has bars but this computer does not."""
     import bisect
 
@@ -275,7 +275,7 @@ def _missing_spans(series: list[dict], width: int, start: str, end: str, traded:
         if right - left <= width:
             continue
         first = left + width
-        if not any(_market_open(epoch) for epoch in range(first, right, width)):
+        if not any(_market_open(epoch, root) for epoch in range(first, right, width)):
             continue
         if traded is not None:
             k = bisect.bisect_left(traded, first)
@@ -289,11 +289,17 @@ def _missing_spans(series: list[dict], width: int, start: str, end: str, traded:
     return spans
 
 
-def _market_open(epoch: int) -> bool:
-    """CME Globex hours: Sunday 18:00 to Friday 17:00 ET, closed 17:00 to 18:00 each day."""
+def _market_open(epoch: int, root: str | None = None) -> bool:
+    """CME Globex hours: Sunday 18:00 to Friday 17:00 ET, closed 17:00 to 18:00 each day.
+    A day-session market (contracts.DAY_SESSION: live and feeder cattle) is open only in its session."""
+    from futuresfund.contracts import DAY_SESSION, product_root
+
     when = datetime.fromtimestamp(epoch, timezone.utc).astimezone(ET)
     day = when.weekday()
     minute = when.hour * 60 + when.minute
+    session = DAY_SESSION.get(product_root(root or "")) if root else None
+    if session is not None:
+        return day < 5 and session[0] <= minute < session[1]
     if day == 5:
         return False
     if day == 6:

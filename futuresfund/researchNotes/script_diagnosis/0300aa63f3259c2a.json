@@ -48,7 +48,13 @@
   "SI 15m",
   "NG 5m",
   "CL 15m",
-  "SI 5m"
+  "SI 5m",
+  "LE 1h",
+  "GF 1h",
+  "LE 15m",
+  "GF 15m",
+  "LE 5m",
+  "GF 5m"
  ],
  "version": 5
 }

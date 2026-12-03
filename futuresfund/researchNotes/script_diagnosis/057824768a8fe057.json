@@ -1,4 +1,32 @@
 {
  "stalled": true,
- "version": 5
+ "version": 5,
+ "reviewed": [
+  "30 YM 1h"
+ ],
+ "answer": {
+  "because": "The 30-day run meets the profit, profit-factor, and win-rate marks but has only 8 trades against the required 9, so loosen the entry slightly by lowering the probability threshold.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "pivotLength": 14,
+   "probabilityThreshold": 0.3,
+   "trade_breaks": false,
+   "use_session": true,
+   "sess_start_hr": 12,
+   "sess_end_hr": 11
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "pivotLength": 14,
+   "probabilityThreshold": 0.35,
+   "trade_breaks": false,
+   "use_session": true,
+   "sess_start_hr": 12,
+   "sess_end_hr": 11
+  },
+  "redesign": false
+ }
 }

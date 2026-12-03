@@ -42,11 +42,11 @@ class ResearchPauseTest(unittest.TestCase):
     def test_only_research_instruments_and_never_all_of_them(self):
         with self.assertRaises(ValueError):
             research_pause.set_paused("QO", True)
-        for root in ("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K", "SI", "CL", "NG"):
+        for root in ("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K", "SI", "CL", "NG", "MBT", "LE"):
             research_pause.set_paused(root, True)
         with self.assertRaises(ValueError):
-            research_pause.set_paused("MBT", True)
-        self.assertEqual(research_pause.paused(), {"ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K", "SI", "CL", "NG"})
+            research_pause.set_paused("GF", True)
+        self.assertEqual(research_pause.paused(), {"ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K", "SI", "CL", "NG", "MBT", "LE"})
 
     def test_the_route_pauses_and_resumes(self):
         from fastapi import HTTPException

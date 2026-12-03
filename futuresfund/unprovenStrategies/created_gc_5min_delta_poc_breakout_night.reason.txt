@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the GC 5-minute chart. The library keeps a strategy after at least 100 trades. This run has 4, so it was not filed. created_gc_5min_delta_poc_breakout_night.pine was kept in unprovenStrategies and is not tested again.
