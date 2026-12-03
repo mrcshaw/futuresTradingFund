@@ -254,7 +254,7 @@ def session_day(moment: datetime) -> str:
 # A micro reads its full-size contract's minute prices when it has none of its own; gold also reads QO.
 SAME_PRICE = (
     ("MNQ", "NQ"), ("MES", "ES"), ("MYM", "YM"), ("M2K", "RTY"),
-    ("MGC", "GC", "QO"), ("MCL", "CL"), ("SIL", "SI"), ("MBT", "BTC"),
+    ("MGC", "GC", "QO"), ("MCL", "CL"), ("SIL", "SI"), ("MHG", "HG"), ("MBT", "BTC"),
 )
 # A feed whose price, near the time of another contract's last print, sits this close to it is that
 # contract's alert under the wrong name (2026-11-17: the Dow's minute alert arrived named GC from Nov 6).

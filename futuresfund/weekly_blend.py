@@ -362,7 +362,7 @@ def delete_blend(key: str) -> bool:
 MARKETS = {
     "NQ": "Nasdaq", "MNQ": "Nasdaq", "ES": "S&P 500", "MES": "S&P 500", "YM": "Dow", "MYM": "Dow",
     "GC": "Gold", "MGC": "Gold", "RTY": "Russell", "M2K": "Russell", "CL": "Oil", "MCL": "Oil",
-    "LE": "Cattle", "GF": "Cattle",
+    "HG": "Copper", "MHG": "Copper",
 }
 
 
@@ -432,6 +432,9 @@ def note_candidates(folder: Path, source: str) -> list[dict]:
 
 # Strategies the owner keeps out of every blend (owner, 2026-11-20: AIO Toolkit's ATR value is too large for TradingView).
 NOT_IN_BLENDS = {"aio toolkit"}
+# Markets taken off the desk (owner, 2026-12-02: "remove cattle, feeder cattle and natural gas. our scripts do not
+# work on them"). Their old results stay in the notes but no blend holds them.
+ROOTS_OFF_DESK = {"LE", "GF", "NG", "MNG"}
 
 
 OWNER_SETS = "owner_blends"
@@ -573,6 +576,8 @@ def candidates(store: dict | None = None, with_sides: bool = True) -> list[dict]
     seen, out = set(), []
     for row in found:
         if row["key"] in seen or not row["root"] or not row["timeframe"]:
+            continue
+        if row["root"] in ROOTS_OFF_DESK:
             continue
         if str(row.get("title") or "").strip().lower() in NOT_IN_BLENDS or over_lookback(row.get("params")):
             continue

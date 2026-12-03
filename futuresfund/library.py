@@ -28,8 +28,8 @@ _STAND_INS = {"donchian", "ema_cross", "rsi_revert", "vwap_side", "bollinger", "
 LIBRARY_ENGINE = "pinets-1"
 OBJECTIVE_TAG = "micro-ratio"   # how the shelf is folded and sorted; see objective.py (objective.stamp adds the headquarters figures)
 _RESEARCH_ROOT = {"ES1!": "ES", "NQ1!": "NQ", "MNQ1!": "MNQ", "MES1!": "MES", "GC1!": "GC", "M2K1!": "M2K", "YM1!": "YM",
-                  "SI1!": "SI", "CL1!": "CL", "NG1!": "NG", "MBT1!": "MBT",
-                  "LE1!": "LE", "GF1!": "GF"}
+                  "SI1!": "SI", "CL1!": "CL", "HG1!": "HG", "MBT1!": "MBT",
+                  "PA1!": "PA", "PL1!": "PL"}
 _NOTES = Path(__file__).resolve().parent / "researchNotes"
 _CACHE: dict = {"stamp": None, "rows": [], "index_mtime": None}
 _INDEX_LOCK = threading.Lock()
@@ -44,10 +44,10 @@ _NAMED = (
     ("NQ1!", "Nasdaq", ("nq", "nasdaq")),
     ("CL1!", "Crude", ("crude", "cl")),
     ("SI1!", "Silver", ("silver", "si")),
-    ("NG1!", "Natural gas", ("natgas", "ng")),
+    ("HG1!", "Copper", ("copper", "hg", "mhg")),
     ("MBT1!", "Micro bitcoin", ("bitcoin", "btc", "mbt")),
-    ("LE1!", "Live cattle", ("live cattle", "le")),
-    ("GF1!", "Feeder cattle", ("feeder cattle", "feeder", "gf")),
+    ("PA1!", "Palladium", ("palladium",)),
+    ("PL1!", "Platinum", ("platinum",)),
     ("ES1!", "ES", ("es",)),
 )
 _DEFAULT = ("ES1!", "ES")

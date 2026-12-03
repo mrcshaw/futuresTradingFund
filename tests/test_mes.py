@@ -59,14 +59,14 @@ class MesTests(unittest.TestCase):
         self.assertEqual(_TICKER["MES"], "CME_MINI:MES1!")
         self.assertIn(("MES1!", "MES"), _ROOTS)
         source = ROOT.joinpath("futuresfund", "historical_bars.py").read_text(encoding="utf-8")
-        self.assertIn('"MES", "M2K", "YM", "SI", "CL", "NG", "MBT", "LE", "GF"}', source)
+        self.assertIn('"MES", "M2K", "YM", "SI", "CL", "HG", "MBT", "PA", "PL"}', source)
 
     def test_the_prompts_name_the_four_studied_roots_and_not_the_micro_charts(self):
         from futuresfund.attempt_reason import _roots_line
 
         # A script is written for the full-size chart with its point value; MES is where its trades are counted.
         line = _roots_line()
-        self.assertIn("The instrument roots are ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE, and GF.", line)
+        self.assertIn("The instrument roots are ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, HG, MBT, PA, and PL.", line)
         self.assertIn("ES is $50 a point.", line)
         self.assertIn("YM is $5 a point.", line)
         self.assertIn("MES is $5 a point.", line)

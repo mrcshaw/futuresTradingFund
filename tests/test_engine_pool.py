@@ -541,8 +541,8 @@ class PageTests(unittest.TestCase):
         self.assertIn("engines.length || ENGINE_COUNT", flow)
         self.assertNotIn("Six engines", html)
         self.assertNotIn("Engines 2 and 5", html)
-        self.assertIn("workflow.js?v=18", html)
-        self.assertIn("workflow_catalog.json?v=14", flow)
+        self.assertIn("workflow.js?v=19", html)
+        self.assertIn("workflow_catalog.json?v=15", flow)
         self.assertIn("report.charts", app)
 
     @unittest.skipUnless(shutil.which("node"), "the page text runs in Node")
@@ -585,7 +585,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual(shown["named"][14], "Engine 15 · M2K 15m")
         self.assertEqual(shown["named"][15:22], [f"Engine {16 + i} · {root} 1h" for i, root in enumerate(("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K"))])
         self.assertEqual(shown["named"][22:25], ["Engine 23 · SI 5m", "Engine 24 · SI 15m", "Engine 25 · SI 1h"])
-        self.assertEqual(shown["named"][30], "Engine 31 · NG 1h")
+        self.assertEqual(shown["named"][30], "Engine 31 · HG 1h")
         # The cards before the first live read are the roster's own engines.
         from futuresfund.roster import CREATION_ENGINE_ID, ENGINE_DESKS
 
@@ -609,7 +609,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         shown = json.loads(done.stdout)
         # Engines 16-22 are the 1-hour charts, 23-31 SI, CL and NG, 32-34 MBT; 35-40 LE and GF; engine 41 does not exist, so it has no name.
-        self.assertEqual(shown["before"], ["ES 5m", "GC 5m", "creation", "GC 15m", "NQ 15m", "YM 15m", "ES 1h", "M2K 1h", "SI 5m", "CL 1h", "NG 1h", "MBT 5m", "MBT 1h", "LE 5m", ""])
+        self.assertEqual(shown["before"], ["ES 5m", "GC 5m", "creation", "GC 15m", "NQ 15m", "YM 15m", "ES 1h", "M2K 1h", "SI 5m", "CL 1h", "HG 1h", "MBT 5m", "MBT 1h", "PA 5m", ""])
         self.assertEqual(shown["live"], ["NQ 5m", "creation"])
 
     def test_the_catalog_describes_the_nine_engines(self):

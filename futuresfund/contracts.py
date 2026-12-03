@@ -6,9 +6,9 @@ import re
 
 # Longer roots first so MES matches before ES, and MNQ before NQ.
 ROOTS = (
-    "MNQ", "MES", "MYM", "M2K", "MCL", "MGC", "MBT", "SIL",
+    "MNQ", "MES", "MYM", "M2K", "MCL", "MGC", "MBT", "SIL", "MHG",
     "NQ", "ES", "YM", "RTY", "CL", "NG", "QG", "QO", "GC", "SI", "HG",
-    "LE", "GF",
+    "LE", "GF", "PA", "PL",
     "ZB", "ZN", "ZF", "ZC", "ZS", "ZW",
     "6E", "6J", "6B", "6A", "6C",
     "BTC", "ETH",
@@ -22,13 +22,16 @@ TICK_SIZE = {
     # Live cattle and feeder cattle (owner, 2026-11-30): 0.025 cents a pound, $10 on LE (40,000 lb) and
     # $12.50 on GF (50,000 lb). Neither has a micro.
     "LE": 0.025, "GF": 0.025,
+    # Copper, palladium and platinum (owner, 2026-12-02): HG 0.0005 ($12.50 on 25,000 lb), MHG a tenth of HG,
+    # PA 0.50 ($50 on 100 oz), PL 0.10 ($5 on 50 oz).
+    "HG": 0.0005, "MHG": 0.0005, "PA": 0.5, "PL": 0.1,
 }
 
 # Dollar value of one point, for the book display only.
 POINT_VALUE = {
     "ES": 50, "MES": 5, "NQ": 20, "MNQ": 2, "YM": 5, "MYM": 0.5,
     "RTY": 50, "M2K": 5, "CL": 1000, "MCL": 10, "NG": 10000, "QG": 2500,
-    "GC": 100, "MGC": 10, "QO": 50, "SI": 5000, "SIL": 1000, "HG": 25000,
+    "GC": 100, "MGC": 10, "QO": 50, "SI": 5000, "SIL": 1000, "HG": 25000, "MHG": 2500, "PA": 100, "PL": 50,
     "LE": 400, "GF": 500,
     "ZB": 1000, "ZN": 1000, "ZF": 1000,
     "ZC": 50, "ZS": 50, "ZW": 50,

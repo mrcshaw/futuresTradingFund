@@ -459,7 +459,7 @@ function goalLabel() {
 // then the 1h engines in their own block (16-22, in the same instrument order), then SI, CL and NG with their
 // 5m, 15m and 1h engines together (23-31), as roster.ENGINE_DESKS lays them out.
 const ENGINE_ROOTS = ["ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K"];
-const ENGINE_ADDED_ROOTS = ["SI", "CL", "NG", "MBT", "LE", "GF"];
+const ENGINE_ADDED_ROOTS = ["SI", "CL", "HG", "MBT", "PA", "PL"];
 const ENGINE_TIMEFRAMES = ["5m", "15m"];
 const ENGINE_LATER_TIMEFRAMES = ["1h"];
 const ENGINE_DEVELOPERS = { "5m": "5 min chart developer", "15m": "15 min chart developer", "1h": "1 hour chart developer" };

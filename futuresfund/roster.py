@@ -355,8 +355,10 @@ def creation_desks() -> tuple[dict, ...]:
 # 1h, after engine 22 (ENGINE_ADDED_ROOTS), so no engine number in use shifts.
 ENGINE_FIRST_ROOTS = ("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K")
 # Micro bitcoin (MBT) joined on 2026-11-18 with engines 32-34. Live cattle (LE) and feeder cattle (GF) joined on
-# 2026-11-30 (owner: "add LE and GF to the desk") with engines 35-37 and 38-40.
-ENGINE_ADDED_ROOTS = ("SI", "CL", "NG", "MBT", "LE", "GF")
+# 2026-11-30 (owner: "add LE and GF to the desk") with engines 35-37 and 38-40. On 2026-12-02 (owner: "remove cattle,
+# feeder cattle and natural gas. our scripts do not work on them") copper (HG) took natural gas's engines 29-31,
+# palladium (PA) live cattle's 35-37 and platinum (PL) feeder cattle's 38-40, so no other engine number shifts.
+ENGINE_ADDED_ROOTS = ("SI", "CL", "HG", "MBT", "PA", "PL")
 ENGINE_ROOTS = ENGINE_FIRST_ROOTS + ENGINE_ADDED_ROOTS
 # The 5- and 15-minute engines alternate per instrument (1-15); a chart added later gets its own block after
 # them (ENGINE_LATER_TIMEFRAMES: the 1-hour chart on 16-22), so no engine number in use ever shifts.

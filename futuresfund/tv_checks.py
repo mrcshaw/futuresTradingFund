@@ -25,6 +25,7 @@ _ROOTS = (
     ("ES1!", "ES"), ("NQ1!", "NQ"), ("MNQ1!", "MNQ"), ("MES1!", "MES"), ("M2K1!", "M2K"), ("YM1!", "YM"),
     ("GC1!", "GC"), ("MGC1!", "GC"), ("QO1!", "QO"),
     ("SI1!", "SI"), ("CL1!", "CL"), ("NG1!", "NG"), ("MBT1!", "MBT"), ("LE1!", "LE"), ("GF1!", "GF"),
+    ("HG1!", "HG"), ("MHG1!", "HG"), ("PA1!", "PA"), ("PL1!", "PL"),
 )
 # A dated contract in the export name, such as CME_MINI_MNQZ2026: root, month code, four-digit year.
 _CONTRACT = re.compile(r"_([A-Z]{1,4}?)([FGHJKMNQUVXZ])(20\d{2})(?:_|$)")

@@ -354,7 +354,7 @@ class EngineProgressTests(unittest.TestCase):
         self.assertIn("renderEngineResults", js)
         self.assertIn(".hood-result-table", css)
         self.assertIn("box-shadow", css)
-        self.assertIn("app.js?v=215", html)
+        self.assertIn("app.js?v=216", html)
         # Two engines per instrument (5m and 15m), grouped one row per instrument, and the creation engine.
         self.assertIn("Two engines per instrument", html)
         self.assertIn("engines 1 and 2 are ES", html)

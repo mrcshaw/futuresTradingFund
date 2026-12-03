@@ -1297,8 +1297,9 @@ def _flip_epoch(root: str, now_by_root: dict, overrides: dict, fallback: date | 
 
 
 # Charts with no micro on the desk's own list are traded on their micro in the trend blends, the least risk for each
-# trade (owner, 2026-11-19): SIL is a fifth of SI (1,000 ounces), MCL a tenth of CL, MNG a tenth of NG.
-MICRO_SCALE = {"SI": ("SIL", 0.2), "CL": ("MCL", 0.1), "NG": ("MNG", 0.1)}
+# trade (owner, 2026-11-19): SIL is a fifth of SI (1,000 ounces), MCL a tenth of CL, MHG a tenth of HG (2,500 lb).
+# Palladium and platinum have no micro and trade one full contract.
+MICRO_SCALE = {"SI": ("SIL", 0.2), "CL": ("MCL", 0.1), "HG": ("MHG", 0.1)}
 
 
 def micro_of(root: str) -> tuple[str, float]:

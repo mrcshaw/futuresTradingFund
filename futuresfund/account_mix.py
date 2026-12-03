@@ -48,7 +48,7 @@ MATCH_SHARE = 0.05
 MARKETS = {
     "NQ": "Nasdaq", "MNQ": "Nasdaq", "ES": "S&P 500", "MES": "S&P 500", "YM": "Dow", "MYM": "Dow",
     "GC": "Gold", "MGC": "Gold", "RTY": "Russell", "M2K": "Russell", "CL": "Oil", "MCL": "Oil",
-    "LE": "Cattle", "GF": "Cattle",
+    "HG": "Copper", "MHG": "Copper",
 }
 
 _LOCK = threading.Lock()

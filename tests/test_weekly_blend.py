@@ -532,3 +532,18 @@ class WeeklyStrategiesTabTests(unittest.TestCase):
         self.assertEqual(sorted(row["accounts"]), ["100k", "50k"])
         self.assertGreater(row["accounts"]["50k"]["last_week"], 0)
         self.assertGreater(row["accounts"]["50k"]["at_risk"], 0)
+
+
+class OffDeskTest(unittest.TestCase):
+    def test_markets_taken_off_the_desk_are_in_no_blend(self):
+        from unittest import mock
+        from futuresfund import weekly_blend as wb
+
+        rows = [wb._candidate("Gas", "gas.txt", root, "5m", {}, "sha" + root, None, None, 100.0, "One-year list")
+                for root in ("NG1!", "LE1!", "GF1!", "HG1!", "PL1!")]
+        with mock.patch.object(wb, "owner_candidates", return_value=rows), \
+                mock.patch("futuresfund.library._rows", return_value=[]), \
+                mock.patch("futuresfund.library._untested_rows", return_value=[]), \
+                mock.patch.object(wb, "note_candidates", return_value=[]):
+            roots = sorted(row["root"] for row in wb.candidates(with_sides=False))
+        self.assertEqual(roots, ["HG", "PL"])
