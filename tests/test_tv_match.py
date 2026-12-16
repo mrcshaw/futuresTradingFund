@@ -145,6 +145,39 @@ class CostTests(unittest.TestCase):
         trade = self._bracket("strategy.short", "close + 1", "close - 2", (100, 103, 97, 100))
         self.assertEqual(trade["exit_price"], 98)
 
+    ENTRY_PAST = (
+        '//@version=5\n'
+        'strategy("Entry past", overlay=true, process_orders_on_close=true, default_qty_type=strategy.fixed, default_qty_value=1)\n'
+        'if bar_index == 1\n'
+        '    strategy.entry("E", {side}, {kind}={price})\n'
+        'if bar_index == 3\n'
+        '    strategy.close_all(comment="Done")\n'
+    )
+
+    def _entry_past(self, side, kind, price):
+        # The order goes in at bar 1's close of 100; bar 2 opens at 102 and trades 95 to 108.
+        bars = [Bar(1_788_307_200, 100, 101, 99, 100, 10), Bar(1_788_307_500, 100, 101, 99, 100, 10)]
+        bars += [Bar(1_788_307_800, 102, 108, 95, 104, 10), Bar(1_788_308_100, 104, 105, 103, 104, 10), Bar(1_788_308_400, 104, 105, 103, 104, 10)]
+        source = self.ENTRY_PAST.format(side=side, kind=kind, price=price)
+        trades = script_trades(source, bars, None, "ES", "5m", as_written=True)
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0]["entry_time"], bars[2].when.strftime("%Y-%m-%d %H:%M"))
+        return trades[0]["entry_price"]
+
+    def test_an_entry_stop_the_market_is_already_past_fills_at_the_next_open(self):
+        # A buy stop below the price and a sell stop above it are crossed when placed. TradingView
+        # fills them at the next open, not at the stop (Bollinger + RSI Double Strategy PA 15m).
+        self.assertEqual(self._entry_past("strategy.long", "stop", 97), 102)
+        self.assertEqual(self._entry_past("strategy.short", "stop", 106), 102)
+        # A stop the open has not reached still fills at the stop.
+        self.assertEqual(self._entry_past("strategy.long", "stop", 106), 106)
+        self.assertEqual(self._entry_past("strategy.short", "stop", 97), 97)
+
+    def test_an_entry_limit_the_market_is_already_past_fills_at_the_next_open(self):
+        self.assertEqual(self._entry_past("strategy.long", "limit", 106), 102)
+        self.assertEqual(self._entry_past("strategy.short", "limit", 97), 102)
+        self.assertEqual(self._entry_past("strategy.long", "limit", 97), 97)
+
     def test_the_script_s_own_commission_and_slippage_are_charged(self):
         source = ONE_TRADE.replace(
             "default_qty_value=1)",

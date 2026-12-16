@@ -1383,3 +1383,5 @@ ul.gap-scripts li {
 #singles-table th.sorted { color: var(--text); }
 #singles-table th.sorted[data-dir="asc"]::after { content: " \25B2"; font-size: 0.75em; }
 #singles-table th.sorted[data-dir="desc"]::after { content: " \25BC"; font-size: 0.75em; }
+/* Total funds under management: five figures in one card (owner, 2026-12-16). */
+.account-figures.funds-figures { grid-template-columns: repeat(5, minmax(0, 1fr)); }

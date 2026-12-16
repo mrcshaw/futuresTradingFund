@@ -1119,54 +1119,69 @@ async function refreshOnce() {
   renderLab();
 }
 
-function shownAccounts() {
-  const rows = state.book.accounts?.length ? state.book.accounts : [];
-  const paper = rows.filter((row) => row.account === "paper");
-  return paper.length ? paper : rows;
+// Owner, 2026-12-16: the top of the page shows the fund, not one account. Every account tracked on the Live
+// trades page is added together: the start-of-day balance, today's closed and open P&L, the money now, and
+// everything the tracked trades realized. The totals come from /api/script-trades (script_trades._funds).
+const fundsState = { data: null, at: 0, busy: false };
+
+// The same totals as script_trades._funds, for a desk still running code from before it.
+function fundsFromAccounts(accounts) {
+  const tracked = accounts.filter((row) => row.listed).length ? accounts.filter((row) => row.listed) : accounts;
+  const priced = tracked.filter((row) => row.equity != null);
+  const sum = (rows, pick) => Math.round(rows.reduce((total, row) => total + Number(pick(row) || 0), 0) * 100) / 100;
+  return {
+    accounts: tracked.length,
+    without_balance: tracked.length - priced.length,
+    start_of_day: priced.length ? sum(priced, (row) => row.equity - row.day_pnl - row.open_pnl) : null,
+    closed_today: sum(tracked, (row) => row.day_pnl),
+    open_pnl: sum(tracked, (row) => row.open_pnl),
+    now: priced.length ? sum(priced, (row) => row.equity) : null,
+    realized: sum(tracked, (row) => row.total_pnl),
+  };
 }
 
-function accountLabel(name) {
-  return name || "Account";
+async function loadFunds() {
+  if (fundsState.busy || Date.now() - fundsState.at < 10000) return;
+  fundsState.busy = true;
+  try {
+    const response = await fetch("/api/script-trades");
+    if (response.ok) {
+      const view = await response.json();
+      fundsState.data = view.funds || fundsFromAccounts(view.accounts || []);
+      fundsState.at = Date.now();
+    }
+  } catch (error) {
+    // The next refresh tries again.
+  } finally {
+    fundsState.busy = false;
+  }
+  renderAccounts();
 }
 
 function renderAccounts() {
   const box = document.querySelector("#account-metrics");
   if (!box) return;
-  const rows = shownAccounts();
-  const positions = state.book.positions || [];
-  const stamp = `${rows.map((row) => `${row.account}:${row.pnl}:${row.equity}:${row.drawdown}`).join("|")}|${positions.map((row) => `${row.account}:${row.instrument}:${row.contracts}:${row.average_price}:${row.pnl}:${row.strategy || ""}`).join("|")}`;
-  if (box.dataset.stamp === stamp && box.childElementCount === rows.length) return;
+  loadFunds();
+  const funds = fundsState.data;
+  const stamp = JSON.stringify(funds);
+  if (box.dataset.stamp === stamp && box.childElementCount) return;
   box.dataset.stamp = stamp;
-  box.innerHTML = rows.map(() => `
-    <article class="account-card">
-      <p class="kicker account-name"></p>
-      <div class="account-figures">
-        <div><p class="kicker">P&L</p><strong></strong></div>
-        <div><p class="kicker">Drawdown</p><strong></strong></div>
-        <div><p class="kicker">Equity</p><strong></strong></div>
+  const figure = (label, value, tone = "") => `<div><p class="kicker">${escapeHtml(label)}</p><strong class="${tone}">${escapeHtml(value)}</strong></div>`;
+  const plain = (value) => (value == null ? "—" : money(value));
+  const signed = (value) => (value == null ? "—" : signedMoney(value));
+  const count = funds ? `${funds.accounts} account${funds.accounts === 1 ? "" : "s"}${funds.without_balance ? `, ${funds.without_balance} without a balance` : ""}` : "Loading the accounts…";
+  box.innerHTML = `
+    <article class="account-card funds-card">
+      <p class="kicker account-name">Total funds under management</p>
+      <div class="account-figures funds-figures">
+        ${figure("Start-of-day balance", plain(funds?.start_of_day))}
+        ${figure("Closed P&L today", signed(funds?.closed_today), pnlClass(funds?.closed_today))}
+        ${figure("Open P&L", signed(funds?.open_pnl), pnlClass(funds?.open_pnl))}
+        ${figure("Now", plain(funds?.now))}
+        ${figure("Realized", signed(funds?.realized), pnlClass(funds?.realized))}
       </div>
-      <p class="open-trade"></p>
-    </article>
-  `).join("");
-  box.querySelectorAll(".account-card").forEach((card, index) => {
-    const row = rows[index];
-    if (!row) return;
-    card.querySelector(".account-name").textContent = accountLabel(row.account);
-    const figures = card.querySelectorAll("strong");
-    figures[0].textContent = money(row.pnl ?? row.active_pnl);
-    figures[1].textContent = money(row.drawdown);
-    figures[2].textContent = money(row.equity ?? row.size ?? 50000);
-    const trades = positions.filter((position) => position.account === row.account);
-    const line = card.querySelector(".open-trade");
-    line.textContent = trades.length
-      ? trades.map((position) => {
-          const qty = Math.abs(Number(position.contracts) || 0);
-          const side = Number(position.contracts) < 0 ? "Short" : "Long";
-          const who = position.strategy ? ` · ${position.strategy}, ${position.trader}` : "";
-          return `${side} ${qty} ${position.instrument} from ${position.average_price}, open ${money(position.pnl ?? 0)}${who}`;
-        }).join(" · ")
-      : "No open trade";
-  });
+      <p class="open-trade">${escapeHtml(count)} · Realized is every closed trade tracked on them</p>
+    </article>`;
 }
 
 function fillChatAgents() {

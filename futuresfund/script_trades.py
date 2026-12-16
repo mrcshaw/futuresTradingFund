@@ -755,6 +755,7 @@ def view(moment: datetime | None = None) -> dict:
         stats["profit"] = round(stats["since_pnl"] + stats["open_pnl"], 2)
         # The balance the owner entered plus that profit.
         stats["equity"] = round(stats["balance"] + stats["profit"], 2) if stats["balance"] is not None else None
+    funds = _funds(list(accounts.values()))
     combined = _combined(data, positions, now)
     strategies = _strategies(data["trades"], positions)
     charts = {}
@@ -797,7 +798,31 @@ def view(moment: datetime | None = None) -> dict:
         "combined": combined,
         "listed": sorted(listed),
         "strategies": strategies,
+        "funds": funds,
         "day": today,
+    }
+
+
+def _funds(accounts: list[dict]) -> dict:
+    """Every tracked account added together, for the Total funds under management panel (owner, 2026-12-16).
+
+    Now is each balance plus what its trades made since it was entered, open included. The start of the day is
+    Now less today's closed and open P&L, which holds whether the balance was entered before today or during it.
+    Realized is every closed trade the page tracks on these accounts. An account with no balance adds its P&L
+    but no money, and is counted in without_balance.
+    """
+    tracked = [row for row in accounts if row.get("listed")] or list(accounts)
+    priced = [row for row in tracked if row.get("equity") is not None]
+    now = sum(row["equity"] for row in priced)
+    start = sum(row["equity"] - row["day_pnl"] - row["open_pnl"] for row in priced)
+    return {
+        "accounts": len(tracked),
+        "without_balance": len(tracked) - len(priced),
+        "start_of_day": round(start, 2) if priced else None,
+        "closed_today": round(sum(row["day_pnl"] for row in tracked), 2),
+        "open_pnl": round(sum(row["open_pnl"] for row in tracked), 2),
+        "now": round(now, 2) if priced else None,
+        "realized": round(sum(row["total_pnl"] for row in tracked), 2),
     }
 
 

@@ -119,6 +119,17 @@ const DESK_PATCHES = [
       '_i(t,Math.abs(__l),i,r,{exitId:e.id,exitComment:e.comment}),e.status="filled",e.fill_price=i,e.fill_bar=t.idx,e.fill_time=r;return}e.status="cancelled";return}',
   },
   {
+    // An entry stop or limit the market is already past fills at the bar's open, as on
+    // TradingView: a buy stop below the price, a sell stop above it, a buy limit above it,
+    // a sell limit below it. PineTS filled it at its own price, even outside the bar. The
+    // Bollinger + RSI Double Strategy PA 15m places stop=BBlower once the close is back
+    // above the band; the library showed +$89k and TradingView -$12.9k. Its first short
+    // sold at 1574.5 on 2025-12-12 10:15, a bar that opened at 1573 and never went above 1574.
+    name: "entry past the open",
+    from: '(f===1&&s<=u.limit-c||f===-1&&n>=u.limit+c)&&(p=!0,h=u.limit)}break;case"stop":if(u.stop!==void 0){const f=Kt(u.direction);(f===1&&n>=u.stop||f===-1&&s<=u.stop)&&(p=!0,h=u.stop)}break;',
+    to: '(f===1&&s<=u.limit-c||f===-1&&n>=u.limit+c)&&(p=!0,h=f===1?Math.min(r,u.limit):Math.max(r,u.limit))}break;case"stop":if(u.stop!==void 0){const f=Kt(u.direction);(f===1&&n>=u.stop||f===-1&&s<=u.stop)&&(p=!0,h=f===1?Math.max(r,u.stop):Math.min(r,u.stop))}break;',
+  },
+  {
     // A heartbeat from the bar loop, so the desk stops a backtest only when it stops moving,
     // not when a long one is still working through its bars. __deskBeat is set by --serve.
     name: "bar heartbeat",
@@ -126,7 +137,7 @@ const DESK_PATCHES = [
     to: "for(let a=r;a<n;a++){if((a&1023)===0&&globalThis.__deskBeat&&globalThis.__deskBeat(a,n),e.idx=a,",
   },
 ];
-const DESK_VERSION = 7;
+const DESK_VERSION = 8;
 
 function deskBundle(original) {
   const patched = path.join(path.dirname(original), `pinets.desk${DESK_VERSION}.es.js`);
