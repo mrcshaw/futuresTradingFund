@@ -1,0 +1,48 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {},
+ "flat": [],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "roc_length": 9,
+   "bb_length": 20,
+   "bb_mult": 2.0,
+   "use_reentry": true,
+   "use_touch": false,
+   "touch_tf": 15,
+   "use_midband": false,
+   "mid_hr": 12,
+   "mid_mn": 0,
+   "slope_bars": 5,
+   "last_hr": 15,
+   "last_mn": 30,
+   "out_hr": 15,
+   "out_mn": 55,
+   "pv": 50.0,
+   "stop_dollars": 1000,
+   "tp_dollars": 2000
+  },
+  "net_profit": 0.0,
+  "max_drawdown": 0.0,
+  "trades": 0,
+  "win_rate": null,
+  "profit_factor": null,
+  "biggest_winner": null,
+  "biggest_loser": null,
+  "held_loser": null,
+  "exits": []
+ },
+ "empty_charts": [
+  "PL 1h",
+  "GC 1h"
+ ],
+ "version": 5
+}

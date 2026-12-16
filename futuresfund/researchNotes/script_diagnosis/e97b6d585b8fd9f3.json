@@ -1,0 +1,189 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 37.5,
+   "net_profit": -100.25,
+   "max_drawdown": 100.75,
+   "trades": 4
+  },
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": 38.5,
+   "max_drawdown": 242.0,
+   "trades": 9
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": -173.5,
+   "max_drawdown": 463.25,
+   "trades": 6
+  },
+  "min_delta_pct": {
+   "value": 1.75,
+   "net_profit": 167.5,
+   "max_drawdown": 260.25,
+   "trades": 5
+  },
+  "vwma_len": {
+   "value": 5,
+   "net_profit": 264.75,
+   "max_drawdown": 98.0,
+   "trades": 4
+  },
+  "vwma_slope_len": {
+   "value": 20,
+   "net_profit": 239.25,
+   "max_drawdown": 59.25,
+   "trades": 2
+  },
+  "confirm_candles": {
+   "value": 4,
+   "net_profit": -48.25,
+   "max_drawdown": 95.5,
+   "trades": 2
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": 58.5,
+   "max_drawdown": 192.75,
+   "trades": 4
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": 70.75,
+   "max_drawdown": 122.75,
+   "trades": 3
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": 209.5,
+   "max_drawdown": 98.0,
+   "trades": 3
+  },
+  "sess_end_hr": {
+   "value": 2,
+   "net_profit": -19.25,
+   "max_drawdown": 125.0,
+   "trades": 3
+  },
+  "sess_end_mn": {
+   "value": 10,
+   "net_profit": 84.75,
+   "max_drawdown": 138.75,
+   "trades": 4
+  }
+ },
+ "flat": [
+  "tp_dollars",
+  "min_slope",
+  "cooldown_bars",
+  "use_daily_limits",
+  "daily_loss_limit",
+  "daily_profit_cap"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 7.0,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 1,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "pv": 5.0,
+   "stop_dollars": 150.0,
+   "tp_dollars": 600.0,
+   "use_trail": true,
+   "trail_pct": 75.0,
+   "trail_step_amt": 250.0,
+   "trail_step_pct": 80.0,
+   "trail_min_dollars": 250.0,
+   "use_daily_limits": true,
+   "daily_loss_limit": 1000.0,
+   "daily_profit_cap": 2000.0
+  },
+  "net_profit": 329.75,
+  "max_drawdown": 98.0,
+  "trades": 4,
+  "win_rate": 100.0,
+  "profit_factor": null,
+  "biggest_winner": 120.25,
+  "biggest_loser": 40.25,
+  "held_loser": 40.25,
+  "exits": [
+   {
+    "exit": "Session Close",
+    "trades": 4,
+    "pnl": 329.75,
+    "favorable": 151.69,
+    "adverse": -59.25
+   }
+  ]
+ },
+ "reviewed": [
+  "7 MES 1h",
+  "7 PA 1h",
+  "7 PL 1h",
+  "7 SI 15m",
+  "90 YM 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "stalled": true,
+ "asks": 1,
+ "read": true,
+ "repairs": 2,
+ "answer": {
+  "because": "The 90-day run's only miss is the 66.7% win rate against the 80% needed, and all 21 trades closed at the session end (none at the stop or target), so the entry gate alone decides which trades win; the POC delta threshold sits at 7% while the golden strategy's breakout requires +20%, so marginal breakouts that fade into the 08:00 close are being taken. Raising min_delta_pct to 20 filters those weak signals out.",
+  "script": null,
+  "params": {
+   "profile_lookback": 159,
+   "profile_rows": 66,
+   "min_delta_pct": 20.0,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "confirm_candles": 1,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 1000.0,
+   "tp_dollars": 1250.0,
+   "daily_profit_cap": 0.0
+  },
+  "settings": {
+   "profile_lookback": 159,
+   "profile_rows": 66,
+   "min_delta_pct": 7.0,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "confirm_candles": 1,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 1000.0,
+   "tp_dollars": 1250.0,
+   "daily_profit_cap": 0.0
+  },
+  "redesign": false
+ }
+}

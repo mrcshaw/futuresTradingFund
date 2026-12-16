@@ -1,0 +1,203 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 87.5,
+   "net_profit": -68.0,
+   "max_drawdown": 1305.0,
+   "trades": 18
+  },
+  "tp_dollars": {
+   "value": 125.0,
+   "net_profit": -494.0,
+   "max_drawdown": 686.0,
+   "trades": 19
+  },
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": 5873.0,
+   "max_drawdown": 1123.5,
+   "trades": 27
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 2793.0,
+   "max_drawdown": 2361.5,
+   "trades": 12
+  },
+  "min_delta_pct": {
+   "value": 2.5,
+   "net_profit": 5189.0,
+   "max_drawdown": 1077.5,
+   "trades": 21
+  },
+  "min_slope": {
+   "value": 10.0,
+   "net_profit": 1228.0,
+   "max_drawdown": 145.5,
+   "trades": 2
+  },
+  "confirm_candles": {
+   "value": 1,
+   "net_profit": 6967.0,
+   "max_drawdown": 1477.5,
+   "trades": 33
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": 4619.0,
+   "max_drawdown": 2216.5,
+   "trades": 31
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": 1188.0,
+   "max_drawdown": 928.0,
+   "trades": 7
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": 7091.0,
+   "max_drawdown": 607.5,
+   "trades": 14
+  },
+  "sess_end_hr": {
+   "value": 2,
+   "net_profit": 2322.0,
+   "max_drawdown": 586.5,
+   "trades": 8
+  },
+  "sess_end_mn": {
+   "value": 10,
+   "net_profit": 7085.0,
+   "max_drawdown": 607.5,
+   "trades": 15
+  }
+ },
+ "flat": [
+  "ema_len",
+  "ema_slope_len",
+  "cooldown_bars",
+  "use_breakeven",
+  "be_trigger_dollars"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope": 0.0,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "pv": 5.0,
+   "stop_dollars": 350.0,
+   "tp_dollars": 500.0,
+   "use_trail": false,
+   "use_breakeven": false,
+   "be_trigger_dollars": 150.0
+  },
+  "net_profit": 7096.0,
+  "max_drawdown": 607.5,
+  "trades": 14,
+  "win_rate": 57.14,
+  "profit_factor": 5.03,
+  "biggest_winner": 2059.0,
+  "biggest_loser": -366.0,
+  "held_loser": -366.0,
+  "exits": [
+   {
+    "exit": "Session Close",
+    "trades": 7,
+    "pnl": 5318.0,
+    "favorable": 1140.21,
+    "adverse": -149.07
+   },
+   {
+    "exit": "XL",
+    "trades": 4,
+    "pnl": 2611.0,
+    "favorable": 942.0,
+    "adverse": -324.25
+   },
+   {
+    "exit": "XS",
+    "trades": 2,
+    "pnl": -732.0,
+    "favorable": 222.0,
+    "adverse": -360.5
+   },
+   {
+    "exit": "Short",
+    "trades": 1,
+    "pnl": -101.0,
+    "favorable": 584.5,
+    "adverse": -180.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 SI 15m"
+ ],
+ "empty_charts": [
+  "GC 1h"
+ ],
+ "version": 5,
+ "answer": {
+  "because": "The EMA trend filter is disabled (`min_slope=0.0`), so `ema_up` and `ema_dn` are always true, making `ema_len` and `ema_slope_len` dead inputs. The last result at `confirm_candles=2` produced 2 trades with profit -$1,972 and profit factor 0.031 \u2014 the entry is too loose. Raising `confirm_candles` back to 3 (the script's own default) tightens the confirmation requirement without repeating the failed change.",
+  "script": null,
+  "params": {
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope": 0.0,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 2000.0,
+   "tp_dollars": 2500.0,
+   "use_breakeven": false,
+   "be_trigger_dollars": 150.0
+  },
+  "settings": {
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope": 0.0,
+   "confirm_candles": 2,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 2000.0,
+   "tp_dollars": 2500.0,
+   "use_breakeven": false,
+   "be_trigger_dollars": 150.0
+  },
+  "redesign": false
+ },
+ "asks": 1,
+ "read": true,
+ "stalled": true
+}

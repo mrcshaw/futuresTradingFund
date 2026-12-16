@@ -1,0 +1,125 @@
+//@version=5
+// Built from: the owner's drawing of 2026-12-15 (price up through the band, down under the middle, back up to the middle).
+// Put this on the NQ1! (or MNQ1!) 5-minute chart.
+// Short: 1) a candle reaches the upper Bollinger Band (20, 2); 2) later a candle closes under the middle of the band;
+//        3) price comes back up and touches or crosses the middle, and that candle closes back under the middle:
+//        sell at that close.
+// Long:  the same upside down: the lower band, a close over the middle, a dip to the middle that closes back over it.
+// One trade a day, off the open: the setup starts at the 09:30 New York open (nothing from the night counts) and
+// the entry must come by the last-entry time. A setup is forgotten after setup_bars candles, or when the opposite
+// band is reached first.
+// Stop and take profit are a fixed number of dollars from the entry ($1,000 and $2,000 on NQ); out at 15:55.
+strategy("NQ Band Pullback to the Middle 5m", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=1, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+sess_bar_hr = hour(time, "America/New_York")
+sess_bar_mn = minute(time, "America/New_York")
+sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
+sess_clock_start = sess_start_hr * 100 + sess_start_mn
+sess_clock_end = sess_end_hr * 100 + sess_end_mn
+in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
+if not in_session
+    strategy.close_all(comment="Session")
+bb_length    = input.int(20, "Band length", minval=2)
+bb_mult      = input.float(2.0, "Band width (standard deviations)", minval=0.5, step=0.25)
+setup_bars   = input.int(30, "Candles a setup stays alive", minval=3)
+use_long     = input.bool(true, "Take longs")
+use_short    = input.bool(true, "Take shorts")
+start_hr     = input.int(9, "Entries from (hour, New York)")
+start_mn     = input.int(30, "Entries from (minute)")
+last_hr      = input.int(11, "Last entry (hour, New York)")
+last_mn      = input.int(0, "Last entry (minute)")
+max_trades   = input.int(1, "Most trades a day", minval=1)
+from_open    = input.bool(true, "Setups start at the 09:30 open (ignore the night)")
+out_hr       = input.int(15, "Close the trade at (hour, New York)")
+out_mn       = input.int(55, "Close the trade at (minute)")
+pv           = input.float(20, "Point Value ($)")
+stop_dollars = input.int(1000, "Stop ($): 1000 is 50 NQ points; on MNQ set the point value to 2 and 100 here", minval=10, maxval=5000)
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+tp_dollars   = input.int(2000, "Take Profit ($)", minval=10)
+
+float basis = ta.sma(close, bb_length)
+float spread = ta.stdev(close, bb_length)
+float upper = basis + bb_mult * spread
+float lower = basis - bb_mult * spread
+
+// Short setup: 0 none, 1 the upper band was reached, 2 then a close under the middle. Long setup the same way.
+var int short_step = 0
+var int short_bar = 0
+var int long_step = 0
+var int long_bar = 0
+bool short_entry = false
+bool long_entry = false
+int open_clock = hour(time, "America/New_York") * 100 + minute(time, "America/New_York")
+bool day_session = open_clock >= 930 and open_clock < 1600
+if from_open and open_clock == 930
+    short_step := 0
+    long_step := 0
+if not na(basis) and (day_session or not from_open)
+    // the short side
+    if high >= upper
+        short_step := 1
+        short_bar := bar_index
+    else if short_step == 1 and close < basis
+        short_step := 2
+    else if short_step == 2 and high >= basis and close < basis
+        short_entry := true
+        short_step := 0
+    if short_step > 0 and (bar_index - short_bar > setup_bars or low <= lower)
+        short_step := 0
+    // the long side
+    if low <= lower
+        long_step := 1
+        long_bar := bar_index
+    else if long_step == 1 and close > basis
+        long_step := 2
+    else if long_step == 2 and low <= basis and close > basis
+        long_entry := true
+        long_step := 0
+    if long_step > 0 and (bar_index - long_bar > setup_bars or high >= upper)
+        long_step := 0
+
+int clock_close = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+bool entry_hours = clock_close > start_hr * 100 + start_mn and clock_close <= last_hr * 100 + last_mn
+bool closing_time = clock_close >= out_hr * 100 + out_mn and clock_close < 1800
+var int trades_today = 0
+if ta.change(time("D")) != 0
+    trades_today := 0
+
+float own_long_stop = close - stop_dollars / pv
+float own_short_stop = close + stop_dollars / pv
+float own_long_target = close + tp_dollars / pv
+float own_short_target = close - tp_dollars / pv
+
+if strategy.position_size == 0 and entry_hours and not closing_time and trades_today < max_trades
+    if short_entry and use_short
+        trades_today += 1
+        if in_session
+            strategy.entry("Pullback short", strategy.short)
+        strategy.exit("XS", "Pullback short", stop=own_short_stop, limit=own_short_target)
+    else if long_entry and use_long
+        trades_today += 1
+        if in_session
+            strategy.entry("Pullback long", strategy.long)
+        strategy.exit("XL", "Pullback long", stop=own_long_stop, limit=own_long_target)
+if strategy.position_size != 0 and closing_time
+    strategy.close_all(comment="Out at 15:55")
+plot(upper, "Band upper", color=#F23645)
+plot(basis, "Band middle", color=#FFEB3B)
+plot(lower, "Band lower", color=#089981)
+plotshape(short_entry, "Short setup", shape.triangledown, location.abovebar, color.red, size=size.tiny)
+plotshape(long_entry, "Long setup", shape.triangleup, location.belowbar, color.lime, size=size.tiny)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

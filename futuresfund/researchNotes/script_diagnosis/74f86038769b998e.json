@@ -1,0 +1,26 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The last run produced 0 trades \u2014 with pivotLength at 28 the pivots are rare and probabilityThreshold 0.7 rejects nearly every one of them, so no support/resistance zone is ever marked `detectedByRegression` and neither `go_long` nor `go_short` can fire; the probe at a low threshold was the only setting that produced multiple trades (7), so the entry gate, not a length, is the miss. Lowering the regression probability floor re-admits zones and lets the retest entry trigger again without touching ",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "pivotLength": 28,
+   "probabilityThreshold": 0.5,
+   "trade_breaks": false
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "pivotLength": 28,
+   "probabilityThreshold": 0.7,
+   "trade_breaks": false
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "reviewed": [
+  "7 MBT 1h"
+ ]
+}

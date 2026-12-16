@@ -134,5 +134,8 @@
   "7 MES 1h"
  ],
  "empty_charts": [],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "repairs": 3
 }

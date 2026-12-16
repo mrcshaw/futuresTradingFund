@@ -151,6 +151,7 @@
   "30 MES 5m",
   "365 M2K 15m",
   "365 MBT 5m",
+  "7 M2K 15m",
   "7 MBT 5m",
   "7 MES 1h"
  ],
@@ -158,6 +159,6 @@
   "MBT 1h"
  ],
  "version": 5,
- "asks": 1,
- "read": false
+ "asks": 2,
+ "read": true
 }

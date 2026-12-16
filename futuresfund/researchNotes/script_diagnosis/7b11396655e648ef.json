@@ -1,0 +1,36 @@
+{
+ "reviewed": [
+  "30 PA 5m",
+  "30 PL 5m",
+  "90 HG 5m"
+ ],
+ "version": 5,
+ "stalled": true,
+ "answer": {
+  "because": "The 30-day stage needs a 55% win rate but this run only hit 42.3%; raising `min_delta_pct` from 10 to 20 (the golden strategy's POC delta threshold) makes the breakout entry more selective, filtering out weaker delta signals that are more likely to be losers, which should lift the win rate toward the required 55%.",
+  "script": null,
+  "params": {
+   "profile_lookback": 225,
+   "profile_rows": 22,
+   "min_delta_pct": 20.0,
+   "min_slope": 0.0,
+   "confirm_candles": 1,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 23,
+   "tp_dollars": 1000.0
+  },
+  "settings": {
+   "profile_lookback": 225,
+   "profile_rows": 22,
+   "min_delta_pct": 10.0,
+   "min_slope": 0.0,
+   "confirm_candles": 1,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 23,
+   "tp_dollars": 1000.0
+  },
+  "redesign": false
+ }
+}

@@ -51,7 +51,7 @@ def _node(script):
 class LibraryTableTests(unittest.TestCase):
     def setUp(self):
         app = (STATIC / "app.js").read_text(encoding="utf-8")
-        names = ("money", "atSize", "fullSize", "libraryExpectancy", "libraryRisk", "libraryExpectancyR", "rMultiple", "escapeHtml", "librarySortValue", "sortLibraryRows", "libraryRowTip", "libraryRow",
+        names = ("money", "atSize", "fullSize", "tradeAverages", "libraryExpectancy", "libraryRisk", "libraryExpectancyR", "rMultiple", "escapeHtml", "librarySortValue", "sortLibraryRows", "libraryRowTip", "recentCell", "libraryRow",
                  "wholeDollars", "provingAttempts", "provingCell")
         self.code = "".join(_function(app, name) for name in names)
 
@@ -67,12 +67,12 @@ class LibraryTableTests(unittest.TestCase):
         self.assertNotIn(">$900.00</td>", html)
         self.assertNotIn(">$1,200.00</td>", html)
         # Net profit and max drawdown are the backtest as filed on the ES chart, what TradingView shows,
-        # then total trades, percent profitable, profit factor, the expectancy ($12,880 over 80 trades), the biggest
+        # then total trades, percent profitable, profit factor, the average win and loss, the expectancy ($12,880 over 80 trades), the biggest
         # win and loss, and the months to pass.
         self.assertIn(">$12,880.00</td>\n    <td title=", html)
-        self.assertIn(">$3,000.00</td>\n    <td>80</td>\n    <td>55%</td>\n    <td>1.6</td>\n    <td>$161.00</td>\n    <td title=\"No dollar stop is recorded\"></td>\n    <td></td>\n    <td></td>\n    <td>5</td>", html)
+        self.assertIn(">$3,000.00</td>\n    <td>80</td>\n    <td>55%</td>\n    <td>1.6</td>\n    <td>$780.61</td>\n    <td>-$596.30</td>\n    <td>$161.00</td>\n    <td title=\"No dollar stop is recorded\"></td>\n    <td></td>\n    <td></td>\n    <td>5</td>", html)
         biggest = self._rows([{**MICRO, "biggest_winner": 4100.0, "biggest_loser": -1250.5}])[0]
-        self.assertIn("<td>1.6</td>\n    <td>$161.00</td>\n    <td title=\"No dollar stop is recorded\"></td>\n    <td>$4,100.00</td>\n    <td>-$1,250.50</td>\n    <td>5</td>", biggest)
+        self.assertIn("<td>1.6</td>\n    <td>$780.61</td>\n    <td>-$596.30</td>\n    <td>$161.00</td>\n    <td title=\"No dollar stop is recorded\"></td>\n    <td>$4,100.00</td>\n    <td>-$1,250.50</td>\n    <td>5</td>", biggest)
         # The hover gives the one-micro run and what the TradingView tester shows on the ES chart.
         self.assertIn("One MES: $1,200.00 profit, $300.00 drawdown.", html)
         self.assertIn("on the ES chart at one contract shows $12,880.00 profit and $3,000.00 drawdown.", html)
@@ -108,6 +108,22 @@ class LibraryTableTests(unittest.TestCase):
             "sortLibraryRows(rows, {key: 'expectancy', dir: 'desc'}); console.log(JSON.stringify(rows.map((row) => row.id)));"
         )
         self.assertEqual(_node(script), ["z", "c"])
+
+    def test_each_row_shows_its_average_win_and_loss(self):
+        # Owner, 2026-12-09: the average win, the average loss, and the expectancy from them. 100 trades at 40% won,
+        # $600 average win and $300 average loss: $6,000 net, a profit ratio of 2, a profit factor of 1.333.
+        row = {**OWN, "net_profit": 6000.0, "trades": 100, "win_rate": 40, "profit_ratio": 2, "profit_factor": 1.333}
+        shown = self._rows([row])[0]
+        self.assertIn(">$600.00</td>", shown)
+        self.assertIn(">-$300.00</td>", shown)
+        self.assertIn(">$60.00</td>", shown)          # 0.4 x $600 - 0.6 x $300
+        no_ratio = self._rows([{**row, "profit_ratio": None, "profit_factor": 1.3333333}])[0]
+        self.assertIn(">$600.00</td>", no_ratio)       # worked out from the profit factor instead
+        script = self.code + (
+            f"const rows = {json.dumps([row, {**row, 'id': 'z', 'profit_ratio': 4}])};"
+            "sortLibraryRows(rows, {key: 'average_win', dir: 'desc'}); console.log(JSON.stringify(rows.map((r) => r.id)));"
+        )
+        self.assertEqual(_node(script), ["c", "z"])   # a ratio of 4 at the same net is a $240 average win
 
     def test_each_row_shows_its_expectancy_in_r(self):
         # 1R is the dollar stop times the contracts each entry trades: $2,500 over 60 trades is $41.67, over $100 is 0.42R.

@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the SI 15-minute chart. At $100,663 the year needs a win rate of at least 60 percent. This run's win rate is 41.8 percent, so it was not filed. created_si_15m_delta_poc_breakout_with_vwma_tren.pine was kept in unprovenStrategies and is not tested again.

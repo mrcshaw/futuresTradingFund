@@ -1,0 +1,171 @@
+{
+ "sessions": 21,
+ "unread": [
+  "trail_pct"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -322.0,
+   "max_drawdown": 322.0,
+   "trades": 2
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -372.0,
+   "max_drawdown": 372.0,
+   "trades": 2
+  },
+  "vidya_length": {
+   "value": 40,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "vidya_momentum": {
+   "value": 5,
+   "net_profit": -1608.0,
+   "max_drawdown": 1608.0,
+   "trades": 3
+  },
+  "band_distance": {
+   "value": 0.5,
+   "net_profit": -2355.0,
+   "max_drawdown": 2549.5,
+   "trades": 5
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -1417.5,
+   "max_drawdown": 2249.5,
+   "trades": 5
+  },
+  "sess_start_hr": {
+   "value": 23,
+   "net_profit": -1608.0,
+   "max_drawdown": 1608.0,
+   "trades": 3
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": -536.0,
+   "max_drawdown": 536.0,
+   "trades": 1
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -1417.5,
+   "max_drawdown": 2249.5,
+   "trades": 5
+  }
+ },
+ "flat": [
+  "use_trail",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "shadow",
+  "cooldown_bars",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 25000.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 2.0,
+   "shadow": true,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -1072.0,
+  "max_drawdown": 1072.0,
+  "trades": 2,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -536.0,
+  "biggest_loser": -536.0,
+  "held_loser": -536.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": -536.0,
+    "favorable": 82.0,
+    "adverse": -530.5
+   },
+   {
+    "exit": "XL",
+    "trades": 1,
+    "pnl": -536.0,
+    "favorable": 169.5,
+    "adverse": -530.5
+   }
+  ]
+ },
+ "reviewed": [],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "answer": {
+  "because": "The script is losing money with only 2 trades and 0% win rate, and the search shows cooldown_bars has the second-highest impact on profit ($5,228 over 2478 moves). Decreasing cooldown from 5 to 0 allows the script to trade more frequently, which may generate more opportunities to find winning trades.",
+  "script": null,
+  "params": {
+   "trade_contracts": 1,
+   "pv": 25000.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 2.0,
+   "shadow": true,
+   "cooldown_bars": 0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "settings": {
+   "trade_contracts": 1,
+   "pv": 25000.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 2.0,
+   "shadow": true,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "redesign": false
+ }
+}

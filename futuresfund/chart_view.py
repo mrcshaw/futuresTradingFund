@@ -29,9 +29,47 @@ def chart_payload(contract: str, timeframe: str, limit: int = 160) -> dict:
         "orders": orders,
         "last": last,
         "count": len(candles),
+        "levels": _levels(root, frame, candles, last),
         "indicators": _indicators(shown),
         "note": "" if shown else f"No market file is loaded for {contract}. Each instrument is read from its chartData folder, such as chartData/ym.",
     }
+
+
+# The 1-hour bars the key levels read are built again at most this often. Only closed hours make a
+# level, and the chart's own latest close picks the side, so a minute-old copy draws the same lines.
+_HOURLY_SECONDS = 60
+_HOURLY: dict = {}
+
+
+def _hourly(root: str) -> list[dict]:
+    import time
+
+    now = time.monotonic()
+    kept = _HOURLY.get(root)
+    if kept is None or now - kept[0] > _HOURLY_SECONDS:
+        kept = (now, _candles(root, "1h"))
+        _HOURLY[root] = kept
+    return kept[1]
+
+
+def _levels(root: str, frame: str, candles: list[dict], last: dict | None) -> dict | None:
+    """The nearest key 1-hour resistance above the latest close and support below it."""
+    from futuresfund.key_levels import nearest_levels
+
+    if not last:
+        return None
+    try:
+        hourly = candles if frame == "1h" else _hourly(root)
+        found = nearest_levels(hourly, float(last["c"])) if hourly else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not found:
+        return None
+    for side in ("resistance", "support"):
+        level = found.get(side)
+        if level and level.get("t"):
+            level["et"] = _eastern(level["t"])
+    return found
 
 
 def _indicators(candles: list[dict]) -> list[str]:
@@ -185,7 +223,11 @@ def _history(root: str, frame: str) -> list[dict]:
                         break
         if not cached:
             cached = _research_history(root, frame)
-        _HISTORY.clear()
+        # The chart's own frame and the 1-hour bars the key levels read are both kept.
+        for old in [kept for kept in _HISTORY if kept[:2] == key[:2]]:
+            _HISTORY.pop(old, None)
+        while len(_HISTORY) >= 4:
+            _HISTORY.pop(next(iter(_HISTORY)))
         _HISTORY[key] = cached
     return list(cached)
 

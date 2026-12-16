@@ -1,0 +1,1 @@
+created_si_delta_poc_breakout_with_band_trend_2.pine had no profit after 20 attempts. It was scrapped. The researcher who wrote it will create a new script.

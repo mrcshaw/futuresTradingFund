@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the CL 15-minute chart. The library keeps a strategy after at least 59 trades. This run has 23, so it was not filed. created_cl_15m_poc_delta_breakout_with_trend_gat_2.pine was kept in unprovenStrategies and is not tested again.

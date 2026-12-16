@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the MBT 15-minute chart. At $3,317 the year needs a win rate of at least 80 percent. This run's win rate is 51.7 percent, so it was not filed. created_mbt_15m_delta_volume_breakout_trend_blen.pine was kept in unprovenStrategies and is not tested again.

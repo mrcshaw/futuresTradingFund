@@ -1,0 +1,113 @@
+//@version=5
+// Noise Band Trend Breakout. Day session, 5 min chart, New York time.
+// Rules: price on the right side of a rising (falling) 16 SMA, close breaks the prior 8 bars' high (low),
+// 20-bar efficiency ratio above 0.40, close outside the noise band, entries 9:40-15:00.
+// Noise band: the average move from the 9:30 open at this time of day over the last 14 sessions
+// (Zarattini, Aziz & Barbon, "Beat the Market", 2024).
+// Exit: the desk's standard dollar stop from the entry, trailed the same distance from the best high (low) since entry, flat at 15:55.
+strategy("Noise Band Trend Breakout", overlay=true, default_qty_type=strategy.fixed, default_qty_value=1,
+     initial_capital=50000, process_orders_on_close=true,
+     commission_type=strategy.commission.cash_per_contract, commission_value=5.5, slippage=1)
+// ===== DOLLAR STOP: the desk converted the ATR exit to this stop =====
+pv = input.float(20, "Point Value ($)")
+stop_dollars = input.int(100, "Stop ($)", minval=10, maxval=5000, step=10)
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+// Inputs
+sma_len = input.int(16, "Trend SMA length", minval=2, maxval=200)
+brk_len = input.int(8, "Breakout lookback (bars)", minval=1, maxval=100)
+er_len = input.int(20, "Efficiency ratio length", minval=2, maxval=200)
+er_min = input.float(0.40, "Efficiency ratio minimum", minval=0.0, maxval=1.0, step=0.05)
+noise_days = input.int(14, "Noise band sessions", minval=1, maxval=30)
+use_trail = input.bool(true, "Use trailing stop")
+entry_start = input.int(940, "First entry (HHMM)", minval=930, maxval=1555)
+entry_end = input.int(1500, "Last entry (HHMM)", minval=930, maxval=1555)
+flat_at = input.int(1555, "Flat at (HHMM)", minval=935, maxval=1600)
+
+tz = "America/New_York"
+open_hm = hour(time, tz) * 100 + minute(time, tz)
+close_hm = hour(time_close, tz) * 100 + minute(time_close, tz)
+day_bar = open_hm >= 930 and open_hm < 1600
+session_ended = close_hm >= flat_at or not day_bar
+
+// Indicators
+sma = ta.sma(close, sma_len)
+prior_high = ta.highest(high, brk_len)[1]
+prior_low = ta.lowest(low, brk_len)[1]
+path = math.sum(math.abs(close - close[1]), er_len)
+er = path > 0 ? math.abs(close - close[er_len]) / float(path) : 0.0
+
+// Noise band: one slot per bar of the day session, a ring of the last noise_days sessions per slot
+SLOTS = 400
+var float day_open = na
+var int day_count = 0
+var moves = array.new_float(SLOTS * 30, 0.0)
+var sums = array.new_float(SLOTS, 0.0)
+var counts = array.new_int(SLOTS, 0)
+float upper = na
+float lower = na
+if day_bar
+    if open_hm == 930 or na(day_open) or (day_bar and not day_bar[1])
+        day_open := open
+        day_count += 1
+    bar_minutes = timeframe.in_seconds() / 60.0
+    slot = math.min(SLOTS - 1, int(((hour(time, tz) * 60 + minute(time, tz)) - 570) / float(bar_minutes)))
+    if array.get(counts, slot) >= noise_days
+        sigma = array.get(sums, slot) / float(noise_days)
+        upper := day_open * (1 + sigma)
+        lower := day_open * (1 - sigma)
+    // Today's move joins the average only after it is read, so the band uses the last noise_days sessions
+    ring = day_count % noise_days
+    cell = ring * SLOTS + slot
+    move = math.abs(close / day_open - 1)
+    if array.get(counts, slot) >= noise_days
+        array.set(sums, slot, array.get(sums, slot) - array.get(moves, cell))
+    else
+        array.set(counts, slot, array.get(counts, slot) + 1)
+    array.set(moves, cell, move)
+    array.set(sums, slot, array.get(sums, slot) + move)
+
+// Entry conditions
+in_window = close_hm >= entry_start and close_hm <= entry_end
+long_cond = in_window and close > sma and sma > sma[1] and close > prior_high and er > er_min and not na(upper) and close > upper
+short_cond = in_window and close < sma and sma < sma[1] and close < prior_low and er > er_min and not na(lower) and close < lower
+
+// Execution
+var float stop_price = na
+var float best = na
+if strategy.position_size == 0 and not session_ended
+    if long_cond
+        strategy.entry("Long", strategy.long)
+        stop_price := close - stop_dollars / pv
+        best := high
+    else if short_cond
+        strategy.entry("Short", strategy.short)
+        stop_price := close + stop_dollars / pv
+        best := low
+
+// Trailing stop from the best price since the entry; it only moves in the trade's favor
+if strategy.position_size > 0 and not na(stop_price)
+    best := math.max(best, high)
+    if use_trail
+        stop_price := math.max(stop_price, best - stop_dollars / pv)
+if strategy.position_size < 0 and not na(stop_price)
+    best := math.min(best, low)
+    if use_trail
+        stop_price := math.min(stop_price, best + stop_dollars / pv)
+
+if not na(stop_price)
+    strategy.exit("Long stop", "Long", stop=stop_price)
+    strategy.exit("Short stop", "Short", stop=stop_price)
+
+// Always flat at 15:55
+if session_ended
+    strategy.close_all("15:55 flat")
+if strategy.position_size == 0 and session_ended
+    stop_price := na
+    best := na
+
+plot(sma, "Trend SMA", color=color.orange)
+plot(upper, "Noise band upper", color=color.green, style=plot.style_linebr)
+plot(lower, "Noise band lower", color=color.red, style=plot.style_linebr)

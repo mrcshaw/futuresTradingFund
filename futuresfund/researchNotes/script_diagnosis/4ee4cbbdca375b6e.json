@@ -1,0 +1,35 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The session window (08:00\u201309:00) is only one hour wide, so trades are closed by the session close before the stop or take profit can trigger, which is why stop_dollars and tp_dollars had no effect on the result. The best measured attempt (pivotLength=128, probabilityThreshold=0.8548) earned $6,761 profit with 77.78% win rate and only $2,856 drawdown, so the search should return to those settings and widen the session window to let trades run longer and reach their targets.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "stop_dollars": 5000,
+   "tp_dollars": 7500,
+   "pivotLength": 16,
+   "targetRespects": 250,
+   "probabilityThreshold": 0.2137,
+   "cooldown_bars": 14,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "stop_dollars": 5000,
+   "tp_dollars": 7500,
+   "pivotLength": 16,
+   "targetRespects": 250,
+   "probabilityThreshold": 0.2137,
+   "cooldown_bars": 14,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 9
+  },
+  "redesign": false
+ },
+ "version": 5
+}

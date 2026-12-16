@@ -1,0 +1,35 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The last run produced only 1 trade, missing the 2-trade minimum for the 7-day stage, while the slope gate `min_slope=0.9376` is the strictest filter blocking additional crossovers from entering; lowering it to 0.5 should admit one more qualifying signal while staying above the 0.2344 level that produced negative profit across 11 trades.",
+  "script": null,
+  "params": {
+   "stop_dollars": 250,
+   "tp_dollars": 1500,
+   "ema55_len": 138,
+   "sma_len": 6,
+   "ema55_slope_len": 11,
+   "min_slope": 0.5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8
+  },
+  "settings": {
+   "stop_dollars": 250,
+   "tp_dollars": 1500,
+   "ema55_len": 138,
+   "sma_len": 6,
+   "ema55_slope_len": 11,
+   "min_slope": 0.9376,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "reviewed": [
+  "7 GC 1h",
+  "7 YM 1h"
+ ]
+}

@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the MBT 15-minute chart. The library keeps a profit over $7,000 a year ($583 a month) on this chart. This run made $1,608, so it was not filed. created_mbt_15m_delta_volume_breakout_with_poc_c.pine was kept in unprovenStrategies and is not tested again.

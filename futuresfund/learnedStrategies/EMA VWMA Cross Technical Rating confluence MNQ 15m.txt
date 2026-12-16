@@ -1,4 +1,4 @@
-//@version=6
+//@version=5
 // MNQ. The trade is the EMA crossing the 144 VWMA.
 // Long when EMA crosses above VWMA. Short when EMA crosses below VWMA.
 // Added 2026-11-08: a new entry is taken only when TradingView Technical Ratings on 2m, 15m, 60m and 240m agree
@@ -92,7 +92,7 @@ tr_calc() =>
         if not na(v)
             ma_sum += v
             ma_n += 1
-    float ratingMA = ma_n > 0 ? ma_sum / ma_n : float(na)
+    float ratingMA = ma_n > 0 ? ma_sum / float(ma_n) : float(na)
 
     // Trend for the Stochastic RSI and Bull Bear Power votes
     float trend_ma = ta.sma(close, 50)
@@ -104,7 +104,7 @@ tr_calc() =>
     float rsi_chg = ta.change(close)
     float rsi_up = ta.rma(math.max(rsi_chg, 0), 14)
     float rsi_dn = ta.rma(-math.min(rsi_chg, 0), 14)
-    float rsi14 = rsi_dn == 0 ? 100.0 : rsi_up == 0 ? 0.0 : 100 - 100 / (1 + rsi_up / rsi_dn)
+    float rsi14 = rsi_dn == 0 ? 100.0 : rsi_up == 0 ? 0.0 : 100 - 100 / float(1 + rsi_up / rsi_dn)
     float rsi14_prev = rsi14[1]
     bool rsi_buy  = rsi14 < 30 and rsi14_prev < rsi14
     bool rsi_sell = rsi14 > 70 and rsi14_prev > rsi14
@@ -123,8 +123,8 @@ tr_calc() =>
     float cci_dev = 0.0
     for j = 0 to 19
         cci_dev += math.abs(close[j] - cci_ma)
-    cci_dev := cci_dev / 20
-    float cci = na(cci_ma) ? float(na) : cci_dev == 0 ? 0.0 : (close - cci_ma) / (0.015 * cci_dev)
+    cci_dev := cci_dev / 20.0
+    float cci = na(cci_ma) ? float(na) : cci_dev == 0 ? 0.0 : (close - cci_ma) / float(0.015 * cci_dev)
     bool cci_buy  = cci < -100 and cci > cci[1]
     bool cci_sell = cci > 100 and cci < cci[1]
     float r_cci = (na(cci) or na(cci[1])) ? float(na) : vote(cci_buy, cci_sell)
@@ -139,7 +139,7 @@ tr_calc() =>
     float di_plus = 100 * ta.rma(plus_dm, 14) / tr_rma
     float di_minus = 100 * ta.rma(minus_dm, 14) / tr_rma
     float di_sum = di_plus + di_minus
-    float adx = 100 * ta.rma(math.abs(di_plus - di_minus) / (di_sum == 0 ? 1 : di_sum), 14)
+    float adx = 100 * ta.rma(math.abs(di_plus - di_minus) / float(di_sum == 0 ? 1 : di_sum), 14)
     bool adx_buy  = adx > 20 and di_plus[1] < di_minus[1] and di_plus > di_minus
     bool adx_sell = adx > 20 and di_plus[1] > di_minus[1] and di_plus < di_minus
     float r_adx = (na(adx) or na(di_plus[1]) or na(di_minus[1])) ? float(na) : vote(adx_buy, adx_sell)
@@ -174,7 +174,7 @@ tr_calc() =>
     // ta.wpr(14) written out
     float wpr_hi = ta.highest(high, 14)
     float wpr_lo = ta.lowest(low, 14)
-    float wpr = wpr_hi == wpr_lo ? float(na) : 100 * (close - wpr_hi) / (wpr_hi - wpr_lo)
+    float wpr = wpr_hi == wpr_lo ? float(na) : 100 * (close - wpr_hi) / float(wpr_hi - wpr_lo)
     bool wpr_buy  = wpr < -80 and wpr > wpr[1]
     bool wpr_sell = wpr > -20 and wpr < wpr[1]
     float r_wpr = (na(wpr) or na(wpr[1])) ? float(na) : vote(wpr_buy, wpr_sell)
@@ -190,10 +190,10 @@ tr_calc() =>
     // Ultimate Oscillator (7, 14, 28)
     float bp_uo = close - math.min(low, close[1])
     float tr_uo = math.max(high, close[1]) - math.min(low, close[1])
-    float avg7  = math.sum(bp_uo, 7) / math.sum(tr_uo, 7)
-    float avg14 = math.sum(bp_uo, 14) / math.sum(tr_uo, 14)
-    float avg28 = math.sum(bp_uo, 28) / math.sum(tr_uo, 28)
-    float uo = 100 * (4 * avg7 + 2 * avg14 + avg28) / 7
+    float avg7  = math.sum(bp_uo, 7) / float(math.sum(tr_uo, 7))
+    float avg14 = math.sum(bp_uo, 14) / float(math.sum(tr_uo, 14))
+    float avg28 = math.sum(bp_uo, 28) / float(math.sum(tr_uo, 28))
+    float uo = 100 * (4 * avg7 + 2 * avg14 + avg28) / 7.0
     float r_uo = na
     if not na(uo)
         r_uo := vote(uo > 70, uo < 30)
@@ -204,9 +204,9 @@ tr_calc() =>
         if not na(v)
             osc_sum += v
             osc_n += 1
-    float ratingOsc = osc_n > 0 ? osc_sum / osc_n : float(na)
+    float ratingOsc = osc_n > 0 ? osc_sum / float(osc_n) : float(na)
 
-    float ratingTotal = na(ratingMA) ? ratingOsc : na(ratingOsc) ? ratingMA : (ratingMA + ratingOsc) / 2
+    float ratingTotal = na(ratingMA) ? ratingOsc : na(ratingOsc) ? ratingMA : (ratingMA + ratingOsc) / 2.0
     [ratingTotal, ratingOsc, ratingMA]
 
 [tr_total, tr_osc, tr_ma] = tr_calc()

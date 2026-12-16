@@ -1,0 +1,50 @@
+{
+ "reviewed": [
+  "365 CL 15m",
+  "365 CL 5m"
+ ],
+ "answer": {
+  "because": "The year is $13,311 short of $45,000 with a 47 percent win rate, and every exit except the 141 Session Close trades (+$46,199) lost money, so the profit comes from trades held to the session end while the quick re-entries after a close give it back. Of the measured responses, cooldown_bars at 20 is the only move that raises profit and lowers drawdown together on the last 21 sessions (profit 544 \u2192 2,935, drawdown 1,628.5 \u2192 1,087.5, trades 16 \u2192 15), and it is the third-largest mover in the search ",
+  "script": null,
+  "params": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 3000,
+   "tp_dollars": 3500,
+   "i_vf_en": true,
+   "i_ce_p1": 14,
+   "i_ce_gam": 0.879,
+   "i_ce_kap": 2,
+   "i_am_cb": true,
+   "i_am_cc": false,
+   "i_am_cf": true,
+   "cooldown_bars": 20,
+   "use_session": true,
+   "sess_start_hr": 22,
+   "sess_start_mn": 0,
+   "sess_end_hr": 5,
+   "sess_end_mn": 1
+  },
+  "settings": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 3000,
+   "tp_dollars": 3500,
+   "i_vf_en": true,
+   "i_ce_p1": 14,
+   "i_ce_gam": 0.879,
+   "i_ce_kap": 2,
+   "i_am_cb": true,
+   "i_am_cc": false,
+   "i_am_cf": true,
+   "cooldown_bars": 1,
+   "use_session": true,
+   "sess_start_hr": 22,
+   "sess_start_mn": 0,
+   "sess_end_hr": 5,
+   "sess_end_mn": 1
+  },
+  "redesign": false
+ },
+ "version": 5
+}

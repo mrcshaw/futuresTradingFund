@@ -1,0 +1,451 @@
+//@version=5
+// Built from: the owner's First Candle ROC strategy and the Bollinger Band re-entry, measured 2026-12-15 on NQ one-minute bars.
+// Works on any chart from 1 to 15 minutes: set "Opening candle (minutes)" and the script builds its own opening
+// candle and ROC candles of that size. The band is the chart's own band (20 candles of the chart).
+// Trade 1: at the close of the opening candle of the day session (09:30 plus the minutes you set, New York; on a
+//          chart with longer candles, the first chart candle that closes at or after that time), in the direction
+//          of the Rate of Change (9) of candles of that many minutes: long above zero, short below.
+//          "Direction from": the ROC, the opening candle's colour, or both (trade only when they agree).
+//          "Opening candle size": the opening candle's range (high to low) against the average range of the 20
+//          candles of the same size before it. Smaller than that ("too small") picks the side another way:
+//            Skip the day / Trade the other way / Premarket big candles (the side of the 3 biggest candles from
+//            08:00 to 09:30, summed) / Away from the longer wick / Premarket seller-buyer level: the biggest
+//            red premarket candle marks a seller zone (its open up to its high) and the biggest green one a
+//            buyer zone (its low up to its open); an opening candle that reaches the seller zone and closes
+//            back under its top sells, one that reaches the buyer zone and closes back over its bottom buys
+//            (when it reaches both, the bigger premarket candle decides). The two premarket candles are
+//            labelled with their level and size / Wait for a big candle: check each next candle of the same
+//            size, for up to "Wait for a big candle" minutes, and trade the first one that is big enough.
+//          Days without a trade get a label saying why.
+//          "Very big opening candle": past this many times the average (0 = off), the candle is treated as a
+//          blow-off: trade it, skip the day, or trade the other way.
+//          "Seller-buyer level: zone candle at least": the premarket candle must be this many times the average
+//          premarket candle (08:00-09:30) to count as a seller or buyer (0 = any size).
+//          "Long-wick candle": when the opening candle's body is under this % of its range, trade away from the
+//          longer wick (a long lower wick buys, a long upper wick sells), whatever its size (0 = off).
+//          "Minimum ROC": with the ROC in use, skip the day when it is smaller than this % either way (0 = off).
+//          The entry label says why: "Open ROC +0.52%", "Open green candle 4.1x", "Open premarket -69", ...
+// Trade 2: only when trade 1 is stopped out. One re-entry a day, until 15:30. "Re-entry type" picks how:
+//          Band close outside: the first close outside the Bollinger Band (20, 2) against the move re-enters the same
+//            way as trade 1 (a close under the lower band after a failed long buys again; over the upper band after a
+//            failed short sells again).
+//          Close back inside band: same side as trade 1, but waits for that close outside and then the first close
+//            back inside the band.
+//          Flip at once: the next candle after the stop goes the other way (the way that stopped trade 1).
+//          Flip on band close: the other way, on the first close outside the band in the direction that stopped it.
+//          Back through first entry: same side as trade 1, only once price closes back through trade 1's entry price.
+//          "No re-entry against the band middle" skips a long while the middle is falling and a short while it rises.
+//          "Re-enter only once up" keeps the second trade off until the strategy has made that many dollars.
+// Trade 3: from 12:00, a trend trade at the middle of the band: when the band's middle is rising (falling) and price
+//          is above (below) the day's 09:30 open, the first bar that dips to the middle and closes back above it
+//          buys (sells). One a day, only when no trade is open.
+// Market conditions: "Skip after a quiet night" skips the day when the overnight range (18:00 to 09:30) is under
+//          this share of the average day-session range of the last 20 days (0 = off). "Levels to trade" can turn
+//          the premarket buyer or seller level off.
+// Losing streaks: "Pause after losing trades in a row" stops real trading after that many losses in a row. The
+//          opening trade is then only taken on paper (labelled "Paper"); the first paper trade that reaches its
+//          take profit (or is in profit at 15:55) turns real trading back on. No re-entries while paused (0 = off).
+//          "While paused: Trade the other way" takes the opposite side of each paper trade for real, with the same
+//          stop and take profit, until the paper trade wins.
+// Order flow (a candle that closes up counts as buying, down as selling, by its volume):
+//          "re-enter only against the flow" drops the day's re-entry when the buying/selling of the candles just
+//          before it was already on the trade's side.
+// All trades: stop and take profit a fixed number of dollars from the entry ($4,000 and $2,000 on NQ). A trade still
+//             open 90 minutes after its entry is closed, win or lose (set the minutes to 0 to turn this off, or
+//             tick "only when losing"). Out at 15:55 at the latest.
+strategy("Final NQ Open ROC + Band Re-entry Order Flow", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1, max_labels_count=500, max_lines_count=500)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=3, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+sess_bar_hr = hour(time, "America/New_York")
+sess_bar_mn = minute(time, "America/New_York")
+sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
+sess_clock_start = sess_start_hr * 100 + sess_start_mn
+sess_clock_end = sess_end_hr * 100 + sess_end_mn
+in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
+if not in_session
+    strategy.close_all(comment="Session")
+
+open_minutes = input.int(5, "Opening candle (minutes): first trade at 09:30 + this; ROC uses candles this long", minval=1, maxval=60)
+roc_length   = input.int(9, "ROC length (opening-size candles)", minval=1)
+dir_mode     = input.string("Opening candle colour", "Direction from", options=["ROC", "Opening candle colour", "Candle colour and ROC agree"])
+min_candle_x = input.float(3.5, "Opening candle size: at least this many times the average of the 20 candles before it (0 = off)", minval=0, step=0.5)
+small_day    = input.string("Premarket seller-buyer level", "When the opening candle is too small", options=["Skip the day", "Trade the other way", "Premarket big candles", "Away from the longer wick", "Premarket seller-buyer level", "Wait for a big candle"])
+max_candle_x = input.float(0, "Very big opening candle: past this many times the average (0 = off)", minval=0, step=0.5)
+huge_mode    = input.string("Trade it", "Very big opening candle: what to do", options=["Trade it", "Skip the day", "Trade the other way"])
+zone_min_x   = input.float(1.5, "Seller-buyer level: zone candle at least this many times the average premarket candle (0 = any)", minval=0, step=0.5)
+wait_minutes = input.int(60, "Wait for a big candle: keep checking for this many minutes after the opening candle", minval=0)
+level_sides  = input.string("Both", "Seller-buyer level: levels to trade", options=["Both", "Seller only", "Buyer only"])
+min_night_x  = input.float(0.35, "Skip after a quiet night: overnight range under this share of the 20-day average day range (0 = off)", minval=0, step=0.05)
+zone_reach   = input.float(25, "Seller-buyer level: the opening candle may stop this % of the zone candle's size short of the zone", minval=0, step=5)
+show_levels  = input.bool(true, "Label the premarket seller and buyer candles")
+doji_pct     = input.float(0, "Long-wick candle: body under this % of the range trades away from the longer wick (0 = off)", minval=0, maxval=100, step=5)
+min_roc      = input.float(0.25, "Minimum ROC (%, either way; 0 = off)", minval=0, step=0.05)
+bb_length    = input.int(20, "Band length (chart candles)", minval=2)
+bb_mult      = input.float(2.0, "Band width (standard deviations)", minval=0.5, step=0.5)
+use_reentry  = input.bool(true, "Re-enter after a stopped first trade")
+reentry_mode = input.string("Close back inside band", "Re-entry type", options=["Band close outside", "Close back inside band", "Flip at once", "Flip on band close", "Back through first entry"])
+reentry_slope = input.bool(true, "No re-entry against the band middle (rising or falling over the bars below)")
+reentry_after = input.int(0, "Re-enter only once the strategy is up this many dollars (0 = always)", minval=0)
+use_midband  = input.bool(false, "Afternoon trend trade at the middle of the band")
+mid_hr       = input.int(12, "Afternoon trades from (hour, New York)")
+mid_mn       = input.int(0, "Afternoon trades from (minute)")
+slope_bars   = input.int(5, "Band middle rising or falling over (bars)", minval=1)
+last_hr      = input.int(15, "Last re-entry (hour, New York)")
+last_mn      = input.int(30, "Last re-entry (minute)")
+out_hr       = input.int(15, "Close the trade at (hour, New York)")
+out_mn       = input.int(55, "Close the trade at (minute)")
+pv           = input.float(20, "Point Value ($)")
+stop_dollars = input.int(1000, "Stop ($): 4000 is 200 NQ points; on MNQ set the point value to 2 and 400 here", minval=10, maxval=10000)
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+tp_dollars   = input.int(2000, "Take Profit ($)", minval=10)
+pause_after  = input.int(6, "Pause after this many losing trades in a row, until a paper trade wins (0 = off)", minval=0)
+pause_mode   = input.string("Trade the other way", "While paused", options=["Paper only", "Trade the other way"])
+reentry_flow = input.bool(true, "Order flow: drop a re-entry when the buying/selling just before it was already on its side")
+flow_bars    = input.int(4, "Order flow: candles counted before a re-entry", minval=1)
+exit_minutes = input.int(90, "Close a trade this many minutes after its entry (0 = off)", minval=0)
+exit_losing  = input.bool(false, "Time exit only when the trade is losing")
+
+// ===== closes of opening-size candles from the chart's bars, for the ROC =====
+float five_ms = open_minutes * 60000.0
+bool five_ends = time_close % five_ms == 0
+var float[] fives = array.new_float(0)
+if five_ends
+    array.push(fives, close)
+    if array.size(fives) > roc_length + 1
+        array.shift(fives)
+var float roc5 = na
+if five_ends and array.size(fives) == roc_length + 1
+    roc5 := 100 * (close - array.get(fives, 0)) / array.get(fives, 0)
+// ===== range of each opening-size candle; the opening candle against the 20 before it =====
+var float cur_hi = na
+var float cur_lo = na
+var float cur_op = na
+if na(cur_hi) or five_ends[1]
+    cur_hi := high
+    cur_lo := low
+    cur_op := open
+else
+    cur_hi := math.max(cur_hi, high)
+    cur_lo := math.min(cur_lo, low)
+// order flow from the chart's own candles: volume signed by the candle's colour
+float signed_vol = close > open ? volume : close < open ? -volume : 0.0
+float flow_before = math.sum(signed_vol, flow_bars)
+var float[] ranges = array.new_float(0)
+var float open_x = na
+if five_ends
+    array.push(ranges, cur_hi - cur_lo)
+    if array.size(ranges) > 21
+        array.shift(ranges)
+    if array.size(ranges) == 21
+        float prior_sum = 0.0
+        for k = 0 to 19
+            prior_sum += array.get(ranges, k)
+        open_x := prior_sum > 0 ? (cur_hi - cur_lo) / (prior_sum / 20) : na
+// premarket: opening-size candles that close from 08:00 to 09:30 New York
+var float[] pm_rng = array.new_float(0)
+var float[] pm_body = array.new_float(0)
+// biggest red and biggest green premarket candle: seller and buyer zones
+var float red_rng = na
+var float red_open = na
+var float red_high = na
+var int red_t = na
+var float grn_rng = na
+var float grn_open = na
+var float grn_low = na
+var int grn_t = na
+int five_close_min = hour(time_close, "America/New_York") * 60 + minute(time_close, "America/New_York")
+if five_ends and five_close_min > 8 * 60 and five_close_min <= 9 * 60 + 30
+    array.push(pm_rng, cur_hi - cur_lo)
+    array.push(pm_body, close - cur_op)
+    if close < cur_op and (na(red_rng) or cur_hi - cur_lo > red_rng)
+        red_rng := cur_hi - cur_lo
+        red_open := cur_op
+        red_high := cur_hi
+        red_t := time_close - int(five_ms)
+    if close > cur_op and (na(grn_rng) or cur_hi - cur_lo > grn_rng)
+        grn_rng := cur_hi - cur_lo
+        grn_open := cur_op
+        grn_low := cur_lo
+        grn_t := time_close - int(five_ms)
+// day-session ranges of the last 20 days, and tonight's overnight range
+var float[] day_rngs = array.new_float(0)
+var float ds_hi = na
+var float ds_lo = na
+var float on_hi = na
+var float on_lo = na
+int bar_min = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+if ta.change(time("D")) != 0
+    on_hi := na
+    on_lo := na
+if bar_min >= 570 and bar_min < 960
+    ds_hi := na(ds_hi) ? high : math.max(ds_hi, high)
+    ds_lo := na(ds_lo) ? low : math.min(ds_lo, low)
+else if not na(ds_hi)
+    array.push(day_rngs, ds_hi - ds_lo)
+    if array.size(day_rngs) > 20
+        array.shift(day_rngs)
+    ds_hi := na
+    ds_lo := na
+if bar_min < 570 or bar_min >= 1080
+    on_hi := na(on_hi) ? high : math.max(on_hi, high)
+    on_lo := na(on_lo) ? low : math.min(on_lo, low)
+float night_x = array.size(day_rngs) == 20 and not na(on_hi) ? (on_hi - on_lo) / array.avg(day_rngs) : na
+bool quiet_night = min_night_x > 0 and not na(night_x) and night_x < min_night_x
+bool open_big_enough = min_candle_x == 0 or (not na(open_x) and open_x >= min_candle_x)
+bool roc_big_enough = min_roc == 0 or (not na(roc5) and math.abs(roc5) >= min_roc)
+
+// ===== the chart's Bollinger Band =====
+float basis = ta.sma(close, bb_length)
+float spread = ta.stdev(close, bb_length)
+float upper = basis + bb_mult * spread
+float lower = basis - bb_mult * spread
+
+// ===== the day's steps: 0 waiting for the open, 1 in trade 1, 2 trade 1 stopped (re-entry allowed), 3 done =====
+int clock_close = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+int close_min = hour(time_close, "America/New_York") * 60 + minute(time_close, "America/New_York")
+int open_end = 9 * 60 + 30 + open_minutes
+int chart_min = timeframe.in_seconds() / 60
+// The chart candle that holds 09:30 + the opening minutes (the first close at or after it).
+bool first_close = close_min >= open_end and close_min - chart_min < open_end
+bool closing_time = clock_close >= out_hr * 100 + out_mn and clock_close < 1800
+int wait_end = open_end + wait_minutes
+bool waiting_now = small_day == "Wait for a big candle" and five_ends and close_min > open_end and close_min <= wait_end
+bool reentry_hours = close_min > open_end and clock_close <= last_hr * 100 + last_mn
+var int step = 0
+var int first_side = 0
+var int stopped_bar = 0
+var float failed_entry = na
+var bool saw_outside = false
+var bool mid_done = false
+var float day_open = na
+bool new_day = ta.change(time("D")) != 0
+if new_day
+    step := 0
+    array.clear(pm_rng)
+    array.clear(pm_body)
+    red_rng := na
+    grn_rng := na
+    first_side := 0
+    mid_done := false
+if hour(time, "America/New_York") * 100 + minute(time, "America/New_York") == 930
+    day_open := open
+// A trade that closed since the last bar moves the day on.
+if step == 1 and strategy.position_size == 0
+    step := strategy.closedtrades.profit(strategy.closedtrades - 1) < 0 and not closing_time ? 2 : 3
+    stopped_bar := bar_index
+    failed_entry := strategy.closedtrades.entry_price(strategy.closedtrades - 1)
+    saw_outside := false
+if step == 2 and strategy.position_size == 0 and strategy.closedtrades > 0 and strategy.closedtrades.entry_id(strategy.closedtrades - 1) == "Again"
+    step := 3
+
+// ===== losing streak pause: count losses in a row, follow a paper trade while paused =====
+var int loss_run = 0
+var int seen_closed = 0
+if strategy.closedtrades > seen_closed
+    for k = seen_closed to strategy.closedtrades - 1
+        loss_run := strategy.closedtrades.profit(k) < 0 ? loss_run + 1 : 0
+    seen_closed := strategy.closedtrades
+var bool paused = false
+if pause_after > 0 and loss_run >= pause_after and not paused and strategy.position_size == 0
+    paused := true
+var int p_side = 0
+var float p_stop = na
+var float p_tgt = na
+var float p_entry = na
+if p_side != 0
+    bool p_lost = p_side > 0 ? low <= p_stop : high >= p_stop
+    bool p_won = p_side > 0 ? high >= p_tgt : low <= p_tgt
+    if p_lost
+        p_side := 0
+        label.new(bar_index, low, "Paper loss, still paused", style=label.style_label_up, color=color.new(color.gray, 20), textcolor=color.white, size=size.small)
+    else if p_won or (closing_time and (close - p_entry) * p_side > 0)
+        p_side := 0
+        paused := false
+        loss_run := 0
+        label.new(bar_index, high, "Paper win, trading again", style=label.style_label_down, color=color.new(color.teal, 20), textcolor=color.white, size=size.small)
+    else if closing_time
+        p_side := 0
+
+float own_long_stop = close - stop_dollars / pv
+float own_short_stop = close + stop_dollars / pv
+float own_long_target = close + tp_dollars / pv
+float own_short_target = close - tp_dollars / pv
+
+if strategy.position_size == 0 and not closing_time
+    if step == 0 and (first_close or waiting_now)
+        int roc_side = na(roc5) or roc5 == 0 ? 0 : roc5 > 0 ? 1 : -1
+        int candle_side = close > cur_op ? 1 : close < cur_op ? -1 : 0
+        float o_rng = cur_hi - cur_lo
+        float up_wick = cur_hi - math.max(close, cur_op)
+        float dn_wick = math.min(close, cur_op) - cur_lo
+        int wick_side = dn_wick > up_wick ? 1 : up_wick > dn_wick ? -1 : 0
+        string x_txt = na(open_x) ? "" : " " + str.tostring(open_x, "#.#") + "x"
+        int side = 0
+        string why = ""
+        if doji_pct > 0 and o_rng > 0 and math.abs(close - cur_op) < o_rng * doji_pct / 100
+            side := wick_side
+            why := wick_side > 0 ? "long lower wick" : "long upper wick"
+        else
+            int base = 0
+            if dir_mode == "ROC"
+                base := roc_big_enough ? roc_side : 0
+                why := "ROC " + (roc5 > 0 ? "+" : "") + str.tostring(roc5, "#.##") + "%"
+            else if dir_mode == "Opening candle colour"
+                base := candle_side
+                why := (candle_side > 0 ? "green candle" : "red candle") + x_txt
+            else
+                base := roc_big_enough and roc_side == candle_side ? roc_side : 0
+                why := (candle_side > 0 ? "green candle" : "red candle") + x_txt + ", ROC " + str.tostring(roc5, "#.##") + "%"
+            if open_big_enough and max_candle_x > 0 and not na(open_x) and open_x > max_candle_x and huge_mode != "Trade it"
+                side := huge_mode == "Trade the other way" ? -base : 0
+                why := "very big candle" + x_txt + (huge_mode == "Trade the other way" ? ", other way" : ", skipped")
+            else if open_big_enough
+                side := base
+                if not first_close
+                    why := "next candle " + str.format_time(time_close - int(five_ms), "HH:mm", "America/New_York") + " " + why
+            else if small_day == "Wait for a big candle"
+                why := "small candle" + x_txt
+            else if small_day == "Trade the other way"
+                side := -base
+                why := "small candle" + x_txt + ", other way to " + why
+            else if small_day == "Premarket big candles"
+                float pm_sum = 0.0
+                int n_pm = array.size(pm_rng)
+                if n_pm > 0
+                    int[] order = array.sort_indices(pm_rng, order.descending)
+                    for k = 0 to math.min(3, n_pm) - 1
+                        pm_sum += array.get(pm_body, array.get(order, k))
+                side := pm_sum > 0 ? 1 : pm_sum < 0 ? -1 : 0
+                why := "small candle" + x_txt + ", premarket " + (pm_sum > 0 ? "+" : "") + str.tostring(pm_sum, "#")
+            else if small_day == "Away from the longer wick"
+                side := wick_side
+                why := "small candle" + x_txt + (wick_side > 0 ? ", long lower wick" : ", long upper wick")
+            else if small_day == "Premarket seller-buyer level"
+                float pm_avg = array.size(pm_rng) > 0 ? array.avg(pm_rng) : na
+                bool red_ok = zone_min_x == 0 or (not na(pm_avg) and not na(red_rng) and red_rng >= zone_min_x * pm_avg)
+                bool grn_ok = zone_min_x == 0 or (not na(pm_avg) and not na(grn_rng) and grn_rng >= zone_min_x * pm_avg)
+                bool sold_off = level_sides != "Buyer only" and red_ok and not na(red_rng) and cur_hi >= red_open - red_rng * zone_reach / 100 and close < red_high
+                bool held_up = level_sides != "Seller only" and grn_ok and not na(grn_rng) and cur_lo <= grn_open + grn_rng * zone_reach / 100 and close > grn_low
+                if sold_off and held_up
+                    sold_off := red_rng >= grn_rng
+                    held_up := not sold_off
+                if sold_off
+                    side := -1
+                    why := "small candle" + x_txt + ", rejected at premarket seller " + str.tostring(red_open, "#.##") + " (" + str.tostring(red_rng, "#") + " pt red)"
+                else if held_up
+                    side := 1
+                    why := "small candle" + x_txt + ", held premarket buyer " + str.tostring(grn_open, "#.##") + " (" + str.tostring(grn_rng, "#") + " pt green)"
+                else
+                    why := "small candle" + x_txt + ", no premarket level reached"
+        string wait_till = str.format_time(time_close - (close_min - wait_end) * 60000, "HH:mm", "America/New_York")
+        if side == 0 and small_day == "Wait for a big candle" and open_big_enough == false and first_close and wait_minutes > 0
+            label.new(bar_index, high, "Waiting: " + why + ", checking each candle until " + wait_till, style=label.style_label_down, color=color.new(color.gray, 20), textcolor=color.white, size=size.small)
+        else if side == 0 and small_day == "Wait for a big candle" and not first_close and close_min + int(five_ms / 60000) > wait_end
+            label.new(bar_index, high, "No trade: no candle reached " + str.tostring(min_candle_x) + "x by " + wait_till, style=label.style_label_down, color=color.new(color.gray, 20), textcolor=color.white, size=size.small)
+        else if side == 0 and first_close
+            string skip_why = not open_big_enough and small_day == "Skip the day" ? "opening candle" + x_txt + " too small" : not open_big_enough ? why : dir_mode != "Opening candle colour" and not roc_big_enough ? "ROC " + str.tostring(roc5, "#.##") + "% under " + str.tostring(min_roc) + "%" : why
+            label.new(bar_index, high, "No trade: " + skip_why + (open_big_enough or small_day == "Premarket seller-buyer level" ? "" : " (needs " + str.tostring(min_candle_x) + "x)"), style=label.style_label_down, color=color.new(color.gray, 20), textcolor=color.white, size=size.small)
+        if side != 0 and quiet_night
+            side := 0
+            why := "quiet night (" + str.tostring(night_x, "#.##") + " of a normal day)"
+            label.new(bar_index, high, "No trade: " + why, style=label.style_label_down, color=color.new(color.gray, 20), textcolor=color.white, size=size.small)
+        if side != 0 and paused
+            p_side := side
+            p_entry := close
+            p_stop := side > 0 ? own_long_stop : own_short_stop
+            p_tgt := side > 0 ? own_long_target : own_short_target
+            step := 3
+            label.new(bar_index, side > 0 ? low : high, "Paper " + (side > 0 ? "long" : "short") + " (paused after " + str.tostring(pause_after) + " losses): " + why, style=side > 0 ? label.style_label_up : label.style_label_down, color=color.new(color.orange, 20), textcolor=color.white, size=size.small)
+            if pause_mode == "Trade the other way"
+                if side > 0
+                    if in_session
+                        strategy.entry("Fade", strategy.short, comment="Fade the paper long")
+                    strategy.exit("XF", "Fade", stop=own_short_stop, limit=own_short_target)
+                else
+                    if in_session
+                        strategy.entry("Fade", strategy.long, comment="Fade the paper short")
+                    strategy.exit("XF", "Fade", stop=own_long_stop, limit=own_long_target)
+        else if side != 0
+            first_side := side
+            step := 1
+            if first_side > 0
+                if in_session
+                    strategy.entry("Open", strategy.long, comment="Open " + why)
+                strategy.exit("XO", "Open", stop=own_long_stop, limit=own_long_target)
+            else
+                if in_session
+                    strategy.entry("Open", strategy.short, comment="Open " + why)
+                strategy.exit("XO", "Open", stop=own_short_stop, limit=own_short_target)
+    else if step == 2 and use_reentry and reentry_hours and bar_index > stopped_bar and not na(lower) and (reentry_after == 0 or strategy.netprofit >= reentry_after)
+        bool out_against = (first_side > 0 and close < lower) or (first_side < 0 and close > upper)
+        int want = 0
+        if reentry_mode == "Band close outside"
+            want := out_against ? first_side : 0
+        else if reentry_mode == "Close back inside band"
+            if out_against
+                saw_outside := true
+            else if saw_outside
+                want := first_side
+        else if reentry_mode == "Flip at once"
+            want := -first_side
+        else if reentry_mode == "Flip on band close"
+            want := out_against ? -first_side : 0
+        else
+            want := (first_side > 0 and close > failed_entry) or (first_side < 0 and close < failed_entry) ? first_side : 0
+        if reentry_slope and not na(basis[slope_bars])
+            if (want > 0 and basis < basis[slope_bars]) or (want < 0 and basis > basis[slope_bars])
+                want := 0
+        if reentry_flow and want != 0 and ((want > 0 and flow_before > 0) or (want < 0 and flow_before < 0))
+            want := 0
+            step := 3
+        if want > 0
+            if in_session
+                strategy.entry("Again", strategy.long)
+            strategy.exit("XA", "Again", stop=own_long_stop, limit=own_long_target)
+        else if want < 0
+            if in_session
+                strategy.entry("Again", strategy.short)
+            strategy.exit("XA", "Again", stop=own_short_stop, limit=own_short_target)
+bool afternoon = clock_close > mid_hr * 100 + mid_mn and clock_close <= last_hr * 100 + last_mn
+if use_midband and afternoon and not mid_done and strategy.position_size == 0 and not closing_time and not na(basis[slope_bars]) and not na(day_open)
+    if basis > basis[slope_bars] and close > day_open and low <= basis and close >= basis
+        mid_done := true
+        strategy.entry("Middle", strategy.long)
+        strategy.exit("XM", "Middle", stop=own_long_stop, limit=own_long_target)
+    else if basis < basis[slope_bars] and close < day_open and high >= basis and close <= basis
+        mid_done := true
+        strategy.entry("Middle", strategy.short)
+        strategy.exit("XM", "Middle", stop=own_short_stop, limit=own_short_target)
+// ===== time exit: minutes since the entry =====
+var float held_since = na
+if strategy.position_size == 0
+    held_since := na
+else if na(held_since)
+    held_since := time_close[1]
+if strategy.position_size != 0 and exit_minutes > 0 and not na(held_since) and (time_close - held_since) / 60000 >= exit_minutes and (not exit_losing or strategy.openprofit < 0)
+    strategy.close_all(comment="Time exit")
+if strategy.position_size != 0 and closing_time
+    strategy.close_all(comment="Out at 15:55")
+// ===== the premarket seller and buyer candles, labelled at the opening candle =====
+if show_levels and first_close
+    if not na(red_rng)
+        label.new(red_t, red_high, "Seller " + str.tostring(red_open, "#.##") + " (" + str.tostring(red_rng, "#") + " pt red)", xloc=xloc.bar_time, style=label.style_label_down, color=color.new(#F23645, 30), textcolor=color.white, size=size.small)
+    if not na(grn_rng)
+        label.new(grn_t, grn_low, "Buyer " + str.tostring(grn_open, "#.##") + " (" + str.tostring(grn_rng, "#") + " pt green)", xloc=xloc.bar_time, style=label.style_label_up, color=color.new(#089981, 30), textcolor=color.white, size=size.small)
+plot(upper, "Band upper", color=#F23645)
+plot(basis, "Band middle", color=#2962FF)
+plot(lower, "Band lower", color=#089981)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

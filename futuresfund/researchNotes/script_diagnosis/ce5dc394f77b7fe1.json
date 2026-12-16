@@ -1,0 +1,41 @@
+{
+ "reviewed": [
+  "30 PA 5m",
+  "90 ES 5m",
+  "90 PA 5m"
+ ],
+ "answer": {
+  "because": "The biggest losing trade (-$811) exceeds the biggest winning trade ($439), so the run was not filed; increasing tp_dollars raises the biggest win to close that gap while keeping the current stop.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 2000,
+   "tp_dollars": 3500,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "lookback": 47,
+   "rsi_len": 14,
+   "cooldown_bars": 18,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 1,
+   "desk_max_trades_day": 6
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 2000,
+   "tp_dollars": 2500,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "lookback": 47,
+   "rsi_len": 14,
+   "cooldown_bars": 18,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 1,
+   "desk_max_trades_day": 6
+  },
+  "redesign": false
+ },
+ "version": 5
+}

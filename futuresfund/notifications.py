@@ -4,7 +4,8 @@ Two kinds, each with its own list of addresses:
 
 - "library": a strategy newly added to the strategy library (either list on the library page).
 - "perfect_five": a strategy whose five most recent days with trades were all winners, every trade on them won.
-  The email names the script, its timeframe and its instrument.
+  The email names the script, its timeframe and its instrument. It is checked on the Weekly strategies tab's rows
+  only (owner, 2026-12-06), each as the version that tab shows.
 
 Checked every CHECK_SECONDS inside the desk. Each strategy is emailed once: a library row once by its id, a
 winning run once per streak (the streak's first day). The first check only notes what is already there, so
@@ -37,11 +38,17 @@ KINDS = {
         "title": "New strategies in the strategy library",
         "about": "An email when a strategy is added to the strategy library, on either list.",
     },
+    "market_news": {
+        "title": "Market news and big moves",
+        "about": ("An email when a story scores 8 or more out of 10 within 20 minutes of being published for NQ, ES or gold, when NQ, ES or GC moves four times "
+                  "its normal size in 5 minutes, and 15 minutes before a high-impact US calendar event such as an FOMC "
+                  "decision or CPI. The Market news page lists every story with the move after it."),
+    },
     "perfect_five": {
         "title": "Five days, every trade won",
         "about": (f"An email when a strategy's {STREAK_DAYS} most recent days with trades were all winners: every trade "
-                  "on those days won. It names the script, its timeframe and its instrument. Checked on every strategy "
-                  "the desk has rerun on recent bars, as written and as its trend-side copy."),
+                  "on those days won. It names the script, its timeframe and its instrument. Checked on the strategies "
+                  "of the Weekly strategies tab, each as the version that tab shows; the Win streaks tab lists them."),
     },
 }
 
@@ -265,54 +272,51 @@ def winning_streak(trades: list[dict]) -> dict | None:
             "trades": len(pnls), "profit": round(sum(pnls), 2)}
 
 
-def _variants(entry: dict):
-    """The run as written, then its trend-side copy."""
-    from futuresfund.trend_blend import SIDE_RUN
-
-    yield "as written", entry
-    own = entry.get(SIDE_RUN)
-    if isinstance(own, dict) and isinstance(own.get("trades"), list) and not own.get("error"):
-        side = own.get("side")
-        yield ("with the trend (trend-blend copy)" if side == "trend" else f"{side or 'one side'}s only (trend-side copy)"), own
+VERSION_WORDS = {"both": "both sides", "trend": "with the trend", "short": "shorts only", "long": "longs only"}
 
 
-def perfect_runs(store: dict | None = None, pool: list[dict] | None = None, today: date | None = None) -> list[dict]:
+def perfect_runs(rows: list[dict] | None = None, today: date | None = None) -> list[dict]:
+    """The Weekly strategies rows whose STREAK_DAYS most recent days with trades all won (owner, 2026-12-06: "it should
+    be the weekly strategies"). Each row is the version the Weekly strategies tab shows, and its streak is measured on
+    that version's whole rerun (weekly_blend.win_streak)."""
     from futuresfund import weekly_blend as wb
 
-    store = wb.fresh_trades() if store is None else store
-    pool = wb.candidates(store) if pool is None else pool
+    rows = (wb.view().get("strategies") or []) if rows is None else rows
     today = today or datetime.now(ZoneInfo("America/New_York")).date()
     found, seen = [], set()
-    for cand in pool:
-        entry = store.get(cand["key"])
-        if not isinstance(entry, dict) or entry.get("error") or not entry.get("trades"):
+    for row in rows:
+        streak = row.get("streak") or {}
+        if int(streak.get("days") or 0) < STREAK_DAYS or not streak.get("last"):
             continue
-        for variant, run in _variants(entry):
-            try:
-                through = _session_day(str(run.get("through") or entry.get("through")))
-            except (TypeError, ValueError):
-                continue
-            if (today - through).days > FRESH_DAYS:
-                continue
-            streak = winning_streak(run.get("trades"))
-            # The newest winning day is recent too: a copy that stopped trading weeks ago is not news.
-            if streak is None or (today - date.fromisoformat(streak["last"])).days > FRESH_DAYS:
-                continue
-            same = (cand.get("title"), cand.get("root"), cand.get("timeframe"), variant, streak["first"], streak["last"])
-            if same in seen:   # the same script at other settings, with the same winning days
-                continue
-            seen.add(same)
-            found.append({"key": cand["key"], "variant": variant, "name": cand.get("title") or cand.get("script") or cand["key"],
-                          "instrument": cand.get("root") or "", "timeframe": cand.get("timeframe") or "",
-                          "source": cand.get("source") or "", "through": str(run.get("through") or entry.get("through") or ""),
-                          **streak})
+        try:
+            through = _session_day(str(row.get("through"))) if row.get("through") else date.fromisoformat(streak["last"])
+            last, first = date.fromisoformat(streak["last"]), date.fromisoformat(streak["day_first"])
+        except (TypeError, ValueError):
+            continue
+        # The run reaches today and its newest winning day is recent too: a copy that stopped weeks ago is not news.
+        if (today - through).days > FRESH_DAYS or (today - last).days > FRESH_DAYS:
+            continue
+        variant = VERSION_WORDS.get(row.get("version") or "both", row.get("version") or "both sides")
+        same = (row.get("title"), row.get("root"), row.get("timeframe"), variant, streak["day_first"], streak["last"])
+        if same in seen:   # the same script at other settings, with the same winning days
+            continue
+        seen.add(same)
+        found.append({"key": row.get("key"), "variant": variant, "name": row.get("title") or row.get("key"),
+                      "instrument": row.get("root") or "", "timeframe": row.get("timeframe") or "",
+                      "in_week": bool(row.get("in_week")), "win1": row.get("win1"), "trades1": row.get("trades1"),
+                      "through": str(row.get("through") or ""), "first": first.isoformat(), "last": last.isoformat(),
+                      "days": int(streak["days"]), "trades": int(streak.get("day_trades") or 0),
+                      "profit": float(streak.get("day_profit") or 0), "wins": int(streak.get("wins") or 0)})
     return found
 
 
 def _perfect_line(row: dict) -> str:
+    week = ("in for the week" if row.get("in_week") else "not in for the week")
+    if row.get("win1") is not None:
+        week += f", {row['win1']:g}% of {row.get('trades1') or 0} trades last week"
     return (f"{row['name']} - {row['instrument']} {row['timeframe']} ({row['variant']}): {row['days']} days with trades "
-            f"from {row['first']} to {row['last']}, {row['trades']} trades, all won, {_money(row['profit'])} on one contract. "
-            f"From the {row['source']}; bars through {row['through']}.")
+            f"from {row['first']} to {row['last']}, {row['trades']} trades, all won, {_money(row['profit'])} on one contract; "
+            f"{row['wins']} wins in a row. Weekly strategies tab, {row['instrument']} ({week}); bars through {row['through']}.")
 
 
 def check_perfect(found: list[dict] | None = None) -> list[dict]:
@@ -326,7 +330,8 @@ def check_perfect(found: list[dict] | None = None) -> list[dict]:
     names = sorted({f"{row['name']} {row['instrument']} {row['timeframe']}" for row in new})
     subject = (f"Every trade won for {STREAK_DAYS} days: {names[0]}" if len(names) == 1
                else f"{len(names)} strategies won every trade for {STREAK_DAYS} days")
-    body = (f"These strategies' {STREAK_DAYS} most recent days with trades were all winners: every trade on those days won.\n\n"
+    body = (f"These Weekly strategies' {STREAK_DAYS} most recent days with trades were all winners: every trade on those days won. "
+            "They are on the Weekly strategies tab under their instrument, and on the Win streaks tab.\n\n"
             + "\n".join(f"- {_perfect_line(row)}" for row in new)
             + "\n\nThese are backtests on the latest bars, not trades placed on an account.")
     to, result = _send("perfect_five", subject, body)

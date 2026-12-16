@@ -1,0 +1,39 @@
+{
+ "reviewed": [
+  "30 GC 5m",
+  "30 YM 15m",
+  "7 MNQ 5m"
+ ],
+ "answer": {
+  "because": "The biggest loss (-$89) exceeds the biggest win ($88) by $1, and the stop_dollars=75 on the micro is $7.50 per point on MNQ ($2/point), so a single gap-through loss can run well past the stop while wins are capped near the $100 take profit. Raising tp_dollars from $100 to $125 gives winning trades more room to reach a profit at or above the biggest loss, directly addressing the $1 shortfall without changing entry logic or trade count.",
+  "script": null,
+  "params": {
+   "profile_lookback": 240,
+   "lvn_pct": 5.0,
+   "gauss_sigma": 0.05,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 75.0,
+   "tp_dollars": 125.0,
+   "trail_min_dollars": 200.0,
+   "desk_trade_side": "short"
+  },
+  "settings": {
+   "profile_lookback": 240,
+   "lvn_pct": 5.0,
+   "gauss_sigma": 0.05,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 75.0,
+   "tp_dollars": 100.0,
+   "trail_min_dollars": 200.0,
+   "desk_trade_side": "short"
+  },
+  "redesign": false
+ },
+ "version": 5
+}

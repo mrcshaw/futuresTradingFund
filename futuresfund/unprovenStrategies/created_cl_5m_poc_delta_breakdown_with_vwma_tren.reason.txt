@@ -1,0 +1,4 @@
+No run cleared the acceptance on the last year of the CL 5-minute chart. The drawdown is $26,608, more than the $25,000 limit, so this strategy was not included. created_cl_5m_poc_delta_breakdown_with_vwma_tren.pine was kept in unprovenStrategies and is not tested again.
+
+Loss review:
+- Is it trading chop, where price goes back and forth and stops are hit in a row? 21 of 156 trades were taken while price was going sideways (net move under a tenth of its path over 60 bars): 52% won and they lost $5,781. The other 135 made $42,475 (56% won). Guard: Add a chop guard: the net move over the last 60 bars divided by the sum of the bar-to-bar moves must be above an input (start at 0.10) before a signal counts.

@@ -1,0 +1,47 @@
+{
+ "reviewed": [
+  "30 GC 5m",
+  "30 MBT 15m",
+  "365 ES 5m",
+  "7 MBT 5m",
+  "90 ES 5m",
+  "90 MNQ 5m",
+  "90 NQ 15m"
+ ],
+ "answer": {
+  "because": "The 90-day stage failed because the win rate was 68.8%, well below the 80% needed at this profit level, and the biggest loss (-$523.5) exceeded the biggest win, which is also a miss. The script's description says \"the 6-bar average tracks price more closely than the 92-bar one and turns sooner,\" but the current setting is sma_len=1, which is even faster than 6 and causes whipsaw entries that lower win rate. Increasing sma_len to 6 follows the script's own description and should make the cross mo",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "ema55_len": 138,
+   "sma_len": 6,
+   "ema55_slope_len": 15,
+   "min_slope": 0.9376,
+   "use_session": true,
+   "sess_end_hr": 8,
+   "use_breakeven": false,
+   "desk_daily_loss": 300,
+   "desk_daily_profit": 420,
+   "desk_max_trades_day": 0
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "ema55_len": 138,
+   "sma_len": 1,
+   "ema55_slope_len": 15,
+   "min_slope": 0.9376,
+   "use_session": true,
+   "sess_end_hr": 8,
+   "use_breakeven": false,
+   "desk_daily_loss": 300,
+   "desk_daily_profit": 420,
+   "desk_max_trades_day": 0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

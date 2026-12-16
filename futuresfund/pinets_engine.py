@@ -290,7 +290,9 @@ class _Server:
     that writes many log lines never fills the pipe.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, node_args: tuple = ()) -> None:
+        # Extra arguments for this Node alone, such as a heap cap for one large run (run_pinets_plots).
+        self.node_args = tuple(node_args)
         self.proc: subprocess.Popen | None = None
         self.replies: queue.Queue = queue.Queue()
         self.errors: deque = deque(maxlen=40)
@@ -305,7 +307,7 @@ class _Server:
         self.held = OrderedDict()
         self.runs = 0
         proc = subprocess.Popen(
-            ["node", str(RUNNER), "--serve"],
+            ["node", *self.node_args, str(RUNNER), "--serve"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -379,8 +381,12 @@ class _Server:
         return 0.0
 
     def _detail(self, fallback: str) -> str:
-        text = "\n".join(self.errors).strip()
-        return text[-500:] or fallback
+        # A copy first: the thread that reads Node's stderr may still be adding lines.
+        lines = list(self.errors)
+        text = "\n".join(lines).strip()
+        # Node's out-of-memory line comes before a long stack, so the last 500 characters alone would lose it.
+        memory = next((line.strip() for line in lines if _OUT_OF_MEMORY.search(line)), "")
+        return (f"{memory}\n" if memory else "") + text[-500:] or fallback
 
     def _ask(self, message: dict) -> dict:
         proc = self.proc
@@ -458,9 +464,9 @@ def close_server() -> None:
 atexit.register(close_server)
 
 
-def _run_private(request: dict, candles: list[dict], lead: list[dict] | None = None) -> dict:
+def _run_private(request: dict, candles: list[dict], lead: list[dict] | None = None, node_args: tuple = ()) -> dict:
     """One backtest on a Node of its own, with the same heartbeat as the shared one, while another thread has that one."""
-    server = _Server()
+    server = _Server(node_args)
     try:
         reply = server.run(request, candles, None, lead)
     except OSError as exc:
@@ -568,3 +574,76 @@ def run_pinets(source: str, bars, timeframe: str = "2m", root: str = "ES", *, ca
         if trade is not None:
             trades.append(trade)
     return trades
+
+
+# Node's own words when a run needs more memory than its heap cap allows.
+_OUT_OF_MEMORY = re.compile(r"heap out of memory|Reached heap limit|Allocation failed", re.IGNORECASE)
+
+
+class PineTSMemory(PineTSError):
+    """The run needed more memory than the cap it was given. Running it again gives the same end."""
+
+
+def run_pinets_plots(source: str, bars, timeframe: str = "2m", root: str = "ES", plots=(), *, lead=None,
+                     memory_mb: int | None = None) -> dict:
+    """The closed trades of one script and, for each plot title asked for, that plot's value on every bar.
+
+    The Confluence researcher reads a strategy's entry signal bar by bar this way (owner, 2026-12-14): the
+    script plots the signal, and nothing is read back from its trades. Returns {"trades", "plots", "epochs",
+    "attempts"}: plots[title] is one value per bar (None where the plot has none), or None for a title the script
+    does not plot; epochs are the bars' open times in seconds; attempts is 2 when the first run stalled and it was
+    run again. The run has a Node of its own, so it never waits for, or holds, the Node the research engines share.
+
+    lead: the chart's own bars just before the first bar, for a script that calls request.security. A run that
+    starts cold in the middle of the chart passes them, so its higher timeframe has the history before the start
+    that TradingView's has; without them the desk's downloaded history before the window is used, as run_pinets does.
+    memory_mb: a cap on this Node's heap. A run that passes it raises PineTSMemory and is not tried again.
+    """
+    symbol = str(root or "ES").upper()
+    titles = [str(title) for title in plots or ()]
+    candles = _candles(bars)
+    if not candles:
+        return {"trades": [], "plots": {title: [] for title in titles}, "epochs": [], "attempts": 0}
+    if not RUNNER.is_file():
+        raise PineTSError("The PineTS runner is not installed.")
+    request = {
+        "source": source or "",
+        "symbol": symbol,
+        "timeframe": _timeframe(timeframe),
+        "pointvalue": float(POINT_VALUE.get(symbol, 50)),
+        "mintick": float(TICK_SIZE.get(symbol, 0.25)),
+        "plots": titles,
+    }
+    if not _SECURITY.search(source or ""):
+        before = []
+    elif lead is not None:
+        before = _candles(lead)
+    else:
+        before = _lead_for(bars, symbol, str(timeframe), None)
+    node_args = (f"--max-old-space-size={int(memory_mb)}",) if memory_mb else ()
+    reply = None
+    attempts = 0
+    for attempt in range(2):
+        attempts = attempt + 1
+        try:
+            reply = _run_private(request, candles, before, node_args)
+            break
+        except PineTSScriptError:
+            raise
+        except PineTSError as error:
+            if memory_mb and _OUT_OF_MEMORY.search(str(error)):
+                raise PineTSMemory(f"The run needed more than {int(memory_mb)} MB of memory.") from error
+            # A stall or a Node that died is run once more on a fresh Node.
+            if attempt:
+                raise
+    text = source or ""
+    on_close = _ON_CLOSE.search(text) is not None
+    exit_orders = set(_EXIT_ID.findall(text))
+    trades = []
+    for raw in reply.get("trades") or []:
+        trade = _trade(raw, _excursions(raw, candles, request["pointvalue"], on_close, exit_orders))
+        if trade is not None:
+            trades.append(trade)
+    found = reply.get("plots") if isinstance(reply.get("plots"), dict) else {}
+    return {"trades": trades, "plots": {title: found.get(title) for title in titles}, "epochs": [int(bar.epoch) for bar in bars],
+            "attempts": attempts}

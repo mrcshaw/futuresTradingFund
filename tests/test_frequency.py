@@ -298,7 +298,7 @@ class GuidanceTests(unittest.TestCase):
         self.assertIn("1.5 percent of the account", text)
         self.assertIn("$750", text)
         self.assertIn("larger than the stop", text)
-        self.assertIn("no maximum", text)
+        self.assertIn("average session moves", text)
         self.assertIn("30 percent of the profit", text)
         self.assertIn("$2,500", text)
         self.assertIn("30 percent of the profit", text)

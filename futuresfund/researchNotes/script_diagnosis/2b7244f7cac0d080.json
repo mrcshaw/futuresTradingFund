@@ -1,0 +1,55 @@
+{
+ "reviewed": [
+  "30 GC 5m",
+  "30 MES 5m",
+  "7 PL 5m",
+  "7 SI 5m",
+  "90 ES 5m",
+  "90 NQ 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run has $5,516 profit and only 25% winning trades, so widen the fixed dollar stop from $128 to $250 to let more trades survive to the $750 target.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 250,
+   "tp_dollars": 750,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "bb_len": 36,
+   "kc_len": 2,
+   "use_adx": false,
+   "adx_len": 31,
+   "adx_smooth": 1,
+   "adx_level": 31.25,
+   "use_wma": false,
+   "wma_len": 120,
+   "desk_daily_loss": 100,
+   "desk_daily_profit": 1762,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 128,
+   "tp_dollars": 750,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "bb_len": 36,
+   "kc_len": 2,
+   "use_adx": false,
+   "adx_len": 31,
+   "adx_smooth": 1,
+   "adx_level": 31.25,
+   "use_wma": false,
+   "wma_len": 120,
+   "desk_daily_loss": 100,
+   "desk_daily_profit": 1762,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

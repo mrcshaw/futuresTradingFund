@@ -1,0 +1,127 @@
+//@version=5
+// Built from: Day shift BOS Profitable 9k Delta Volume Breakout + Smart channel combined safe dual time (GC 15m, $150,705) and Volume Delta Pivot Matrix (GC 1h, $128,633)
+strategy("PL 15m POC Delta Breakout with VWMA Trend Gate and Volume Confirm", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false)
+// ===== RISK =====
+pv                = input.float(50, "Point Value ($)")
+stop_dollars      = input.int(100, "Stop ($)", minval=10, maxval=5000)
+tp_dollars        = input.int(250, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+sess_bar_hr = hour(time, "America/New_York")
+sess_bar_mn = minute(time, "America/New_York")
+sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
+sess_clock_start = sess_start_hr * 100 + sess_start_mn
+sess_clock_end = sess_end_hr * 100 + sess_end_mn
+in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
+if not in_session
+    strategy.close_all(comment="Session")
+// ===== STRATEGY DEVELOPER: INPUTS AND SIGNALS =====
+// ===== INPUTS =====
+profile_lookback = input.int(64, "Profile Lookback (bars)", minval=16, maxval=240, step=8, group="Volume Profile")
+profile_rows     = input.int(12, "Profile Rows", minval=5, maxval=40, step=1, group="Volume Profile")
+delta_min        = input.float(15.0, "Min POC Delta (%)", minval=0.0, maxval=80.0, step=5.0, group="Volume Profile")
+zone_rows        = input.int(1, "POC Zone Rows Each Side", minval=1, maxval=5, step=1, group="Volume Profile")
+brk_atr_mult     = input.float(0.25, "Breakout Buffer (ATR mult)", minval=0.0, maxval=2.0, step=0.05, group="Entry")
+cooldown_bars    = input.int(8, "Cooldown (bars)", minval=1, maxval=100, step=1, group="Entry")
+trend_len        = input.int(50, "Trend VWMA Length", minval=5, maxval=200, step=5, group="Trend")
+slope_len        = input.int(5, "Slope Lookback (bars)", minval=1, maxval=50, step=1, group="Trend")
+min_slope        = input.float(0.0, "Min VWMA Slope (pts)", minval=0.0, maxval=20.0, step=0.5, group="Trend")
+atr_len          = input.int(14, "ATR Length", minval=5, maxval=50, step=1, group="Filters")
+vol_ma_len       = input.int(20, "Volume MA Length", minval=5, maxval=100, step=5, group="Filters")
+vol_mult         = input.float(1.0, "Volume vs Avg Mult", minval=0.1, maxval=3.0, step=0.1, group="Filters")
+close_str        = input.float(0.60, "Min Close Strength", minval=0.50, maxval=0.95, step=0.05, group="Filters")
+// ===== VOLUME PROFILE =====
+var array<float> vol_up = array.new_float(40, 0.0)
+var array<float> vol_dn = array.new_float(40, 0.0)
+int   lb      = math.max(2, math.min(profile_lookback, bar_index))
+int   rows    = math.min(profile_rows, 40)
+float p_hi    = ta.highest(high, lb)
+float p_lo    = ta.lowest(low, lb)
+float span    = p_hi - p_lo
+float row_sz  = span > 0 ? span / rows : na
+float atr_v   = ta.atr(atr_len)
+float vwma_v  = ta.vwma(close, trend_len)
+float vwma_sl = bar_index > slope_len ? vwma_v - vwma_v[slope_len] : 0.0
+float vol_ma  = ta.sma(volume, vol_ma_len)
+float rng     = high - low
+float cr      = rng > 0 ? (close - low) / rng : 0.5
+float prev_cl = bar_index > 0 ? close[1] : close
+bool  vol_ok  = volume >= vol_ma * vol_mult
+bool  slope_up = min_slope <= 0 or vwma_sl > min_slope
+bool  slope_dn = min_slope <= 0 or vwma_sl < -min_slope
+float poc_delta     = na
+float poc_delta_pct = 0.0
+float zone_hi       = na
+float zone_lo       = na
+if not na(row_sz) and span > 0 and lb > 1
+    for r = 0 to rows - 1
+        array.set(vol_up, r, 0.0)
+        array.set(vol_dn, r, 0.0)
+    for i = 0 to lb - 1
+        float b_hi  = high[i]
+        float b_lo  = low[i]
+        float b_rng = b_hi - b_lo
+        float w     = b_rng > 0 ? (close[i] - b_lo) / b_rng * 2.0 - 1.0 : 0.0
+        int r0 = math.max(0, int((b_lo - p_lo) / row_sz))
+        int r1 = math.min(rows - 1, int((b_hi - p_lo) / row_sz))
+        if r1 >= r0
+            float share = volume[i] / (r1 - r0 + 1)
+            for r = r0 to r1
+                if w >= 0.0
+                    array.set(vol_up, r, array.get(vol_up, r) + share * w)
+                else
+                    array.set(vol_dn, r, array.get(vol_dn, r) + share * -w)
+    float best_tot = -1.0
+    int   poc_row  = 0
+    for r = 0 to rows - 1
+        float tot = array.get(vol_up, r) + array.get(vol_dn, r)
+        if tot > best_tot
+            best_tot := tot
+            poc_row  := r
+    if best_tot > 0.0
+        float pu = array.get(vol_up, poc_row)
+        float pd = array.get(vol_dn, poc_row)
+        poc_delta     := pu - pd
+        poc_delta_pct := math.abs(poc_delta) / best_tot * 100.0
+        zone_hi := p_lo + (poc_row + 1 + zone_rows) * row_sz
+        zone_lo := p_lo + math.max(0, poc_row - zone_rows) * row_sz
+// ===== SIGNALS =====
+float buf    = brk_atr_mult * atr_v
+bool  brk_up = not na(zone_hi) and close > zone_hi + buf and prev_cl <= zone_hi + buf
+bool  brk_dn = not na(zone_lo) and close < zone_lo - buf and prev_cl >= zone_lo - buf
+bool  d_up   = not na(poc_delta) and poc_delta > 0.0 and poc_delta_pct >= delta_min
+bool  d_dn   = not na(poc_delta) and poc_delta < 0.0 and poc_delta_pct >= delta_min
+bool  t_up   = close > vwma_v and slope_up
+bool  t_dn   = close < vwma_v and slope_dn
+bool  s_up   = cr >= close_str
+bool  s_dn   = cr <= 1.0 - close_str
+var int last_sig_bar = -10000
+bool  cooled = bar_index - last_sig_bar >= cooldown_bars
+bool  long_signal  = cooled and brk_up and d_up and t_up and s_up and vol_ok
+bool  short_signal = cooled and brk_dn and d_dn and t_dn and s_dn and vol_ok
+if long_signal or short_signal
+    last_sig_bar := bar_index
+// ===== ENTRIES AND EXITS (desk) =====
+if strategy.position_size == 0 and in_session
+    if long_signal
+        strategy.entry("Long", strategy.long)
+        strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+    else if short_signal
+        strategy.entry("Short", strategy.short)
+        strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)

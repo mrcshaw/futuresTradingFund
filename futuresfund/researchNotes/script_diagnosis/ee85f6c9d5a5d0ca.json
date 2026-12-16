@@ -1,0 +1,38 @@
+{
+ "reviewed": [
+  "30 GC 15m",
+  "30 MES 1h",
+  "7 HG 5m",
+  "7 NQ 15m",
+  "7 SI 5m",
+  "90 MNQ 5m"
+ ],
+ "answer": {
+  "because": "The run made $106 with a 50% win rate, missing the 60% win rate requirement, and the measured `tp_dollars=55` step achieved a 60% win rate, so moving the take profit nearer takes profit more steadily.",
+  "script": null,
+  "params": {
+   "stop_dollars": 100,
+   "tp_dollars": 55,
+   "sess_end_hr": 16,
+   "lookback": 60,
+   "cooldown_bars": 20,
+   "desk_daily_loss": 50,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_trade_side": "long"
+  },
+  "settings": {
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "sess_end_hr": 16,
+   "lookback": 60,
+   "cooldown_bars": 20,
+   "desk_daily_loss": 50,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_trade_side": "long"
+  },
+  "redesign": false
+ },
+ "version": 5
+}

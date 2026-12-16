@@ -7,7 +7,7 @@
 // functions. The zigzag, labels, pattern drawings, targets, the success statistics, the Wyckoff measurement, the
 // table and the alert texts only draw or count, so they are left out; a pattern still leaves the last-N list as in
 // the original, which ends its wait for a break.
-//@version=6
+//@version=5
 strategy("Structure Hunter", overlay=true,
   initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
@@ -282,11 +282,11 @@ if fmOn and barOk
                     int   d1      = fmB(2) - fmB(4)
                     int   d2      = fmB(0) - fmB(2)
                     bool  symOk   = math.max(d1, d2) <= fmSym * math.max(math.min(d1, d2), 1)
-                    float nAvg    = (N1 + N2) / 2
+                    float nAvg    = (N1 + N2) / 2.0
                     float hMin    = math.min(math.min(H1, H2), H3)
                     float hMax    = math.max(math.max(H1, H2), H3)
                     bool  aboveOk = hMin > math.max(N1, N2)
-                    float hT      = (H1 + H2 + H3) / 3 - nAvg
+                    float hT      = (H1 + H2 + H3) / 3.0 - nAvg
                     if fmTpl and trOk and symOk and aboveOk and hT >= minH and hMax - hMin <= tol * hT and math.abs(N1 - N2) <= 0.5 * hT
                         kind := 3
                         km   := H1 >= H2 and H1 >= H3 ? 4 : H2 >= H3 ? 2 : 0
@@ -307,7 +307,7 @@ if fmOn and barOk
                     float rR   = fmP(1)
                     float bot  = fmP(2)
                     float rL   = fmP(3)
-                    float dep  = c * ((rL + rR) / 2 - bot)
+                    float dep  = c * ((rL + rR) / 2.0 - bot)
                     float hDep = c * (rR - hnd)
                     int   cupW = fmB(1) - fmB(3)
                     int   hW   = fmB(0) - fmB(1)
@@ -470,7 +470,7 @@ if fmOn and barOk
                                 if fmLn.act and xs < fmLn.ptEnd
                                     fmDrop(fmLn.id)
                                 int pid = bar_index * 2 + i
-                                int apx = slL > slU ? xs + int(math.round(Hs / (slL - slU))) : na
+                                int apx = slL > slU ? xs + int(math.round(Hs / float(slL - slU))) : na
                                 fmLn := FmLin.new(true, uB1, uP1, uB2, uP2, dB1, dP1, dB2, dP2, bar_index, xe, apx, ldr, Hs, pole, pid)
                                 fmStore(pid)
 

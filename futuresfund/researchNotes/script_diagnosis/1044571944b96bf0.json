@@ -1,0 +1,33 @@
+{
+ "reviewed": [
+  "30 ES 5m"
+ ],
+ "answer": {
+  "because": "the 30-day run made $3,702 with a 34.88% win rate, missing the $9,692 profit and 48% win-rate gates, and the measured lookback move to 30 was worse than the current 60, so widen the POC profile to the 100-bar max for steadier breakouts.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "sess_end_hr": 16,
+   "lookback": 100,
+   "cooldown_bars": 8,
+   "desk_daily_loss": 400,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 3
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "sess_end_hr": 16,
+   "lookback": 60,
+   "cooldown_bars": 8,
+   "desk_daily_loss": 400,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 3
+  },
+  "redesign": false
+ },
+ "version": 5
+}

@@ -1,0 +1,56 @@
+{
+ "reviewed": [
+  "30 MES 15m",
+  "7 MES 5m",
+  "90 GC 5m"
+ ],
+ "answer": {
+  "because": "The current run has a 58.3% win rate (7 wins, 5 losses out of 12 trades) but needs 80% to pass the 30-day test. The measured attempt at i_margin=0.625 achieved 62.5% win rate (5 wins, 3 losses out of 8 trades), the highest win rate among tested settings with meaningful profit. Lowering the breakout margin makes entries more sensitive, catching smaller moves that reach the $50 take profit before hitting the $10 stop.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "max_stop": 10.0,
+   "use_trail": false,
+   "sess_end_hr": 16,
+   "gather_min": 22,
+   "entry_end_hr": 11,
+   "entry_end_mn": 1,
+   "eod_hr": 15,
+   "eod_mn": 45,
+   "i_margin": 0.625,
+   "i_or_min": 0.0,
+   "i_poc_filter": false,
+   "max_attempts": 5,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 1,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 15
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "max_stop": 10.0,
+   "use_trail": false,
+   "sess_end_hr": 16,
+   "gather_min": 22,
+   "entry_end_hr": 11,
+   "entry_end_mn": 1,
+   "eod_hr": 15,
+   "eod_mn": 45,
+   "i_margin": 1.0,
+   "i_or_min": 0.0,
+   "i_poc_filter": false,
+   "max_attempts": 5,
+   "desk_daily_loss": 0,
+   "desk_daily_profit": 1,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 15
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

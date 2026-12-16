@@ -1,0 +1,44 @@
+{
+ "reviewed": [
+  "30 HG 5m",
+  "30 SI 5m",
+  "7 PL 5m",
+  "90 CL 5m",
+  "90 PL 5m"
+ ],
+ "answer": {
+  "because": "The last change moved closer to the goal, and the golden strategy's overnight session starts at 18:00 ET while this script's session starts at 13:00, admitting afternoon entries that dilute the 50 percent win rate below the 80 percent the 90-day stage needs at $4,530 profit. Narrowing the session start to 18:00 ET matches the golden strategy and filters out the lower-quality afternoon signals.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "profile_lookback": 34,
+   "profile_rows": 5,
+   "min_delta_pct": 2.5,
+   "min_slope": 0.0,
+   "confirm_candles": 2,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 4,
+   "stop_dollars": 750.0,
+   "tp_dollars": 1000.0,
+   "use_breakeven": false
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "profile_lookback": 34,
+   "profile_rows": 5,
+   "min_delta_pct": 2.5,
+   "min_slope": 0.0,
+   "confirm_candles": 2,
+   "use_session": true,
+   "sess_start_hr": 13,
+   "sess_end_hr": 4,
+   "stop_dollars": 750.0,
+   "tp_dollars": 1000.0,
+   "use_breakeven": false
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

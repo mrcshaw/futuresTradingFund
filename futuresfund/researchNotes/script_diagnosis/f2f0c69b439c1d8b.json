@@ -1,0 +1,40 @@
+{
+ "reviewed": [
+  "7 PL 15m"
+ ],
+ "answer": {
+  "because": "The last run (ema_len 14) lost $655 with a 0.25 profit factor, moving farther from the goal. The measured attempts show ema_len 7 produced the best result at $1,554 profit with 100% win rate and only $165.5 drawdown. Reverting to that value returns to the strongest measured performance.",
+  "script": null,
+  "params": {
+   "sensitivity": 13,
+   "min_score": 2,
+   "ema_len": 7,
+   "ema_slope_len": 5,
+   "min_slope": 1.0,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 9,
+   "sess_start_mn": 0,
+   "sess_end_hr": 4,
+   "stop_dollars": 250.0,
+   "tp_dollars": 500.0
+  },
+  "settings": {
+   "sensitivity": 13,
+   "min_score": 2,
+   "ema_len": 14,
+   "ema_slope_len": 5,
+   "min_slope": 1.0,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 9,
+   "sess_start_mn": 0,
+   "sess_end_hr": 4,
+   "stop_dollars": 250.0,
+   "tp_dollars": 500.0
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

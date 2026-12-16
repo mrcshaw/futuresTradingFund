@@ -1,4 +1,30 @@
 {
  "stalled": true,
- "version": 5
+ "version": 5,
+ "reviewed": [
+  "7 M2K 1h"
+ ],
+ "answer": {
+  "because": "the last run made only 2 trades with a 50% win rate and $17.5 profit, far below the $135 and 55% needed; the delta filter at 5% is still blocking breakouts, so disabling it should add trades.",
+  "script": null,
+  "params": {
+   "profile_lookback": 60,
+   "profile_rows": 10,
+   "min_delta_pct": 0.0,
+   "confirm_candles": 1,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0
+  },
+  "settings": {
+   "profile_lookback": 60,
+   "profile_rows": 10,
+   "min_delta_pct": 5.0,
+   "confirm_candles": 1,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0
+  },
+  "redesign": false
+ }
 }

@@ -1,0 +1,37 @@
+{
+ "reviewed": [
+  "90 MBT 15m"
+ ],
+ "answer": {
+  "because": "The last run made only 4 trades in 90 days against the 25 needed, and desk_max_trades_day is the input that moved profit the most ($6,947 on average) while sitting at 1; raising it to 2 lets the same swing signals fire more than once a day without touching the profitable stop/target pair.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 178,
+   "tp_dollars": 200,
+   "swingLen": 436,
+   "use_session": true,
+   "sess_start_hr": 6,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "desk_daily_loss": 250,
+   "desk_daily_profit": 1000,
+   "desk_max_trades_day": 2
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 178,
+   "tp_dollars": 200,
+   "swingLen": 436,
+   "use_session": true,
+   "sess_start_hr": 6,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "desk_daily_loss": 250,
+   "desk_daily_profit": 1000,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "version": 5
+}

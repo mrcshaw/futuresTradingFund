@@ -5,7 +5,7 @@
 // The liquidity lines, their volume labels and the volume statistics label only draw, so they are left out.
 // The VIDYA is worked out at the top level instead of inside a function, with the same formula.
 
-//@version=6
+//@version=5
 strategy("Volumatic VIDYA", overlay=true,
   initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
@@ -32,14 +32,14 @@ desk_trend_read(string ind, int len, int hold) =>
     float desk_atr14 = na
     desk_atr14 := na(desk_atr14[1]) ? desk_tr : desk_atr14[1] + (desk_tr - desk_atr14[1]) / 14.0
     float desk_atrn = na
-    desk_atrn := na(desk_atrn[1]) ? desk_tr : desk_atrn[1] + (desk_tr - desk_atrn[1]) / len
+    desk_atrn := na(desk_atrn[1]) ? desk_tr : desk_atrn[1] + (desk_tr - desk_atrn[1]) / float(len)
     float desk_slow = na
-    desk_slow := na(desk_slow[1]) ? close : desk_slow[1] + 2.0 / (len + 1.0) * (close - desk_slow[1])
+    desk_slow := na(desk_slow[1]) ? close : desk_slow[1] + 2.0 / float(len + 1.0) * (close - desk_slow[1])
     int desk_fast_len = math.max(2, math.round(len * 0.4))
     float desk_fast = na
-    desk_fast := na(desk_fast[1]) ? close : desk_fast[1] + 2.0 / (desk_fast_len + 1.0) * (close - desk_fast[1])
+    desk_fast := na(desk_fast[1]) ? close : desk_fast[1] + 2.0 / float(desk_fast_len + 1.0) * (close - desk_fast[1])
     // EMA slope: close above a rising EMA is up, below a falling EMA is down.
-    int desk_step = math.max(1, int(math.floor(len / 10)))
+    int desk_step = math.max(1, int(math.floor(len / 10.0)))
     float desk_es = bar_index < math.max(len, desk_step) ? na : close > desk_slow and desk_slow > desk_slow[desk_step] ? 1.0 : close < desk_slow and desk_slow < desk_slow[desk_step] ? -1.0 : 0.0
     // EMA cross: the fast EMA against the slow one; within a quarter of an ATR is ranging.
     float desk_gap = desk_fast - desk_slow
@@ -50,14 +50,14 @@ desk_trend_read(string ind, int len, int hold) =>
     float desk_pdm = na(high[1]) ? 0.0 : desk_up > desk_dn and desk_up > 0 ? desk_up : 0.0
     float desk_mdm = na(high[1]) ? 0.0 : desk_dn > desk_up and desk_dn > 0 ? desk_dn : 0.0
     float desk_p = na
-    desk_p := na(desk_p[1]) ? desk_pdm : desk_p[1] + (desk_pdm - desk_p[1]) / len
+    desk_p := na(desk_p[1]) ? desk_pdm : desk_p[1] + (desk_pdm - desk_p[1]) / float(len)
     float desk_m = na
-    desk_m := na(desk_m[1]) ? desk_mdm : desk_m[1] + (desk_mdm - desk_m[1]) / len
+    desk_m := na(desk_m[1]) ? desk_mdm : desk_m[1] + (desk_mdm - desk_m[1]) / float(len)
     float desk_pdi = desk_atrn != 0 ? 100.0 * desk_p / desk_atrn : 0.0
     float desk_mdi = desk_atrn != 0 ? 100.0 * desk_m / desk_atrn : 0.0
-    float desk_dx = desk_pdi + desk_mdi != 0 ? 100.0 * math.abs(desk_pdi - desk_mdi) / (desk_pdi + desk_mdi) : 0.0
+    float desk_dx = desk_pdi + desk_mdi != 0 ? 100.0 * math.abs(desk_pdi - desk_mdi) / float(desk_pdi + desk_mdi) : 0.0
     float desk_adx = na
-    desk_adx := na(desk_adx[1]) ? desk_dx : desk_adx[1] + (desk_dx - desk_adx[1]) / len
+    desk_adx := na(desk_adx[1]) ? desk_dx : desk_adx[1] + (desk_dx - desk_adx[1]) / float(len)
     float desk_ad = bar_index < 2 * len ? na : desk_adx >= 20 ? (desk_pdi > desk_mdi ? 1.0 : -1.0) : 0.0
     // Supertrend: ATR times 3 around the bar's middle; it always picks a side.
     float desk_mid = (high + low) / 2.0
@@ -81,7 +81,7 @@ desk_trend_read(string ind, int len, int hold) =>
         float desk_sum = 0.0
         for desk_j = 0 to len - 1
             desk_sum := desk_sum + (desk_j - (len - 1) / 2.0) * close[len - 1 - desk_j]
-        float desk_move = desk_atr14 != 0 ? desk_sum / (len * (len * len - 1) / 12.0) * len / desk_atr14 : 0.0
+        float desk_move = desk_atr14 != 0 ? desk_sum / float(len * (len * len - 1) / 12.0) * len / desk_atr14 : 0.0
         desk_rg := desk_move > 1.0 ? 1.0 : desk_move < -1.0 ? -1.0 : 0.0
     float desk_raw = ind == "EMA slope" ? desk_es : ind == "EMA cross" ? desk_ec : ind == "ADX / DMI" ? desk_ad : ind == "Supertrend" ? desk_su : desk_rg
     // The trend turns only once the new reading has held for hold closed bars in a row.
@@ -144,9 +144,9 @@ if strategy.position_size != 0 and not na(stop_dollars)
         strategy.close_all(comment="Open P&L > SL Risk")
 
 // INPUTS
-int vidya_length = input.int(19, 'VIDYA Length') // Length of the VIDYA calculation
+int vidya_length = input.int(10, 'VIDYA Length') // Length of the VIDYA calculation
 int vidya_momentum = input.int(20, 'VIDYA Momentum') // Momentum length for VIDYA
-float band_distance = input.float(1.25, 'Distance factor for upper/lower bands', step = 0.1) // Distance factor for upper/lower bands
+float band_distance = input.float(2, 'Distance factor for upper/lower bands', step = 0.1) // Distance factor for upper/lower bands
 float source = input.source(close, 'Source') // Source for VIDYA calculation
 
 color up_trend_color = input(#17dfad, '+', group = 'Color', inline = 'c') // Color for uptrend
@@ -157,13 +157,13 @@ var bool is_trend_up = false // Boolean variable for tracking trend direction
 float smoothed_value = na // Smoothing variable for VIDYA trend levels
 
 // ===== ENTRY =====
-cooldown_bars = input.int(10, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+cooldown_bars = input.int(2, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
 
 // ===== SESSION =====
-use_session   = input.bool(false, "Use Session Filter", group="Session")
-sess_start_hr = input.int(1, "Session Start Hour (ET)", group="Session")
+use_session   = input.bool(true, "Use Session Filter", group="Session")
+sess_start_hr = input.int(6, "Session Start Hour (ET)", group="Session")
 sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
-sess_end_hr   = input.int(10, "Session End Hour (ET)", group="Session")
+sess_end_hr   = input.int(5, "Session End Hour (ET)", group="Session")
 sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
 
 
@@ -196,10 +196,10 @@ float atr_value = ta.atr(200)
 float momentum = ta.change(source)
 float sum_pos_momentum = math.sum(momentum >= 0 ? momentum : 0.0, vidya_momentum)
 float sum_neg_momentum = math.sum(momentum >= 0 ? 0.0 : -momentum, vidya_momentum)
-float abs_cmo = math.abs(100 * (sum_pos_momentum - sum_neg_momentum) / (sum_pos_momentum + sum_neg_momentum))
-float alpha = 2 / (vidya_length + 1)
+float abs_cmo = math.abs(100 * (sum_pos_momentum - sum_neg_momentum) / float(sum_pos_momentum + sum_neg_momentum))
+float alpha = 2 / float(vidya_length + 1)
 var float vidya_raw = 0.0
-vidya_raw := alpha * abs_cmo / 100 * source + (1 - alpha * abs_cmo / 100) * nz(vidya_raw[1])
+vidya_raw := alpha * abs_cmo / 100.0 * source + (1 - alpha * abs_cmo / 100.0) * nz(vidya_raw[1])
 float vidya_value = ta.sma(vidya_raw, 15)
 
 // Upper and lower bands

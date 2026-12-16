@@ -1,37 +1,38 @@
 {
  "reviewed": [
+  "30 PA 5m",
   "30 SI 5m",
   "7 NG 5m"
  ],
  "version": 5,
  "answer": {
-  "because": "The 7-day NG run made $1,406, $902 short of the $2,308 target. The largest measured mover is sess_start_hr, and the desk session starts at 18:00, so set it to 18.",
+  "because": "The last 30-day run misses with profit -1320, profit factor 0.843 and 35% wins because the 7 longs closed by short signals lost -4877; set desk_trade_side to short so the short signals are traded instead of closing longs.",
   "script": null,
   "params": {
-   "desk_trade_side": "long",
-   "stop_dollars": 83,
-   "tp_dollars": 530,
-   "cooldown_bars": 1,
+   "desk_trade_side": "short",
+   "stop_dollars": 4000,
+   "tp_dollars": 5000,
+   "cooldown_bars": 100,
    "use_session": true,
-   "sess_start_hr": 18,
+   "sess_start_hr": 12,
    "sess_start_mn": 0,
-   "sess_end_hr": 16,
-   "desk_daily_loss": 125,
-   "desk_daily_profit": 2350,
-   "desk_max_trades_day": 1
+   "sess_end_hr": 23,
+   "desk_daily_loss": 3000,
+   "desk_daily_profit": 4700,
+   "desk_max_trades_day": 4
   },
   "settings": {
    "desk_trade_side": "long",
-   "stop_dollars": 83,
-   "tp_dollars": 530,
-   "cooldown_bars": 1,
+   "stop_dollars": 4000,
+   "tp_dollars": 5000,
+   "cooldown_bars": 100,
    "use_session": true,
-   "sess_start_hr": 2,
+   "sess_start_hr": 12,
    "sess_start_mn": 0,
-   "sess_end_hr": 16,
-   "desk_daily_loss": 125,
-   "desk_daily_profit": 2350,
-   "desk_max_trades_day": 1
+   "sess_end_hr": 23,
+   "desk_daily_loss": 3000,
+   "desk_daily_profit": 4700,
+   "desk_max_trades_day": 4
   },
   "redesign": false
  },

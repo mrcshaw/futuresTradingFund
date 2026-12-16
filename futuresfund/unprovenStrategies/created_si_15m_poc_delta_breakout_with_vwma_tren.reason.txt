@@ -1,0 +1,4 @@
+No run cleared the acceptance on the last year of the SI 15-minute chart. The library keeps a strategy after at least 60 trades. This run has 42, so it was not filed. created_si_15m_poc_delta_breakout_with_vwma_tren.pine was kept in unprovenStrategies and is not tested again.
+
+Loss review:
+- Is it chasing: entering after price has already run far from its average? 17 of 42 trades were taken more than 3 average bar ranges away from the 55-bar VWMA: 35% won and they lost $637. The other 25 made $2,000 (64% won). Guard: Limit how far price may be from the VWMA at entry, in average bar ranges, as an input; or wait for a pullback toward the VWMA before entering.

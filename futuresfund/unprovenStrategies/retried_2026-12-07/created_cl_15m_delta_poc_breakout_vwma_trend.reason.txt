@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the CL 15-minute chart. The library keeps a profit over $70,000 a year ($5,833 a month) on this chart. This run made $47,902, so it was not filed. created_cl_15m_delta_poc_breakout_vwma_trend.pine was kept in unprovenStrategies and is not tested again.

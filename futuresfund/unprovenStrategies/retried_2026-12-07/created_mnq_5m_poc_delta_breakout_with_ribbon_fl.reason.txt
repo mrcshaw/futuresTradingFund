@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the MNQ 5-minute chart. At $12,790 the year needs a win rate of at least 80 percent. This run's win rate is 54.8 percent, so it was not filed. created_mnq_5m_poc_delta_breakout_with_ribbon_fl.pine was kept in unprovenStrategies and is not tested again.

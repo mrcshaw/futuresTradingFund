@@ -142,9 +142,18 @@
    }
   ]
  },
- "reviewed": [],
+ "reviewed": [
+  "30 CL 1h",
+  "30 PA 15m",
+  "30 PL 1h",
+  "365 CL 1h",
+  "7 PA 1h",
+  "90 PA 15m"
+ ],
  "empty_charts": [
   "SI 1h"
  ],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true
 }

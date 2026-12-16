@@ -30,7 +30,7 @@ class AgentModelTests(unittest.TestCase):
     def test_every_desk_has_a_different_model(self):
         names = [model_name(agent["name"]) for agent in ROSTER]
         self.assertEqual(len(names), len(set(names)))
-        self.assertEqual(len(names), 23)
+        self.assertEqual(len(names), 25)
         self.assertEqual(model_name("Portfolio Manager"), "desk-portfolio")
         self.assertEqual(model_name("2min chart developer"), "desk-developer")
         self.assertEqual(model_name("15 min chart developer"), "desk-developer-15")
@@ -72,14 +72,14 @@ class AgentModelTests(unittest.TestCase):
         self.assertIn("script question", json.dumps(developer.history))
         self.assertNotIn("researcher question", json.dumps(developer.history))
 
-    def test_every_desk_runs_on_the_qwen38_dense_model(self):
+    def test_every_desk_runs_on_the_qwen4_model(self):
         from futuresfund.llm import _BASES, _post
 
         self.assertTrue(all(base == MOE_BASE for base in _BASES.values()))
-        self.assertIn("Qwen3.8", MOE_BASE)
-        self.assertIn("27B", MOE_BASE)
+        self.assertIn("Qwen4", MOE_BASE)
+        self.assertIn("35B-A3B", MOE_BASE)
         self.assertEqual(runner_model("desk-portfolio"), runner_model("desk-strategy-developer-15"))
-        self.assertIn("qwen38", runner_model("desk-researcher"))
+        self.assertIn("qwen4", runner_model("desk-researcher"))
         captured = {}
 
         class Response:
@@ -103,7 +103,7 @@ class AgentModelTests(unittest.TestCase):
         self.assertFalse(captured["body"]["think"])
         with patch("urllib.request.urlopen", fake_open):
             _post("desk-researcher", [{"role": "user", "content": "Which result ranks first?"}], think=True)
-        self.assertEqual(captured["body"]["think"], "max")
+        self.assertEqual(captured["body"]["think"], "high")
 
     def test_a_thinking_call_gets_ten_minutes(self):
         from futuresfund.llm import _post
@@ -150,8 +150,8 @@ class AgentModelTests(unittest.TestCase):
     def test_a_strategy_developer_is_told_the_rules_in_the_charts_own_dollars(self):
         messages = client_for("15 min strategy developer")._messages("Write the next script", fresh=True)
         system = messages[0]["content"]
-        self.assertIn("Qwen3.8 27B", system)
-        self.assertIn("dense model", system)
+        self.assertIn("Qwen4 35B-A3B", system)
+        self.assertIn("mixture-of-experts", system)
         # The owner's simpler rules (2026-11-12): chart dollars, more profit is the goal; at least 60 percent of the months make money (2026-11-13).
         self.assertIn("Results are in the dollars of the chart the script runs on.", system)
         self.assertIn("strategy library page", system)

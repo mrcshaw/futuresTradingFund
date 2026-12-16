@@ -1,0 +1,196 @@
+//@version=5
+// Day Range Channel Rejection (owner, 2026-12-11).
+// The day session (9:30-16:00 New York) draws a channel centered on its high and one centered on its low; they stay
+// in place, the same width, from the day's close until the next day session opens. In the evening session,
+// when price trades into the low channel, is rejected (closes back out of it), then makes at least 2 higher highs,
+// go long; at the high channel, rejected then at least 2 lower lows, go short. The 9 EMA confirms the side.
+// Values set for ES 5 minute (desk engine, Dec 11): last year 81 trades, 55.6% won, +$12,159, worst drawdown $3,330;
+// last 90 days 24 trades, 58.3%, +$7,674; last 30 days 10 trades, 70%, +$4,715.
+strategy("Day Range Channel Rejection", overlay=true,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
+  max_bars_back=5000)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=5, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+
+// ===== RISK =====
+pv           = input.float(50, "Point Value ($)")
+stop_dollars = input.int(1000, "Stop ($)", minval=50, maxval=5000, tooltip="The furthest the stop may be from the entry. The stop itself sits just beyond the rejection's high or low.")
+stop_ticks   = input.int(4, "Stop beyond the rejection (ticks)", minval=0, maxval=100)
+target_mode  = input.string("Risk multiple", "Target", options=["Risk multiple", "Middle of the day range", "Far channel"])
+target_r     = input.float(1.25, "Target (multiple of the risk)", minval=0.25, maxval=10.0, step=0.25)
+
+// ===== DAY SESSION: the range that draws the channels =====
+day_start = input.int(930, "Day session start (HHMM ET)", minval=0, maxval=2359)
+day_end   = input.int(1600, "Day session end (HHMM ET)", minval=0, maxval=2359)
+width_mode = input.string("% of the day range", "Channel width in", options=["% of the day range", "Points"], tooltip="The whole channel's width; the day's high (low) sits in its middle.")
+zone_pct  = input.float(30.0, "Channel width (% of the day range)", minval=1.0, maxval=50.0, step=1.0)
+zone_pts  = input.float(20.0, "Channel width (points)", minval=0.0, step=0.25, tooltip="Used when the width is in points.")
+chan_color = input.color(color.new(color.yellow, 75), "Channel background")
+line_color = input.color(color.new(#2962FF, 0), "Channel lines")
+
+// ===== EVENING SESSION: when trades are taken =====
+eve_start = input.int(1800, "Evening entries from (HHMM ET)", minval=0, maxval=2359)
+eve_last  = input.int(2200, "Evening last entry (HHMM ET)", minval=0, maxval=2359)
+eve_exit  = input.int(300, "Evening exit (HHMM ET)", minval=0, maxval=2359, tooltip="Any trade still open is closed at this time.")
+
+// ===== ENTRY =====
+hh_count    = input.int(3, "Higher highs (lower lows) after the rejection", minval=1, maxval=6)
+setup_wait  = input.int(12, "Bars the setup stays live after the rejection", minval=1, maxval=100)
+use_ema     = input.bool(true, "9 EMA confirms (close above it for longs, below for shorts)")
+ema_len     = input.int(9, "EMA length", minval=2)
+one_a_night = input.bool(true, "One trade each side each evening")
+
+// ===== CLOCK =====
+bar_t  = hour(time, "America/New_York") * 100 + minute(time, "America/New_York")
+prev_t = hour(time[1], "America/New_York") * 100 + minute(time[1], "America/New_York")
+in_window(t, a, b) => a <= b ? (t >= a and t < b) : (t >= a or t < b)
+bool in_day     = in_window(bar_t, day_start, day_end)
+bool was_day    = in_window(prev_t, day_start, day_end)
+bool day_open   = in_day and (not was_day or time - time[1] > 3 * 60 * 60 * 1000)
+bool in_eve     = in_window(bar_t, eve_start, eve_exit)
+bool can_enter  = in_window(bar_t, eve_start, eve_last)
+bool eve_over   = in_window(prev_t, eve_start, eve_exit) and not in_eve
+
+// ===== THE DAY'S RANGE =====
+var float run_hi = na
+var float run_lo = na
+var float day_hi = na
+var float day_lo = na
+if day_open
+    run_hi := high
+    run_lo := low
+else if in_day
+    run_hi := math.max(run_hi, high)
+    run_lo := math.min(run_lo, low)
+// The channels move to the finished day's range once the day session closes.
+if was_day and not in_day and not na(run_hi)
+    day_hi := run_hi
+    day_lo := run_lo
+
+// The finished day's channels: set at the day's close, the width fixed then, and left in place until the next day
+// session opens. While the day session runs, the channels follow its high and low as they are made.
+var float chan_hi = na
+var float chan_lo = na
+var float chan_w  = na
+if was_day and not in_day and not na(day_hi)
+    chan_hi := day_hi
+    chan_lo := day_lo
+    chan_w  := width_mode == "Points" ? zone_pts : (day_hi - day_lo) * zone_pct / 100
+
+float day_range = chan_hi - chan_lo
+float half      = chan_w / 2
+// High channel: the day's high in its middle. Low channel: the day's low in its middle.
+float hi_top    = chan_hi + half
+float top_edge  = chan_hi - half
+float bot_edge  = chan_lo + half
+float lo_bot    = chan_lo - half
+float day_mid   = (chan_hi + chan_lo) / 2
+bool eve_open = in_eve and not in_window(prev_t, eve_start, eve_exit)
+
+// ===== EMA =====
+float ema9 = ta.ema(close, ema_len)
+
+// ===== THE SETUP =====
+// Rejection at the low channel: the bar trades into the channel (low at or under its top edge) and closes back above it.
+// Then count higher highs from the rejection bar; the setup ends after setup_wait bars or a close back into the channel.
+var int   long_rej_bar  = na
+var float long_rej_low  = na
+var int   long_hh       = 0
+var float long_top      = na
+var float short_bot     = na
+var int   short_rej_bar = na
+var float short_rej_high = na
+var int   short_ll      = 0
+var bool  long_done     = false
+var bool  short_done    = false
+if eve_open
+    long_rej_bar  := na
+    short_rej_bar := na
+    long_done     := false
+    short_done    := false
+
+bool chan_ok = not na(chan_hi) and day_range > 0 and chan_w < day_range and in_eve
+bool long_rej  = chan_ok and low <= bot_edge and close > bot_edge
+bool short_rej = chan_ok and high >= top_edge and close < top_edge
+
+if long_rej
+    long_rej_bar := bar_index
+    long_rej_low := low
+    long_top     := high
+    long_hh      := 0
+else if not na(long_rej_bar)
+    if close <= bot_edge or bar_index - long_rej_bar > setup_wait
+        long_rej_bar := na
+    else
+        long_rej_low := math.min(long_rej_low, low)
+        // A higher high: above every high since the rejection bar.
+        if high > long_top
+            long_hh  := long_hh + 1
+            long_top := high
+
+if short_rej
+    short_rej_bar  := bar_index
+    short_rej_high := high
+    short_bot      := low
+    short_ll       := 0
+else if not na(short_rej_bar)
+    if close >= top_edge or bar_index - short_rej_bar > setup_wait
+        short_rej_bar := na
+    else
+        short_rej_high := math.max(short_rej_high, high)
+        if low < short_bot
+            short_ll  := short_ll + 1
+            short_bot := low
+
+bool long_ready  = not na(long_rej_bar) and long_hh >= hh_count and (not use_ema or close > ema9)
+bool short_ready = not na(short_rej_bar) and short_ll >= hh_count and (not use_ema or close < ema9)
+
+bool long_sig  = long_ready and can_enter and strategy.position_size == 0 and not (one_a_night and long_done)
+bool short_sig = short_ready and can_enter and strategy.position_size == 0 and not (one_a_night and short_done) and not long_sig
+
+if eve_over and strategy.position_size != 0
+    strategy.close_all(comment="Evening exit")
+
+if long_sig
+    float stop_px = math.max(long_rej_low - stop_ticks * syminfo.mintick, close - stop_dollars / pv)
+    float risk = close - stop_px
+    float tgt = target_mode == "Risk multiple" ? close + target_r * risk : target_mode == "Middle of the day range" ? day_mid : top_edge
+    if tgt > close
+        strategy.entry("Long", strategy.long)
+        strategy.exit("XL", "Long", stop=stop_px, limit=tgt)
+        long_done := true
+        long_rej_bar := na
+else if short_sig
+    float stop_px = math.min(short_rej_high + stop_ticks * syminfo.mintick, close + stop_dollars / pv)
+    float risk = stop_px - close
+    float tgt = target_mode == "Risk multiple" ? close - target_r * risk : target_mode == "Middle of the day range" ? day_mid : bot_edge
+    if tgt < close
+        strategy.entry("Short", strategy.short)
+        strategy.exit("XS", "Short", stop=stop_px, limit=tgt)
+        short_done := true
+        short_rej_bar := na
+
+// ===== PLOT =====
+// Drawn as straight steps that break where they move, so a new day's channel never joins the old one with a slope.
+float run_w   = width_mode == "Points" ? zone_pts : (run_hi - run_lo) * zone_pct / 100
+float show_hi = in_day ? run_hi : chan_hi
+float show_lo = in_day ? run_lo : chan_lo
+float show_w  = in_day ? run_w : chan_w
+bool  moved   = day_open or (was_day and not in_day)
+float d_hi_t = moved ? na : show_hi + show_w / 2
+float d_hi_b = moved ? na : show_hi - show_w / 2
+float d_lo_t = moved ? na : show_lo + show_w / 2
+float d_lo_b = moved ? na : show_lo - show_w / 2
+p_ht = plot(d_hi_t, "High channel top", line_color, style=plot.style_linebr, linewidth=2)
+p_hb = plot(d_hi_b, "High channel bottom", line_color, style=plot.style_linebr, linewidth=2)
+fill(p_ht, p_hb, chan_color, title="High channel background")
+plot(moved ? na : show_hi, "Day high", color.new(line_color, 50), style=plot.style_linebr)
+p_lt = plot(d_lo_t, "Low channel top", line_color, style=plot.style_linebr, linewidth=2)
+p_lb = plot(d_lo_b, "Low channel bottom", line_color, style=plot.style_linebr, linewidth=2)
+fill(p_lt, p_lb, chan_color, title="Low channel background")
+plot(moved ? na : show_lo, "Day low", color.new(line_color, 50), style=plot.style_linebr)
+plot(ema9, "9 EMA", color.orange)
+plotshape(long_sig, "Long Signal", shape.triangleup, location.belowbar, color.lime, size=size.small)
+plotshape(short_sig, "Short Signal", shape.triangledown, location.abovebar, color.red, size=size.small)
+bgcolor(in_eve ? color.new(color.gray, 92) : na)

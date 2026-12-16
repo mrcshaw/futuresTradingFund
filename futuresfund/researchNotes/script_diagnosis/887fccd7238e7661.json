@@ -1,0 +1,52 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The biggest losing trade (-$1,641) exceeds the biggest winning trade ($454), causing the 30-day stage failure; the current $3,000 stop is too wide for the instrument's volatility, allowing losses to run far past the intended limit, so the stop must be reduced to cap individual losses below the biggest win.",
+  "script": null,
+  "params": {
+   "profile_lookback": 30,
+   "profile_rows": 10,
+   "min_delta_pct": 7.0,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "confirm_candles": 1,
+   "cooldown_bars": 99,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "stop_dollars": 2000.0,
+   "tp_dollars": 4000.0,
+   "use_trail": true,
+   "trail_min_dollars": 250.0,
+   "desk_daily_loss": 2000,
+   "desk_daily_profit": 1250,
+   "desk_max_trades_day": 5
+  },
+  "settings": {
+   "profile_lookback": 30,
+   "profile_rows": 10,
+   "min_delta_pct": 7.0,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "confirm_candles": 1,
+   "cooldown_bars": 99,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "stop_dollars": 3000.0,
+   "tp_dollars": 4000.0,
+   "use_trail": true,
+   "trail_min_dollars": 250.0,
+   "desk_daily_loss": 2000,
+   "desk_daily_profit": 1250,
+   "desk_max_trades_day": 5
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "reviewed": [
+  "30 PL 5m"
+ ]
+}

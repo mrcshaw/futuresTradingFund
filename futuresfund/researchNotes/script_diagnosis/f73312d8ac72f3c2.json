@@ -1,0 +1,62 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "piv_len",
+  "tol_atr",
+  "min_gap",
+  "max_gap",
+  "min_depth",
+  "tp_mult"
+ ],
+ "moved": {},
+ "flat": [],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 50.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "piv_len": 5,
+   "tol_atr": 0.35,
+   "min_gap": 8,
+   "max_gap": 80,
+   "min_depth": 1.0,
+   "arm_bars": 24,
+   "atr_len": 14,
+   "stop_buf": 0.25,
+   "tp_mult": 1.0,
+   "max_risk_pt": 12.0,
+   "trade_side": "Both sides",
+   "qty": 1,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": 0.0,
+  "max_drawdown": 0.0,
+  "trades": 0,
+  "win_rate": null,
+  "profit_factor": null,
+  "biggest_winner": null,
+  "biggest_loser": null,
+  "held_loser": null,
+  "exits": []
+ },
+ "empty_charts": [
+  "PL 1h"
+ ],
+ "version": 5
+}

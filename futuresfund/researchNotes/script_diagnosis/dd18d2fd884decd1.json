@@ -1,0 +1,45 @@
+{
+ "reviewed": [
+  "90 CL 5m"
+ ],
+ "answer": {
+  "because": "The win rate is 54.05% but needs 60%, and the last change raised bear_vol_pct and lowered bull_vol_pct which moved closer to the goal; continuing that direction by lowering bull_vol_pct further to 12.5 (the tested value that produced profit 4712 with 18 trades) should filter out more losing long entries and lift the win rate.",
+  "script": null,
+  "params": {
+   "stop_dollars": 5000,
+   "tp_dollars": 7500,
+   "st_len": 50,
+   "st_mult": 3.5,
+   "pivot_len": 42,
+   "delete_on_break": false,
+   "show_bull_retest": true,
+   "bull_vol_pct": 12.5,
+   "show_bear_retest": true,
+   "bear_vol_pct": 78.125,
+   "cooldown_bars": 2,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "stop_dollars": 5000,
+   "tp_dollars": 7500,
+   "st_len": 50,
+   "st_mult": 3.5,
+   "pivot_len": 42,
+   "delete_on_break": false,
+   "show_bull_retest": true,
+   "bull_vol_pct": 25.0,
+   "show_bear_retest": true,
+   "bear_vol_pct": 78.125,
+   "cooldown_bars": 2,
+   "use_session": true,
+   "sess_start_hr": 23,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16
+  },
+  "redesign": false
+ },
+ "version": 5
+}

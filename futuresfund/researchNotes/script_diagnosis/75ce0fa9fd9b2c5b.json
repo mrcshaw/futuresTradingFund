@@ -1,0 +1,228 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 25,
+   "net_profit": -61.0,
+   "max_drawdown": 61.0,
+   "trades": 1
+  },
+  "tp_dollars": {
+   "value": 62,
+   "net_profit": -81.0,
+   "max_drawdown": 81.0,
+   "trades": 1
+  },
+  "profile_lookback": {
+   "value": 24,
+   "net_profit": -426.0,
+   "max_drawdown": 655.0,
+   "trades": 6
+  },
+  "delta_min": {
+   "value": 3.0,
+   "net_profit": 98.0,
+   "max_drawdown": 131.0,
+   "trades": 2
+  },
+  "zone_atr": {
+   "value": 1.2,
+   "net_profit": 327.0,
+   "max_drawdown": 166.5,
+   "trades": 3
+  },
+  "brk_atr": {
+   "value": 0.8,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "poc_share_min": {
+   "value": 24.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "vol_ma_len": {
+   "value": 5,
+   "net_profit": -262.0,
+   "max_drawdown": 262.0,
+   "trades": 2
+  },
+  "vol_mult": {
+   "value": 0.5,
+   "net_profit": -262.0,
+   "max_drawdown": 262.0,
+   "trades": 2
+  },
+  "ema_len": {
+   "value": 12,
+   "net_profit": -393.0,
+   "max_drawdown": 393.0,
+   "trades": 3
+  },
+  "ema_slope_len": {
+   "value": 1,
+   "net_profit": -262.0,
+   "max_drawdown": 262.0,
+   "trades": 2
+  },
+  "rsi_dn": {
+   "value": 20.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "profile_rows",
+  "atr_len",
+  "min_slope_atr",
+  "rsi_len",
+  "rsi_up",
+  "cooldown_bars",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 1000.0,
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 96,
+   "profile_rows": 12,
+   "delta_min": 12.0,
+   "zone_atr": 0.3,
+   "brk_atr": 0.2,
+   "poc_share_min": 6.0,
+   "atr_len": 14,
+   "vol_ma_len": 20,
+   "vol_mult": 1.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope_atr": 0.05,
+   "rsi_len": 14,
+   "rsi_up": 55.0,
+   "rsi_dn": 45.0,
+   "cooldown_bars": 15
+  },
+  "net_profit": -131.0,
+  "max_drawdown": 131.0,
+  "trades": 1,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -131.0,
+  "biggest_loser": -131.0,
+  "held_loser": -131.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": -131.0,
+    "favorable": -5.5,
+    "adverse": -125.5
+   }
+  ]
+ },
+ "reviewed": [],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "answer": {
+  "because": "The script's exit logic is sound \u2014 `long_stop`/`short_stop` read `stop_dollars` from `position_avg_price`, `long_limit`/`short_limit` read `tp_dollars` from `close` (trailing by design), and the open-profit guard uses `stop_dollars`. No input is disconnected. The miss is that the POC zone is too narrow (zone_atr=0.30), producing only 1 trade and a loss. The single measurement that turned the result positive was zone_atr at 1.2 (profit $327, 3 trades vs. $-131, 1 trade).",
+  "script": null,
+  "params": {
+   "trade_contracts": 1,
+   "pv": 1000.0,
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 96,
+   "profile_rows": 12,
+   "delta_min": 12.0,
+   "zone_atr": 1.2,
+   "brk_atr": 0.2,
+   "poc_share_min": 6.0,
+   "atr_len": 14,
+   "vol_ma_len": 20,
+   "vol_mult": 1.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope_atr": 0.05,
+   "rsi_len": 14,
+   "rsi_up": 55.0,
+   "rsi_dn": 45.0,
+   "cooldown_bars": 15
+  },
+  "settings": {
+   "trade_contracts": 1,
+   "pv": 1000.0,
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 96,
+   "profile_rows": 12,
+   "delta_min": 12.0,
+   "zone_atr": 0.3,
+   "brk_atr": 0.2,
+   "poc_share_min": 6.0,
+   "atr_len": 14,
+   "vol_ma_len": 20,
+   "vol_mult": 1.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope_atr": 0.05,
+   "rsi_len": 14,
+   "rsi_up": 55.0,
+   "rsi_dn": 45.0,
+   "cooldown_bars": 15
+  },
+  "redesign": false
+ }
+}

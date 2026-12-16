@@ -150,5 +150,6 @@
  ],
  "version": 5,
  "asks": 1,
- "read": true
+ "read": true,
+ "repairs": 3
 }

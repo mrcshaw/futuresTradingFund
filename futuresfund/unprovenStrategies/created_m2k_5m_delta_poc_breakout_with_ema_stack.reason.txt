@@ -1,0 +1,1 @@
+created_m2k_5m_delta_poc_breakout_with_ema_stack.pine had no profit after 20 attempts. It was scrapped. The researcher who wrote it will create a new script.

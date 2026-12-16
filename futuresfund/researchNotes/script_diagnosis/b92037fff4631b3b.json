@@ -1,4 +1,46 @@
 {
  "stalled": true,
- "version": 5
+ "version": 5,
+ "reviewed": [
+  "7 PA 1h"
+ ],
+ "answer": {
+  "because": "The 7-day run missed with one losing trade and 0.0 profit factor, while the measured 7-day attempt with vwma_len 75 at stop 100 had 3 trades and 0.566 profit factor.",
+  "script": null,
+  "params": {
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "vwma_len": 75,
+   "vwma_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 3,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16,
+   "stop_dollars": 100.0,
+   "use_trail": true,
+   "trail_pct": 75.0,
+   "trail_step_amt": 500.0,
+   "trail_min_dollars": 450.0
+  },
+  "settings": {
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 3,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16,
+   "stop_dollars": 100.0,
+   "use_trail": true,
+   "trail_pct": 75.0,
+   "trail_step_amt": 500.0,
+   "trail_min_dollars": 450.0
+  },
+  "redesign": false
+ }
 }

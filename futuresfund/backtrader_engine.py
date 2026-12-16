@@ -1272,6 +1272,14 @@ def execute_script(source: str, bars: list[dict], timeframe: str, inputs: dict |
 
     # Profit by the half hour each trade entered, so a researcher can find the time of day that keeps losing.
     measured["clock"] = clock(trades)
+    # What the market was doing at each entry (the bigger trend, the trend right now, the VWMA, chop, a loss just
+    # before), so a researcher can ask where the losses sit and what would have kept the script out (owner, 2026-12-07).
+    try:
+        from futuresfund.loss_review import states
+
+        measured["states"] = states(trades, run, timeframe)
+    except Exception:  # the review is extra: a run is never lost to it
+        measured["states"] = {}
     from futuresfund.objective import trade_spans
 
     days = chart.session_count(first, series)

@@ -1,5 +1,6 @@
 {
  "reviewed": [
+  "30 HG 5m",
   "30 NG 15m",
   "7 NG 15m",
   "7 NG 5m",
@@ -7,31 +8,33 @@
   "90 SI 15m"
  ],
  "answer": {
-  "because": "The 7-day run has four losing trades, a -$131 biggest loss and no winning trade, and the measured 21-session move shows sess_start_mn=10 raises profit from 765 to 1326 with one fewer trade, so skip the early 8:00-8:10 entries.",
+  "because": "The 30-day run misses on profit, profit factor, and win rate, and the measured sess_start_mn=10 probe removed a losing opening trade (profit 1326 with 9 trades instead of 765 with 10).",
   "script": null,
   "params": {
-   "stop_dollars": 100,
+   "desk_trade_side": "long",
+   "stop_dollars": 500,
    "tp_dollars": 750,
    "cooldown_bars": 10,
    "use_session": true,
    "sess_start_hr": 8,
    "sess_start_mn": 10,
-   "sess_end_hr": 16,
-   "desk_daily_loss": 50,
-   "desk_daily_profit": 1950,
-   "desk_max_trades_day": 0
+   "sess_end_hr": 23,
+   "desk_daily_loss": 400,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 1
   },
   "settings": {
-   "stop_dollars": 100,
+   "desk_trade_side": "long",
+   "stop_dollars": 500,
    "tp_dollars": 750,
    "cooldown_bars": 10,
    "use_session": true,
    "sess_start_hr": 8,
    "sess_start_mn": 0,
-   "sess_end_hr": 16,
-   "desk_daily_loss": 50,
-   "desk_daily_profit": 1950,
-   "desk_max_trades_day": 0
+   "sess_end_hr": 23,
+   "desk_daily_loss": 400,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 1
   },
   "redesign": false
  },

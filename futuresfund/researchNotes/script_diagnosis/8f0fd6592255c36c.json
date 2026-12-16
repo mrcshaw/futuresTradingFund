@@ -1,0 +1,237 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 40,
+   "net_profit": -117.5,
+   "max_drawdown": 117.5,
+   "trades": 4
+  },
+  "tp_dollars": {
+   "value": 12,
+   "net_profit": -20.5,
+   "max_drawdown": 34.5,
+   "trades": 4
+  },
+  "profile_lookback": {
+   "value": 15,
+   "net_profit": -49.5,
+   "max_drawdown": 94.5,
+   "trades": 5
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": -11.0,
+   "max_drawdown": 78.5,
+   "trades": 6
+  },
+  "delta_min": {
+   "value": 2.5,
+   "net_profit": 11.0,
+   "max_drawdown": 56.5,
+   "trades": 5
+  },
+  "flow_len": {
+   "value": 1,
+   "net_profit": -49.5,
+   "max_drawdown": 56.5,
+   "trades": 5
+  },
+  "ema_fast": {
+   "value": 3,
+   "net_profit": 11.0,
+   "max_drawdown": 56.5,
+   "trades": 5
+  },
+  "ema_slow": {
+   "value": 8,
+   "net_profit": -22.0,
+   "max_drawdown": 22.0,
+   "trades": 1
+  },
+  "ema_trend": {
+   "value": 50,
+   "net_profit": -49.5,
+   "max_drawdown": 78.5,
+   "trades": 5
+  },
+  "vol_avg_len": {
+   "value": 5,
+   "net_profit": 16.5,
+   "max_drawdown": 22.0,
+   "trades": 2
+  },
+  "vol_mult": {
+   "value": 4.4,
+   "net_profit": 16.5,
+   "max_drawdown": 22.0,
+   "trades": 2
+  },
+  "atr_len": {
+   "value": 2,
+   "net_profit": 11.0,
+   "max_drawdown": 56.5,
+   "trades": 5
+  },
+  "atr_min_pts": {
+   "value": 1.25,
+   "net_profit": -33.0,
+   "max_drawdown": 78.5,
+   "trades": 7
+  },
+  "brk_buf_pts": {
+   "value": 2.0,
+   "net_profit": -71.5,
+   "max_drawdown": 78.5,
+   "trades": 6
+  },
+  "confirm_bars": {
+   "value": 1,
+   "net_profit": -71.5,
+   "max_drawdown": 78.5,
+   "trades": 6
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "flow_min",
+  "cooldown_bars",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 60,
+   "profile_rows": 12,
+   "delta_min": 10.0,
+   "flow_len": 5,
+   "flow_min": 5.0,
+   "ema_fast": 13,
+   "ema_slow": 34,
+   "ema_trend": 200,
+   "vol_avg_len": 20,
+   "vol_mult": 1.1,
+   "atr_len": 10,
+   "atr_min_pts": 5.0,
+   "brk_buf_pts": 0.5,
+   "confirm_bars": 2,
+   "cooldown_bars": 15
+  },
+  "net_profit": -27.5,
+  "max_drawdown": 56.5,
+  "trades": 4,
+  "win_rate": 25.0,
+  "profit_factor": 0.583,
+  "biggest_winner": 38.5,
+  "biggest_loser": -22.0,
+  "held_loser": -22.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 2,
+    "pnl": -44.0,
+    "favorable": 13.25,
+    "adverse": -16.5
+   },
+   {
+    "exit": "XL",
+    "trades": 2,
+    "pnl": 16.5,
+    "favorable": 29.25,
+    "adverse": -14.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 M2K 1h",
+  "7 PA 15m",
+  "90 MES 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "answer": {
+  "because": "The run produced only 7 trades against the 15-trade minimum for the 90-day stage, and confirm_bars is the input that moved profit the most ($2,667 over 62 moves); raising it to 4 cut trades to 2, so lowering it to 2 relaxes the entry and should add trades while the last change (flow_len 7\u219210) moved closer to the goal.",
+  "script": null,
+  "params": {
+   "stop_dollars": 400,
+   "tp_dollars": 500,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 100,
+   "profile_rows": 18,
+   "delta_min": 10.0,
+   "flow_len": 10,
+   "flow_min": 5.0,
+   "ema_fast": 6,
+   "ema_slow": 17,
+   "ema_trend": 50,
+   "vol_avg_len": 20,
+   "vol_mult": 1.1,
+   "atr_len": 10,
+   "atr_min_pts": 6.25,
+   "brk_buf_pts": 1.25,
+   "confirm_bars": 2,
+   "cooldown_bars": 15
+  },
+  "settings": {
+   "stop_dollars": 400,
+   "tp_dollars": 500,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 100,
+   "profile_rows": 18,
+   "delta_min": 10.0,
+   "flow_len": 10,
+   "flow_min": 5.0,
+   "ema_fast": 6,
+   "ema_slow": 17,
+   "ema_trend": 50,
+   "vol_avg_len": 20,
+   "vol_mult": 1.1,
+   "atr_len": 10,
+   "atr_min_pts": 6.25,
+   "brk_buf_pts": 1.25,
+   "confirm_bars": 3,
+   "cooldown_bars": 15
+  },
+  "redesign": false
+ },
+ "stalled": true
+}

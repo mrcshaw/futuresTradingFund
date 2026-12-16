@@ -154,7 +154,11 @@
  },
  "reviewed": [
   "7 CL 15m",
-  "7 GF 15m"
+  "7 GF 15m",
+  "7 PA 15m",
+  "7 PA 1h",
+  "7 PL 15m",
+  "7 PL 5m"
  ],
  "empty_charts": [
   "SI 1h",
@@ -163,6 +167,7 @@
   "NG 15m"
  ],
  "version": 5,
- "asks": 1,
- "read": false
+ "asks": 2,
+ "read": true,
+ "repairs": 3
 }

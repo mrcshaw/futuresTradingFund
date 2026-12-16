@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the MES 15-minute chart. At $1,187 the year needs a win rate of at least 80 percent. This run's win rate is 43.6 percent, so it was not filed. created_mes_15m_delta_poc_breakout_with_vwma_tre.pine was kept in unprovenStrategies and is not tested again.

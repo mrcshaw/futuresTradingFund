@@ -246,6 +246,10 @@ class WiringTests(unittest.TestCase):
             self.assertIsNone(wb.script_for_key("missing"))
         self.assertTrue(shown["pine"].startswith("// Desk export"))
         self.assertIn('strategy("A"', shown["pine"])
+        # How to check it on TradingView (owner, 2026-12-07: a 5m copy on a 15m chart with Last 7 days showed no trades).
+        self.assertIn(f"// TradingView check: MNQ1! on the {cand['timeframe']} chart only, Last 7 days", shown["pine"])
+        self.assertIn("Last 7 days: the desk measures last week the same way", shown["pine"])
+        self.assertIn("the way TradingView's Last 7 days range shows it", shown["note"])
         static = Path(server.__file__).resolve().parent / "static"
         app = (static / "app.js").read_text(encoding="utf-8")
         self.assertIn('data-blend-script="${escapeHtml(member.key)}"', app)
@@ -262,7 +266,9 @@ class WiringTests(unittest.TestCase):
         self.assertIn('id="blends"', html)
         self.assertIn('id="blends-table"', html)
         self.assertIn('{ name: "Weekly blends", id: "blends"', app)
-        self.assertIn('"chart", "live", "blends", "singles", "evals", "sides", "trends", "notifications"]', app)
+        self.assertIn('"chart", "live", "blends", "singles", "streaks", "news", "evals", "sides", "trends", "notifications"]', app)
+        self.assertIn('id="streaks-table"', html)                  # the Win streaks tab (owner, 2026-12-06)
+        self.assertIn('{ name: "Win streaks", id: "streaks"', app)
         self.assertIn("/api/weekly-blends", app)
         paths = {route.path for route in server.app.routes}
         self.assertTrue({"/api/weekly-blends", "/api/weekly-blends/refresh", "/api/weekly-blends/delete"} <= paths)
@@ -462,6 +468,11 @@ class LastWeekPurposeTests(unittest.TestCase):
         self.assertLess(row["win4"], 100.0)
         self.assertGreater(row["at_risk"], 0)
         self.assertIn("(shorts only)", next(m["title"] for m in row["members"] if m["key"] == short_key))
+        # The Win streaks tab (owner, 2026-12-06): wins in a row on the version shown, after gold's two losses.
+        self.assertEqual(by_key[gold["key"]]["streak"]["wins"], 3)
+        self.assertEqual(by_key[short_key]["streak"]["wins"], 3)
+        self.assertEqual(by_key[short_key]["streak"]["days"], 3)
+        self.assertTrue(by_key[gold["key"]]["through"])
 
     def test_under_the_win_line_or_under_3000_last_week_is_not_listed(self):
         gold, oil, store, trend_store = self._desk()
@@ -547,3 +558,139 @@ class OffDeskTest(unittest.TestCase):
                 mock.patch.object(wb, "note_candidates", return_value=[]):
             roots = sorted(row["root"] for row in wb.candidates(with_sides=False))
         self.assertEqual(roots, ["HG", "PL"])
+
+
+class WinStreakTest(unittest.TestCase):
+    def test_a_day_is_the_day_the_trade_was_placed(self):
+        # Owner, 2026-12-06: a day won is a day a trade was placed; days without a trade are neither. The GC 5m case:
+        # a loss placed Sep 7 and closed at 18:00 belongs to Sep 7, not to Sep 8's winning day.
+        trades = [{"in": "2026-09-07 11:00", "out": "2026-09-07 18:00", "pnl": -31.0},
+                  {"in": "2026-09-08 08:00", "out": "2026-09-08 15:55", "pnl": 4269.0},
+                  {"in": "2026-09-23 13:10", "out": "2026-09-23 13:15", "pnl": 69.0},
+                  {"in": "2026-12-02 08:55", "out": "2026-12-02 15:55", "pnl": 139.0}]
+        streak = wb.win_streak(trades)
+        self.assertEqual((streak["wins"], streak["days"]), (3, 3))
+        self.assertEqual((streak["first"], streak["day_first"], streak["last"]), ("2026-09-08", "2026-09-08", "2026-12-02"))
+        broken = wb.win_streak(trades + [{"in": "2026-12-03 09:00", "out": "2026-12-03 09:30", "pnl": -50.0}])
+        self.assertEqual((broken["wins"], broken["days"], broken["last"]), (0, 0, None))
+
+
+class WeekHoleTests(unittest.TestCase):
+    def test_a_week_with_stopped_alerts_has_a_hole_and_a_full_week_has_none(self):
+        # Owner, 2026-12-11: the alerts stopped Dec 7 to Dec 10 and the week still ranked strategies on Dec 3-4 alone.
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        et = ZoneInfo("America/New_York")
+        first = int(datetime(2026, 12, 6, 18, 0, tzinfo=et).timestamp())
+        stop = int(datetime(2026, 12, 8, 3, 0, tzinfo=et).timestamp())
+        back = int(datetime(2026, 12, 9, 12, 0, tzinfo=et).timestamp())
+        last = int(datetime(2026, 12, 10, 12, 0, tzinfo=et).timestamp())
+        minutes = [m for m in range(first, last + 60, 60)
+                   if datetime.fromtimestamp(m, et).hour != 17 and not stop < m < back]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "MNQ_2026-12.jsonl"
+            path.write_text("\n".join(json.dumps({"epoch": m * 1000}) for m in minutes), encoding="utf-8")
+            with mock.patch("futuresfund.chart_feed._archive_dir", return_value=Path(folder)):
+                holes = wb.week_holes("NQ", "2026-12-10 12:00", days=3)
+                self.assertEqual(len(holes), 1)
+                self.assertTrue(holes[0].startswith("2026-12-08 03:01"))
+                self.assertEqual(wb.week_holes("MNQ", "2026-12-08 02:00", days=1), [])
+
+
+class OneVersionTests(unittest.TestCase):
+    def test_only_the_best_version_of_a_strategy_on_a_market_is_kept(self):
+        # Owner, 2026-12-11: nine copies of Alpha Signal Engine on MNQ, each slightly changed, filled the week.
+        rows = [{"key": f"a{i}", "title": "Alpha Signal Engine", "market": "Nasdaq", "in_week": True, "win1": 100.0,
+                 "chart_week": 872.5, "profit": 3100.0 + i} for i in range(9)]
+        rows += [{"key": "b", "title": "Range Breakout", "market": "Nasdaq", "in_week": True, "win1": 83.0,
+                  "chart_week": 900.0, "profit": 1.0},
+                 {"key": "c", "title": "Alpha Signal Engine", "market": "Gold", "in_week": False, "win1": 50.0,
+                  "chart_week": 10.0, "profit": 1.0}]
+        measured = [({"key": row["key"]}, {}, []) for row in rows if row["in_week"]]
+        kept, kept_measured = wb.one_version_each(rows, measured)
+        self.assertEqual(sorted(row["key"] for row in kept), ["a8", "b", "c"])
+        self.assertEqual(sorted(item[0]["key"] for item in kept_measured), ["a8", "b"])
+        self.assertEqual(next(row for row in kept if row["key"] == "a8")["hidden_versions"], 8)
+
+
+class TradingViewWeekTests(unittest.TestCase):
+    # Owner, 2026-12-11: "TradingView is the validation". Its Last 7 days starts the script cold at midnight on the day
+    # 7 days back; Delta Volume Breakout NQ 15m showed +$2,674 on the desk and -$36 in TradingView until then.
+    def test_the_week_starts_at_midnight_seven_days_before_the_last_bar(self):
+        self.assertEqual(wb.week_start("2026-12-11 14:15"), "2026-12-04 00:00")
+
+    def test_the_cold_week_replaces_the_history_run_from_its_session_day(self):
+        history = [{"in": "2026-12-01 10:00", "out": "2026-12-01 10:15", "pnl": 100.0},
+                   {"in": "2026-12-03 21:00", "out": "2026-12-03 21:15", "pnl": 734.0},     # session day Dec 4: out
+                   {"in": "2026-12-08 23:45", "out": "2026-12-09 00:15", "pnl": 734.0}]
+        cold = [{"in": "2026-12-04 10:45", "out": "2026-12-04 11:00", "pnl": -721.0}]
+        run = {"through": "2026-12-11 14:15", "trades": history,
+               "week": {"from": "2026-12-04 00:00", "through": "2026-12-11 14:15", "trades": cold}}
+        shown = wb.tv_week(run)
+        self.assertEqual([t["pnl"] for t in shown["trades"]], [100.0, -721.0])
+        self.assertEqual(shown["week_from"], "2026-12-04 00:00")
+        week = wb.window_stats(shown["trades"], shown["through"], wb.LAST_WEEK_DAYS)
+        self.assertEqual((week["trades"], week["profit"]), (1, -721.0))
+        # A run whose week is from older bars, or missing, is shown with its history.
+        stale = {**run, "week": {**run["week"], "through": "2026-12-10 14:15"}}
+        self.assertNotIn("week_from", wb.tv_week(stale))
+        self.assertFalse(wb.has_week(stale))
+        self.assertNotIn("week_from", wb.tv_week({"through": "2026-12-11 14:15", "trades": history}))
+
+    def test_the_cold_week_runs_the_script_from_the_week_start_only(self):
+        class Bar:
+            def __init__(self, epoch):
+                self.epoch = epoch
+        start = wb._epoch_of("2026-12-04 00:00")
+        bars = [Bar(start - 900), Bar(start), Bar(start + 900)]
+        seen = {}
+
+        def fake(text, run, timeframe, root):
+            seen["bars"] = [b.epoch for b in run]
+            return [{"side": "short", "entry_time": "2026-12-04 10:45", "exit_time": "2026-12-04 11:00", "pnl": -721.0,
+                     "entry_price": 26942.0, "exit_price": 26977.5, "size": -1}]
+        with mock.patch("futuresfund.pinets_engine.run_pinets", fake):
+            week = wb.cold_week("//", bars, "15m", "NQ", "2026-12-11 14:15")
+        self.assertEqual(seen["bars"], [start, start + 900])
+        self.assertEqual(week["from"], "2026-12-04 00:00")
+        self.assertEqual([(t["in"], t["pnl"], t["side"]) for t in week["trades"]], [("2026-12-04 10:45", -721.0, "short")])
+
+    def test_yahoo_filled_bars_in_the_week_are_named(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        et = ZoneInfo("America/New_York")
+        first = int(datetime(2026, 12, 7, 0, 4, tzinfo=et).timestamp())
+        rows = [json.dumps({"epoch": (first + 60 * i) * 1000, "source": "yahoo"}) for i in range(120)]
+        rows.append(json.dumps({"epoch": (first + 60 * 10) * 1000, "source": "tradingview"}))   # one minute replaced
+        rows += [json.dumps({"epoch": (first + 86400 + 60 * i) * 1000}) for i in range(5)]   # alert candles
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "NQ_2026-12.jsonl").write_text("\n".join(rows), encoding="utf-8")
+            with mock.patch("futuresfund.chart_feed._archive_dir", return_value=Path(folder)):
+                spans = wb.filled_spans("MNQ", "2026-12-11 14:15")
+        self.assertEqual(spans, ["2026-12-07 00:04 → 2026-12-07 02:04"])
+
+
+class StoreTests(unittest.TestCase):
+    # Owner, 2026-12-11: "storing the trades has to take up a lot of space ... the scripts take a really long time to load".
+    def test_a_store_is_parsed_once_until_it_changes_and_old_entries_are_archived(self):
+        import gzip
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "store.json"
+            path.write_text(json.dumps({"a": {"trades": [1]}, "b": {"trades": [2]}}), encoding="utf-8")
+            with mock.patch("json.loads", wraps=json.loads) as parsed:
+                first = wb._read(path, {})
+                second = wb._read(path, {})
+                self.assertEqual(parsed.call_count, 1)
+                self.assertEqual(first, second)
+                self.assertIsNot(first, second)   # each caller's own top level
+            wb._write(path, {"a": {"trades": [1]}, "b": {"trades": [2]}, "c": {"trades": [3]}})
+            self.assertEqual(sorted(wb._read(path, {})), ["a", "b", "c"])
+            found = wb.prune_store(path, {"a"}, "test_store")
+            self.assertEqual((found["kept"], found["archived"]), (1, 2))
+            self.assertEqual(list(wb._read(path, {})), ["a"])
+            with gzip.open(found["file"], "rt", encoding="utf-8") as handle:
+                self.assertEqual(sorted(json.load(handle)), ["b", "c"])
+            self.assertEqual(wb.prune_store(path, {"a"}, "test_store")["archived"], 0)

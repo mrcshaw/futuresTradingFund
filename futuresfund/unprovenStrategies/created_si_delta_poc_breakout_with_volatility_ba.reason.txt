@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the SI 5-minute chart. The drawdown is $38,384, more than the $35,000 limit, so this strategy was not included. created_si_delta_poc_breakout_with_volatility_ba.pine was kept in unprovenStrategies and is not tested again.

@@ -123,6 +123,8 @@
  },
  "reviewed": [
   "7 LE 1h",
+  "7 PA 15m",
+  "7 PL 5m",
   "7 SI 15m",
   "7 SI 5m",
   "90 SI 15m"
@@ -131,5 +133,5 @@
  "version": 5,
  "asks": 2,
  "read": true,
- "repairs": 2
+ "repairs": 3
 }

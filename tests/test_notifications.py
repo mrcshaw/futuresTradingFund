@@ -27,7 +27,7 @@ class NotificationTests(unittest.TestCase):
         nt._CACHE.clear()
 
     def test_each_kind_has_its_own_addresses(self):
-        self.assertEqual(nt.settings(), {"library": ["owner@example.com"], "perfect_five": ["owner@example.com"]})
+        self.assertEqual(nt.settings(), {"library": ["owner@example.com"], "market_news": ["owner@example.com"], "perfect_five": ["owner@example.com"]})
         nt.set_recipients("library", "owner@example.com\nsecond@example.com, second@example.com")
         self.assertEqual(nt.settings()["library"], ["owner@example.com", "second@example.com"])
         self.assertEqual(nt.settings()["perfect_five"], ["owner@example.com"])
@@ -59,22 +59,28 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual(nt.winning_streak(perfect)["days"], 5)
         self.assertEqual(nt.winning_streak(perfect)["trades"], 6)
         self.assertIsNone(nt.winning_streak(four))
-        pool = [{"key": "k1", "title": "Night Shift", "root": "YM", "timeframe": "5m", "source": "Strategy library"},
-                {"key": "k2", "title": "Loser", "root": "NQ", "timeframe": "2m", "source": "Strategy library"}]
-        store = {"k1": {"through": "2026-11-25 16:00", "trades": perfect},
-                 "k2": {"through": "2026-11-25 16:00", "trades": four}}
-        found = nt.perfect_runs(store, pool, today=date(2026, 11, 27))
-        self.assertEqual([(row["key"], row["variant"]) for row in found], [("k1", "as written")])
-        self.assertEqual(nt.check_perfect(found)[0]["key"], "k1")
+        from futuresfund.weekly_blend import win_streak
+
+        # The email reads the Weekly strategies rows (owner, 2026-12-06), each with its version's streak.
+        rows = [{"key": "k1:short", "title": "Night Shift (shorts only)", "root": "YM", "timeframe": "5m", "version": "short",
+                 "in_week": True, "win1": 100.0, "trades1": 4, "through": "2026-11-25 16:00", "streak": win_streak(perfect)},
+                {"key": "k2", "title": "Loser", "root": "NQ", "timeframe": "2m", "version": "both",
+                 "in_week": False, "through": "2026-11-25 16:00", "streak": win_streak(four)}]
+        self.assertEqual(rows[0]["streak"]["wins"], 6)
+        self.assertEqual((rows[1]["streak"]["wins"], rows[1]["streak"]["days"]), (4, 4))   # four days: no email
+        found = nt.perfect_runs(rows, today=date(2026, 11, 27))
+        self.assertEqual([(row["key"], row["variant"]) for row in found], [("k1:short", "shorts only")])
+        self.assertEqual(nt.check_perfect(found)[0]["key"], "k1:short")
         _to, subject, body = self.sent[0]
-        self.assertIn("Night Shift YM 5m", subject)
-        self.assertIn("YM 5m", body)
+        self.assertIn("Night Shift (shorts only) YM 5m", subject)
+        self.assertIn("Weekly strategies tab, YM (in for the week, 100% of 4 trades last week)", body)
+        self.assertNotIn("One-year list", body)
         self.assertEqual(nt.check_perfect(found), [])         # once per streak
-        self.assertEqual(nt.perfect_runs(store, pool, today=date(2026, 12, 15)), [])   # old bars are not news
+        self.assertEqual(nt.perfect_runs(rows, today=date(2026, 12, 15)), [])   # old bars are not news
 
     def test_the_page_view(self):
         shown = nt.view()
-        self.assertEqual([kind["key"] for kind in shown["kinds"]], ["library", "perfect_five"])
+        self.assertEqual([kind["key"] for kind in shown["kinds"]], ["library", "market_news", "perfect_five"])
         self.assertTrue(all(kind["emails"] == ["owner@example.com"] for kind in shown["kinds"]))
         self.assertEqual(json.loads(json.dumps(shown))["sent"], [])
 

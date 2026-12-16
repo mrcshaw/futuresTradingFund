@@ -259,8 +259,8 @@ flowchart TD
 ### One model for everyone
 
 Every desk agent runs on the same local model. Each agent has its own alias, but every alias
-points at `futures-qwen38`, built from `smtek/Qwen3.8-27B:Q5_K_M` with
-futuresfund/models/Qwen38.Modelfile and served by Ollama at `FUTURES_OLLAMA_URL`
+points at `futures-qwen4`, built from Unsloth's `Qwen4-35B-A3B-GGUF:UD-IQ4_XS` with
+futuresfund/models/Qwen4.Modelfile and served by Ollama at `FUTURES_OLLAMA_URL`
 (http://host.docker.internal:11434 in docker-compose.yml). The context is 40,960 tokens. The
 environment variables `FUTURES_LLM_BASE` and `FUTURES_LLM_<ID>` can point an agent at another
 model. Code: futuresfund/llm.py:20-57, 66-96, 372-389, 456-504.
@@ -1335,6 +1335,29 @@ on the Not tested list.
 **Code.** futuresfund/library.py:149-215, 619-668; futuresfund/learn.py:5358-5363;
 futuresfund/strategy_team.py:1955-1965; futuresfund/server.py:1290-1305.
 
+### Step 23a. Recent market check of the library (owner, 2026-12-16)
+
+**Why.** The proving stages (7, 30, 90, 365 days) run while a script is researched. A row that
+reaches the library keeps the numbers of the search that filed it, which ended on its tuning date,
+and nothing measured it on newer bars afterwards. The owner ran three library rows in TradingView
+on the recent market and found them losing.
+
+**What happens.** Every day at 16:10 New York (and at desk start when the last check is more than
+20 hours old) `library.recheck_recent` runs every library row, on the library and Not tested lists,
+with its filed inputs and no search, over the last 30 and the last 90 days (the proving stages'
+windows, `objective.stage_sessions`). It records each row's profit, drawdown, trades, win rate and
+profit factor in `researchNotes/library_recent.json` and a verdict: **Holding up** (both windows
+made money), **Slipping** (the 90 days did, the last 30 did not) or **Failing** (the 90 days lost).
+The library tables show it in the Last 30 / 90 days column. No row leaves the shelf for it; the
+verdict is there for the owner and for whoever picks a strategy to trade or to blend.
+
+**Settings.** `RECENT_DAYS` (30, 90) in library.py, `RECENT_CHECK_AT` (16:10) in server.py.
+`POST /api/library/recent` starts a check now; the board reports the counts when it ends.
+
+**Code.** futuresfund/library.py `recheck_recent`, `recent_verdict`, `recent_results`;
+futuresfund/server.py `_start_recent_checks`, `_run_recent_check`, `/api/library/recent`;
+futuresfund/static/app.js `recentCell`.
+
 ### Step 24. Questions for the owner (node `awaiting`)
 
 **Who does what.** The researcher studying the script writes the question; the Portfolio Manager
@@ -1999,6 +2022,37 @@ trail off). The old post named "a $50 stop", which the risk block never used.
 
 Code: futuresfund/strategy_team.py:1690-1862, 1892-1951, 2131-2165, 1752, 382-383;
 futuresfund/learn.py:3035-3084, 719-731.
+
+### C3a. The loss review: the questions a researcher asks (owner, 2026-12-07)
+
+The owner looked at three longs stopped in a row while the bigger trend still read up and asked how to
+mitigate it: "these are the types of questions the strategy creation researcher should be asking itself
+and trying to resolve." The creation team now does that in four places.
+
+1. **Every backtest records the market's state at each entry.** `loss_review.states` runs in the engine
+   beside the clock and the long/short split. For each trade it reads, from bars up to the entry only:
+   the 40-hour trend (with, against, none), the last 6 hours, the 55-bar VWMA slope, chop (net move under
+   a tenth of the path over 60 bars), a loss on the same side within 4 hours, and how far price was from
+   the VWMA. The run keeps the profit, trades and wins of each state, and the profit of each half.
+2. **Engine 4 reviews a draft's best run.** `loss_review.findings` keeps the states that hold at least
+   10% of the trades, lost money, and did worse per trade than the rest. A state that lost in both halves
+   comes first. Each finding is a question, what the trades show, and a guard. The Lesson writer posts
+   it, the lesson keeps it (`review`), and an unproven draft's reason file ends with it.
+3. **A draft the review can answer goes back once.** When the best run made money, or would have without
+   the first finding's trades, the draft's own part goes back to its chart's strategy developer with the
+   finding (`researchNotes/creation_revisions.json`). The developer adds the guard as inputs, and the
+   revision goes to the front of engine 4's queue. A revision is not revised again, and a draft that
+   cleared the acceptance is not sent back.
+4. **Every new script is asked the questions first.** The fill prompt lists the six questions and the
+   reviews of the last three drafts on that instrument and chart.
+
+A finding is hindsight on one run. It is a lead that engine 4 then tests, and it is never added to a
+script the desk already runs. The writers also revise before they wait on the backlog: with 20 or more
+drafts queued they stop writing new scripts (`QUEUE_LIMIT`) but still take revisions.
+
+Code: futuresfund/loss_review.py; futuresfund/strategy_team.py (`_review_draft`, `request_revision`,
+`take_revision`, `review_lessons`, `handoff(revise=)`); futuresfund/creation_template.py (`review_lines`,
+`fill_of`, `fill_prompt(revise=)`); futuresfund/backtrader_engine.py (`measured["states"]`).
 
 ### C4. Created scripts reach the chart engines (node `created` back to `queue`)
 

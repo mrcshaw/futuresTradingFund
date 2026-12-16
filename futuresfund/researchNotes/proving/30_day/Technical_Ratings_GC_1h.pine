@@ -7,17 +7,131 @@
 // The multi-timeframe table, its helpers, the colors and gradients, the hlines and the runtime error only display,
 // so they are left out. Every value is read on closed bars only.
 
-//@version=6
+//@version=5
 strategy("Technical Ratings", overlay=false,
   initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
   slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, margin_long=0, margin_short=0,
   max_bars_back=2000)
+// ===== DESK SIDE SWITCH: which side this script trades (owner, 2026-11-28) =====
+// Both sides trades as written. Longs only or Shorts only takes one side: a signal the other way only closes
+// the open trade on that side, as TradingView's strategy.risk.allow_entry_in does. With the trend takes longs
+// while the trend chart reads up, shorts while it reads down and both while it ranges. The trend is read from
+// closed trend bars only and turns once a new reading holds for the set number of closed bars in a row.
+// A label marks each bar where the side changes; the box in the bottom-right corner shows the side in use.
+desk_side = input.string("With the trend", "Trade side", options=["Both sides", "Longs only", "Shorts only", "With the trend"], group="Desk side switch")
+desk_trend_tf = input.timeframe("240", "Trend chart", group="Desk side switch")
+desk_trend_ind = input.string("ADX / DMI", "Trend indicator", options=["EMA slope", "EMA cross", "ADX / DMI", "Supertrend", "Regression slope"], group="Desk side switch")
+desk_trend_len = input.int(14, "Trend length", minval=2, group="Desk side switch")
+desk_trend_hold = input.int(3, "Closed trend bars before the trend turns", minval=1, group="Desk side switch")
+desk_side_shade = input.bool(false, "Shade the chart by side", group="Desk side switch")
+
+// The trend as the desk reads it (futuresfund/trend.py): 1 up, -1 down, 0 ranging, na while warming up.
+// EMAs start at the first close; the ATR and the ADX lines are Wilder averages that start at their first value.
+desk_trend_read(string ind, int len, int hold) =>
+    float desk_tr = na(close[1]) ? high - low : math.max(high - low, math.abs(high - close[1]), math.abs(low - close[1]))
+    // No var inside the function: each running value starts from its own last bar (x[1]), which every engine runs.
+    float desk_atr14 = na
+    desk_atr14 := na(desk_atr14[1]) ? desk_tr : desk_atr14[1] + (desk_tr - desk_atr14[1]) / 14.0
+    float desk_atrn = na
+    desk_atrn := na(desk_atrn[1]) ? desk_tr : desk_atrn[1] + (desk_tr - desk_atrn[1]) / len
+    float desk_slow = na
+    desk_slow := na(desk_slow[1]) ? close : desk_slow[1] + 2.0 / (len + 1.0) * (close - desk_slow[1])
+    int desk_fast_len = math.max(2, math.round(len * 0.4))
+    float desk_fast = na
+    desk_fast := na(desk_fast[1]) ? close : desk_fast[1] + 2.0 / (desk_fast_len + 1.0) * (close - desk_fast[1])
+    // EMA slope: close above a rising EMA is up, below a falling EMA is down.
+    int desk_step = math.max(1, int(math.floor(len / 10)))
+    float desk_es = bar_index < math.max(len, desk_step) ? na : close > desk_slow and desk_slow > desk_slow[desk_step] ? 1.0 : close < desk_slow and desk_slow < desk_slow[desk_step] ? -1.0 : 0.0
+    // EMA cross: the fast EMA against the slow one; within a quarter of an ATR is ranging.
+    float desk_gap = desk_fast - desk_slow
+    float desk_ec = bar_index < len ? na : desk_gap > 0.25 * desk_atr14 ? 1.0 : desk_gap < -0.25 * desk_atr14 ? -1.0 : 0.0
+    // ADX / DMI: ADX at 20 or more is a trend, its direction from +DI against -DI.
+    float desk_up = high - high[1]
+    float desk_dn = low[1] - low
+    float desk_pdm = na(high[1]) ? 0.0 : desk_up > desk_dn and desk_up > 0 ? desk_up : 0.0
+    float desk_mdm = na(high[1]) ? 0.0 : desk_dn > desk_up and desk_dn > 0 ? desk_dn : 0.0
+    float desk_p = na
+    desk_p := na(desk_p[1]) ? desk_pdm : desk_p[1] + (desk_pdm - desk_p[1]) / len
+    float desk_m = na
+    desk_m := na(desk_m[1]) ? desk_mdm : desk_m[1] + (desk_mdm - desk_m[1]) / len
+    float desk_pdi = desk_atrn != 0 ? 100.0 * desk_p / desk_atrn : 0.0
+    float desk_mdi = desk_atrn != 0 ? 100.0 * desk_m / desk_atrn : 0.0
+    float desk_dx = desk_pdi + desk_mdi != 0 ? 100.0 * math.abs(desk_pdi - desk_mdi) / (desk_pdi + desk_mdi) : 0.0
+    float desk_adx = na
+    desk_adx := na(desk_adx[1]) ? desk_dx : desk_adx[1] + (desk_dx - desk_adx[1]) / len
+    float desk_ad = bar_index < 2 * len ? na : desk_adx >= 20 ? (desk_pdi > desk_mdi ? 1.0 : -1.0) : 0.0
+    // Supertrend: ATR times 3 around the bar's middle; it always picks a side.
+    float desk_mid = (high + low) / 2.0
+    float desk_band_up = desk_mid + 3.0 * desk_atrn
+    float desk_band_lo = desk_mid - 3.0 * desk_atrn
+    float desk_upper = desk_band_up
+    float desk_lower = desk_band_lo
+    float desk_dir_st = 1.0
+    if not na(desk_upper[1])
+        desk_upper := desk_band_up < desk_upper[1] or close[1] > desk_upper[1] ? desk_band_up : desk_upper[1]
+        desk_lower := desk_band_lo > desk_lower[1] or close[1] < desk_lower[1] ? desk_band_lo : desk_lower[1]
+        desk_dir_st := desk_dir_st[1]
+        if desk_dir_st == 1.0 and close < desk_lower
+            desk_dir_st := -1.0
+        else if desk_dir_st == -1.0 and close > desk_upper
+            desk_dir_st := 1.0
+    float desk_su = bar_index < 2 * len ? na : desk_dir_st
+    // Regression slope: the least-squares slope over the length, as a move in ATRs; within one ATR is ranging.
+    float desk_rg = na
+    if bar_index >= len
+        float desk_sum = 0.0
+        for desk_j = 0 to len - 1
+            desk_sum := desk_sum + (desk_j - (len - 1) / 2.0) * close[len - 1 - desk_j]
+        float desk_move = desk_atr14 != 0 ? desk_sum / (len * (len * len - 1) / 12.0) * len / desk_atr14 : 0.0
+        desk_rg := desk_move > 1.0 ? 1.0 : desk_move < -1.0 ? -1.0 : 0.0
+    float desk_raw = ind == "EMA slope" ? desk_es : ind == "EMA cross" ? desk_ec : ind == "ADX / DMI" ? desk_ad : ind == "Supertrend" ? desk_su : desk_rg
+    // The trend turns only once the new reading has held for hold closed bars in a row.
+    float desk_kept = na
+    desk_kept := desk_kept[1]
+    float desk_run_side = na
+    desk_run_side := desk_run_side[1]
+    int desk_run = 0
+    desk_run := nz(desk_run[1])
+    if not na(desk_raw)
+        if na(desk_kept)
+            desk_kept := desk_raw
+        if desk_raw == desk_kept
+            desk_run_side := na
+            desk_run := 0
+        else
+            desk_run := not na(desk_run_side) and desk_raw == desk_run_side ? desk_run + 1 : 1
+            desk_run_side := desk_raw
+            if desk_run >= hold
+                desk_kept := desk_raw
+                desk_run_side := na
+                desk_run := 0
+    desk_kept[1]
+
+// The last trend bar that had closed when this bar opened, so a backtest never sees the future and a live chart never repaints.
+desk_trend = request.security(syminfo.tickerid, desk_trend_tf, desk_trend_read(desk_trend_ind, desk_trend_len, desk_trend_hold), lookahead=barmerge.lookahead_on)
+desk_dir = desk_side == "Longs only" ? 1.0 : desk_side == "Shorts only" ? -1.0 : desk_side == "With the trend" and not na(desk_trend) ? desk_trend : 0.0
+desk_long_ok = desk_dir >= 0
+desk_short_ok = desk_dir <= 0
+
+// The change on the chart: a label where the side changes, the box with the side in use, and the shade when asked.
+desk_side_changed = bar_index > 0 and desk_dir != desk_dir[1]
+plotshape(desk_side_changed and desk_dir < 0, "Desk side: shorts only from here", shape.labeldown, location.abovebar, color.new(color.red, 0), text="Shorts only", textcolor=color.white, size=size.small)
+plotshape(desk_side_changed and desk_dir > 0, "Desk side: longs only from here", shape.labelup, location.belowbar, color.new(color.green, 0), text="Longs only", textcolor=color.white, size=size.small)
+plotshape(desk_side_changed and desk_dir == 0, "Desk side: both sides from here", shape.diamond, location.top, color.new(color.gray, 0), text="Both sides", textcolor=color.gray, size=size.tiny)
+bgcolor(desk_side_shade and desk_dir < 0 ? color.new(color.red, 90) : desk_side_shade and desk_dir > 0 ? color.new(color.green, 90) : na, title="Desk side shade")
+var table desk_side_box = table.new(position.bottom_right, 1, 2, border_width=1)
+if barstate.islast
+    desk_now = desk_dir < 0 ? "Shorts only" : desk_dir > 0 ? "Longs only" : "Both sides"
+    desk_read = na(desk_trend) ? "warming up" : desk_trend > 0 ? "up" : desk_trend < 0 ? "down" : "ranging"
+    table.cell(desk_side_box, 0, 0, "Trade side: " + desk_side + (desk_side == "With the trend" ? " - now " + desk_now : ""), text_color=color.white, bgcolor=desk_dir < 0 ? color.new(color.red, 20) : desk_dir > 0 ? color.new(color.green, 20) : color.new(color.gray, 20), text_size=size.small)
+    table.cell(desk_side_box, 0, 1, "Trend " + desk_trend_ind + " " + str.tostring(desk_trend_len) + " on " + desk_trend_tf + ": " + desk_read, text_color=color.white, bgcolor=color.new(color.gray, 30), text_size=size.small)
+// ===== END DESK SIDE SWITCH =====
 trade_contracts = input.int(1, "Contracts", minval=1, maxval=1, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
 // ===== RISK =====
 pv                = input.float(100, "Point Value ($)")
-stop_dollars      = input.int(2000, "Stop ($)", minval=10, maxval=5000)
-tp_dollars        = input.int(4000, "Take Profit ($)", minval=10)
+stop_dollars      = input.int(500, "Stop ($)", minval=10, maxval=5000)
+tp_dollars        = input.int(750, "Take Profit ($)", minval=10)
 use_trail         = input.bool(false, "Enable Trailing Stop")
 trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
 trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
@@ -39,13 +153,13 @@ float LEVEL_WEAK   = 0.1
 string ratingSignal = input.string("All", "Rating is based on", options = ["MAs", "Oscillators", "All"])
 
 // ===== ENTRY =====
-cooldown_bars = input.int(11, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+cooldown_bars = input.int(1, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
 
 // ===== SESSION =====
 use_session   = input.bool(true, "Use Session Filter", group="Session")
-sess_start_hr = input.int(3, "Session Start Hour (ET)", group="Session")
+sess_start_hr = input.int(13, "Session Start Hour (ET)", group="Session")
 sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
-sess_end_hr   = input.int(13, "Session End Hour (ET)", group="Session")
+sess_end_hr   = input.int(1, "Session End Hour (ET)", group="Session")
 sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
 
 
@@ -110,7 +224,7 @@ for v in array.from(r_sma10, r_sma20, r_sma30, r_sma50, r_sma100, r_sma200, r_em
     if not na(v)
         ma_sum += v
         ma_n += 1
-float ratingMA = ma_n > 0 ? ma_sum / ma_n : float(na)
+float ratingMA = ma_n > 0 ? ma_sum / float(ma_n) : float(na)
 
 // Trend for the Stochastic RSI and Bull Bear Power votes
 float trend_ma = ta.sma(close, 50)
@@ -122,7 +236,7 @@ bool down_trend = close < trend_ma
 float rsi_chg = ta.change(close)
 float rsi_up = ta.rma(math.max(rsi_chg, 0), 14)
 float rsi_dn = ta.rma(-math.min(rsi_chg, 0), 14)
-float rsi14 = rsi_dn == 0 ? 100.0 : rsi_up == 0 ? 0.0 : 100 - 100 / (1 + rsi_up / rsi_dn)
+float rsi14 = rsi_dn == 0 ? 100.0 : rsi_up == 0 ? 0.0 : 100 - 100 / float(1 + rsi_up / rsi_dn)
 float rsi14_prev = rsi14[1]
 bool rsi_buy  = rsi14 < 30 and rsi14_prev < rsi14
 bool rsi_sell = rsi14 > 70 and rsi14_prev > rsi14
@@ -141,8 +255,8 @@ float cci_ma = ta.sma(close, 20)
 float cci_dev = 0.0
 for j = 0 to 19
     cci_dev += math.abs(close[j] - cci_ma)
-cci_dev := cci_dev / 20
-float cci = na(cci_ma) ? float(na) : cci_dev == 0 ? 0.0 : (close - cci_ma) / (0.015 * cci_dev)
+cci_dev := cci_dev / 20.0
+float cci = na(cci_ma) ? float(na) : cci_dev == 0 ? 0.0 : (close - cci_ma) / float(0.015 * cci_dev)
 bool cci_buy  = cci < -100 and cci > cci[1]
 bool cci_sell = cci > 100 and cci < cci[1]
 float r_cci = (na(cci) or na(cci[1])) ? float(na) : vote(cci_buy, cci_sell)
@@ -157,7 +271,7 @@ float tr_rma = ta.rma(ta.tr, 14)
 float di_plus = 100 * ta.rma(plus_dm, 14) / tr_rma
 float di_minus = 100 * ta.rma(minus_dm, 14) / tr_rma
 float di_sum = di_plus + di_minus
-float adx = 100 * ta.rma(math.abs(di_plus - di_minus) / (di_sum == 0 ? 1 : di_sum), 14)
+float adx = 100 * ta.rma(math.abs(di_plus - di_minus) / float(di_sum == 0 ? 1 : di_sum), 14)
 bool adx_buy  = adx > 20 and di_plus[1] < di_minus[1] and di_plus > di_minus
 bool adx_sell = adx > 20 and di_plus[1] > di_minus[1] and di_plus < di_minus
 float r_adx = (na(adx) or na(di_plus[1]) or na(di_minus[1])) ? float(na) : vote(adx_buy, adx_sell)
@@ -192,7 +306,7 @@ float r_srsi = (na(srsi_k) or na(srsi_d)) ? float(na) : vote(srsi_buy, srsi_sell
 // ta.wpr(14) written out
 float wpr_hi = ta.highest(high, 14)
 float wpr_lo = ta.lowest(low, 14)
-float wpr = wpr_hi == wpr_lo ? float(na) : 100 * (close - wpr_hi) / (wpr_hi - wpr_lo)
+float wpr = wpr_hi == wpr_lo ? float(na) : 100 * (close - wpr_hi) / float(wpr_hi - wpr_lo)
 bool wpr_buy  = wpr < -80 and wpr > wpr[1]
 bool wpr_sell = wpr > -20 and wpr < wpr[1]
 float r_wpr = (na(wpr) or na(wpr[1])) ? float(na) : vote(wpr_buy, wpr_sell)
@@ -208,10 +322,10 @@ float r_bbp = (na(bull_power) or na(bear_power) or na(bull_power[1]) or na(bear_
 // Ultimate Oscillator (7, 14, 28)
 float bp_uo = close - math.min(low, close[1])
 float tr_uo = math.max(high, close[1]) - math.min(low, close[1])
-float avg7  = math.sum(bp_uo, 7) / math.sum(tr_uo, 7)
-float avg14 = math.sum(bp_uo, 14) / math.sum(tr_uo, 14)
-float avg28 = math.sum(bp_uo, 28) / math.sum(tr_uo, 28)
-float uo = 100 * (4 * avg7 + 2 * avg14 + avg28) / 7
+float avg7  = math.sum(bp_uo, 7) / float(math.sum(tr_uo, 7))
+float avg14 = math.sum(bp_uo, 14) / float(math.sum(tr_uo, 14))
+float avg28 = math.sum(bp_uo, 28) / float(math.sum(tr_uo, 28))
+float uo = 100 * (4 * avg7 + 2 * avg14 + avg28) / 7.0
 float r_uo = na
 if not na(uo)
     r_uo := vote(uo > 70, uo < 30)
@@ -222,9 +336,9 @@ for v in array.from(r_rsi, r_stoch, r_cci, r_adx, r_ao, r_mom, r_macd, r_srsi, r
     if not na(v)
         osc_sum += v
         osc_n += 1
-float ratingOsc = osc_n > 0 ? osc_sum / osc_n : float(na)
+float ratingOsc = osc_n > 0 ? osc_sum / float(osc_n) : float(na)
 
-float ratingTotal = na(ratingMA) ? ratingOsc : na(ratingOsc) ? ratingMA : (ratingMA + ratingOsc) / 2
+float ratingTotal = na(ratingMA) ? ratingOsc : na(ratingOsc) ? ratingMA : (ratingMA + ratingOsc) / 2.0
 
 // The selected rating, for the signals
 float userRating = switch ratingSignal
@@ -249,11 +363,17 @@ bool long_sig  = longSignal and in_session and cooled_down and strategy.position
 bool short_sig = shortSignal and in_session and cooled_down and strategy.position_size >= 0
 
 if long_sig
-    strategy.entry("Long", strategy.long)
+    if desk_long_ok
+        strategy.entry("Long", strategy.long)
+    else if strategy.position_size < 0
+        strategy.close_all(comment="Long" + " (shorts only)")
     strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
 
 if short_sig
-    strategy.entry("Short", strategy.short)
+    if desk_short_ok
+        strategy.entry("Short", strategy.short)
+    else if strategy.position_size > 0
+        strategy.close_all(comment="Short" + " (longs only)")
     strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
 
 // The indicator's own exit: the opposite alert closes the trade when the opposite entry is not taken.

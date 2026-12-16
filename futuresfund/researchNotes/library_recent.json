@@ -1,0 +1,3562 @@
+{
+ "ema_bb_mean_reversion_nq-be5ef4c9f7f2|ES1!": {
+  "checked_at": "2026-12-16 02:07",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -657.5,
+   "max_drawdown": 13317.0,
+   "trades": 20,
+   "win_rate": 60.0,
+   "profit_factor": 0.963,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 20651.0,
+   "max_drawdown": 13317.0,
+   "trades": 59,
+   "win_rate": 61.02,
+   "profit_factor": 1.55,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Volume Delta Pivot Matrix-629dc20fa0a7|ES1!": {
+  "checked_at": "2026-12-16 02:08",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 9599.5,
+   "max_drawdown": 1679.0,
+   "trades": 8,
+   "win_rate": 75.0,
+   "profit_factor": 10.393,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 11158.0,
+   "max_drawdown": 5201.0,
+   "trades": 22,
+   "win_rate": 63.64,
+   "profit_factor": 2.211,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "NQResearchFirm-5bcbfc74016f|ES1!": {
+  "checked_at": "2026-12-16 02:08",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -165.0,
+   "max_drawdown": 2776.0,
+   "trades": 15,
+   "win_rate": 46.67,
+   "profit_factor": 0.977,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 5807.0,
+   "max_drawdown": 3431.0,
+   "trades": 38,
+   "win_rate": 55.26,
+   "profit_factor": 1.391,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Golden NQ 5 min strat-4e39f5b8d7d6|ES1!": {
+  "checked_at": "2026-12-16 02:08",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2995.0,
+   "max_drawdown": 2862.0,
+   "trades": 5,
+   "win_rate": 40.0,
+   "profit_factor": 2.986,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 4989.5,
+   "max_drawdown": 3160.5,
+   "trades": 18,
+   "win_rate": 61.11,
+   "profit_factor": 2.0,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-3fa4cb0c1c7f|ES1!": {
+  "checked_at": "2026-12-16 02:08",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 8813.5,
+   "max_drawdown": 4227.5,
+   "trades": 9,
+   "win_rate": 55.56,
+   "profit_factor": 2.94,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 19456.0,
+   "max_drawdown": 5415.0,
+   "trades": 29,
+   "win_rate": 65.52,
+   "profit_factor": 2.22,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Day shift BOS Profitable 23k Delta Volume Breakout + Smart channel combined-889fa49df72d|ES1!": {
+  "checked_at": "2026-12-16 02:09",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1798.0,
+   "max_drawdown": 2413.5,
+   "trades": 7,
+   "win_rate": 28.57,
+   "profit_factor": 1.497,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 3363.0,
+   "max_drawdown": 3507.5,
+   "trades": 17,
+   "win_rate": 41.18,
+   "profit_factor": 1.465,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Volumatic VIDYA-f2dadca59261|ES1!": {
+  "checked_at": "2026-12-16 02:09",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3670.0,
+   "max_drawdown": 1193.0,
+   "trades": 5,
+   "win_rate": 60.0,
+   "profit_factor": 3.431,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 3588.0,
+   "max_drawdown": 3687.0,
+   "trades": 17,
+   "win_rate": 52.94,
+   "profit_factor": 1.531,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy-71b152da3e06|ES1!": {
+  "checked_at": "2026-12-16 02:09",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2207.5,
+   "max_drawdown": 1472.0,
+   "trades": 5,
+   "win_rate": 60.0,
+   "profit_factor": 2.5,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 2706.5,
+   "max_drawdown": 4146.5,
+   "trades": 21,
+   "win_rate": 42.86,
+   "profit_factor": 1.325,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached)-36068fa936bf|GC1!": {
+  "checked_at": "2026-12-16 02:09",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 16756.0,
+   "max_drawdown": 13620.5,
+   "trades": 24,
+   "win_rate": 45.83,
+   "profit_factor": 1.556,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 92834.0,
+   "max_drawdown": 19768.5,
+   "trades": 66,
+   "win_rate": 50.0,
+   "profit_factor": 2.052,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached)-a91d2e29051f|GC1!": {
+  "checked_at": "2026-12-16 02:10",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 16786.0,
+   "max_drawdown": 9690.5,
+   "trades": 24,
+   "win_rate": 45.83,
+   "profit_factor": 1.781,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 35657.0,
+   "max_drawdown": 20795.5,
+   "trades": 63,
+   "win_rate": 50.79,
+   "profit_factor": 1.44,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Delta Volume Breakout Night ShiftNQ 1Min-7ec7d9f94460|GC1!": {
+  "checked_at": "2026-12-16 02:11",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2817.0,
+   "max_drawdown": 18290.5,
+   "trades": 23,
+   "win_rate": 34.78,
+   "profit_factor": 1.092,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 54365.0,
+   "max_drawdown": 21801.5,
+   "trades": 65,
+   "win_rate": 52.31,
+   "profit_factor": 1.638,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Golden NQ 5 min strat-567456d13b7a|GC1!": {
+  "checked_at": "2026-12-16 02:12",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -16862.0,
+   "max_drawdown": 28843.5,
+   "trades": 42,
+   "win_rate": 30.95,
+   "profit_factor": 0.708,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 10100.0,
+   "max_drawdown": 40178.5,
+   "trades": 110,
+   "win_rate": 38.18,
+   "profit_factor": 1.064,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Volume Delta Pivot Matrix-d4ca263dc37a|GC1!": {
+  "checked_at": "2026-12-16 02:12",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 90.0,
+   "max_drawdown": 16917.5,
+   "trades": 30,
+   "win_rate": 46.67,
+   "profit_factor": 1.002,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 12349.0,
+   "max_drawdown": 30182.5,
+   "trades": 91,
+   "win_rate": 42.86,
+   "profit_factor": 1.086,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached)-6c3a0f6704d6|GC1!": {
+  "checked_at": "2026-12-16 02:13",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 20573.0,
+   "max_drawdown": 10928.5,
+   "trades": 27,
+   "win_rate": 51.85,
+   "profit_factor": 1.89,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 38588.0,
+   "max_drawdown": 27817.5,
+   "trades": 82,
+   "win_rate": 46.34,
+   "profit_factor": 1.364,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "EMA VWMA Cross Technical Rating confluence MNQ 15m-69e7230d4751|GC1!": {
+  "checked_at": "2026-12-16 02:13",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 35518.0,
+   "max_drawdown": 14169.5,
+   "trades": 22,
+   "win_rate": 68.18,
+   "profit_factor": 2.981,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 81229.0,
+   "max_drawdown": 17049.5,
+   "trades": 81,
+   "win_rate": 54.32,
+   "profit_factor": 1.672,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-7847264885be|GC1!": {
+  "checked_at": "2026-12-16 02:14",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 14671.0,
+   "max_drawdown": 10112.5,
+   "trades": 19,
+   "win_rate": 52.63,
+   "profit_factor": 1.747,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 50650.0,
+   "max_drawdown": 18333.5,
+   "trades": 60,
+   "win_rate": 55.0,
+   "profit_factor": 1.715,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Golden NQ 5 min strat-491e14a7f64b|GC1!": {
+  "checked_at": "2026-12-16 02:15",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 9777.0,
+   "max_drawdown": 5984.5,
+   "trades": 23,
+   "win_rate": 47.83,
+   "profit_factor": 1.817,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 32128.0,
+   "max_drawdown": 17927.5,
+   "trades": 72,
+   "win_rate": 48.61,
+   "profit_factor": 1.552,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "EMA VWMA Cross Technical Rating confluence MNQ 15m-bf0085ee7800|GC1!": {
+  "checked_at": "2026-12-16 02:18",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 4474.0,
+   "max_drawdown": 17652.5,
+   "trades": 36,
+   "win_rate": 44.44,
+   "profit_factor": 1.104,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 32607.0,
+   "max_drawdown": 38517.5,
+   "trades": 113,
+   "win_rate": 51.33,
+   "profit_factor": 1.206,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "es_liquid_sweep_pine_session_backUp-7a2202cb999c|GC1!": {
+  "checked_at": "2026-12-16 02:19",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 897.0,
+   "max_drawdown": 10840.5,
+   "trades": 7,
+   "win_rate": 42.86,
+   "profit_factor": 1.104,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 34194.0,
+   "max_drawdown": 13055.5,
+   "trades": 24,
+   "win_rate": 54.17,
+   "profit_factor": 2.349,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "NQResearchFirm-0f91ddd013ca|GC1!": {
+  "checked_at": "2026-12-16 02:19",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 9315.0,
+   "max_drawdown": 12739.5,
+   "trades": 25,
+   "win_rate": 52.0,
+   "profit_factor": 1.36,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 39482.0,
+   "max_drawdown": 20812.5,
+   "trades": 68,
+   "win_rate": 52.94,
+   "profit_factor": 1.488,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1-4d7b1e67c598|GC1!": {
+  "checked_at": "2026-12-16 02:19",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 7066.0,
+   "max_drawdown": 13865.5,
+   "trades": 14,
+   "win_rate": 42.86,
+   "profit_factor": 1.37,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 24256.0,
+   "max_drawdown": 14728.5,
+   "trades": 34,
+   "win_rate": 47.06,
+   "profit_factor": 1.492,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Day shift BOS Profitable 9k Delta Volume Breakout + Smart channel combiined safe dual time-90f6231326ba|GC1!": {
+  "checked_at": "2026-12-16 02:20",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 9998.0,
+   "max_drawdown": 1105.5,
+   "trades": 2,
+   "win_rate": 100.0,
+   "profit_factor": null,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 38992.0,
+   "max_drawdown": 9277.5,
+   "trades": 18,
+   "win_rate": 77.78,
+   "profit_factor": 3.792,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Range Breakout-7be8221b77e7|GC1!": {
+  "checked_at": "2026-12-16 02:21",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 9879.0,
+   "max_drawdown": 11013.5,
+   "trades": 21,
+   "win_rate": 52.38,
+   "profit_factor": 1.584,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 20354.0,
+   "max_drawdown": 15242.5,
+   "trades": 56,
+   "win_rate": 53.57,
+   "profit_factor": 1.368,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "SR Logistic Regression-5db3525154ee|GC1!": {
+  "checked_at": "2026-12-16 02:22",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1530.0,
+   "max_drawdown": 17279.5,
+   "trades": 20,
+   "win_rate": 40.0,
+   "profit_factor": 1.083,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 11321.0,
+   "max_drawdown": 29647.5,
+   "trades": 59,
+   "win_rate": 40.68,
+   "profit_factor": 1.158,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Deviation Trend Profile-e4be94b566dd|GC1!": {
+  "checked_at": "2026-12-16 02:23",
+  "verdict": "Failing",
+  "30": {
+   "net_profit": -18609.0,
+   "max_drawdown": 19063.5,
+   "trades": 39,
+   "win_rate": 25.64,
+   "profit_factor": 0.349,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": -3870.0,
+   "max_drawdown": 22549.5,
+   "trades": 120,
+   "win_rate": 38.33,
+   "profit_factor": 0.956,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-3de44ef9aa13|GC1!": {
+  "checked_at": "2026-12-16 02:23",
+  "verdict": "Failing",
+  "30": {
+   "net_profit": 3593.0,
+   "max_drawdown": 15490.5,
+   "trades": 17,
+   "win_rate": 47.06,
+   "profit_factor": 1.152,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": -2660.0,
+   "max_drawdown": 25858.5,
+   "trades": 50,
+   "win_rate": 44.0,
+   "profit_factor": 0.966,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "max+profit_slow_grid_es_level_break.txt-0bca994c9955|GC1!": {
+  "checked_at": "2026-12-16 02:23",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 10717.0,
+   "max_drawdown": 5113.5,
+   "trades": 7,
+   "win_rate": 71.43,
+   "profit_factor": 3.47,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 33320.0,
+   "max_drawdown": 8251.5,
+   "trades": 20,
+   "win_rate": 60.0,
+   "profit_factor": 3.13,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Day shift BOS Profitable 16k Delta Volume Breakout  safe dual time split-0a327e1d4567|GC1!": {
+  "checked_at": "2026-12-16 02:25",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3587.0,
+   "max_drawdown": 8417.5,
+   "trades": 13,
+   "win_rate": 53.85,
+   "profit_factor": 1.247,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 26496.0,
+   "max_drawdown": 14920.5,
+   "trades": 44,
+   "win_rate": 54.55,
+   "profit_factor": 1.535,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Volume Delta Pivot Matrix-d77cc1d1a505|GC1!": {
+  "checked_at": "2026-12-16 02:25",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 8119.0,
+   "max_drawdown": 9501.5,
+   "trades": 11,
+   "win_rate": 54.55,
+   "profit_factor": 1.491,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 36291.0,
+   "max_drawdown": 9769.5,
+   "trades": 29,
+   "win_rate": 62.07,
+   "profit_factor": 2.043,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1-33562624c27f|GC1!": {
+  "checked_at": "2026-12-16 02:25",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 20300.0,
+   "max_drawdown": 3557.5,
+   "trades": 10,
+   "win_rate": 60.0,
+   "profit_factor": 3.866,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 47890.0,
+   "max_drawdown": 13144.5,
+   "trades": 30,
+   "win_rate": 56.67,
+   "profit_factor": 3.08,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Volume-Trend Order Block Engine-83f0feba1070|GC1!": {
+  "checked_at": "2026-12-16 02:25",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1073.0,
+   "max_drawdown": 8989.5,
+   "trades": 7,
+   "win_rate": 42.86,
+   "profit_factor": 1.124,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 30127.0,
+   "max_drawdown": 13717.5,
+   "trades": 23,
+   "win_rate": 65.22,
+   "profit_factor": 2.242,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Squeeze Momentum + ADX + WMA 120-1c0b5bb53cb4|GC1!": {
+  "checked_at": "2026-12-16 02:26",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 20252.0,
+   "max_drawdown": 2745.5,
+   "trades": 8,
+   "win_rate": 87.5,
+   "profit_factor": 70.595,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 44017.0,
+   "max_drawdown": 9218.5,
+   "trades": 23,
+   "win_rate": 73.91,
+   "profit_factor": 3.647,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Volume Delta Pivot Matrix-b459929ce8e1|GC1!": {
+  "checked_at": "2026-12-16 02:26",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 16140.0,
+   "max_drawdown": 4276.5,
+   "trades": 10,
+   "win_rate": 60.0,
+   "profit_factor": 4.02,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 52112.0,
+   "max_drawdown": 9358.5,
+   "trades": 28,
+   "win_rate": 64.29,
+   "profit_factor": 3.978,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Swing Profile-fef7923d599a|GC1!": {
+  "checked_at": "2026-12-16 02:26",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 14583.0,
+   "max_drawdown": 6147.5,
+   "trades": 37,
+   "win_rate": 62.16,
+   "profit_factor": 1.5,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 25142.0,
+   "max_drawdown": 12762.5,
+   "trades": 98,
+   "win_rate": 56.12,
+   "profit_factor": 1.305,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Squeeze Momentum + ADX + WMA 120-cd7b9040560d|GC1!": {
+  "checked_at": "2026-12-16 02:26",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -10307.0,
+   "max_drawdown": 11177.5,
+   "trades": 7,
+   "win_rate": 14.29,
+   "profit_factor": 0.304,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 25267.0,
+   "max_drawdown": 14488.5,
+   "trades": 23,
+   "win_rate": 56.52,
+   "profit_factor": 1.825,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Range Breakout-28bbd6cdc8b4|GC1!": {
+  "checked_at": "2026-12-16 02:26",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 6610.0,
+   "max_drawdown": 6806.5,
+   "trades": 10,
+   "win_rate": 80.0,
+   "profit_factor": 2.424,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 2683.0,
+   "max_drawdown": 19055.5,
+   "trades": 27,
+   "win_rate": 48.15,
+   "profit_factor": 1.062,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Delta Volume Breakout Night ShiftNQ 1Min-696364083973|GC1!": {
+  "checked_at": "2026-12-16 02:27",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2082.0,
+   "max_drawdown": 4527.5,
+   "trades": 8,
+   "win_rate": 62.5,
+   "profit_factor": 1.535,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 60.0,
+   "max_drawdown": 12650.5,
+   "trades": 30,
+   "win_rate": 50.0,
+   "profit_factor": 1.002,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "POC Momentum Breakout v1 QO 5min chart_Researched_from_firm-7a1e2b90ac79|GC1!": {
+  "checked_at": "2026-12-16 02:27",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 8320.0,
+   "max_drawdown": 5107.5,
+   "trades": 10,
+   "win_rate": 60.0,
+   "profit_factor": 1.957,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 28347.0,
+   "max_drawdown": 5256.5,
+   "trades": 23,
+   "win_rate": 65.22,
+   "profit_factor": 2.767,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Volumatic VIDYA-72645abde6e2|GC1!": {
+  "checked_at": "2026-12-16 02:28",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -1016.0,
+   "max_drawdown": 8116.5,
+   "trades": 6,
+   "win_rate": 33.33,
+   "profit_factor": 0.877,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 5031.0,
+   "max_drawdown": 8287.5,
+   "trades": 19,
+   "win_rate": 57.89,
+   "profit_factor": 1.213,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Night Shift 25sma 55ema es 1min 5k year -1b8f78d366ba|GC1!": {
+  "checked_at": "2026-12-16 02:28",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3929.0,
+   "max_drawdown": 3741.5,
+   "trades": 21,
+   "win_rate": 66.67,
+   "profit_factor": 1.775,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 9859.0,
+   "max_drawdown": 4695.5,
+   "trades": 61,
+   "win_rate": 75.41,
+   "profit_factor": 1.598,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Market Architect-8906a6651fe8|GC1!": {
+  "checked_at": "2026-12-16 02:28",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 6692.0,
+   "max_drawdown": 3266.5,
+   "trades": 8,
+   "win_rate": 75.0,
+   "profit_factor": 2.817,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 7459.0,
+   "max_drawdown": 7508.5,
+   "trades": 21,
+   "win_rate": 71.43,
+   "profit_factor": 1.612,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Night Shift 25sma 55ema es 1min 5k year -4bb2e4888710|GC1!": {
+  "checked_at": "2026-12-16 02:28",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -3938.0,
+   "max_drawdown": 5005.0,
+   "trades": 8,
+   "win_rate": 62.5,
+   "profit_factor": 0.38,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 1050.0,
+   "max_drawdown": 7856.0,
+   "trades": 30,
+   "win_rate": 66.67,
+   "profit_factor": 1.067,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Night Shift Smart trails high win percentage low trades es 2min 5k-63d46721752a|GC1!": {
+  "checked_at": "2026-12-16 02:29",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 4339.0,
+   "max_drawdown": 617.5,
+   "trades": 11,
+   "win_rate": 63.64,
+   "profit_factor": 5.965,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 7602.0,
+   "max_drawdown": 2900.5,
+   "trades": 28,
+   "win_rate": 67.86,
+   "profit_factor": 2.859,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Day shift BOS Profitable 16k Delta Volume Breakout safe dual time split_1793237253_redesign1-9647eeae6123|GC1!": {
+  "checked_at": "2026-12-16 02:29",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 4231.0,
+   "max_drawdown": 2081.5,
+   "trades": 29,
+   "win_rate": 44.83,
+   "profit_factor": 1.498,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 14286.0,
+   "max_drawdown": 3958.5,
+   "trades": 84,
+   "win_rate": 46.43,
+   "profit_factor": 1.598,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "Liquidity Structure Order Flow POC-a38748738f8a|GC1!": {
+  "checked_at": "2026-12-16 02:29",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 4951.0,
+   "max_drawdown": 1156.5,
+   "trades": 9,
+   "win_rate": 44.44,
+   "profit_factor": 2.67,
+   "tested_from": "2026-10-01 18:00"
+  },
+  "90": {
+   "net_profit": 11676.0,
+   "max_drawdown": 2499.5,
+   "trades": 24,
+   "win_rate": 54.17,
+   "profit_factor": 2.595,
+   "tested_from": "2026-08-03 18:00"
+  }
+ },
+ "added_final_nq_open_roc_band_re_entry_any_chart-82084902d256|NQ1!": {
+  "checked_at": "2026-12-16 02:30",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -3526.0,
+   "max_drawdown": 7147.0,
+   "trades": 16,
+   "win_rate": 31.25,
+   "profit_factor": 0.657,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 6333.0,
+   "max_drawdown": 7147.0,
+   "trades": 52,
+   "win_rate": 40.38,
+   "profit_factor": 1.206,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-bdd66f32a05e|NQ1!": {
+  "checked_at": "2026-12-16 02:30",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 32166.0,
+   "max_drawdown": 25462.5,
+   "trades": 24,
+   "win_rate": 58.33,
+   "profit_factor": 1.934,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 77329.0,
+   "max_drawdown": 25462.5,
+   "trades": 76,
+   "win_rate": 57.89,
+   "profit_factor": 1.743,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "EMA VWMA Cross Technical Rating confluence MNQ 15m-3498347928c2|NQ1!": {
+  "checked_at": "2026-12-16 02:31",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 25125.0,
+   "max_drawdown": 13436.5,
+   "trades": 15,
+   "win_rate": 66.67,
+   "profit_factor": 2.545,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 62420.0,
+   "max_drawdown": 17549.5,
+   "trades": 50,
+   "win_rate": 58.0,
+   "profit_factor": 1.956,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Deviation Trend Profile-043705cef699|NQ1!": {
+  "checked_at": "2026-12-16 02:31",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 67800.0,
+   "max_drawdown": 9707.5,
+   "trades": 20,
+   "win_rate": 70.0,
+   "profit_factor": 4.828,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 82202.0,
+   "max_drawdown": 24727.5,
+   "trades": 63,
+   "win_rate": 58.73,
+   "profit_factor": 2.007,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached)-e2cd86b4bfb0|NQ1!": {
+  "checked_at": "2026-12-16 02:31",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 32984.0,
+   "max_drawdown": 7363.5,
+   "trades": 16,
+   "win_rate": 50.0,
+   "profit_factor": 3.013,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 29315.0,
+   "max_drawdown": 23273.5,
+   "trades": 50,
+   "win_rate": 40.0,
+   "profit_factor": 1.558,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "AI SuperTrend KNN-6f32ef4812de|NQ1!": {
+  "checked_at": "2026-12-16 02:32",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 660.0,
+   "max_drawdown": 10595.5,
+   "trades": 20,
+   "win_rate": 35.0,
+   "profit_factor": 1.043,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 17911.0,
+   "max_drawdown": 16739.5,
+   "trades": 149,
+   "win_rate": 38.26,
+   "profit_factor": 1.249,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "EMA VWMA Cross Technical Rating confluence MNQ 15m-a3b639163fa1|NQ1!": {
+  "checked_at": "2026-12-16 02:32",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 28855.0,
+   "max_drawdown": 6712.5,
+   "trades": 19,
+   "win_rate": 68.42,
+   "profit_factor": 2.53,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 48275.0,
+   "max_drawdown": 19427.5,
+   "trades": 85,
+   "win_rate": 50.59,
+   "profit_factor": 1.447,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Volume Order Blocks-00da65c43ae4|NQ1!": {
+  "checked_at": "2026-12-16 02:32",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1728.0,
+   "max_drawdown": 11662.5,
+   "trades": 7,
+   "win_rate": 42.86,
+   "profit_factor": 1.102,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 19208.0,
+   "max_drawdown": 11662.5,
+   "trades": 22,
+   "win_rate": 72.73,
+   "profit_factor": 1.825,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Smart Money Concepts-699be8767e24|NQ1!": {
+  "checked_at": "2026-12-16 02:32",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 15817.0,
+   "max_drawdown": 5381.5,
+   "trades": 13,
+   "win_rate": 69.23,
+   "profit_factor": 3.539,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 27540.0,
+   "max_drawdown": 13626.5,
+   "trades": 50,
+   "win_rate": 56.0,
+   "profit_factor": 1.651,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals-8d109ae66d02|NQ1!": {
+  "checked_at": "2026-12-16 02:32",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 8294.0,
+   "max_drawdown": 6533.5,
+   "trades": 41,
+   "win_rate": 56.1,
+   "profit_factor": 1.363,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 27856.0,
+   "max_drawdown": 7960.5,
+   "trades": 124,
+   "win_rate": 56.45,
+   "profit_factor": 1.428,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Swing Profile-be1b81bf7c4e|NQ1!": {
+  "checked_at": "2026-12-16 02:33",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 6245.0,
+   "max_drawdown": 6161.5,
+   "trades": 25,
+   "win_rate": 64.0,
+   "profit_factor": 1.424,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 18311.0,
+   "max_drawdown": 9585.5,
+   "trades": 74,
+   "win_rate": 62.16,
+   "profit_factor": 1.414,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1-1f0530b2b8b6|NQ1!": {
+  "checked_at": "2026-12-16 02:33",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2579.0,
+   "max_drawdown": 9768.5,
+   "trades": 6,
+   "win_rate": 33.33,
+   "profit_factor": 1.195,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 10482.0,
+   "max_drawdown": 12929.5,
+   "trades": 18,
+   "win_rate": 50.0,
+   "profit_factor": 1.334,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1-3d0750c26fe7|NQ1!": {
+  "checked_at": "2026-12-16 02:34",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -1404.0,
+   "max_drawdown": 7951.0,
+   "trades": 9,
+   "win_rate": 44.44,
+   "profit_factor": 0.871,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 8073.0,
+   "max_drawdown": 13447.5,
+   "trades": 22,
+   "win_rate": 36.36,
+   "profit_factor": 1.261,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Range Filter-4562154052c9|NQ1!": {
+  "checked_at": "2026-12-16 02:34",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 29232.0,
+   "max_drawdown": 2800.5,
+   "trades": 8,
+   "win_rate": 87.5,
+   "profit_factor": 15.983,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 49805.0,
+   "max_drawdown": 4607.5,
+   "trades": 20,
+   "win_rate": 75.0,
+   "profit_factor": 6.218,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Alpha Signal Engine-c38fb0012bda|NQ1!": {
+  "checked_at": "2026-12-16 02:35",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 10196.0,
+   "max_drawdown": 5726.5,
+   "trades": 4,
+   "win_rate": 75.0,
+   "profit_factor": 3.896,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 17568.0,
+   "max_drawdown": 5726.5,
+   "trades": 12,
+   "win_rate": 58.33,
+   "profit_factor": 2.448,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Swing Profile-3895482948ca|NQ1!": {
+  "checked_at": "2026-12-16 02:35",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 23887.0,
+   "max_drawdown": 3026.5,
+   "trades": 8,
+   "win_rate": 87.5,
+   "profit_factor": 8.907,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 33007.0,
+   "max_drawdown": 9178.5,
+   "trades": 28,
+   "win_rate": 71.43,
+   "profit_factor": 2.366,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-aa5d50244791|NQ1!": {
+  "checked_at": "2026-12-16 02:35",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 13346.0,
+   "max_drawdown": 3616.5,
+   "trades": 9,
+   "win_rate": 77.78,
+   "profit_factor": 4.302,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 27147.0,
+   "max_drawdown": 5053.5,
+   "trades": 23,
+   "win_rate": 69.57,
+   "profit_factor": 3.216,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Night Shift Smart trails high win percentage low trades es 2min 5k_1792504814-b9caa0b60b5b|NQ1!": {
+  "checked_at": "2026-12-16 02:35",
+  "verdict": "Failing",
+  "30": {
+   "net_profit": -4364.0,
+   "max_drawdown": 10731.5,
+   "trades": 19,
+   "win_rate": 36.84,
+   "profit_factor": 0.761,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": -6545.0,
+   "max_drawdown": 20452.5,
+   "trades": 55,
+   "win_rate": 40.0,
+   "profit_factor": 0.87,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "AIO Toolkit-318d40cf7693|NQ1!": {
+  "checked_at": "2026-12-16 02:35",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -3981.0,
+   "max_drawdown": 3981.0,
+   "trades": 6,
+   "win_rate": 50.0,
+   "profit_factor": 0.233,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 1792.0,
+   "max_drawdown": 6498.0,
+   "trades": 28,
+   "win_rate": 53.57,
+   "profit_factor": 1.098,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Night Shift 25sma 55ema es 1min 5k year -0742e3b74283|NQ1!": {
+  "checked_at": "2026-12-16 02:35",
+  "verdict": "Failing",
+  "30": {
+   "net_profit": -5714.0,
+   "max_drawdown": 9387.5,
+   "trades": 14,
+   "win_rate": 7.14,
+   "profit_factor": 0.426,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": -5498.0,
+   "max_drawdown": 14212.5,
+   "trades": 33,
+   "win_rate": 12.12,
+   "profit_factor": 0.752,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Day shift BOS Profitable 9k Delta Volume Breakout + Smart channel combiined safe dual time-2627cd3c193b|NQ1!": {
+  "checked_at": "2026-12-16 02:35",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1310.0,
+   "max_drawdown": 5451.5,
+   "trades": 15,
+   "win_rate": 60.0,
+   "profit_factor": 1.167,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 10946.0,
+   "max_drawdown": 5451.5,
+   "trades": 34,
+   "win_rate": 70.59,
+   "profit_factor": 2.005,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Liquidity Structure Order Flow POC-f634dcd517eb|NQ1!": {
+  "checked_at": "2026-12-16 02:35",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2746.0,
+   "max_drawdown": 4553.5,
+   "trades": 19,
+   "win_rate": 47.37,
+   "profit_factor": 1.382,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 6348.0,
+   "max_drawdown": 4553.5,
+   "trades": 62,
+   "win_rate": 43.55,
+   "profit_factor": 1.262,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "DeltaVolumeBreakOutBigGainsRisky-b366e8788f46|NQ1!": {
+  "checked_at": "2026-12-16 02:36",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2867.0,
+   "max_drawdown": 3234.5,
+   "trades": 28,
+   "win_rate": 60.71,
+   "profit_factor": 1.361,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 10889.0,
+   "max_drawdown": 3452.5,
+   "trades": 86,
+   "win_rate": 62.79,
+   "profit_factor": 1.472,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "DeltaVolumeBreakOutBigGainsRiskyWithBackground_1792433166-4885119796be|NQ1!": {
+  "checked_at": "2026-12-16 02:37",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 4147.0,
+   "max_drawdown": 4561.5,
+   "trades": 33,
+   "win_rate": 51.52,
+   "profit_factor": 1.353,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 13119.0,
+   "max_drawdown": 6661.5,
+   "trades": 106,
+   "win_rate": 50.94,
+   "profit_factor": 1.353,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Day shift BOS Profitable 23k Delta Volume Breakout + Smart channel combined-ee53f9bff11a|NQ1!": {
+  "checked_at": "2026-12-16 02:38",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 6466.0,
+   "max_drawdown": 2546.5,
+   "trades": 14,
+   "win_rate": 71.43,
+   "profit_factor": 3.028,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 8314.0,
+   "max_drawdown": 6164.5,
+   "trades": 36,
+   "win_rate": 66.67,
+   "profit_factor": 1.836,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Squeeze Momentum + ADX + WMA 120-d785050aea00|NQ1!": {
+  "checked_at": "2026-12-16 02:38",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 8043.0,
+   "max_drawdown": 1706.5,
+   "trades": 12,
+   "win_rate": 75.0,
+   "profit_factor": 3.626,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 12810.0,
+   "max_drawdown": 3438.5,
+   "trades": 25,
+   "win_rate": 68.0,
+   "profit_factor": 2.568,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "MultiDemisonVolumeProfile-7af692186dab|NQ1!": {
+  "checked_at": "2026-12-16 02:41",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3964.0,
+   "max_drawdown": 970.5,
+   "trades": 16,
+   "win_rate": 68.75,
+   "profit_factor": 9.809,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 10706.0,
+   "max_drawdown": 1661.5,
+   "trades": 49,
+   "win_rate": 77.55,
+   "profit_factor": 10.68,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "EMA VWMA Cross Technical Rating confluence MNQ 15m-d0f8c5f55335|NQ1!": {
+  "checked_at": "2026-12-16 02:42",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3698.0,
+   "max_drawdown": 2115.5,
+   "trades": 17,
+   "win_rate": 64.71,
+   "profit_factor": 1.913,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 10694.0,
+   "max_drawdown": 2684.5,
+   "trades": 51,
+   "win_rate": 64.71,
+   "profit_factor": 1.902,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy-0fac075f3986|NQ1!": {
+  "checked_at": "2026-12-16 02:43",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2293.0,
+   "max_drawdown": 2993.5,
+   "trades": 17,
+   "win_rate": 58.82,
+   "profit_factor": 1.454,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 4008.0,
+   "max_drawdown": 4052.5,
+   "trades": 57,
+   "win_rate": 54.39,
+   "profit_factor": 1.214,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Squeeze Momentum + ADX + WMA 120-53daa80a0398|NQ1!": {
+  "checked_at": "2026-12-16 02:43",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 798.0,
+   "max_drawdown": 434.5,
+   "trades": 12,
+   "win_rate": 50.0,
+   "profit_factor": 2.317,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 2591.0,
+   "max_drawdown": 434.5,
+   "trades": 44,
+   "win_rate": 47.73,
+   "profit_factor": 2.115,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "SR Logistic Regression-4d6a422d7836|NQ1!": {
+  "checked_at": "2026-12-16 02:43",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 460.0,
+   "max_drawdown": 247.5,
+   "trades": 5,
+   "win_rate": 60.0,
+   "profit_factor": 2.901,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 662.0,
+   "max_drawdown": 584.5,
+   "trades": 18,
+   "win_rate": 44.44,
+   "profit_factor": 1.547,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached)-fe6cd775945e|YM1!": {
+  "checked_at": "2026-12-16 02:43",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2715.0,
+   "max_drawdown": 4788.5,
+   "trades": 30,
+   "win_rate": 36.67,
+   "profit_factor": 1.217,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 24160.0,
+   "max_drawdown": 5260.5,
+   "trades": 100,
+   "win_rate": 44.0,
+   "profit_factor": 1.79,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached)-d3d7fdf5205e|YM1!": {
+  "checked_at": "2026-12-16 02:43",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -435.0,
+   "max_drawdown": 7834.5,
+   "trades": 20,
+   "win_rate": 65.0,
+   "profit_factor": 0.953,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 5094.0,
+   "max_drawdown": 7834.5,
+   "trades": 56,
+   "win_rate": 64.29,
+   "profit_factor": 1.304,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "Volume-Trend Order Block Engine-08d558e4232c|YM1!": {
+  "checked_at": "2026-12-16 02:43",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 6423.0,
+   "max_drawdown": 4654.5,
+   "trades": 17,
+   "win_rate": 47.06,
+   "profit_factor": 2.429,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 11724.0,
+   "max_drawdown": 6660.5,
+   "trades": 61,
+   "win_rate": 47.54,
+   "profit_factor": 1.643,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "Day shift BOS Profitable 16k Delta Volume Breakout safe dual time split_1793237253_redesign1-be6cd2c83986|YM1!": {
+  "checked_at": "2026-12-16 02:43",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 4030.0,
+   "max_drawdown": 1882.5,
+   "trades": 25,
+   "win_rate": 56.0,
+   "profit_factor": 1.535,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 8584.0,
+   "max_drawdown": 5727.5,
+   "trades": 76,
+   "win_rate": 51.32,
+   "profit_factor": 1.372,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "Day shift BOS Profitable 9k Delta Volume Breakout + Smart channel combiined safe dual time-9ff496d7d37d|YM1!": {
+  "checked_at": "2026-12-16 02:44",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 4642.0,
+   "max_drawdown": 3219.5,
+   "trades": 23,
+   "win_rate": 39.13,
+   "profit_factor": 1.598,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 11929.0,
+   "max_drawdown": 3219.5,
+   "trades": 51,
+   "win_rate": 47.06,
+   "profit_factor": 1.77,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "Day shift BOS Profitable 9k Delta Volume Breakout + Smart channel combiined safe dual time-b496d71397f2|YM1!": {
+  "checked_at": "2026-12-16 02:48",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 8790.0,
+   "max_drawdown": 1276.5,
+   "trades": 20,
+   "win_rate": 60.0,
+   "profit_factor": 3.019,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 20988.0,
+   "max_drawdown": 2722.5,
+   "trades": 57,
+   "win_rate": 57.89,
+   "profit_factor": 2.667,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "Day shift BOS Profitable 23k Delta Volume Breakout + Smart channel combined-1fe38f98428d|YM1!": {
+  "checked_at": "2026-12-16 02:48",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3362.0,
+   "max_drawdown": 1753.5,
+   "trades": 18,
+   "win_rate": 66.67,
+   "profit_factor": 1.865,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 7714.0,
+   "max_drawdown": 2243.5,
+   "trades": 46,
+   "win_rate": 63.04,
+   "profit_factor": 1.741,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "DeltaVolumeBreakOutBigGainsRisky-52264acf0cbf|YM1!": {
+  "checked_at": "2026-12-16 02:48",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 4935.0,
+   "max_drawdown": 1007.5,
+   "trades": 20,
+   "win_rate": 70.0,
+   "profit_factor": 3.617,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 7231.0,
+   "max_drawdown": 1689.5,
+   "trades": 44,
+   "win_rate": 61.36,
+   "profit_factor": 2.149,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy-94e1af81bd8d|YM1!": {
+  "checked_at": "2026-12-16 02:49",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 7565.0,
+   "max_drawdown": 951.5,
+   "trades": 10,
+   "win_rate": 80.0,
+   "profit_factor": 6.246,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 5449.0,
+   "max_drawdown": 2701.5,
+   "trades": 21,
+   "win_rate": 57.14,
+   "profit_factor": 1.84,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "Delta Volume Breakout Night Shift ES 2Min-8b84dcbfa07d|YM1!": {
+  "checked_at": "2026-12-16 02:49",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2464.0,
+   "max_drawdown": 1201.5,
+   "trades": 16,
+   "win_rate": 81.25,
+   "profit_factor": 3.119,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 5804.0,
+   "max_drawdown": 1653.5,
+   "trades": 51,
+   "win_rate": 66.67,
+   "profit_factor": 1.904,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "Day Shift Delta Volume Breakout ES 2min profitable-3103fb014604|YM1!": {
+  "checked_at": "2026-12-16 02:49",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3735.0,
+   "max_drawdown": 2950.0,
+   "trades": 15,
+   "win_rate": 66.67,
+   "profit_factor": 2.266,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 4981.0,
+   "max_drawdown": 2950.0,
+   "trades": 39,
+   "win_rate": 58.97,
+   "profit_factor": 1.701,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "Delta Volume Breakout Night Shift ES 2Min-5c043e4a7c22|YM1!": {
+  "checked_at": "2026-12-16 02:50",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2066.0,
+   "max_drawdown": 1267.5,
+   "trades": 14,
+   "win_rate": 64.29,
+   "profit_factor": 2.018,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 4736.0,
+   "max_drawdown": 1436.5,
+   "trades": 49,
+   "win_rate": 57.14,
+   "profit_factor": 1.661,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "MultiDemisonVolumeProfile-167bf67b6332|YM1!": {
+  "checked_at": "2026-12-16 02:51",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0,
+   "win_rate": null,
+   "profit_factor": null,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 4561.0,
+   "max_drawdown": 1035.5,
+   "trades": 34,
+   "win_rate": 91.18,
+   "profit_factor": 5.098,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-877838fc36d0|SI1!": {
+  "checked_at": "2026-12-16 02:51",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 12170.0,
+   "max_drawdown": 26126.5,
+   "trades": 30,
+   "win_rate": 46.67,
+   "profit_factor": 1.18,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 19899.0,
+   "max_drawdown": 33180.5,
+   "trades": 91,
+   "win_rate": 46.15,
+   "profit_factor": 1.101,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Golden NQ 5 min strat-9d9b85dc78c5|SI1!": {
+  "checked_at": "2026-12-16 02:51",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 38486.0,
+   "max_drawdown": 7163.5,
+   "trades": 24,
+   "win_rate": 58.33,
+   "profit_factor": 3.096,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 11941.0,
+   "max_drawdown": 70174.5,
+   "trades": 94,
+   "win_rate": 44.68,
+   "profit_factor": 1.076,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-5955828042e2|SI1!": {
+  "checked_at": "2026-12-16 02:52",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 39361.0,
+   "max_drawdown": 13602.5,
+   "trades": 24,
+   "win_rate": 54.17,
+   "profit_factor": 1.931,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 30425.0,
+   "max_drawdown": 31020.5,
+   "trades": 75,
+   "win_rate": 44.0,
+   "profit_factor": 1.186,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Volume-Trend Order Block Engine-e2d5fce9e1e9|SI1!": {
+  "checked_at": "2026-12-16 02:52",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 31910.0,
+   "max_drawdown": 6341.5,
+   "trades": 15,
+   "win_rate": 73.33,
+   "profit_factor": 5.405,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 25423.0,
+   "max_drawdown": 30145.5,
+   "trades": 57,
+   "win_rate": 50.88,
+   "profit_factor": 1.274,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1-349a5a0992cc|SI1!": {
+  "checked_at": "2026-12-16 02:52",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 35804.0,
+   "max_drawdown": 7766.5,
+   "trades": 11,
+   "win_rate": 72.73,
+   "profit_factor": 3.897,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 27393.0,
+   "max_drawdown": 24661.5,
+   "trades": 37,
+   "win_rate": 51.35,
+   "profit_factor": 1.392,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Night Shift Delta Volume Breakout colored Back ground bos no trail 3-4-c41dc038fecb|SI1!": {
+  "checked_at": "2026-12-16 02:52",
+  "verdict": "Failing",
+  "30": {
+   "net_profit": -5749.0,
+   "max_drawdown": 14863.5,
+   "trades": 9,
+   "win_rate": 44.44,
+   "profit_factor": 0.732,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": -20831.0,
+   "max_drawdown": 40629.5,
+   "trades": 46,
+   "win_rate": 41.3,
+   "profit_factor": 0.787,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Volume-Trend Order Block Engine-c158f33dcaa9|SI1!": {
+  "checked_at": "2026-12-16 02:52",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 8012.0,
+   "max_drawdown": 8227.5,
+   "trades": 8,
+   "win_rate": 62.5,
+   "profit_factor": 1.667,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 39636.0,
+   "max_drawdown": 8227.5,
+   "trades": 24,
+   "win_rate": 70.83,
+   "profit_factor": 2.905,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Deviation Trend Profile-d160b3c2649c|SI1!": {
+  "checked_at": "2026-12-16 02:52",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 23074.0,
+   "max_drawdown": 6263.5,
+   "trades": 16,
+   "win_rate": 62.5,
+   "profit_factor": 3.709,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 31590.0,
+   "max_drawdown": 18424.5,
+   "trades": 60,
+   "win_rate": 48.33,
+   "profit_factor": 1.48,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Volume Delta Pivot Matrix-0517315c0f5b|SI1!": {
+  "checked_at": "2026-12-16 02:52",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 26295.0,
+   "max_drawdown": 1980.5,
+   "trades": 5,
+   "win_rate": 100.0,
+   "profit_factor": null,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 29160.0,
+   "max_drawdown": 11777.5,
+   "trades": 15,
+   "win_rate": 66.67,
+   "profit_factor": 2.152,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Volume Delta Pivot Matrix-77d38e1e7bcd|SI1!": {
+  "checked_at": "2026-12-16 02:52",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 21026.0,
+   "max_drawdown": 4891.5,
+   "trades": 9,
+   "win_rate": 66.67,
+   "profit_factor": 4.146,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 44678.0,
+   "max_drawdown": 15871.5,
+   "trades": 27,
+   "win_rate": 62.96,
+   "profit_factor": 2.429,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Volume Order Blocks-07b4d3bef348|SI1!": {
+  "checked_at": "2026-12-16 02:52",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -4301.0,
+   "max_drawdown": 11238.5,
+   "trades": 16,
+   "win_rate": 50.0,
+   "profit_factor": 0.779,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 33297.0,
+   "max_drawdown": 12160.5,
+   "trades": 48,
+   "win_rate": 62.5,
+   "profit_factor": 1.635,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "AI SuperTrend KNN-d45a4156e84a|SI1!": {
+  "checked_at": "2026-12-16 02:52",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 14338.0,
+   "max_drawdown": 4263.5,
+   "trades": 17,
+   "win_rate": 47.06,
+   "profit_factor": 2.625,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 22717.0,
+   "max_drawdown": 23621.5,
+   "trades": 78,
+   "win_rate": 34.62,
+   "profit_factor": 1.305,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Market Architect-9d261e71b154|SI1!": {
+  "checked_at": "2026-12-16 02:52",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 6570.0,
+   "max_drawdown": 2516.5,
+   "trades": 5,
+   "win_rate": 80.0,
+   "profit_factor": 6.425,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 37062.0,
+   "max_drawdown": 9524.5,
+   "trades": 33,
+   "win_rate": 63.64,
+   "profit_factor": 2.514,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals-f7f473d8fd0a|SI1!": {
+  "checked_at": "2026-12-16 02:53",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 17721.0,
+   "max_drawdown": 8213.5,
+   "trades": 14,
+   "win_rate": 64.29,
+   "profit_factor": 2.679,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 47579.0,
+   "max_drawdown": 13910.5,
+   "trades": 36,
+   "win_rate": 63.89,
+   "profit_factor": 2.468,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Volume Order Blocks-2f6c126340d4|SI1!": {
+  "checked_at": "2026-12-16 02:53",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2398.0,
+   "max_drawdown": 6249.5,
+   "trades": 7,
+   "win_rate": 42.86,
+   "profit_factor": 1.397,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 6022.0,
+   "max_drawdown": 6249.5,
+   "trades": 23,
+   "win_rate": 52.17,
+   "profit_factor": 1.335,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Golden NQ 5 min strat-acae825a4e73|SI1!": {
+  "checked_at": "2026-12-16 02:54",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 17198.0,
+   "max_drawdown": 2930.5,
+   "trades": 7,
+   "win_rate": 71.43,
+   "profit_factor": 19.653,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 43606.0,
+   "max_drawdown": 18032.5,
+   "trades": 29,
+   "win_rate": 62.07,
+   "profit_factor": 2.921,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Swing Profile-20039a9ec77e|SI1!": {
+  "checked_at": "2026-12-16 02:54",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 11441.0,
+   "max_drawdown": 8624.5,
+   "trades": 19,
+   "win_rate": 63.16,
+   "profit_factor": 1.679,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 32754.0,
+   "max_drawdown": 17925.5,
+   "trades": 61,
+   "win_rate": 62.3,
+   "profit_factor": 1.574,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day shift BOS Profitable 23k Delta Volume Breakout + Smart channel combined-66df5703c9e8|SI1!": {
+  "checked_at": "2026-12-16 02:55",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -138.0,
+   "max_drawdown": 3666.5,
+   "trades": 8,
+   "win_rate": 87.5,
+   "profit_factor": 0.933,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 10786.0,
+   "max_drawdown": 4813.5,
+   "trades": 24,
+   "win_rate": 79.17,
+   "profit_factor": 2.047,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Squeeze Momentum + ADX + WMA 120-204506edb5db|SI1!": {
+  "checked_at": "2026-12-16 02:55",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 11930.0,
+   "max_drawdown": 7913.5,
+   "trades": 20,
+   "win_rate": 60.0,
+   "profit_factor": 1.724,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 49824.0,
+   "max_drawdown": 7913.5,
+   "trades": 66,
+   "win_rate": 63.64,
+   "profit_factor": 2.065,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Volume Delta Pivot Matrix-b0ca1b6e5d1b|SI1!": {
+  "checked_at": "2026-12-16 02:55",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -3041.0,
+   "max_drawdown": 6713.5,
+   "trades": 6,
+   "win_rate": 50.0,
+   "profit_factor": 0.632,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 15974.0,
+   "max_drawdown": 6713.5,
+   "trades": 16,
+   "win_rate": 68.75,
+   "profit_factor": 2.243,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Range Breakout-4cbbe43ede60|SI1!": {
+  "checked_at": "2026-12-16 02:55",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 12146.0,
+   "max_drawdown": 2941.5,
+   "trades": 14,
+   "win_rate": 71.43,
+   "profit_factor": 3.733,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 17388.0,
+   "max_drawdown": 9251.5,
+   "trades": 42,
+   "win_rate": 66.67,
+   "profit_factor": 1.723,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day shift BOS Profitable 14k Delta Volume Breakout long term profit-fb776f80e480|SI1!": {
+  "checked_at": "2026-12-16 02:55",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1831.0,
+   "max_drawdown": 1605.5,
+   "trades": 4,
+   "win_rate": 100.0,
+   "profit_factor": null,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 6535.0,
+   "max_drawdown": 2441.5,
+   "trades": 15,
+   "win_rate": 93.33,
+   "profit_factor": 4.171,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day shift BOS Profitable 9k Delta Volume Breakout + Smart channel combiined safe dual time-09e24b51a79e|SI1!": {
+  "checked_at": "2026-12-16 02:56",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 7409.0,
+   "max_drawdown": 1680.5,
+   "trades": 6,
+   "win_rate": 66.67,
+   "profit_factor": 13.953,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 8985.0,
+   "max_drawdown": 4477.5,
+   "trades": 15,
+   "win_rate": 60.0,
+   "profit_factor": 2.022,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals-e894315fd1d7|CL1!": {
+  "checked_at": "2026-12-16 02:56",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 6327.0,
+   "max_drawdown": 2315.5,
+   "trades": 13,
+   "win_rate": 84.62,
+   "profit_factor": 11.011,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 22869.0,
+   "max_drawdown": 4341.5,
+   "trades": 61,
+   "win_rate": 72.13,
+   "profit_factor": 2.711,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Squeeze Momentum + ADX + WMA 120-310b9d4ec1fa|CL1!": {
+  "checked_at": "2026-12-16 02:57",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1974.0,
+   "max_drawdown": 3506.5,
+   "trades": 6,
+   "win_rate": 50.0,
+   "profit_factor": 1.88,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 8514.0,
+   "max_drawdown": 7684.5,
+   "trades": 26,
+   "win_rate": 61.54,
+   "profit_factor": 1.731,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "SR Logistic Regression-2c21a6808e00|CL1!": {
+  "checked_at": "2026-12-16 02:57",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2048.0,
+   "max_drawdown": 5187.5,
+   "trades": 12,
+   "win_rate": 66.67,
+   "profit_factor": 1.408,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 12343.0,
+   "max_drawdown": 8055.5,
+   "trades": 37,
+   "win_rate": 62.16,
+   "profit_factor": 1.751,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day shift BOS Profitable 23k Delta Volume Breakout + Smart channel combined-c236b352bd5a|CL1!": {
+  "checked_at": "2026-12-16 02:57",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 6940.0,
+   "max_drawdown": 3366.5,
+   "trades": 30,
+   "win_rate": 90.0,
+   "profit_factor": 2.639,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 19010.0,
+   "max_drawdown": 3828.5,
+   "trades": 90,
+   "win_rate": 85.56,
+   "profit_factor": 2.419,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4-008432f77424|CL1!": {
+  "checked_at": "2026-12-16 02:57",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3141.0,
+   "max_drawdown": 1175.5,
+   "trades": 9,
+   "win_rate": 88.89,
+   "profit_factor": 6.806,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 11966.0,
+   "max_drawdown": 1695.5,
+   "trades": 34,
+   "win_rate": 88.24,
+   "profit_factor": 9.287,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Swing Profile-a1f242fb8ff2|CL1!": {
+  "checked_at": "2026-12-16 02:57",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 4145.0,
+   "max_drawdown": 3226.5,
+   "trades": 5,
+   "win_rate": 80.0,
+   "profit_factor": 2.372,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 18815.0,
+   "max_drawdown": 3226.5,
+   "trades": 15,
+   "win_rate": 86.67,
+   "profit_factor": 6.531,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Volume Delta Pivot Matrix-7b6daeadde5a|CL1!": {
+  "checked_at": "2026-12-16 02:57",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 7641.0,
+   "max_drawdown": 2589.5,
+   "trades": 29,
+   "win_rate": 65.52,
+   "profit_factor": 2.081,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 15427.0,
+   "max_drawdown": 5387.5,
+   "trades": 83,
+   "win_rate": 56.63,
+   "profit_factor": 1.574,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Swing Profile-312b363d60b1|CL1!": {
+  "checked_at": "2026-12-16 02:58",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2095.0,
+   "max_drawdown": 2676.5,
+   "trades": 15,
+   "win_rate": 60.0,
+   "profit_factor": 1.534,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 6406.0,
+   "max_drawdown": 8333.5,
+   "trades": 44,
+   "win_rate": 61.36,
+   "profit_factor": 1.401,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Structure Hunter-0d27191c6c54|CL1!": {
+  "checked_at": "2026-12-16 02:58",
+  "verdict": "Failing",
+  "30": {
+   "net_profit": -2132.0,
+   "max_drawdown": 5866.5,
+   "trades": 12,
+   "win_rate": 41.67,
+   "profit_factor": 0.801,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": -185.0,
+   "max_drawdown": 5866.5,
+   "trades": 35,
+   "win_rate": 40.0,
+   "profit_factor": 0.994,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals-4c6b32214401|CL1!": {
+  "checked_at": "2026-12-16 02:58",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3854.0,
+   "max_drawdown": 1116.5,
+   "trades": 6,
+   "win_rate": 83.33,
+   "profit_factor": 4.738,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 8502.0,
+   "max_drawdown": 1416.5,
+   "trades": 18,
+   "win_rate": 83.33,
+   "profit_factor": 4.438,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "DeltaVolumeBreakOutBigGainsRiskyNQ1Min-29be170426a1|CL1!": {
+  "checked_at": "2026-12-16 02:58",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -2097.0,
+   "max_drawdown": 5814.5,
+   "trades": 17,
+   "win_rate": 70.59,
+   "profit_factor": 0.732,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 2851.0,
+   "max_drawdown": 9724.5,
+   "trades": 59,
+   "win_rate": 76.27,
+   "profit_factor": 1.156,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "POC Momentum Breakout v1 QO 5min chart_Researched_from_firm-5f9ba288a008|CL1!": {
+  "checked_at": "2026-12-16 02:58",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -981.0,
+   "max_drawdown": 1055.5,
+   "trades": 1,
+   "win_rate": 0.0,
+   "profit_factor": 0.0,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 8835.0,
+   "max_drawdown": 2035.5,
+   "trades": 15,
+   "win_rate": 66.67,
+   "profit_factor": 3.602,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day shift BOS Profitable 9k Delta Volume Breakout + Smart channel combiined safe dual time-d79b4ec52a45|CL1!": {
+  "checked_at": "2026-12-16 02:59",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -197.0,
+   "max_drawdown": 2157.5,
+   "trades": 7,
+   "win_rate": 57.14,
+   "profit_factor": 0.936,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 7001.0,
+   "max_drawdown": 2573.5,
+   "trades": 29,
+   "win_rate": 72.41,
+   "profit_factor": 1.915,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Squeeze Momentum + ADX + WMA 120-653255d6dc04|CL1!": {
+  "checked_at": "2026-12-16 02:59",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -1598.0,
+   "max_drawdown": 4847.5,
+   "trades": 8,
+   "win_rate": 50.0,
+   "profit_factor": 0.715,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 7678.0,
+   "max_drawdown": 5391.5,
+   "trades": 22,
+   "win_rate": 59.09,
+   "profit_factor": 1.729,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day shift BOS Profitable 9k Delta Volume Breakout + Smart channel combiined safe dual time-f67a0eb2f291|CL1!": {
+  "checked_at": "2026-12-16 02:59",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -754.0,
+   "max_drawdown": 2415.5,
+   "trades": 14,
+   "win_rate": 78.57,
+   "profit_factor": 0.755,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 4589.0,
+   "max_drawdown": 2415.5,
+   "trades": 41,
+   "win_rate": 80.49,
+   "profit_factor": 1.945,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day shift BOS Profitable 14k Delta Volume Breakout long term profit-0c4086c0786d|CL1!": {
+  "checked_at": "2026-12-16 02:59",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2185.0,
+   "max_drawdown": 2225.5,
+   "trades": 15,
+   "win_rate": 93.33,
+   "profit_factor": 8.259,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 3518.0,
+   "max_drawdown": 2748.5,
+   "trades": 52,
+   "win_rate": 88.46,
+   "profit_factor": 1.668,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "SR Logistic Regression-4cfcd9cf22d2|CL1!": {
+  "checked_at": "2026-12-16 03:00",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -2101.0,
+   "max_drawdown": 5131.5,
+   "trades": 11,
+   "win_rate": 36.36,
+   "profit_factor": 0.442,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 61.0,
+   "max_drawdown": 5131.5,
+   "trades": 49,
+   "win_rate": 51.02,
+   "profit_factor": 1.007,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day Shift Delta Volume Breakout ES 2min profitable-d126cef2493b|CL1!": {
+  "checked_at": "2026-12-16 03:00",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3504.0,
+   "max_drawdown": 1238.5,
+   "trades": 6,
+   "win_rate": 66.67,
+   "profit_factor": 4.299,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 13509.0,
+   "max_drawdown": 1459.5,
+   "trades": 21,
+   "win_rate": 61.9,
+   "profit_factor": 4.233,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "Day shift BOS Profitable 23k Delta Volume Breakout + Smart channel combined-417f7d7b90df|CL1!": {
+  "checked_at": "2026-12-16 03:01",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2600.0,
+   "max_drawdown": 2685.5,
+   "trades": 10,
+   "win_rate": 90.0,
+   "profit_factor": 2.721,
+   "tested_from": "2026-10-19 18:00"
+  },
+  "90": {
+   "net_profit": 1433.0,
+   "max_drawdown": 2685.5,
+   "trades": 17,
+   "win_rate": 82.35,
+   "profit_factor": 1.398,
+   "tested_from": "2026-08-19 18:00"
+  }
+ },
+ "BollingerRSIDoubleStrategy-2c1739d4480c|PA1!": {
+  "checked_at": "2026-12-16 03:01",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 8696.0,
+   "max_drawdown": 2810.5,
+   "trades": 14,
+   "win_rate": 42.86,
+   "profit_factor": 2.938,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 14021.0,
+   "max_drawdown": 3371.5,
+   "trades": 39,
+   "win_rate": 41.03,
+   "profit_factor": 2.126,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "Alpha Signal Engine-53dbaf6efa58|PA1!": {
+  "checked_at": "2026-12-16 03:01",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 5367.0,
+   "max_drawdown": 555.5,
+   "trades": 3,
+   "win_rate": 66.67,
+   "profit_factor": 34.335,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 12935.0,
+   "max_drawdown": 2266.5,
+   "trades": 15,
+   "win_rate": 80.0,
+   "profit_factor": 9.171,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "SR Logistic Regression-00f0ab98bff8|PA1!": {
+  "checked_at": "2026-12-16 03:01",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1045.0,
+   "max_drawdown": 5716.5,
+   "trades": 5,
+   "win_rate": 60.0,
+   "profit_factor": 1.248,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 7679.0,
+   "max_drawdown": 5716.5,
+   "trades": 11,
+   "win_rate": 63.64,
+   "profit_factor": 2.493,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "Range Filter-23876c604fb0|PA1!": {
+  "checked_at": "2026-12-16 03:02",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 4812.0,
+   "max_drawdown": 1816.5,
+   "trades": 8,
+   "win_rate": 75.0,
+   "profit_factor": 3.322,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 9847.0,
+   "max_drawdown": 2116.5,
+   "trades": 23,
+   "win_rate": 69.57,
+   "profit_factor": 2.705,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "Squeeze Momentum + ADX + WMA 120-848f7647c14a|HG1!": {
+  "checked_at": "2026-12-16 03:02",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 12866.5,
+   "max_drawdown": 1905.5,
+   "trades": 11,
+   "win_rate": 63.64,
+   "profit_factor": 8.826,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 22131.0,
+   "max_drawdown": 5638.5,
+   "trades": 29,
+   "win_rate": 65.52,
+   "profit_factor": 3.352,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "Volume Delta Pivot Matrix-75cc75a72bae|HG1!": {
+  "checked_at": "2026-12-16 03:02",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 7424.5,
+   "max_drawdown": 2168.0,
+   "trades": 8,
+   "win_rate": 75.0,
+   "profit_factor": 4.499,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 8389.0,
+   "max_drawdown": 4729.0,
+   "trades": 26,
+   "win_rate": 57.69,
+   "profit_factor": 1.786,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "Day shift BOS Profitable 23k Delta Volume Breakout + Smart channel combined-8ee1439c3169|HG1!": {
+  "checked_at": "2026-12-16 03:02",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 353.0,
+   "max_drawdown": 130.5,
+   "trades": 2,
+   "win_rate": 100.0,
+   "profit_factor": null,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 2172.5,
+   "max_drawdown": 1518.0,
+   "trades": 15,
+   "win_rate": 93.33,
+   "profit_factor": 4.003,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-85c18c2e5859|PL1!": {
+  "checked_at": "2026-12-16 03:02",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 8226.0,
+   "max_drawdown": 4751.5,
+   "trades": 19,
+   "win_rate": 73.68,
+   "profit_factor": 2.285,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 24999.0,
+   "max_drawdown": 4751.5,
+   "trades": 61,
+   "win_rate": 67.21,
+   "profit_factor": 2.436,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "Alpha Signal Engine-f7e30c4f86f3|PL1!": {
+  "checked_at": "2026-12-16 03:02",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 9560.0,
+   "max_drawdown": 1460.5,
+   "trades": 15,
+   "win_rate": 73.33,
+   "profit_factor": 6.27,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 21641.0,
+   "max_drawdown": 2475.5,
+   "trades": 44,
+   "win_rate": 59.09,
+   "profit_factor": 3.206,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "Squeeze Momentum + ADX + WMA 120-82cec175905f|PL1!": {
+  "checked_at": "2026-12-16 03:03",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 7812.0,
+   "max_drawdown": 1120.5,
+   "trades": 8,
+   "win_rate": 100.0,
+   "profit_factor": null,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 16480.0,
+   "max_drawdown": 1701.5,
+   "trades": 20,
+   "win_rate": 90.0,
+   "profit_factor": 8.712,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "Delta Volume Breakout Night ShiftNQ 1Min-5c90d6386c37|PL1!": {
+  "checked_at": "2026-12-16 03:03",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 4837.0,
+   "max_drawdown": 2827.5,
+   "trades": 8,
+   "win_rate": 87.5,
+   "profit_factor": 3.336,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 8773.0,
+   "max_drawdown": 2827.5,
+   "trades": 17,
+   "win_rate": 70.59,
+   "profit_factor": 2.539,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "Delta Volume Breakout Night ShiftNQ 1Min-7808c1955fe8|PL1!": {
+  "checked_at": "2026-12-16 03:03",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -788.0,
+   "max_drawdown": 4530.5,
+   "trades": 8,
+   "win_rate": 37.5,
+   "profit_factor": 0.802,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 2471.0,
+   "max_drawdown": 4782.5,
+   "trades": 24,
+   "win_rate": 50.0,
+   "profit_factor": 1.312,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "POC Momentum Breakout v1 QO 5min chart_Researched_from_firm-149663f557de|PL1!": {
+  "checked_at": "2026-12-16 03:03",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 6443.0,
+   "max_drawdown": 655.5,
+   "trades": 7,
+   "win_rate": 71.43,
+   "profit_factor": 18.556,
+   "tested_from": "2026-11-03 18:00"
+  },
+  "90": {
+   "net_profit": 4052.0,
+   "max_drawdown": 6282.5,
+   "trades": 18,
+   "win_rate": 50.0,
+   "profit_factor": 1.637,
+   "tested_from": "2026-09-03 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-f5a0fc3e7088|MNQ1!": {
+  "checked_at": "2026-12-16 03:03",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1017.0,
+   "max_drawdown": 2837.5,
+   "trades": 24,
+   "win_rate": 50.0,
+   "profit_factor": 1.22,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 3529.5,
+   "max_drawdown": 3345.5,
+   "trades": 67,
+   "win_rate": 52.24,
+   "profit_factor": 1.341,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Alpha Signal Engine-3122af99dc3c|MNQ1!": {
+  "checked_at": "2026-12-16 03:03",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2530.5,
+   "max_drawdown": 607.5,
+   "trades": 8,
+   "win_rate": 87.5,
+   "profit_factor": 5.942,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 1944.0,
+   "max_drawdown": 1617.0,
+   "trades": 25,
+   "win_rate": 64.0,
+   "profit_factor": 1.798,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Day Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1793226204_redesign1-ad29a860a820|MNQ1!": {
+  "checked_at": "2026-12-16 03:04",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 773.5,
+   "max_drawdown": 2297.5,
+   "trades": 17,
+   "win_rate": 47.06,
+   "profit_factor": 1.219,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 1954.5,
+   "max_drawdown": 2603.0,
+   "trades": 57,
+   "win_rate": 47.37,
+   "profit_factor": 1.215,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-ab298e4c598c|MNQ1!": {
+  "checked_at": "2026-12-16 03:04",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3589.0,
+   "max_drawdown": 1676.0,
+   "trades": 10,
+   "win_rate": 70.0,
+   "profit_factor": 3.337,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 4955.5,
+   "max_drawdown": 1676.0,
+   "trades": 29,
+   "win_rate": 62.07,
+   "profit_factor": 2.435,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Night_Shift_Delta_Volume_Breakout_colored_Back_ground_bos_no_trail_3-4-70db9cfea673|MNQ1!": {
+  "checked_at": "2026-12-16 03:04",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1269.5,
+   "max_drawdown": 474.0,
+   "trades": 12,
+   "win_rate": 41.67,
+   "profit_factor": 2.252,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 940.0,
+   "max_drawdown": 1698.5,
+   "trades": 38,
+   "win_rate": 34.21,
+   "profit_factor": 1.252,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "POC Momentum Breakout v1 QO 5min chart_Researched_from_firm-a46253a48cb4|MNQ1!": {
+  "checked_at": "2026-12-16 03:04",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1957.5,
+   "max_drawdown": 1158.5,
+   "trades": 17,
+   "win_rate": 52.94,
+   "profit_factor": 2.165,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 2092.5,
+   "max_drawdown": 1926.0,
+   "trades": 63,
+   "win_rate": 53.97,
+   "profit_factor": 1.363,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "AIO Toolkit-aa5a91c99747|MNQ1!": {
+  "checked_at": "2026-12-16 03:04",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 925.0,
+   "max_drawdown": 512.0,
+   "trades": 3,
+   "win_rate": 66.67,
+   "profit_factor": 2.807,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 1433.5,
+   "max_drawdown": 512.0,
+   "trades": 12,
+   "win_rate": 58.33,
+   "profit_factor": 2.401,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Night Shift Delta Volume Breakout colored Back ground bos no trail 3-4_1792660984-0b14379fe3ac|MNQ1!": {
+  "checked_at": "2026-12-16 03:05",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2044.5,
+   "max_drawdown": 2295.5,
+   "trades": 19,
+   "win_rate": 47.37,
+   "profit_factor": 1.512,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 4596.0,
+   "max_drawdown": 2295.5,
+   "trades": 61,
+   "win_rate": 52.46,
+   "profit_factor": 1.435,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Range Filter-1e2349cc9c78|MNQ1!": {
+  "checked_at": "2026-12-16 03:05",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3157.0,
+   "max_drawdown": 602.0,
+   "trades": 6,
+   "win_rate": 83.33,
+   "profit_factor": 8.663,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 2552.0,
+   "max_drawdown": 1131.5,
+   "trades": 18,
+   "win_rate": 50.0,
+   "profit_factor": 2.323,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "es trend breakout safe coonstsnert no multi entry 11k-119a7fcb73c8|MNQ1!": {
+  "checked_at": "2026-12-16 03:05",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 3276.5,
+   "max_drawdown": 866.0,
+   "trades": 17,
+   "win_rate": 58.82,
+   "profit_factor": 2.648,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 3997.0,
+   "max_drawdown": 2091.5,
+   "trades": 57,
+   "win_rate": 54.39,
+   "profit_factor": 1.769,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached)-e6016eb3e770|MNQ1!": {
+  "checked_at": "2026-12-16 03:05",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1364.0,
+   "max_drawdown": 627.0,
+   "trades": 6,
+   "win_rate": 50.0,
+   "profit_factor": 3.628,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 416.0,
+   "max_drawdown": 1765.5,
+   "trades": 16,
+   "win_rate": 43.75,
+   "profit_factor": 1.173,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Deviation Trend Profile-30eb63ffa0fc|MNQ1!": {
+  "checked_at": "2026-12-16 03:05",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2871.0,
+   "max_drawdown": 689.0,
+   "trades": 10,
+   "win_rate": 70.0,
+   "profit_factor": 4.447,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 1914.0,
+   "max_drawdown": 1492.0,
+   "trades": 30,
+   "win_rate": 53.33,
+   "profit_factor": 1.635,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Swing Profile-00fc93f0a5df|MNQ1!": {
+  "checked_at": "2026-12-16 03:05",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2058.0,
+   "max_drawdown": 636.0,
+   "trades": 7,
+   "win_rate": 71.43,
+   "profit_factor": 4.301,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 2498.5,
+   "max_drawdown": 1188.5,
+   "trades": 22,
+   "win_rate": 72.73,
+   "profit_factor": 2.213,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Squeeze Momentum + ADX + WMA 120-3065faaf73c4|MNQ1!": {
+  "checked_at": "2026-12-16 03:05",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2540.0,
+   "max_drawdown": 382.0,
+   "trades": 9,
+   "win_rate": 77.78,
+   "profit_factor": 7.005,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 3130.0,
+   "max_drawdown": 554.0,
+   "trades": 16,
+   "win_rate": 75.0,
+   "profit_factor": 5.415,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "Golden NQ 5 min strat-a097c695083a|MNQ1!": {
+  "checked_at": "2026-12-16 03:06",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -387.0,
+   "max_drawdown": 824.5,
+   "trades": 2,
+   "win_rate": 50.0,
+   "profit_factor": 0.244,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 389.5,
+   "max_drawdown": 1208.5,
+   "trades": 14,
+   "win_rate": 57.14,
+   "profit_factor": 1.244,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "DeltaVolumeBreakOutBigGainsRiskyNQ1Min-406aae7948a8|MNQ1!": {
+  "checked_at": "2026-12-16 03:06",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1575.0,
+   "max_drawdown": 474.0,
+   "trades": 10,
+   "win_rate": 70.0,
+   "profit_factor": 3.37,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 2563.5,
+   "max_drawdown": 920.0,
+   "trades": 25,
+   "win_rate": 64.0,
+   "profit_factor": 2.219,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "NQResearchFirm-7f2f6c9a8294|MNQ1!": {
+  "checked_at": "2026-12-16 03:06",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 468.0,
+   "max_drawdown": 902.0,
+   "trades": 5,
+   "win_rate": 80.0,
+   "profit_factor": 1.914,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 1781.0,
+   "max_drawdown": 1039.5,
+   "trades": 16,
+   "win_rate": 68.75,
+   "profit_factor": 1.998,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "NQResearchFirm-8b96fbbd730d|MNQ1!": {
+  "checked_at": "2026-12-16 03:06",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -257.5,
+   "max_drawdown": 667.5,
+   "trades": 4,
+   "win_rate": 25.0,
+   "profit_factor": 0.498,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 277.0,
+   "max_drawdown": 667.5,
+   "trades": 16,
+   "win_rate": 50.0,
+   "profit_factor": 1.237,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "ICT Unicorn + ORB ES 5min 22k-9520061bf82f|MNQ1!": {
+  "checked_at": "2026-12-16 03:06",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 2970.5,
+   "max_drawdown": 314.0,
+   "trades": 17,
+   "win_rate": 76.47,
+   "profit_factor": 10.852,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 1662.5,
+   "max_drawdown": 1552.0,
+   "trades": 50,
+   "win_rate": 56.0,
+   "profit_factor": 1.58,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "max profit slow grid with logging-b8ea6e04b6df|MNQ1!": {
+  "checked_at": "2026-12-16 03:06",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -204.5,
+   "max_drawdown": 512.0,
+   "trades": 4,
+   "win_rate": 75.0,
+   "profit_factor": 0.601,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 2057.5,
+   "max_drawdown": 740.0,
+   "trades": 17,
+   "win_rate": 76.47,
+   "profit_factor": 2.162,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "MultiDemisonVolumeProfile-67c5dbd48146|MNQ1!": {
+  "checked_at": "2026-12-16 03:06",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 596.5,
+   "max_drawdown": 640.0,
+   "trades": 9,
+   "win_rate": 66.67,
+   "profit_factor": 2.261,
+   "tested_from": "2026-10-05 18:00"
+  },
+  "90": {
+   "net_profit": 1571.0,
+   "max_drawdown": 640.0,
+   "trades": 22,
+   "win_rate": 68.18,
+   "profit_factor": 2.378,
+   "tested_from": "2026-08-05 18:00"
+  }
+ },
+ "BollingerRSIDoubleStrategy-37769fc41a4c|MES1!": {
+  "checked_at": "2026-12-16 03:06",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 548.75,
+   "max_drawdown": 554.25,
+   "trades": 10,
+   "win_rate": 60.0,
+   "profit_factor": 1.859,
+   "tested_from": "2026-10-06 18:00"
+  },
+  "90": {
+   "net_profit": 1496.0,
+   "max_drawdown": 554.25,
+   "trades": 29,
+   "win_rate": 68.97,
+   "profit_factor": 2.124,
+   "tested_from": "2026-08-06 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-3617e2e5159d|MES1!": {
+  "checked_at": "2026-12-16 03:07",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 1207.5,
+   "max_drawdown": 334.0,
+   "trades": 10,
+   "win_rate": 70.0,
+   "profit_factor": 4.397,
+   "tested_from": "2026-10-06 18:00"
+  },
+  "90": {
+   "net_profit": 2137.75,
+   "max_drawdown": 367.25,
+   "trades": 26,
+   "win_rate": 69.23,
+   "profit_factor": 3.11,
+   "tested_from": "2026-08-06 18:00"
+  }
+ },
+ "MNQ 2min 450 stop Day Shift Delta Volume Breakout Redesign 1-7450f82108d1|MES1!": {
+  "checked_at": "2026-12-16 03:07",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 664.75,
+   "max_drawdown": 316.5,
+   "trades": 9,
+   "win_rate": 66.67,
+   "profit_factor": 2.567,
+   "tested_from": "2026-10-06 18:00"
+  },
+  "90": {
+   "net_profit": 1143.5,
+   "max_drawdown": 444.25,
+   "trades": 29,
+   "win_rate": 55.17,
+   "profit_factor": 1.948,
+   "tested_from": "2026-08-06 18:00"
+  }
+ },
+ "Day shift BOS Profitable 23k Delta Volume Breakout ES 2min reversals-ed19237aa27a|MES1!": {
+  "checked_at": "2026-12-16 03:07",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 153.75,
+   "max_drawdown": 474.75,
+   "trades": 5,
+   "win_rate": 60.0,
+   "profit_factor": 1.52,
+   "tested_from": "2026-10-06 18:00"
+  },
+  "90": {
+   "net_profit": 45.5,
+   "max_drawdown": 700.25,
+   "trades": 17,
+   "win_rate": 58.82,
+   "profit_factor": 1.046,
+   "tested_from": "2026-08-06 18:00"
+  }
+ },
+ "POC Momentum Breakout v1 QO 5min chart_Researched_from_firm-f220853186da|MES1!": {
+  "checked_at": "2026-12-16 03:07",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -86.5,
+   "max_drawdown": 220.0,
+   "trades": 4,
+   "win_rate": 50.0,
+   "profit_factor": 0.385,
+   "tested_from": "2026-10-06 18:00"
+  },
+  "90": {
+   "net_profit": 679.0,
+   "max_drawdown": 243.75,
+   "trades": 16,
+   "win_rate": 62.5,
+   "profit_factor": 2.955,
+   "tested_from": "2026-08-06 18:00"
+  }
+ },
+ "AI SuperTrend KNN-0e41dabe62aa|MES1!": {
+  "checked_at": "2026-12-16 03:07",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 36.75,
+   "max_drawdown": 495.75,
+   "trades": 7,
+   "win_rate": 28.57,
+   "profit_factor": 1.083,
+   "tested_from": "2026-10-06 18:00"
+  },
+  "90": {
+   "net_profit": 484.25,
+   "max_drawdown": 687.75,
+   "trades": 17,
+   "win_rate": 41.18,
+   "profit_factor": 1.531,
+   "tested_from": "2026-08-06 18:00"
+  }
+ },
+ "NQResearchFirm-bd9efbee7994|MBT1!": {
+  "checked_at": "2026-12-16 03:08",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -44.0,
+   "max_drawdown": 208.0,
+   "trades": 2,
+   "win_rate": 50.0,
+   "profit_factor": 0.537,
+   "tested_from": "2026-10-27 18:00"
+  },
+  "90": {
+   "net_profit": 114.5,
+   "max_drawdown": 601.0,
+   "trades": 15,
+   "win_rate": 40.0,
+   "profit_factor": 1.192,
+   "tested_from": "2026-09-14 18:00"
+  }
+ },
+ "Golden NQ 5 min strat-82bc765338d5|MBT1!": {
+  "checked_at": "2026-12-16 03:08",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 270.5,
+   "max_drawdown": 140.5,
+   "trades": 4,
+   "win_rate": 50.0,
+   "profit_factor": 2.768,
+   "tested_from": "2026-10-27 18:00"
+  },
+  "90": {
+   "net_profit": 552.0,
+   "max_drawdown": 239.5,
+   "trades": 10,
+   "win_rate": 60.0,
+   "profit_factor": 3.19,
+   "tested_from": "2026-09-14 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-d1156929c8f7|MBT1!": {
+  "checked_at": "2026-12-16 03:08",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 477.5,
+   "max_drawdown": 137.5,
+   "trades": 4,
+   "win_rate": 100.0,
+   "profit_factor": null,
+   "tested_from": "2026-10-27 18:00"
+  },
+  "90": {
+   "net_profit": 284.5,
+   "max_drawdown": 720.0,
+   "trades": 21,
+   "win_rate": 57.14,
+   "profit_factor": 1.362,
+   "tested_from": "2026-09-14 18:00"
+  }
+ },
+ "Squeeze Momentum + ADX + WMA 120-d62107609ca4|MBT1!": {
+  "checked_at": "2026-12-16 03:08",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 400.5,
+   "max_drawdown": 162.0,
+   "trades": 6,
+   "win_rate": 66.67,
+   "profit_factor": 3.237,
+   "tested_from": "2026-10-27 18:00"
+  },
+  "90": {
+   "net_profit": 757.0,
+   "max_drawdown": 575.0,
+   "trades": 23,
+   "win_rate": 56.52,
+   "profit_factor": 1.832,
+   "tested_from": "2026-09-14 18:00"
+  }
+ },
+ "ema_bb_mean_reversion_nq-388ce993b27d|M2K1!": {
+  "checked_at": "2026-12-16 03:08",
+  "verdict": "Holding up",
+  "30": {
+   "net_profit": 223.0,
+   "max_drawdown": 156.0,
+   "trades": 4,
+   "win_rate": 75.0,
+   "profit_factor": 3.72,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 667.0,
+   "max_drawdown": 176.5,
+   "trades": 18,
+   "win_rate": 61.11,
+   "profit_factor": 3.34,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "NQResearchFirm-29a93c44faa0|M2K1!": {
+  "checked_at": "2026-12-16 03:10",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -9.0,
+   "max_drawdown": 243.0,
+   "trades": 6,
+   "win_rate": 33.33,
+   "profit_factor": 0.955,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 438.0,
+   "max_drawdown": 243.0,
+   "trades": 24,
+   "win_rate": 54.17,
+   "profit_factor": 2.171,
+   "tested_from": "2026-08-04 18:00"
+  }
+ },
+ "Squeeze Momentum + ADX + WMA 120-2f0b3c9202cb|M2K1!": {
+  "checked_at": "2026-12-16 03:10",
+  "verdict": "Slipping",
+  "30": {
+   "net_profit": -59.5,
+   "max_drawdown": 227.5,
+   "trades": 4,
+   "win_rate": 25.0,
+   "profit_factor": 0.657,
+   "tested_from": "2026-10-04 18:00"
+  },
+  "90": {
+   "net_profit": 459.0,
+   "max_drawdown": 234.0,
+   "trades": 16,
+   "win_rate": 56.25,
+   "profit_factor": 1.924,
+   "tested_from": "2026-08-04 18:00"
+  }
+ }
+}

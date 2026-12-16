@@ -1,0 +1,188 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "tp_dollars": {
+   "value": 200,
+   "net_profit": -2709.0,
+   "max_drawdown": 2709.0,
+   "trades": 19
+  },
+  "bb_len": {
+   "value": 5,
+   "net_profit": -305.0,
+   "max_drawdown": 649.5,
+   "trades": 5
+  },
+  "kc_len": {
+   "value": 5,
+   "net_profit": -299.0,
+   "max_drawdown": 488.5,
+   "trades": 9
+  },
+  "use_tr": {
+   "value": false,
+   "net_profit": -2592.0,
+   "max_drawdown": 2592.0,
+   "trades": 22
+  },
+  "use_adx": {
+   "value": false,
+   "net_profit": -5562.0,
+   "max_drawdown": 5562.0,
+   "trades": 42
+  },
+  "adx_len": {
+   "value": 4,
+   "net_profit": -5562.0,
+   "max_drawdown": 5562.0,
+   "trades": 42
+  },
+  "adx_smooth": {
+   "value": 4,
+   "net_profit": -4441.0,
+   "max_drawdown": 4441.0,
+   "trades": 31
+  },
+  "adx_level": {
+   "value": 5.0,
+   "net_profit": -5562.0,
+   "max_drawdown": 5562.0,
+   "trades": 42
+  },
+  "use_wma": {
+   "value": false,
+   "net_profit": -2097.0,
+   "max_drawdown": 2097.0,
+   "trades": 27
+  },
+  "wma_len": {
+   "value": 30,
+   "net_profit": -1886.0,
+   "max_drawdown": 1886.0,
+   "trades": 26
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": -749.0,
+   "max_drawdown": 855.0,
+   "trades": 9
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -1310.0,
+   "max_drawdown": 1310.0,
+   "trades": 10
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "kc_mult",
+  "use_session",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 100.0,
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "bb_len": 20,
+   "kc_len": 20,
+   "kc_mult": 1.5,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 14,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120
+  },
+  "net_profit": -2059.0,
+  "max_drawdown": 2059.0,
+  "trades": 19,
+  "win_rate": 10.53,
+  "profit_factor": 0.311,
+  "biggest_winner": 689.0,
+  "biggest_loser": -261.0,
+  "held_loser": -161.0,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 10,
+    "pnl": -860.0,
+    "favorable": 279.5,
+    "adverse": -150.5
+   },
+   {
+    "exit": "XS",
+    "trades": 9,
+    "pnl": -1199.0,
+    "favorable": 77.83,
+    "adverse": -155.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 PA 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "answer": {
+  "because": "The $10 stop is not closing trades and the run is -2059 with PF 0.311; the measured bb_len=5 end improves profit to -305 and drawdown to 649.5, so shorten the BB length.",
+  "script": null,
+  "params": {
+   "trade_contracts": 1,
+   "pv": 100.0,
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "bb_len": 5,
+   "kc_len": 20,
+   "kc_mult": 1.5,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 14,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120
+  },
+  "settings": {
+   "trade_contracts": 1,
+   "pv": 100.0,
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "bb_len": 20,
+   "kc_len": 20,
+   "kc_mult": 1.5,
+   "use_tr": true,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 14,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120
+  },
+  "redesign": false
+ },
+ "asks": 1,
+ "read": true,
+ "stalled": true
+}

@@ -4,38 +4,35 @@
  "reviewed": [
   "30 ES 5m",
   "90 ES 15m",
-  "90 GC 15m"
+  "90 ES 5m",
+  "90 GC 15m",
+  "90 NQ 5m",
+  "90 YM 5m"
  ],
  "answer": {
-  "because": "The 90-day run has only 8 trades and $762 profit, far below the 25-trade and profit minimums, and desk_max_trades_day=1 is the most sensitive trade-count limit; raising it to 2 is the next step to allow more trades per day.",
+  "because": "The 90-day run made $5,968 against the $9,354 need with only 22 trades (under two a week) at a 77 percent win rate and 3.58 profit factor, so the signal quality is sound and the miss is too few entries, not loose risk. Lowering the cooldown loosens the entry so more of the profitable swing-profile signals are taken, without touching the 3000/4000 stop-target pair that gave the best profit/drawdown.",
   "script": null,
   "params": {
-   "desk_trade_side": "short",
-   "stop_dollars": 3500,
-   "tp_dollars": 7500,
-   "swingLen": 10,
+   "desk_trade_side": "long",
+   "stop_dollars": 3000,
+   "tp_dollars": 4000,
+   "swingLen": 121,
    "cooldown_bars": 10,
    "use_session": true,
-   "sess_start_hr": 23,
-   "sess_start_mn": 1,
-   "sess_end_hr": 1,
-   "desk_daily_loss": 10000,
-   "desk_daily_profit": 29,
-   "desk_max_trades_day": 2
+   "sess_start_hr": 10,
+   "sess_start_mn": 0,
+   "sess_end_hr": 3
   },
   "settings": {
-   "desk_trade_side": "short",
-   "stop_dollars": 3500,
-   "tp_dollars": 7500,
-   "swingLen": 10,
-   "cooldown_bars": 10,
+   "desk_trade_side": "long",
+   "stop_dollars": 3000,
+   "tp_dollars": 4000,
+   "swingLen": 121,
+   "cooldown_bars": 20,
    "use_session": true,
-   "sess_start_hr": 23,
-   "sess_start_mn": 1,
-   "sess_end_hr": 1,
-   "desk_daily_loss": 10000,
-   "desk_daily_profit": 29,
-   "desk_max_trades_day": 1
+   "sess_start_hr": 10,
+   "sess_start_mn": 0,
+   "sess_end_hr": 3
   },
   "redesign": false
  }

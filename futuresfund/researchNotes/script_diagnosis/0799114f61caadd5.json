@@ -83,6 +83,8 @@
   ]
  },
  "reviewed": [
+  "7 GF 5m",
+  "7 LE 15m",
   "7 NG 15m",
   "7 NG 5m",
   "7 SI 1h",
@@ -92,5 +94,5 @@
  "version": 5,
  "asks": 2,
  "read": true,
- "repairs": 1
+ "repairs": 3
 }

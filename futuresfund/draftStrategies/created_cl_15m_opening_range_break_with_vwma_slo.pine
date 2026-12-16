@@ -1,0 +1,126 @@
+//@version=5
+// Built from: Technical Ratings (cooldown tuning), Smart Trail + POC Delta Combined, ICT Unicorn + POC [Profit]
+strategy("CL 15m Opening Range Break with VWMA Slope and Chase Guard", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=5, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv                = input.float(1000, "Point Value ($)")
+stop_dollars      = input.int(100, "Stop ($)", minval=10, maxval=10000)
+tp_dollars        = input.int(250, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+sess_bar_hr = hour(time, "America/New_York")
+sess_bar_mn = minute(time, "America/New_York")
+sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
+sess_clock_start = sess_start_hr * 100 + sess_start_mn
+sess_clock_end = sess_end_hr * 100 + sess_end_mn
+in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
+if not in_session
+    strategy.close_all(comment="Session")
+// ===== STRATEGY DEVELOPER: INPUTS AND SIGNALS =====
+// ===== Inputs =====
+or_minutes      = input.int(30,    "Opening Range (min)", minval=5, maxval=240, step=5, group="Opening Range")
+or_last_hr      = input.int(12,    "Entry Window End Hour (ET)", minval=0, maxval=23, group="Opening Range")
+or_last_mn      = input.int(0,     "Entry Window End Minute", minval=0, maxval=59, group="Opening Range")
+brk_atr         = input.float(0.10,"Break Buffer (ranges)", minval=0.0, maxval=2.0, step=0.05, group="Entry")
+vol_ma_len      = input.int(20,    "Volume MA Length", minval=5, maxval=200, group="Entry")
+vol_mult        = input.float(1.0, "Volume x MA", minval=0.1, maxval=5.0, step=0.1, group="Entry")
+struct_len      = input.int(8,     "Structure Extreme Bars", minval=3, maxval=100, group="Entry")
+use_struct      = input.bool(true, "Require Structure Break", group="Entry")
+cooldown_bars   = input.int(8,     "Cooldown (bars)", minval=0, maxval=200, group="Entry")
+vwap_len        = input.int(55,    "VWMA Length", minval=5, maxval=400, group="VWMA Guard")
+range_len       = input.int(14,    "Avg Bar Range Length", minval=2, maxval=200, group="VWMA Guard")
+max_vwap_dist   = input.float(3.0, "Max VWMA Distance (ranges)", minval=0.5, maxval=20.0, step=0.5, group="VWMA Guard")
+use_vwap_chase  = input.bool(true, "Use VWMA Distance Guard", group="VWMA Guard")
+use_vwap_pull   = input.bool(false,"Wait For Pullback Toward VWMA", group="VWMA Guard")
+vwap_slope_len  = input.int(5,     "VWMA Slope Bars", minval=1, maxval=50, group="VWMA Trend")
+min_vwap_slope  = input.float(0.0, "Min VWMA Slope (ranges)", minval=0.0, maxval=2.0, step=0.05, group="VWMA Trend")
+use_vwap_slope  = input.bool(true, "Require VWMA Slope", group="VWMA Trend")
+
+// ===== Average bar range and VWMA =====
+float avg_range = ta.sma(high - low, range_len)
+float v_sum     = ta.sma(volume, vwap_len)
+float vwma      = v_sum > 0 ? ta.sma(close * volume, vwap_len) / v_sum : ta.sma(close, vwap_len)
+float vw_slope  = vwma - vwma[vwap_slope_len]
+float dist_now  = close - vwma
+float dist_prev = dist_now[1]
+bool  slope_dn  = vw_slope < 0 and (min_vwap_slope <= 0 or -vw_slope >= min_vwap_slope * avg_range)
+bool  slope_up  = vw_slope > 0 and (min_vwap_slope <= 0 or vw_slope >= min_vwap_slope * avg_range)
+bool  trend_dn_ok = not use_vwap_slope or slope_dn
+bool  trend_up_ok = not use_vwap_slope or slope_up
+bool  chase_ok    = not use_vwap_chase or na(avg_range) or math.abs(dist_now) <= max_vwap_dist * avg_range
+bool  pull_dn     = not use_vwap_pull or dist_now < dist_prev
+bool  pull_up     = not use_vwap_pull or dist_now > dist_prev
+
+// ===== Opening range of the day session =====
+int   or_end_min = 570 + or_minutes
+int   or_end_t   = (or_end_min / 60) * 100 + or_end_min % 60
+int   or_last_t  = or_last_hr * 100 + or_last_mn
+var float or_high = na
+var float or_low  = na
+var bool  or_done   = false
+var bool  day_traded = false
+var int   day_id    = na
+int   d_id = year(time) * 1000 + month(time) * 40 + dayofmonth(time)
+if na(day_id) or d_id != day_id
+    day_id     := d_id
+    or_high    := na
+    or_low     := na
+    or_done    := false
+    day_traded := false
+bool in_or = sess_bar_t >= 930 and sess_bar_t < or_end_t
+if in_or
+    or_high := na(or_high) ? high : math.max(or_high, high)
+    or_low  := na(or_low)  ? low  : math.min(or_low, low)
+else if sess_bar_t >= or_end_t
+    or_done := true
+bool in_window = or_done and sess_bar_t < or_last_t and not day_traded
+
+// ===== Break, structure, volume =====
+bool brk_dn     = not na(or_low)  and close < or_low  - brk_atr * avg_range
+bool brk_up     = not na(or_high) and close > or_high + brk_atr * avg_range
+float lo_ext    = ta.lowest(low[1], struct_len)
+float hi_ext    = ta.highest(high[1], struct_len)
+bool struct_dn  = not use_struct or close < lo_ext
+bool struct_up  = not use_struct or close > hi_ext
+float vol_ma    = ta.sma(volume, vol_ma_len)
+bool vol_ok     = volume >= vol_ma * vol_mult
+var int last_sig = na
+bool cool_ok    = na(last_sig) or bar_index - last_sig >= cooldown_bars
+
+// ===== Signals =====
+bool long_signal  = in_session and in_window and cool_ok and brk_up and struct_up and vol_ok and trend_up_ok and chase_ok and pull_up
+bool short_signal = in_session and in_window and cool_ok and brk_dn and struct_dn and vol_ok and trend_dn_ok and chase_ok and pull_dn
+if long_signal or short_signal
+    last_sig   := bar_index
+    day_traded := true
+// ===== ENTRIES AND EXITS (desk) =====
+if strategy.position_size == 0 and in_session
+    if long_signal
+        strategy.entry("Long", strategy.long)
+        strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+    else if short_signal
+        strategy.entry("Short", strategy.short)
+        strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

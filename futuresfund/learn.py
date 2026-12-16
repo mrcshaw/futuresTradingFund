@@ -2532,7 +2532,7 @@ def _raise_target_hundred(anchor: dict, name: str, seen: set[str], account_size:
 
 
 def _next_sweep(current: dict, seen: set[str], choices: dict | None, account_size: float) -> dict | None:
-    """Raise the stop one rung at a time up its ladder, then raise the take profit, which has no maximum."""
+    """Raise the stop one rung at a time up its ladder, then raise the take profit, up to how far an average session moves (research_rules.target_cap)."""
     for name in _adjustment_order(current, choices):
         if _is_stop_name(name):
             plan = _raise_stop_hundred(current, name, seen, account_size)
@@ -2593,7 +2593,7 @@ def _exit_phase_reason(trials: list[dict], plan: dict) -> str:
         )
     if name and _is_target_name(name):
         return (
-            "The stop is at the top of its ladder. The take profit keeps rising. It has no maximum. "
+            "The stop is at the top of its ladder. The take profit keeps rising, no further than an average session moves. "
             "The pair with the highest profit / drawdown in this set is the one the indicators start from."
         )
     best = _richest(trials) if trials else {}
@@ -3786,6 +3786,8 @@ def _search_inputs_run(base, execute, account_size, limit, board, path, pause, f
             "weekly": measured.get("weekly") or {},
             # What the longs and the shorts each made (owner, 2026-11-28), so the search can see the sides split.
             "sides": measured.get("sides") or {},
+            # The market's state at each entry (loss_review.states), so the loss review can ask where the losses sit.
+            "states": measured.get("states") or {},
         }
         # What the engine adds for a full-size chart whose trades are counted on its micro: the two
         # contracts, the one-micro risk, the solved size, the full-size figures and the ratio the search
@@ -3825,6 +3827,15 @@ def _search_inputs_run(base, execute, account_size, limit, board, path, pause, f
                 stage_days=stage_days,
                 passed=bool(row.get("passed")),
             )
+            # An opening-range strategy that wins 70% or more is mailed to the owner (owner, 2026-12-15).
+            try:
+                from futuresfund import opening_alert
+
+                opening_alert.check(row, file=path.name,
+                                    root=str((holder.get("root") if isinstance(holder, dict) else None) or row.get("instrument") or ""),
+                                    timeframe=str(row.get("timeframe") or ""), stage_days=stage_days)
+            except Exception:
+                traceback.print_exc()
         if progress is not None and not (row.get("fatal") or row.get("stopped")):
             # A run the engine cut short is not kept as done: the resumed search runs it again.
             # A stage's best is its best pass of the stage's bars, the year's its best run that passes acceptance.
@@ -5012,6 +5023,21 @@ def _side_in_use(trials, base: dict | None, stage_days=None) -> dict:
     return side_params((best or {}).get("params") if best is not None else base)
 
 
+def _trend_side_now() -> str | None:
+    """The side of the trend on the chart this search runs on, from the last trend blends: "long", "short" or None."""
+    from futuresfund.research_rules import _chart_root
+
+    root = str(_chart_root.get() or "").upper()
+    if not root:
+        return None
+    try:
+        from futuresfund.trend_blend import sides_in_use
+
+        return sides_in_use().get(root)
+    except Exception:
+        return None
+
+
 def _side_plan(trials, tried: set, script: str) -> tuple[dict, str] | None:
     """The settings of the best run with the switch on one side, when that run's sides went opposite ways."""
     from futuresfund import side_switch
@@ -5026,9 +5052,17 @@ def _side_plan(trials, tried: set, script: str) -> tuple[dict, str] | None:
     longs = best["sides"].get("long") or [0.0, 0, 0]
     shorts = best["sides"].get("short") or [0.0, 0, 0]
     long_made, short_made = float(longs[0]), float(shorts[0])
-    if not (long_made > 0 > short_made or short_made > 0 > long_made):
+    # A trending instrument (owner, 2026-12-03: "when an instrument starts into a trend like mbt has switched to down we
+    # should start researching strategies to take advantage of markets that are trending"): its trend's side is tried
+    # whenever that side made money in the best run, even when the other side made money too.
+    trending = _trend_side_now()
+    made = {"long": long_made, "short": short_made}
+    if trending and made[trending] > 0 and int((longs if trending == "long" else shorts)[1]) >= SIDE_MIN_TRADES:
+        winner = trending
+    elif not (long_made > 0 > short_made or short_made > 0 > long_made):
         return None
-    winner = "long" if long_made > 0 else "short"
+    else:
+        winner = "long" if long_made > 0 else "short"
     if int((longs if winner == "long" else shorts)[1]) < SIDE_MIN_TRADES:
         return None
     for side in (winner, "trend"):
@@ -5045,6 +5079,10 @@ def _side_plan(trials, tried: set, script: str) -> tuple[dict, str] | None:
         reason = (f"Its best run's longs {'made' if long_made > 0 else 'lost'} ${abs(long_made):,.0f} while its shorts "
                   f"{'made' if short_made > 0 else 'lost'} ${abs(short_made):,.0f}, so I try the same settings with the "
                   f"desk side switch set to {words}; the better result is kept")
+        if trending == winner:
+            reason = (f"The instrument is trending {'down' if trending == 'short' else 'up'}, and its best run's "
+                      f"{trending}s made ${made[trending]:,.0f}, so I try the same settings with the desk side switch set to "
+                      f"{words}; the better result is kept")
         return plan, reason
     return None
 

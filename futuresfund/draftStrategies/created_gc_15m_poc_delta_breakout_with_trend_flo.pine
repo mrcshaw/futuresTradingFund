@@ -1,0 +1,141 @@
+//@version=5
+// Built from: ** Day shift BOS Profitable 9k Delta Volume Breakout + Smart channel combined safe dual time (GC 15m, $150,705) and Volume Delta Pivot Matrix (GC 1h, $128,633)
+strategy("GC 15m POC Delta Breakout with Trend, Flow and Swing Confirm", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false)
+// ===== RISK =====
+pv                = input.float(100, "Point Value ($)")
+stop_dollars      = input.int(100, "Stop ($)", minval=10, maxval=5000)
+tp_dollars        = input.int(250, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+sess_bar_hr = hour(time, "America/New_York")
+sess_bar_mn = minute(time, "America/New_York")
+sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
+sess_clock_start = sess_start_hr * 100 + sess_start_mn
+sess_clock_end = sess_end_hr * 100 + sess_end_mn
+in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
+if not in_session
+    strategy.close_all(comment="Session")
+// ===== STRATEGY DEVELOPER: INPUTS AND SIGNALS =====
+// ===== INPUTS =====
+profile_lookback = input.int(96, "Profile Lookback (bars)", minval=20, maxval=400, step=8, group="Volume Profile")
+profile_rows     = input.int(12, "Profile Rows", minval=5, maxval=60, step=1, group="Volume Profile")
+delta_min        = input.float(12.0, "Min POC Delta (%)", minval=0.0, maxval=80.0, step=1.0, group="Volume Profile")
+poc_zone_rows    = input.int(2, "POC Zone Width (rows)", minval=1, maxval=8, step=1, group="Volume Profile")
+delta_bars       = input.int(3, "Rolling Delta Bars", minval=1, maxval=12, step=1, group="Volume Profile")
+flow_min         = input.float(5.0, "Min Rolling Delta (%)", minval=0.0, maxval=100.0, step=1.0, group="Volume Profile")
+trend_len        = input.int(50, "Trend EMA Length", minval=5, maxval=200, step=5, group="Trend")
+slope_len        = input.int(5, "Trend Slope Lookback (bars)", minval=1, maxval=50, step=1, group="Trend")
+min_slope        = input.float(0.0, "Min Trend Slope (pts)", minval=0.0, maxval=20.0, step=0.25, group="Trend")
+max_ext_atr      = input.float(2.5, "Max Extension From EMA (ATR)", minval=0.5, maxval=10.0, step=0.25, group="Trend")
+atr_len          = input.int(14, "ATR Length", minval=5, maxval=50, step=1, group="Trend")
+vol_ma_len       = input.int(20, "Volume MA Length", minval=5, maxval=100, step=1, group="Filters")
+vol_mult         = input.float(1.0, "Volume vs MA Mult", minval=0.1, maxval=3.0, step=0.1, group="Filters")
+brk_lookback     = input.int(3, "Swing Break Lookback (0 = off)", minval=0, maxval=20, step=1, group="Entry")
+bar_delta_min    = input.float(0.55, "Bar Close Position Min", minval=0.50, maxval=0.95, step=0.05, group="Entry")
+cooldown_bars    = input.int(4, "Cooldown (bars)", minval=0, maxval=100, step=1, group="Entry")
+// ===== VOLUME PROFILE (up / down volume per row) =====
+var array<float> vol_up = array.new_float(profile_rows, 0.0)
+var array<float> vol_dn = array.new_float(profile_rows, 0.0)
+var int last_sig_bar = -10000
+int rows = profile_rows
+int lb = math.max(2, math.min(profile_lookback, bar_index))
+float p_hi = ta.highest(high, lb)
+float p_lo = ta.lowest(low, lb)
+float span = p_hi - p_lo
+float row_sz = span > 0 ? span / rows : na
+for r = 0 to rows - 1
+    array.set(vol_up, r, 0.0)
+    array.set(vol_dn, r, 0.0)
+float poc_delta = 0.0
+float poc_hi = na
+float poc_lo = na
+if not na(row_sz) and span > 0 and lb > 1
+    for i = 0 to lb - 1
+        float bh = high[i]
+        float bl = low[i]
+        float bv = volume[i]
+        float rng = bh - bl
+        float upf = rng > 0 ? (close[i] - bl) / rng : 0.5
+        int r0 = math.max(0, int(math.floor((bl - p_lo) / row_sz)))
+        int r1 = math.min(rows - 1, int(math.floor((bh - p_lo) / row_sz)))
+        int cnt = r1 - r0 + 1
+        if cnt > 0 and bv > 0
+            float per = bv / cnt
+            for r = r0 to r1
+                array.set(vol_up, r, array.get(vol_up, r) + per * upf)
+                array.set(vol_dn, r, array.get(vol_dn, r) + per * (1.0 - upf))
+    float best_vol = 0.0
+    int poc_row = -1
+    for r = 0 to rows - 1
+        float tv = array.get(vol_up, r) + array.get(vol_dn, r)
+        if tv > best_vol
+            best_vol := tv
+            poc_row := r
+    if poc_row >= 0 and best_vol > 0
+        poc_delta := (array.get(vol_up, poc_row) - array.get(vol_dn, poc_row)) / best_vol * 100.0
+        float mid = p_lo + (poc_row + 0.5) * row_sz
+        float half = row_sz * poc_zone_rows / 2.0
+        poc_hi := mid + half
+        poc_lo := mid - half
+// ===== ROLLING WEIGHTED DELTA (pivot-matrix style) =====
+float net_delta = 0.0
+float tot_vol = 0.0
+for i = 0 to delta_bars - 1
+    float rr = high[i] - low[i]
+    float pp = rr > 0 ? (close[i] - low[i]) / rr : 0.5
+    net_delta += volume[i] * (pp * 2.0 - 1.0)
+    tot_vol += volume[i]
+float flow_pct = tot_vol > 0 ? net_delta / tot_vol * 100.0 : 0.0
+// ===== FILTERS =====
+float ema_t = ta.ema(close, trend_len)
+float slope = ta.change(ema_t, slope_len)
+float vol_ma = ta.sma(volume, vol_ma_len)
+float atr_v = ta.atr(atr_len)
+float bar_pos = high > low ? (close - low) / (high - low) : 0.5
+float swing_hi = ta.highest(high[1], math.max(1, brk_lookback))
+float swing_lo = ta.lowest(low[1], math.max(1, brk_lookback))
+bool poc_ok = not na(poc_hi) and not na(poc_lo)
+bool trend_up = close > ema_t and (min_slope <= 0 or slope > min_slope)
+bool trend_dn = close < ema_t and (min_slope <= 0 or slope < -min_slope)
+bool vol_ok = volume >= vol_ma * vol_mult
+bool not_ext = na(atr_v) or atr_v <= 0 or math.abs(close - ema_t) <= atr_v * max_ext_atr
+bool flow_up = flow_pct >= flow_min
+bool flow_dn = flow_pct <= -flow_min
+bool brk_up = poc_ok and close > poc_hi and (brk_lookback < 1 or close > swing_hi)
+bool brk_dn = poc_ok and close < poc_lo and (brk_lookback < 1 or close < swing_lo)
+bool delta_up = poc_delta >= delta_min
+bool delta_dn = poc_delta <= -delta_min
+bool bar_up = bar_pos >= bar_delta_min
+bool bar_dn = bar_pos <= 1.0 - bar_delta_min
+bool cooled = bar_index - last_sig_bar >= cooldown_bars
+bool common = in_session and strategy.position_size == 0 and cooled and vol_ok and not_ext
+bool long_raw = common and trend_up and flow_up and brk_up and delta_up and bar_up
+bool short_raw = common and trend_dn and flow_dn and brk_dn and delta_dn and bar_dn
+if long_raw or short_raw
+    last_sig_bar := bar_index
+long_signal = long_raw
+short_signal = short_raw
+// ===== ENTRIES AND EXITS (desk) =====
+if strategy.position_size == 0 and in_session
+    if long_signal
+        strategy.entry("Long", strategy.long)
+        strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+    else if short_signal
+        strategy.entry("Short", strategy.short)
+        strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)

@@ -1,0 +1,198 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 87.5,
+   "net_profit": 229.5,
+   "max_drawdown": 315.0,
+   "trades": 3
+  },
+  "tp_dollars": {
+   "value": 125.0,
+   "net_profit": -170.5,
+   "max_drawdown": 340.0,
+   "trades": 3
+  },
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": -386.0,
+   "max_drawdown": 386.0,
+   "trades": 1
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 476.5,
+   "max_drawdown": 68.0,
+   "trades": 1
+  },
+  "min_delta_pct": {
+   "value": 2.5,
+   "net_profit": 570.0,
+   "max_drawdown": 666.5,
+   "trades": 5
+  },
+  "min_slope": {
+   "value": 10.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "confirm_candles": {
+   "value": 1,
+   "net_profit": 581.0,
+   "max_drawdown": 772.0,
+   "trades": 4
+  },
+  "use_breakeven": {
+   "value": true,
+   "net_profit": 1429.5,
+   "max_drawdown": 330.5,
+   "trades": 3
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -295.5,
+   "max_drawdown": 840.0,
+   "trades": 3
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": 90.5,
+   "max_drawdown": 454.0,
+   "trades": 2
+  },
+  "sess_end_hr": {
+   "value": 2,
+   "net_profit": 26.5,
+   "max_drawdown": 318.0,
+   "trades": 1
+  },
+  "sess_end_mn": {
+   "value": 10,
+   "net_profit": -295.5,
+   "max_drawdown": 840.0,
+   "trades": 3
+  }
+ },
+ "flat": [
+  "ema_len",
+  "ema_slope_len",
+  "cooldown_bars",
+  "be_trigger_dollars",
+  "sess_start_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope": 0.0,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "pv": 50.0,
+   "stop_dollars": 350.0,
+   "tp_dollars": 500.0,
+   "use_trail": false,
+   "use_breakeven": false,
+   "be_trigger_dollars": 150.0
+  },
+  "net_profit": 229.5,
+  "max_drawdown": 454.0,
+  "trades": 3,
+  "win_rate": 66.67,
+  "profit_factor": 1.595,
+  "biggest_winner": 476.5,
+  "biggest_loser": -386.0,
+  "held_loser": -386.0,
+  "exits": [
+   {
+    "exit": "Session Close",
+    "trades": 1,
+    "pnl": 139.0,
+    "favorable": 769.5,
+    "adverse": -318.0
+   },
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": -386.0,
+    "favorable": 482.0,
+    "adverse": -380.5
+   },
+   {
+    "exit": "XL",
+    "trades": 1,
+    "pnl": 476.5,
+    "favorable": 482.0,
+    "adverse": -68.0
+   }
+  ]
+ },
+ "reviewed": [
+  "30 MBT 5m",
+  "7 CL 15m",
+  "90 PA 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "answer": {
+  "because": "The last run took a single trade and lost $37 while stop_dollars, tp_dollars, cooldown_bars, confirm_candles and min_delta_pct all moved nothing \u2014 the trade count is set by how often the close crosses the POC zone, and that zone's width comes straight from profile_rows (poc_hi/poc_lo = prof_lo + row*step, step = prof_span/rows), which is also the input that moved profit the most ($26,670 over 3851 moves). Raising profile_rows from 10 to 15 narrows the POC band, so the close crosses poc_hi/poc_lo",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "profile_lookback": 120,
+   "profile_rows": 15,
+   "min_delta_pct": 10.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope": 0.0,
+   "confirm_candles": 4,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 25.0,
+   "tp_dollars": 50.0,
+   "use_breakeven": false,
+   "be_trigger_dollars": 150.0
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope": 0.0,
+   "confirm_candles": 4,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 25.0,
+   "tp_dollars": 50.0,
+   "use_breakeven": false,
+   "be_trigger_dollars": 150.0
+  },
+  "redesign": false
+ },
+ "asks": 1,
+ "read": true,
+ "stalled": true
+}

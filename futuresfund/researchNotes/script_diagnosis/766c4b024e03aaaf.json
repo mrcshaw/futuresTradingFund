@@ -1,0 +1,45 @@
+{
+ "reviewed": [
+  "30 PA 5m"
+ ],
+ "answer": {
+  "because": "The win rate of 40.0% is below the 43% requirement, and `confirm_candles` is the most sensitive active input for trade quality. Raising it from 3 to 4 filters out marginal breakouts to improve the win rate while maintaining the high profit factor.",
+  "script": null,
+  "params": {
+   "profile_lookback": 20,
+   "profile_rows": 10,
+   "min_delta_pct": 5.0,
+   "ema_len": 40,
+   "ema_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 4,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "stop_dollars": 500.0,
+   "tp_dollars": 3000.0,
+   "use_trail": false,
+   "trail_min_dollars": 360.0,
+   "desk_trade_side": "long"
+  },
+  "settings": {
+   "profile_lookback": 20,
+   "profile_rows": 10,
+   "min_delta_pct": 5.0,
+   "ema_len": 40,
+   "ema_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 3,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "stop_dollars": 500.0,
+   "tp_dollars": 3000.0,
+   "use_trail": false,
+   "trail_min_dollars": 360.0,
+   "desk_trade_side": "long"
+  },
+  "redesign": false
+ },
+ "version": 5
+}

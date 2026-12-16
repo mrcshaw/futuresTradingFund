@@ -1,0 +1,1 @@
+created_mbt_15m_delta_volume_breakout_with_vwma_.pine had no profit after 20 attempts. It was scrapped. The researcher who wrote it will create a new script.

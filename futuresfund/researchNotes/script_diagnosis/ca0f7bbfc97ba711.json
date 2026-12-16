@@ -1,0 +1,121 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "stop_dollars": {
+   "value": 25,
+   "net_profit": -244.0,
+   "max_drawdown": 244.0,
+   "trades": 4
+  },
+  "er_len": {
+   "value": 5,
+   "net_profit": 249.0,
+   "max_drawdown": 922.5,
+   "trades": 11
+  },
+  "er_min": {
+   "value": 0.1,
+   "net_profit": 249.0,
+   "max_drawdown": 922.5,
+   "trades": 11
+  },
+  "use_trail": {
+   "value": false,
+   "net_profit": -524.0,
+   "max_drawdown": 524.0,
+   "trades": 4
+  },
+  "entry_start": {
+   "value": 1555,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "entry_end": {
+   "value": 930,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "flat_at": {
+   "value": 935,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "sma_len",
+  "brk_len",
+  "noise_days",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "pv": 100.0,
+   "stop_dollars": 100,
+   "sma_len": 16,
+   "brk_len": 8,
+   "er_len": 20,
+   "er_min": 0.4,
+   "noise_days": 14,
+   "use_trail": true,
+   "entry_start": 940,
+   "entry_end": 1500,
+   "flat_at": 1555
+  },
+  "net_profit": -54.0,
+  "max_drawdown": 498.5,
+  "trades": 4,
+  "win_rate": 25.0,
+  "profit_factor": 0.863,
+  "biggest_winner": 339.0,
+  "biggest_loser": -131.0,
+  "held_loser": -131.0,
+  "exits": [
+   {
+    "exit": "Short stop",
+    "trades": 3,
+    "pnl": 77.0,
+    "favorable": 221.17,
+    "adverse": -118.83
+   },
+   {
+    "exit": "Long stop",
+    "trades": 1,
+    "pnl": -131.0,
+    "favorable": 124.5,
+    "adverse": -125.5
+   }
+  ]
+ },
+ "reviewed": [
+  "30 ES 1h",
+  "30 GC 1h",
+  "7 ES 1h",
+  "7 NQ 15m",
+  "7 NQ 1h",
+  "7 YM 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true
+}

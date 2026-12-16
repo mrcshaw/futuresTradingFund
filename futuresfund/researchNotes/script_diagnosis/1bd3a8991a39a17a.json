@@ -106,7 +106,11 @@
  },
  "reviewed": [
   "30 GF 5m",
-  "7 GF 1h"
+  "7 GF 1h",
+  "7 PA 15m",
+  "7 PA 5m",
+  "7 PL 15m",
+  "7 PL 5m"
  ],
  "empty_charts": [
   "SI 1h",
@@ -115,5 +119,8 @@
   "SI 15m",
   "NG 5m"
  ],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "repairs": 3
 }

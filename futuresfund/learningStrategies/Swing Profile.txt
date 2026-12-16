@@ -1,3 +1,10 @@
+// How this script works
+// The script tracks swing highs and lows over a user-set swing length, and when the swing direction flips it builds a volume profile of the leg that just finished, splitting each bar's volume into buy and sell bins by candle color and reducing that to a leg delta percentage.
+// A long is entered on the bar the swing turns up when that completed leg's delta is positive, and a short is entered on the bar the swing turns down when the delta is negative, both only on confirmed bars.
+// Entries are further gated by an optional New York session filter, a cooldown of a set number of bars after the last exit, and a flat requirement in the current direction.
+// Stops and targets are dollar amounts converted to points using the point-value input, so the default $500 stop sits 5000 points away from the average price and the $750 target beyond that; both orders are re-issued every bar the position is open so the stop keeps tracking the latest close.
+// Exits also come from the opposite swing flip when its own entry signal is blocked, from a close-all at the session end, from a close-all between 16:00 and 18:00 New York, and from a check that closes everything once open profit falls to the stop's dollar risk.
+
 // Original indicator "Swing Profile".
 // Strategy version for the research desk: when the swing direction flips, the indicator builds the
 // volume profile of the swing leg that just finished. Long when the move turns up and that leg's
@@ -8,12 +15,29 @@
 // changes as the chart grows, so a backtest would repaint. The profile drawing (boxes, polylines,
 // labels, zigzag, the real-time leg) is removed; the swing and profile calculations are the indicator's.
 
-//@version=6
+//@version=5
 strategy("Swing Profile", overlay=true,
-  initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
   slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, margin_long=0, margin_short=0,
   max_bars_back=5000)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv                = input.float(0.1, "Point Value ($)")
+stop_dollars      = input.int(500, "Stop ($)", minval=10, maxval=5000)
+tp_dollars        = input.int(750, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
 
 
 // INPUTS ---------------------------------------------------------------------
@@ -30,10 +54,6 @@ sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
 sess_end_hr   = input.int(16, "Session End Hour (ET)", group="Session")
 sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
 
-// ===== RISK =====
-pv           = input.float(50.0, "Point Value ($)", group="Risk")
-stop_dollars = input.int(250, "Stop ($)", minval=50, maxval=700, step=10, group="Risk")
-tp_dollars   = input.int(500, "Take Profit ($)", minval=50, step=10, group="Risk")
 
 float stop_pts = stop_dollars / pv
 float tp_pts   = tp_dollars / pv
@@ -103,10 +123,10 @@ if flipped and not na(highSwing.index) and not na(lowSwing.index) and not na(pri
     swingBottom = math.min(highSwing.price, lowSwing.price)
 
     // Number of volume bins. A leg narrower than one bin has no profile, so it gives no signal.
-    binCount = int(math.abs(highSwing.price - lowSwing.price) / priceBinSize)
+    binCount = int(math.abs(highSwing.price - lowSwing.price) / float(priceBinSize))
 
     if binCount > 0
-        binStep  = math.abs(highSwing.price - lowSwing.price) / binCount
+        binStep  = math.abs(highSwing.price - lowSwing.price) / float(binCount)
 
         lastSwingIndex = math.max(highSwing.index, lowSwing.index)
         prevSwingIndex = math.min(highSwing.index, lowSwing.index)
@@ -126,7 +146,7 @@ if flipped and not na(highSwing.index) and not na(lowSwing.index) and not na(pri
             candleVol   = volume[i]
 
             for k = 0 to binCount - 1
-                binMidPrice = swingBottom + (k * binStep) + (binStep / 2)
+                binMidPrice = swingBottom + (k * binStep) + (binStep / 2.0)
 
                 if math.abs(binMidPrice - candleClose) < binStep
 
@@ -162,14 +182,27 @@ bool short_sig = shortSignal and in_session and cooled_down and strategy.positio
 
 if long_sig
     strategy.entry("Long", strategy.long)
-    strategy.exit("XL", "Long", stop=close - stop_pts, limit=close + tp_pts)
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
 
 if short_sig
     strategy.entry("Short", strategy.short)
-    strategy.exit("XS", "Short", stop=close + stop_pts, limit=close - tp_pts)
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+
+// Re-issue the stop and limit every bar the position is open so they always track the latest close.
+if strategy.position_size > 0
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+if strategy.position_size < 0
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
 
 // A flip the other way closes the trade when its own entry is not taken.
 if flipped and isDownMove and strategy.position_size > 0 and not short_sig
     strategy.close("Long", comment="Close Long Signal")
 if flipped and not isDownMove and strategy.position_size < 0 and not long_sig
     strategy.close("Short", comment="Close Short Signal")
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)
+    strategy.cancel_all()

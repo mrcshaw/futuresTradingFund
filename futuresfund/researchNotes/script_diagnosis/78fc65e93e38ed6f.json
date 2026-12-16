@@ -1,0 +1,57 @@
+{
+ "reviewed": [
+  "30 ES 5m",
+  "30 MES 5m",
+  "7 GC 5m",
+  "7 NQ 5m",
+  "7 PL 5m",
+  "7 SI 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run is at $2,256 with a 50.0% win rate, below the 60.45% needed, and adx_level is the largest measured mover, so raising the ADX filter from 20 to 25 should drop weaker losing trades.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 30,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 14,
+   "adx_level": 25.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 50,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 20,
+   "kc_len": 30,
+   "use_adx": true,
+   "adx_len": 14,
+   "adx_smooth": 14,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 50,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

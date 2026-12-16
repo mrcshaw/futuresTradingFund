@@ -1,4 +1,38 @@
 {
  "stalled": true,
- "version": 5
+ "version": 5,
+ "reviewed": [
+  "7 MBT 1h"
+ ],
+ "answer": {
+  "because": "The 7-day test requires at least 2 trades, but the current lookback of 300 bars means only 1 trade can occur in 5 sessions (120 hours) because after the first trade exits, 300 bars must pass before another entry is allowed, which exceeds the test window. Lowering lookback to 75 allows a second trade within the window, as measured in the 21-session test where lookback=75 produced 4 trades.",
+  "script": null,
+  "params": {
+   "ema_len": 200,
+   "ema_slope_bars": 10,
+   "lookback": 75,
+   "use_trail": true,
+   "trail_pct": 56.25,
+   "hard_tp_dollars": 0.0,
+   "ny_start_hr": 9,
+   "ny_start_mn": 0,
+   "ny_end_hr": 13,
+   "fut_start_hr": 20,
+   "fut_end_hr": 8
+  },
+  "settings": {
+   "ema_len": 200,
+   "ema_slope_bars": 10,
+   "lookback": 300,
+   "use_trail": true,
+   "trail_pct": 56.25,
+   "hard_tp_dollars": 0.0,
+   "ny_start_hr": 9,
+   "ny_start_mn": 0,
+   "ny_end_hr": 13,
+   "fut_start_hr": 20,
+   "fut_end_hr": 8
+  },
+  "redesign": false
+ }
 }

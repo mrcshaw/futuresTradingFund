@@ -1,0 +1,4 @@
+No run cleared the acceptance on the last year of the GC 15-minute chart. The drawdown is $37,690, more than the $12,000 limit, so this strategy was not included. created_gc_15m_volume_profile_delta_breakout_wit.pine was kept in unprovenStrategies and is not tested again.
+
+Loss review:
+- Is it trading chop, where price goes back and forth and stops are hit in a row? 22 of 174 trades were taken while price was going sideways (net move under a tenth of its path over 60 bars): 36% won and they lost $11,822. The other 152 made $86,158 (45% won). Guard: Add a chop guard: the net move over the last 60 bars divided by the sum of the bar-to-bar moves must be above an input (start at 0.10) before a signal counts.

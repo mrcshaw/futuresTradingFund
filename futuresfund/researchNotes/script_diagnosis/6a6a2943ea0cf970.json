@@ -1,40 +1,49 @@
 {
  "reviewed": [
+  "30 MBT 5m",
   "7 M2K 5m",
   "7 MBT 5m",
   "90 MES 15m",
+  "90 MES 5m",
   "90 MNQ 5m"
  ],
  "answer": {
-  "because": "the 7-day run is only $86 micro against the $231 target, and the next largest measured lever that can add the missing trades is cooldown_bars; set cooldown_bars to 1.",
+  "because": "The Daily Limit closed 7 trades losing $91.5, which is the main source of losses. The desk_daily_loss of $4 is too tight, causing early halts that close trades before they can reach their targets. Raising it to $150 (the owner's example) would let trades run longer and potentially reach their take profits, improving both profit and win rate.",
   "script": null,
   "params": {
-   "stop_dollars": 25,
-   "tp_dollars": 50,
-   "vidya_length": 10,
+   "desk_trade_side": "short",
+   "stop_dollars": 200,
+   "tp_dollars": 250,
+   "vidya_length": 121,
    "vidya_momentum": 20,
-   "band_distance": 2.0,
-   "cooldown_bars": 1,
-   "use_session": true,
-   "sess_start_hr": 8,
-   "sess_start_mn": 0,
-   "sess_end_hr": 16,
-   "desk_trade_side": "long"
+   "band_distance": 0.0079,
+   "cooldown_bars": 100,
+   "use_session": false,
+   "sess_start_hr": 23,
+   "sess_start_mn": 1,
+   "sess_end_hr": 15,
+   "desk_daily_loss": 150,
+   "desk_daily_profit": 700,
+   "desk_max_trades_day": 0
   },
   "settings": {
-   "stop_dollars": 25,
-   "tp_dollars": 50,
-   "vidya_length": 10,
+   "desk_trade_side": "short",
+   "stop_dollars": 200,
+   "tp_dollars": 250,
+   "vidya_length": 121,
    "vidya_momentum": 20,
-   "band_distance": 2.0,
-   "cooldown_bars": 5,
-   "use_session": true,
-   "sess_start_hr": 8,
-   "sess_start_mn": 0,
-   "sess_end_hr": 16,
-   "desk_trade_side": "long"
+   "band_distance": 0.0079,
+   "cooldown_bars": 100,
+   "use_session": false,
+   "sess_start_hr": 23,
+   "sess_start_mn": 1,
+   "sess_end_hr": 15,
+   "desk_daily_loss": 4,
+   "desk_daily_profit": 700,
+   "desk_max_trades_day": 0
   },
   "redesign": false
  },
- "version": 5
+ "version": 5,
+ "stalled": true
 }

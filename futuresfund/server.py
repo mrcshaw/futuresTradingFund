@@ -361,6 +361,35 @@ def account_rules(body: AccountRules):
     return {"rules": saved}
 
 
+@app.get("/api/news")
+def market_news():
+    """The Market news page: stories scored for NQ, ES and GC with the move after each, big moves, and the calendar."""
+    from futuresfund import news_feed
+
+    return news_feed.view()
+
+
+@app.get("/api/alert-status")
+def alert_status(request: Request):
+    """The alert light and the desk's current public address (owner, 2026-12-10).
+
+    The address of a quick tunnel changes when the tunnel restarts, so the page always shows the newest one.
+    The full TradingView alert link holds the webhook token: it is only given to a page opened on this computer,
+    never through the public tunnel (Cloudflare marks those requests with cf-ray / cf-connecting-ip)."""
+    from futuresfund import alert_watch
+    from futuresfund.tunnel import current_url, trades_hook_line, webhook_line
+
+    shown = alert_watch.status()
+    public = bool(request.headers.get("cf-ray") or request.headers.get("cf-connecting-ip"))
+    shown["address"] = current_url() or None
+    if not public:
+        price = webhook_line().split(": ", 1)
+        trades = trades_hook_line().split(": ", 1)
+        shown["price_alert_url"] = price[1] if len(price) == 2 else None
+        shown["trade_alert_url"] = trades[1] if len(trades) == 2 else None
+    return shown
+
+
 @app.get("/api/chart")
 def chart(contract: str = "ES1!", timeframe: str = "5m", limit: int = 160):
     from futuresfund.chart_view import chart_payload
@@ -946,6 +975,62 @@ def weekly_blends_script(key: str, side: str | None = None):
     return row
 
 
+@app.get("/api/streak-search")
+def streak_search_view():
+    """The Streak researcher's table (owner, 2026-12-11): each instrument's two strategies that won every trade for
+    the most weeks in a row, at least 2 trades a week, from 4 weeks up."""
+    from futuresfund import streak_search
+
+    return streak_search.view()
+
+
+@app.post("/api/streak-search/refresh")
+def streak_search_refresh():
+    """Search again in the background."""
+    from futuresfund import streak_search
+
+    return streak_search.refresh_in_background()
+
+
+@app.get("/api/streak-search/script")
+def streak_search_script(key: str):
+    """A listed version's script with the values the search found and its side set."""
+    from futuresfund import streak_search
+
+    row = streak_search.script(key)
+    if row is None:
+        raise HTTPException(status_code=404, detail="That strategy's script was not found.")
+    return row
+
+
+@app.get("/api/confluence")
+def confluence_view():
+    """The Confluence researcher's table (owner, 2026-12-14): the checklists where two to four strategies' signals
+    agree, each with its script, the 90 days it was found on and the bars the search never saw."""
+    from futuresfund import confluence
+
+    return confluence.view()
+
+
+@app.post("/api/confluence/refresh")
+def confluence_refresh():
+    """Look again in the background: follow the kept checklists and search the charts that are due."""
+    from futuresfund import confluence
+
+    return confluence.refresh_in_background()
+
+
+@app.get("/api/confluence/script")
+def confluence_script(key: str):
+    """A kept checklist's script, exactly as the desk ran it."""
+    from futuresfund import confluence
+
+    row = confluence.script(key)
+    if row is None:
+        raise HTTPException(status_code=404, detail="That checklist's script was not found.")
+    return row
+
+
 @app.get("/api/eval-blends")
 def eval_blends_view():
     """Evaluation blends (owner, 2026-11-16): the blends that try to make +$6,000 within 30 days on a 100k evaluation."""
@@ -1053,8 +1138,10 @@ def _last_price_bar() -> str:
     return f"{row.get('root') or row.get('instrument') or ''} {row.get('timeframe') or ''} {row.get('t') or ''}".strip()
 
 
-@app.post("/hooks/tradingview/{token}")
-async def tradingview(token: str, request: Request):
+async def _take_alert(token: str, request: Request):
+    """One TradingView alert on either hook address: a script's trade alert is tracked, a candle is recorded, and an
+    interval alert goes to the floor (owner, 2026-12-11: price alerts posted to the trade address were logged as
+    untracked trade alerts thousands of times a day; the two addresses now take the same alerts)."""
     expected = webhook_token()
     if not expected:
         raise HTTPException(status_code=503, detail="Set TV_WEBHOOK_TOKEN before TradingView can call this desk.")
@@ -1103,17 +1190,18 @@ async def tradingview(token: str, request: Request):
     return result
 
 
+@app.post("/hooks/tradingview/{token}")
+async def tradingview(token: str, request: Request):
+    return await _take_alert(token, request)
+
+
 @app.post("/hooks/trades/{token}")
 async def script_trade_alert(token: str, request: Request):
-    """A trade a TradingView script placed on the prop accounts. Recorded for the Live trades page only:
-    this route never sends an order (owner, 2026-11-14: the feature only tracks the scripts' trades)."""
-    expected = webhook_token()
-    if not expected:
-        raise HTTPException(status_code=503, detail="Set TV_WEBHOOK_TOKEN before TradingView can call this desk.")
-    if not secrets.compare_digest(token, expected):
-        raise HTTPException(status_code=404, detail="Unknown webhook.")
-    raw = (await request.body()).decode("utf-8", errors="replace")
-    return _later("trades", lambda: _track_script_trade(raw), "Tracking the trade alert")
+    """A trade a TradingView script placed on the prop accounts, recorded for the Live trades page only; this route
+    never sends an order (owner, 2026-11-14). A price alert posted here is recorded as a candle, like on the other
+    address (owner, 2026-12-11)."""
+    return await _take_alert(token, request)
+
 
 
 # TradingView gives up on a webhook after about 3 seconds. Recording a candle took 2 to 4 seconds and ran on the
@@ -1166,7 +1254,10 @@ def _track_script_trade(raw: str) -> dict:
     try:
         result = script_trades.record(raw)
     except ValueError as exc:
-        board.post("Ingestion", f"A script trade alert was not tracked: {exc}", kind="error", channel="Ingestion")
+        from futuresfund.script_trades import redact
+
+        preview = " ".join(redact(raw).split())[:160]
+        board.post("Ingestion", f"A script trade alert was not tracked: {exc} The alert read: {preview}", kind="error", channel="Ingestion")
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if result.get("skipped"):
         board.post(
@@ -1213,6 +1304,22 @@ def notifications_save(row: NotificationEmails):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return notifications.view()
+
+
+class BarsImport(BaseModel):
+    root: str
+    text: str = Field(max_length=50_000_000)
+
+
+@app.post("/api/bars/import")
+def bars_import(row: BarsImport):
+    """TradingView's own 1 minute bars (Export chart data…) replace the minutes filled from Yahoo (owner, 2026-12-11)."""
+    from futuresfund import tv_bars
+
+    try:
+        return tv_bars.import_bars(row.root, row.text)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/script-trades")
@@ -1539,6 +1646,15 @@ def _shutdown():
     time.sleep(3)
 
 
+def _warm_candidates() -> None:
+    try:
+        from futuresfund import weekly_blend
+
+        weekly_blend.remember(weekly_blend.candidates())
+    except Exception:
+        traceback.print_exc()
+
+
 @app.on_event("startup")
 def _startup():
     from futuresfund.crew import get_crew
@@ -1615,6 +1731,15 @@ def _startup():
         except Exception as exc:
             board.post("Systems Administrator", f"The TradingView alerts could not be watched: {exc}", kind="error", channel="Systems Administrator")
         try:
+            from futuresfund import news_feed
+
+            # Market news scored for NQ, ES and gold, the move after it, big moves and calendar warnings (owner, 2026-12-10).
+            news_feed.supervise(board)
+            # The research notes are parsed once here, so the first click on a script does not wait 80 seconds for it.
+            threading.Thread(target=_warm_candidates, daemon=True, name="warm-candidates").start()
+        except Exception as exc:
+            board.post("Systems Administrator", f"The market news feed could not start: {exc}", kind="error", channel="Systems Administrator")
+        try:
             from futuresfund import weekly_blend
 
             # Its own workflow: measures the profitable backtested strategies and blends them, apart from research.
@@ -1635,6 +1760,20 @@ def _startup():
             trend_blend.supervise(board)
         except Exception as exc:
             board.post("Systems Administrator", f"The trend blends could not start: {exc}", kind="error", channel="Systems Administrator")
+        try:
+            from futuresfund import streak_search
+
+            # The Streak researcher: the versions that won every trade for the most weeks in a row (owner, 2026-12-11).
+            streak_search.supervise(board)
+        except Exception as exc:
+            board.post("Systems Administrator", f"The streak search could not start: {exc}", kind="error", channel="Systems Administrator")
+        try:
+            from futuresfund import confluence
+
+            # The Confluence researcher: checklists where several strategies' signals agree (owner, 2026-12-14).
+            confluence.supervise(board)
+        except Exception as exc:
+            board.post("Systems Administrator", f"The confluence search could not start: {exc}", kind="error", channel="Systems Administrator")
         try:
             from futuresfund import acceptance_guard
 
@@ -1713,6 +1852,7 @@ def _startup():
         _point_headquarters()
         _refold_library_if_needed()
         _recheck_library_if_stale()
+        _start_recent_checks()
         start_checks(force=True)
 
     threading.Thread(target=_boot, daemon=True, name="futures-boot").start()
@@ -1779,6 +1919,66 @@ def _refold_library_if_needed() -> None:
             kind="report",
             channel="Systems Administrator",
         )
+
+
+_RECENT_RUN = threading.Lock()
+# Hour and minute, New York, of the daily recent market check: after the 16:00 close, while the desk is flat.
+RECENT_CHECK_AT = (16, 10)
+
+
+def _run_recent_check() -> None:
+    """The recent market check of every library strategy (owner, 2026-12-16), reported on the board."""
+    from futuresfund.library import RECENT_DAYS, recheck_recent
+
+    if not _RECENT_RUN.acquire(blocking=False):
+        return
+    try:
+        counts = recheck_recent()
+    except Exception as exc:  # the board reports it, the desk keeps running
+        board.post("Systems Administrator", f"The recent market check of the library stopped: {exc}", kind="report", channel="Systems Administrator")
+        return
+    finally:
+        _RECENT_RUN.release()
+    days = " and ".join(str(day) for day in RECENT_DAYS)
+    board.post(
+        "Systems Administrator",
+        f"The library strategies were run again on the last {days} days with their filed inputs: "
+        f"{counts['Holding up']} holding up, {counts['Slipping']} slipping (the last 30 days lost), "
+        f"{counts['Failing']} failing (the 90 days lost), {counts['Not measured']} not measured. The Last 30 / 90 days column has each one.",
+        kind="report",
+        channel="Systems Administrator",
+    )
+
+
+def _start_recent_checks() -> None:
+    """Run the recent market check once a day at RECENT_CHECK_AT New York, and at start when the last one is a day old."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from futuresfund.library import recent_results
+
+    def loop() -> None:
+        stamps = [str(item.get("checked_at") or "") for item in recent_results().values()]
+        if not stamps or max(stamps) < (datetime.now(ZoneInfo("America/New_York")) - timedelta(hours=20)).strftime("%Y-%m-%d %H:%M"):
+            _run_recent_check()
+        while True:
+            now = datetime.now(ZoneInfo("America/New_York"))
+            due = now.replace(hour=RECENT_CHECK_AT[0], minute=RECENT_CHECK_AT[1], second=0, microsecond=0)
+            if due <= now:
+                due += timedelta(days=1)
+            time.sleep(max(60.0, (due - now).total_seconds()))
+            _run_recent_check()
+
+    threading.Thread(target=loop, daemon=True, name="library-recent").start()
+
+
+@app.post("/api/library/recent")
+def library_recent_now():
+    """Start the recent market check of the library now; the board reports when it is done."""
+    if _RECENT_RUN.locked():
+        return {"started": False, "detail": "The recent market check is already running."}
+    threading.Thread(target=_run_recent_check, daemon=True, name="library-recent-now").start()
+    return {"started": True}
 
 
 def _recheck_library_if_stale() -> None:

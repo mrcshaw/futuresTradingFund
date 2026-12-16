@@ -1,0 +1,41 @@
+{
+ "reviewed": [
+  "30 PA 5m",
+  "7 GC 5m",
+  "90 HG 5m"
+ ],
+ "answer": {
+  "because": "The 7-day miss is the win rate (44.4% vs the 60% needed), and the run's profit came almost entirely from the 3 desk-close trades while the 6 signal trades lost $1,246 \u2014 the signal exits are giving back open profit. The one measured input that improves this is `use_trail`: at True it lifted profit 2041\u21923261 and cut drawdown 1438\u2192896 on the same 9 trades, which locks in winners and trims losers to raise the win rate.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 2000,
+   "tp_dollars": 2500,
+   "use_trail": true,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 1.8816,
+   "cooldown_bars": 10,
+   "use_session": false,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 2000,
+   "tp_dollars": 2500,
+   "use_trail": false,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 1.8816,
+   "cooldown_bars": 10,
+   "use_session": false,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16
+  },
+  "redesign": false
+ },
+ "version": 5
+}

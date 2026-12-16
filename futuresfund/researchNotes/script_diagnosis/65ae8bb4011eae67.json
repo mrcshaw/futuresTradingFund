@@ -1,0 +1,86 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "pivotLength": {
+   "value": 4,
+   "net_profit": 78.5,
+   "max_drawdown": 95.0,
+   "trades": 4
+  },
+  "probabilityThreshold": {
+   "value": 0.175,
+   "net_profit": -41.5,
+   "max_drawdown": 178.5,
+   "trades": 4
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "tp_dollars",
+  "targetRespects",
+  "trade_breaks",
+  "cooldown_bars",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_hr",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 0.1,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "pivotLength": 14,
+   "targetRespects": 3,
+   "probabilityThreshold": 0.7,
+   "trade_breaks": false,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -5.5,
+  "max_drawdown": 54.5,
+  "trades": 1,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -5.5,
+  "biggest_loser": -5.5,
+  "held_loser": -5.5,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 1,
+    "pnl": -5.5,
+    "favorable": 22.0,
+    "adverse": -54.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 M2K 1h",
+  "7 MBT 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "repairs": 3
+}

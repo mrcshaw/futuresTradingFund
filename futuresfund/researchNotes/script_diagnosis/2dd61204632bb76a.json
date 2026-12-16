@@ -2,6 +2,48 @@
  "stalled": true,
  "version": 5,
  "reviewed": [
-  "7 GC 5m"
- ]
+  "7 GC 5m",
+  "90 GC 5m"
+ ],
+ "answer": {
+  "because": "The biggest losing trade (-$3,031) is the $3,000 stop plus costs and exceeds the biggest winning trade ($1,629), so the run was not filed; lowering stop_dollars to $1,500 brings the biggest loss to roughly $1,526, under the biggest win while keeping the profitable opening intact.",
+  "script": null,
+  "params": {
+   "sensitivity": 13,
+   "min_score": 2,
+   "ema_len": 94,
+   "ema_slope_len": 4,
+   "min_slope": 0.3375,
+   "pullback_dollars": 3125.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "stop_dollars": 1500.0,
+   "tp_dollars": 5000.0,
+   "use_trail": true,
+   "trail_pct": 80.0,
+   "trail_step_amt": 400.0,
+   "trail_step_pct": 10.0,
+   "trail_min_dollars": 500.0
+  },
+  "settings": {
+   "sensitivity": 13,
+   "min_score": 2,
+   "ema_len": 94,
+   "ema_slope_len": 4,
+   "min_slope": 0.3375,
+   "pullback_dollars": 3125.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "stop_dollars": 3000.0,
+   "tp_dollars": 5000.0,
+   "use_trail": true,
+   "trail_pct": 80.0,
+   "trail_step_amt": 400.0,
+   "trail_step_pct": 10.0,
+   "trail_min_dollars": 500.0
+  },
+  "redesign": false
+ }
 }

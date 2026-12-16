@@ -201,6 +201,6 @@ class ResearchRuleTests(unittest.TestCase):
         self.assertIn("larger than the stop", text)
         self.assertIn("30 percent of the profit", text)
         self.assertIn("$750", text)
-        self.assertIn("no maximum", text)
+        self.assertIn("average session moves", text)
         self.assertIn("No ATR stop.", text)
         self.assertNotIn("300,000", text)

@@ -191,6 +191,7 @@
   ]
  },
  "reviewed": [
+  "30 ES 15m",
   "30 GC 15m",
   "30 GC 5m",
   "7 ES 15m",
@@ -204,5 +205,6 @@
  ],
  "version": 5,
  "asks": 1,
- "read": true
+ "read": true,
+ "repairs": 3
 }

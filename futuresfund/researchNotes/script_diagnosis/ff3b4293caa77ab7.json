@@ -1,8 +1,73 @@
 {
  "sessions": 21,
  "unread": [],
- "moved": {},
- "flat": [],
+ "moved": {
+  "stop_dollars": {
+   "value": 50.0,
+   "net_profit": -361.0,
+   "max_drawdown": 361.0,
+   "trades": 1
+  },
+  "tp_dollars": {
+   "value": 250.0,
+   "net_profit": 89.0,
+   "max_drawdown": 455.5,
+   "trades": 1
+  },
+  "sensitivity": {
+   "value": 3,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "min_score": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "ema_len": {
+   "value": 50,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "ema_slope_len": {
+   "value": 1,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "min_slope": {
+   "value": 0.8,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "pullback_dollars": {
+   "value": 12.5,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "sess_end_hr": {
+   "value": 2,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
  "untested": [],
  "baseline": {
   "params": {
@@ -18,7 +83,7 @@
    "sess_start_mn": 0,
    "sess_end_hr": 8,
    "sess_end_mn": 0,
-   "pv": 10000.0,
+   "pv": 100.0,
    "stop_dollars": 200.0,
    "tp_dollars": 1000.0,
    "use_trail": true,
@@ -27,16 +92,27 @@
    "trail_step_pct": 80.0,
    "trail_min_dollars": 200.0
   },
-  "net_profit": 0.0,
-  "max_drawdown": 0.0,
-  "trades": 0,
-  "win_rate": null,
-  "profit_factor": null,
-  "biggest_winner": null,
-  "biggest_loser": null,
-  "held_loser": null,
-  "exits": []
+  "net_profit": -511.0,
+  "max_drawdown": 511.0,
+  "trades": 1,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -511.0,
+  "biggest_loser": -511.0,
+  "held_loser": -511.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": -511.0,
+    "favorable": 144.5,
+    "adverse": -505.5
+   }
+  ]
  },
+ "reviewed": [
+  "7 PA 1h"
+ ],
  "empty_charts": [
   "NG 1h",
   "CL 1h",
@@ -52,9 +128,12 @@
   "LE 15m",
   "GF 15m",
   "LE 5m",
-  "GF 5m"
+  "GF 5m",
+  "HG 1h",
+  "PL 1h"
  ],
  "version": 5,
  "asks": 1,
- "read": false
+ "read": true,
+ "repairs": 3
 }

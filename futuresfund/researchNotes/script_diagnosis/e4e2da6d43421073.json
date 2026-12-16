@@ -1,0 +1,35 @@
+{
+ "reviewed": [
+  "30 PL 5m",
+  "365 SI 5m",
+  "7 HG 5m"
+ ],
+ "answer": {
+  "because": "The 30-day run cleared the profit bar at $10,886 on 19 trades, but its 57.9% win rate fell short of the 60% that profit level requires; pulling the take profit nearer to the $1,000 stop converts more of those trades into wins while keeping the target above the stop.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 1000,
+   "tp_dollars": 1500,
+   "pivotLength": 6,
+   "probabilityThreshold": 0.875,
+   "trade_breaks": true,
+   "use_session": false,
+   "sess_start_hr": 8,
+   "sess_end_hr": 1
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 1000,
+   "tp_dollars": 2500,
+   "pivotLength": 6,
+   "probabilityThreshold": 0.875,
+   "trade_breaks": true,
+   "use_session": false,
+   "sess_start_hr": 8,
+   "sess_end_hr": 1
+  },
+  "redesign": false
+ },
+ "version": 5
+}

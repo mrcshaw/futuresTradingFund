@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the PL 15-minute chart. The library keeps a profit over $38,000 a year ($3,167 a month) on this chart. This run made $23,710, so it was not filed. created_delta_volume_breakout_15m_with_vwma_55_s.pine was kept in unprovenStrategies and is not tested again.

@@ -1,0 +1,4 @@
+No run cleared the acceptance on the last year of the SI 5-minute chart. The drawdown is $52,420, more than the $25,000 limit, so this strategy was not included. created_si_delta_poc_breakout_with_ratchet_trend_2.pine was kept in unprovenStrategies and is not tested again.
+
+Loss review:
+- Would a VWMA slope have kept it out of these trades? 11 of 81 trades were taken with the 55-bar VWMA sloping against the trade: 18% won and they lost $19,421, in both halves of the run. The other 70 made $55,830 (37% won). Guard: Add a VWMA trend line: long only while the 55-bar VWMA is rising over the last 5 bars, short only while it is falling. Make the length and the minimum slope inputs.

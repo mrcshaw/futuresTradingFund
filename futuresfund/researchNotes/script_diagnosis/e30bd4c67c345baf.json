@@ -135,5 +135,8 @@
   "90 YM 15m"
  ],
  "empty_charts": [],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "repairs": 3
 }

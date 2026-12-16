@@ -1,4 +1,40 @@
 {
  "stalled": true,
- "version": 5
+ "version": 5,
+ "reviewed": [
+  "7 M2K 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run took 1 trade for $65.5 against a 2-trade bar, and that one fill only happened because price happened to sit inside the $50 (one M2K point) pullback zone when the trend flip armed the signal \u2014 the near-EMA distance is the binding entry filter, not the exit, since the trade closed at the 16:00 desk close up $81 while open. Widen that zone so an armed signal actually gets filled instead of expiring.",
+  "script": null,
+  "params": {
+   "sensitivity": 10,
+   "min_score": 2,
+   "ema_len": 450,
+   "ema_slope_len": 5,
+   "min_slope": 0.2,
+   "pullback_dollars": 150.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "stop_dollars": 150.0,
+   "trail_min_dollars": 200.0
+  },
+  "settings": {
+   "sensitivity": 10,
+   "min_score": 2,
+   "ema_len": 450,
+   "ema_slope_len": 5,
+   "min_slope": 0.2,
+   "pullback_dollars": 50.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "stop_dollars": 150.0,
+   "trail_min_dollars": 200.0
+  },
+  "redesign": false
+ }
 }

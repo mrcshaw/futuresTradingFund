@@ -1,0 +1,56 @@
+{
+ "reviewed": [
+  "7 MES 5m",
+  "90 MES 5m"
+ ],
+ "answer": {
+  "because": "The 4 stop-loss trades cost $461.5 while the 21 session-close trades made $619, so the miss is entry quality \u2014 trades that break out and immediately run to the structural stop. The POC Confirm filter requires POC, delta and EMA to align before entry, which should block the low-quality breakouts that hit the stop.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "sess_start_mn": 0,
+   "sess_end_hr": 11,
+   "sess_end_mn": 0,
+   "gather_min": 11,
+   "entry_end_hr": 14,
+   "entry_end_mn": 1,
+   "eod_hr": 11,
+   "eod_mn": 14,
+   "i_margin": 0.64,
+   "i_or_min": 0.0,
+   "i_or_max": 50.0,
+   "max_attempts": 2,
+   "poc_filter_mode": "Confirm",
+   "i_trail_act": 350.0,
+   "i_be_trigger": 93.75,
+   "desk_daily_loss": 1000,
+   "desk_daily_profit": 700,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 20
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "sess_start_mn": 0,
+   "sess_end_hr": 11,
+   "sess_end_mn": 0,
+   "gather_min": 11,
+   "entry_end_hr": 14,
+   "entry_end_mn": 1,
+   "eod_hr": 11,
+   "eod_mn": 14,
+   "i_margin": 0.64,
+   "i_or_min": 0.0,
+   "i_or_max": 50.0,
+   "max_attempts": 2,
+   "poc_filter_mode": "Off",
+   "i_trail_act": 350.0,
+   "i_be_trigger": 93.75,
+   "desk_daily_loss": 1000,
+   "desk_daily_profit": 700,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 20
+  },
+  "redesign": false
+ },
+ "version": 5
+}

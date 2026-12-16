@@ -172,6 +172,7 @@
  },
  "reviewed": [
   "30 MES 15m",
+  "7 M2K 15m",
   "7 M2K 5m",
   "90 M2K 5m",
   "90 MES 1h",
@@ -188,5 +189,6 @@
  ],
  "version": 5,
  "asks": 1,
- "read": true
+ "read": true,
+ "repairs": 3
 }

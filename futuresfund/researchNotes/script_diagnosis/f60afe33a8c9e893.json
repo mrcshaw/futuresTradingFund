@@ -117,9 +117,12 @@
   ]
  },
  "reviewed": [
+  "30 CL 1h",
   "30 CL 5m",
   "7 CL 15m",
-  "7 CL 1h"
+  "7 CL 1h",
+  "90 CL 15m",
+  "90 CL 5m"
  ],
  "empty_charts": [],
  "version": 5,

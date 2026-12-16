@@ -1,0 +1,29 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The run fired a single trade in 21 sessions inside the 18:00\u201323:00 window and that trade closed on its take profit, so stop_dollars, tp_dollars, band_distance and the session hours had nothing to act on \u2014 the miss is signal frequency, not risk sizing, and the script's exit does read stop_dollars and tp_dollars correctly. The entry is the source crossing the VIDYA ATR bands, and vidya_length is the input that sets how fast those bands track price (the most profit-sensitive input on this script, a",
+  "script": null,
+  "params": {
+   "stop_dollars": 100,
+   "tp_dollars": 750,
+   "vidya_length": 5,
+   "vidya_momentum": 20,
+   "band_distance": 1.6,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 23
+  },
+  "settings": {
+   "stop_dollars": 100,
+   "tp_dollars": 750,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 1.6,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 23
+  },
+  "redesign": false
+ },
+ "version": 5
+}

@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the HG 5-minute chart. At $29,988 the year needs a win rate of at least 64.22 percent. This run's win rate is 53.6 percent, so it was not filed. created_hg_5m_poc_delta_breakout_with_chop_effic.pine was kept in unprovenStrategies and is not tested again.

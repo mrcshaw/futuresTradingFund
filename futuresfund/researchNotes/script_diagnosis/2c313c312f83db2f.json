@@ -1,7 +1,43 @@
 {
  "reviewed": [
+  "30 MBT 5m",
   "365 MNQ 5m",
   "90 MBT 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "The 30-day run misses on 4 trades and $360 profit because min_score=4 only takes the strictest signals; lowering min_score to 3 adds score-3 entries to raise the trade count toward 9.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "sensitivity": 3,
+   "min_score": 3,
+   "ema_len": 825,
+   "ema_slope_len": 5,
+   "min_slope": 0.2,
+   "pullback_dollars": 240.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "sess_end_mn": 0,
+   "stop_dollars": 200.0
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "sensitivity": 3,
+   "min_score": 4,
+   "ema_len": 825,
+   "ema_slope_len": 5,
+   "min_slope": 0.2,
+   "pullback_dollars": 240.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "sess_end_mn": 0,
+   "stop_dollars": 200.0
+  },
+  "redesign": false
+ }
 }

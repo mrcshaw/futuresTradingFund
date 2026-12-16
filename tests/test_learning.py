@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -569,7 +570,9 @@ class ReportShapeTests(unittest.TestCase):
             "engine": "backtrader",
             "params": {"tp_dollars": 500.0},
         }
-        with mock.patch("futuresfund.library.shelf_for", return_value=[]):
+        # The library's lists are read from a folder of the test's own: reading the desk's real list rewrote it (2026-12-15).
+        with tempfile.TemporaryDirectory() as notes, mock.patch("futuresfund.library.shelf_for", return_value=[]), \
+                mock.patch("futuresfund.library._NOTES", Path(notes)):
             facts = _result_facts({"title": "Smart Trail NO CONDITIONS ES Evening"}, Path("smart.pine"), best, "QO", 200)
         self.assertIn("On the strategy library: no", facts)
         self.assertIn("was not filed", facts)

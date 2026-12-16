@@ -1,4 +1,51 @@
 {
  "stalled": true,
- "version": 5
+ "version": 5,
+ "reviewed": [
+  "7 ES 15m",
+  "7 M2K 1h"
+ ],
+ "answer": {
+  "because": "The 7-day run took only 1 trade, below the 2-trade minimum, so the entry is too tight; the POC delta gate at 5% is filtering out breakouts, so lower it to admit more signals.",
+  "script": null,
+  "params": {
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 2.5,
+   "ema_len": 20,
+   "ema_slope_len": 5,
+   "confirm_candles": 4,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16,
+   "stop_dollars": 100.0,
+   "use_trail": false,
+   "trail_pct": 75.0,
+   "trail_step_amt": 500.0,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 450.0,
+   "daily_loss_limit": 0.0
+  },
+  "settings": {
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 5.0,
+   "ema_len": 20,
+   "ema_slope_len": 5,
+   "confirm_candles": 4,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 16,
+   "stop_dollars": 100.0,
+   "use_trail": false,
+   "trail_pct": 75.0,
+   "trail_step_amt": 500.0,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 450.0,
+   "daily_loss_limit": 0.0
+  },
+  "redesign": false
+ }
 }

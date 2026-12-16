@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the MBT 15-minute chart. The backtest did not finish, so this strategy was not included. created_mbt_delta_volume_breakout_15m.pine was kept in unprovenStrategies and is not tested again.

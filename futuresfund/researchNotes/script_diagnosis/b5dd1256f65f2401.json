@@ -1,0 +1,43 @@
+{
+ "reviewed": [
+  "90 CL 5m"
+ ],
+ "answer": {
+  "because": "The 90-day run misses profit at $18,017 versus $29,538 while taking only 63 trades in 64 sessions, so the one-trade-per-day cap is the measured constraint; raising desk_max_trades_day to 2 allows a second entry on days where the first trade closes.",
+  "script": null,
+  "params": {
+   "stop_dollars": 1000,
+   "tp_dollars": 1500,
+   "keyValue": 0.1,
+   "atrPeriod": 2,
+   "volMult": 1.2,
+   "ribFast": 17,
+   "ribSlow": 19,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 2250,
+   "desk_daily_profit": 5350,
+   "desk_max_trades_day": 2
+  },
+  "settings": {
+   "stop_dollars": 1000,
+   "tp_dollars": 1500,
+   "keyValue": 0.1,
+   "atrPeriod": 2,
+   "volMult": 1.2,
+   "ribFast": 17,
+   "ribSlow": 19,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 2250,
+   "desk_daily_profit": 5350,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "version": 5
+}

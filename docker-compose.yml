@@ -12,6 +12,8 @@ services:
     volumes:
       - .:/app
       - ${USERPROFILE}/.futuresfund:/root/.futuresfund
+      # NinjaTrader 8's database, read-only: the Live trades page reads the accounts' real fills from it.
+      - "${USERPROFILE}/Documents/NinjaTrader 8/db:/ninjatrader/db:ro"
     environment:
       FUTURES_OLLAMA_URL: http://host.docker.internal:11434
     extra_hosts:

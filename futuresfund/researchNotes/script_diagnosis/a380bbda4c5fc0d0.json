@@ -1,0 +1,36 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The script only generated 1 trade in the last 21 sessions because the entry conditions are too strict, and `bull_vol_pct` at 100.0 blocked all trades while 50.0 allowed only 1. Lowering `bull_vol_pct` to 0.0 removes the volume filter entirely, allowing more order block retests to pass and generate more trades.",
+  "script": null,
+  "params": {
+   "st_len": 50,
+   "st_mult": 3.5,
+   "pivot_len": 3,
+   "delete_on_break": true,
+   "show_bull_retest": true,
+   "bull_vol_pct": 0.0,
+   "show_bear_retest": true,
+   "bear_vol_pct": 50.0,
+   "use_session": true,
+   "sess_end_hr": 9
+  },
+  "settings": {
+   "st_len": 50,
+   "st_mult": 3.5,
+   "pivot_len": 3,
+   "delete_on_break": true,
+   "show_bull_retest": true,
+   "bull_vol_pct": 50.0,
+   "show_bear_retest": true,
+   "bear_vol_pct": 50.0,
+   "use_session": true,
+   "sess_end_hr": 9
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "reviewed": [
+  "7 MBT 1h"
+ ]
+}

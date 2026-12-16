@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the YM 15-minute chart. The library keeps a strategy after at least 59 trades. This run has 32, so it was not filed. created_ym_15m_poc_delta_breakout_with_chop_guar.pine was kept in unprovenStrategies and is not tested again.

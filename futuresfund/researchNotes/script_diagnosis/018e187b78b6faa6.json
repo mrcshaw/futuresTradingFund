@@ -1,0 +1,114 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "swingLen": {
+   "value": 12,
+   "net_profit": -202.5,
+   "max_drawdown": 342.0,
+   "trades": 10
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -147.5,
+   "max_drawdown": 268.0,
+   "trades": 6
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -97.0,
+   "max_drawdown": 217.5,
+   "trades": 5
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 95.0,
+   "max_drawdown": 144.0,
+   "trades": 5
+  },
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -273.0,
+   "max_drawdown": 273.0,
+   "trades": 2
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -325.0,
+   "max_drawdown": 430.5,
+   "trades": 2
+  },
+  "sess_end_mn": {
+   "value": 10,
+   "net_profit": -138.0,
+   "max_drawdown": 151.0,
+   "trades": 2
+  }
+ },
+ "flat": [
+  "cooldown_bars",
+  "sess_start_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 0.1,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "swingLen": 50,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -421.0,
+  "max_drawdown": 511.5,
+  "trades": 2,
+  "win_rate": 50.0,
+  "profit_factor": 0.177,
+  "biggest_winner": 90.5,
+  "biggest_loser": -511.5,
+  "held_loser": -511.5,
+  "exits": [
+   {
+    "exit": "Close Long Signal",
+    "trades": 1,
+    "pnl": 90.5,
+    "favorable": 103.0,
+    "adverse": -190.5
+   },
+   {
+    "exit": "XL",
+    "trades": 1,
+    "pnl": -511.5,
+    "favorable": 93.5,
+    "adverse": -506.0
+   }
+  ]
+ },
+ "read": true,
+ "version": 5,
+ "stalled": true,
+ "reviewed": [
+  "7 HG 1h",
+  "7 M2K 1h",
+  "7 YM 1h",
+  "90 M2K 1h",
+  "90 MBT 1h",
+  "90 YM 1h"
+ ]
+}

@@ -1,0 +1,159 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "ema55_len": {
+   "value": 23,
+   "net_profit": -57.5,
+   "max_drawdown": 421.0,
+   "trades": 14
+  },
+  "sma_len": {
+   "value": 2,
+   "net_profit": -626.0,
+   "max_drawdown": 686.0,
+   "trades": 7
+  },
+  "ema55_slope_len": {
+   "value": 4,
+   "net_profit": 453.0,
+   "max_drawdown": 209.5,
+   "trades": 16
+  },
+  "min_slope": {
+   "value": 3.7504,
+   "net_profit": -299.5,
+   "max_drawdown": 356.0,
+   "trades": 4
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": -77.5,
+   "max_drawdown": 211.0,
+   "trades": 5
+  },
+  "sess_end_hr": {
+   "value": 2,
+   "net_profit": -180.5,
+   "max_drawdown": 237.0,
+   "trades": 3
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "tp_dollars",
+  "use_trail",
+  "trail_step_amt",
+  "trail_min_dollars",
+  "trail_pct",
+  "trail_step_pct",
+  "ema_len",
+  "pivot_left",
+  "pivot_right",
+  "cooldown_bars",
+  "use_breakeven",
+  "be_trigger_dollars",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 0.1,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_step_amt": 500,
+   "trail_min_dollars": 1000,
+   "trail_pct": 50.0,
+   "trail_step_pct": 50.0,
+   "ema_len": 200,
+   "ema55_len": 92,
+   "sma_len": 6,
+   "ema55_slope_len": 15,
+   "min_slope": 0.9376,
+   "pivot_left": 5,
+   "pivot_right": 5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "cooldown_bars": 5,
+   "use_breakeven": false,
+   "be_trigger_dollars": 150.0
+  },
+  "net_profit": -59.5,
+  "max_drawdown": 211.0,
+  "trades": 5,
+  "win_rate": 20.0,
+  "profit_factor": 0.657,
+  "biggest_winner": 114.0,
+  "biggest_loser": -119.0,
+  "held_loser": -119.0,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 4,
+    "pnl": -40.5,
+    "favorable": 65.75,
+    "adverse": -70.25
+   },
+   {
+    "exit": "Short",
+    "trades": 1,
+    "pnl": -19.0,
+    "favorable": 78.5,
+    "adverse": -21.5
+   }
+  ]
+ },
+ "reviewed": [
+  "30 MES 1h",
+  "30 PL 1h",
+  "7 GC 1h",
+  "7 MBT 15m",
+  "7 NQ 1h",
+  "7 PA 1h",
+  "7 PL 1h"
+ ],
+ "empty_charts": [
+  "M2K 1h",
+  "MES 15m"
+ ],
+ "version": 5,
+ "stalled": true,
+ "asks": 1,
+ "read": true,
+ "repairs": 2,
+ "answer": {
+  "because": "The 7-day run lost -$242.5 with 0% wins and biggest loss (-$65) exceeding biggest win (-$55); the 21-session sweep shows ema55_slope_len at 4 is the only value that turns the script profitable (+$453 on 16 trades with 16 trades vs 5 at the current setting of 10), so shorten the slope lookback to 4.",
+  "script": null,
+  "params": {
+   "ema55_len": 69,
+   "sma_len": 9,
+   "ema55_slope_len": 4,
+   "min_slope": 0.9376,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8
+  },
+  "settings": {
+   "ema55_len": 69,
+   "sma_len": 9,
+   "ema55_slope_len": 10,
+   "min_slope": 0.9376,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8
+  },
+  "redesign": false
+ }
+}

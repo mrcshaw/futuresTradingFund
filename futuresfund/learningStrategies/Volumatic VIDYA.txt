@@ -5,12 +5,27 @@
 // The liquidity lines, their volume labels and the volume statistics label only draw, so they are left out.
 // The VIDYA is worked out at the top level instead of inside a function, with the same formula.
 
-//@version=6
+//@version=5
 strategy("Volumatic VIDYA", overlay=true,
-  initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
   slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, margin_long=0, margin_short=0,
   max_bars_back=2000)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv                = input.float(50, "Point Value ($)")
+stop_dollars      = input.int(500, "Stop ($)", minval=10, maxval=5000)
+tp_dollars        = input.int(750, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+    if strategy.openprofit >= tp_dollars
+        strategy.close_all(comment="Open P&L > TP Target")
 
 // INPUTS
 int vidya_length = input.int(10, 'VIDYA Length') // Length of the VIDYA calculation
@@ -35,10 +50,6 @@ sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
 sess_end_hr   = input.int(16, "Session End Hour (ET)", group="Session")
 sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
 
-// ===== RISK =====
-pv           = input.float(50.0, "Point Value ($)", group="Risk")
-stop_dollars = input.int(250, "Stop ($)", minval=50, maxval=700, step=10, group="Risk")
-tp_dollars   = input.int(500, "Take Profit ($)", minval=50, step=10, group="Risk")
 
 float stop_pts = stop_dollars / pv
 float tp_pts   = tp_dollars / pv
@@ -69,10 +80,10 @@ float atr_value = ta.atr(200)
 float momentum = ta.change(source)
 float sum_pos_momentum = math.sum(momentum >= 0 ? momentum : 0.0, vidya_momentum)
 float sum_neg_momentum = math.sum(momentum >= 0 ? 0.0 : -momentum, vidya_momentum)
-float abs_cmo = math.abs(100 * (sum_pos_momentum - sum_neg_momentum) / (sum_pos_momentum + sum_neg_momentum))
-float alpha = 2 / (vidya_length + 1)
+float abs_cmo = math.abs(100 * (sum_pos_momentum - sum_neg_momentum) / float(sum_pos_momentum + sum_neg_momentum))
+float alpha = 2 / float(vidya_length + 1)
 var float vidya_raw = 0.0
-vidya_raw := alpha * abs_cmo / 100 * source + (1 - alpha * abs_cmo / 100) * nz(vidya_raw[1])
+vidya_raw := alpha * abs_cmo / 100.0 * source + (1 - alpha * abs_cmo / 100.0) * nz(vidya_raw[1])
 float vidya_value = ta.sma(vidya_raw, 15)
 
 // Upper and lower bands
@@ -114,11 +125,23 @@ bool short_sig = shortSignal and in_session and cooled_down and strategy.positio
 
 if long_sig
     strategy.entry("Long", strategy.long)
-    strategy.exit("XL", "Long", stop=close - stop_pts, limit=close + tp_pts)
 
 if short_sig
     strategy.entry("Short", strategy.short)
-    strategy.exit("XS", "Short", stop=close + stop_pts, limit=close - tp_pts)
+
+// ===== LIVE EXIT ORDERS =====
+// Re-armed every bar a position is open. Stop sits at entry price (never follows close),
+// limit tracks the last close so a winner may run past tp_dollars.
+float entry_ref = strategy.position_size != 0 ? strategy.position_avg_price : close
+if strategy.position_size != 0 or long_sig or short_sig
+    float long_stop_px = entry_ref - stop_pts
+    float short_stop_px = entry_ref + stop_pts
+    float long_tp_px = close + tp_pts
+    float short_tp_px = close - tp_pts
+    if strategy.position_size > 0 or long_sig
+        strategy.exit("XL", "Long", stop=long_stop_px, limit=long_tp_px)
+    if strategy.position_size < 0 or short_sig
+        strategy.exit("XS", "Short", stop=short_stop_px, limit=short_tp_px)
 
 // The indicator's own exit: Close Long on the opposite signal, Close Short on the opposite signal.
 // When the opposite entry is not taken (outside the session or cooling down), the trade still closes.
@@ -130,5 +153,13 @@ if longSignal and strategy.position_size < 0 and not long_sig
 // PLOT
 color trend_color = is_trend_up ? up_trend_color : down_trend_color
 plot(smoothed_value, "VIDYA", color = trend_color, linewidth = 2, style = plot.style_linebr)
+plot(shadow ? upper_band : na, "Upper Band", color=color.new(up_trend_color, 60), linewidth=1)
+plot(shadow ? lower_band : na, "Lower Band", color=color.new(down_trend_color, 60), linewidth=1)
 plotshape(trend_cross_up, title = 'Trend Up', style = shape.labelup, location = location.belowbar, color = color.new(up_trend_color, 50), text = '▲')
 plotshape(trend_cross_down, title = 'Trend Down', style = shape.labeldown, location = location.abovebar, color = color.new(down_trend_color, 50), text = '▼')
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

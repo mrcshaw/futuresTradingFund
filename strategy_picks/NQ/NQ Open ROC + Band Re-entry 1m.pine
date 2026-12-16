@@ -1,0 +1,232 @@
+//@version=5
+// Built from: the owner's First Candle ROC strategy and the Bollinger Band re-entry, measured 2026-12-15 on NQ one-minute bars.
+// Put this on the NQ1! (or MNQ1!) 1-minute chart. It also runs on the 5-minute chart, where the band is the 5-minute band.
+// Trade 1: at the close of the first 5-minute candle of the day session (09:30-09:35 New York), in the direction of
+//          the Rate of Change (9) of the 5-minute closes: long above zero, short below.
+//          With the Pure Momentum switch on, trade 1 is taken only when the Pure Momentum Oscillator's colour on the
+//          5-minute candles agrees (green for a long, red for a short); otherwise there is no trade 1 that day.
+// Trade 2: only when trade 1 is stopped out.
+//          If the last Bollinger Band (20, 2) touch on the 15-minute candles from 18:00 to 09:30 points the other way
+//          (the upper band was touched and the long failed, or the lower band and the short failed), it reverses at
+//          the stop: one trade the other way, entered at the close of the bar that stopped trade 1.
+//          Otherwise the first close outside the chart's Bollinger Band against the move re-enters the same way as
+//          trade 1 (a close under the lower band after a failed long buys again, a close over the upper band after a
+//          failed short sells again). One re-entry a day, until 15:30.
+// Trade 3: from 12:00, a trend trade at the middle of the band: when the band's middle is rising (falling) and price
+//          is above (below) the day's 09:30 open, the first bar that dips to the middle and closes back above it
+//          buys (sells). One a day, only when no trade is open.
+// All trades: stop and take profit a fixed number of dollars from the entry ($1,000 and $2,000 on NQ); out at 15:55.
+strategy("NQ Open ROC + Pure Momentum + Band Re-entry 1m", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=1, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+sess_bar_hr = hour(time, "America/New_York")
+sess_bar_mn = minute(time, "America/New_York")
+sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
+sess_clock_start = sess_start_hr * 100 + sess_start_mn
+sess_clock_end = sess_end_hr * 100 + sess_end_mn
+in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
+if not in_session
+    strategy.close_all(comment="Session")
+
+roc_length   = input.int(9, "ROC length (5-minute candles)", minval=1)
+bb_length    = input.int(20, "Band length (chart candles)", minval=2)
+bb_mult      = input.float(2.0, "Band width (standard deviations)", minval=0.5, step=0.5)
+use_colour   = input.bool(true, "Take the first trade only when the Pure Momentum colour agrees (5-minute candles)")
+pm_length    = input.int(45, "Pure Momentum lookback (5-minute candles)", minval=2)
+pm_long      = input.float(0.05, "Pure Momentum long threshold", step=0.001)
+pm_short     = input.float(-0.05, "Pure Momentum short threshold", step=0.001)
+use_reentry  = input.bool(true, "Re-enter on the band after a stopped first trade")
+use_touch    = input.bool(false, "After a stopped first trade, reverse when the premarket band touch points the other way")
+touch_tf     = input.int(15, "Premarket band touch: candle (minutes)", minval=1, maxval=60)
+use_midband  = input.bool(false, "Afternoon trend trade at the middle of the band")
+mid_hr       = input.int(12, "Afternoon trades from (hour, New York)")
+mid_mn       = input.int(0, "Afternoon trades from (minute)")
+slope_bars   = input.int(5, "Band middle rising or falling over (bars)", minval=1)
+last_hr      = input.int(15, "Last re-entry (hour, New York)")
+last_mn      = input.int(30, "Last re-entry (minute)")
+out_hr       = input.int(15, "Close the trade at (hour, New York)")
+out_mn       = input.int(55, "Close the trade at (minute)")
+pv           = input.float(20, "Point Value ($)")
+stop_dollars = input.int(1000, "Stop ($): 1000 is 50 NQ points; on MNQ set the point value to 2 and 100 here", minval=10, maxval=5000)
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+tp_dollars   = input.int(2000, "Take Profit ($)", minval=10)
+
+// ===== 5-minute closes from the chart's bars, for the ROC =====
+float five_ms = 5 * 60000.0
+bool five_ends = time_close % five_ms == 0
+var float[] fives = array.new_float(0)
+if five_ends
+    array.push(fives, close)
+    if array.size(fives) > roc_length + 1
+        array.shift(fives)
+float roc5 = five_ends and array.size(fives) == roc_length + 1 ? 100 * (close - array.get(fives, 0)) / array.get(fives, 0) : na
+
+// ===== Pure Momentum Oscillator (MisinkoMaster) on the 5-minute candles: its colour, +1 green, -1 red =====
+float five_no = math.floor(time / five_ms)
+bool five_new = na(five_no[1]) or five_no != five_no[1]
+var float f_high = na
+var float f_low = na
+var float f_prev_close = na
+var float pm_ema = na
+var float pm_atr = na
+var float pm_line = na
+var float[] pm_cd = array.new_float(0)
+var int pm_colour = 0
+if five_new
+    f_high := high
+    f_low := low
+else
+    f_high := math.max(f_high, high)
+    f_low := math.min(f_low, low)
+if five_ends
+    pm_ema := na(pm_ema) ? close : pm_ema + 2.0 / (pm_length + 1) * (close - pm_ema)
+    float f_tr = na(f_prev_close) ? f_high - f_low : math.max(f_high - f_low, math.max(math.abs(f_high - f_prev_close), math.abs(f_low - f_prev_close)))
+    pm_atr := na(pm_atr) ? f_tr : (pm_atr * (pm_length - 1) + f_tr) / pm_length
+    f_prev_close := close
+    array.push(pm_cd, close * 2 - pm_ema)
+    if array.size(pm_cd) > pm_length
+        array.shift(pm_cd)
+    if array.size(pm_cd) == pm_length
+        float pm_sum = 0.0
+        for i = 0 to pm_length - 1
+            pm_sum += array.get(pm_cd, i) * (i + 1)
+        float pm_now = pm_sum / (pm_length * (pm_length + 1) / 2.0)
+        float pm_change = na(pm_line) or pm_atr == 0 ? na : (pm_now - pm_line) / pm_atr
+        pm_line := pm_now
+        if pm_change > pm_long
+            pm_colour := 1
+        if pm_change < pm_short
+            pm_colour := -1
+
+// ===== the premarket band touch: the last touch of the touch_tf-minute band from 18:00 to 09:30 =====
+float t_ms = touch_tf * 60000.0
+bool t_ends = time_close % t_ms == 0
+float t_no = math.floor(time / t_ms)
+bool t_new = na(t_no[1]) or t_no != t_no[1]
+var float t_high = na
+var float t_low = na
+var float[] t_closes = array.new_float(0)
+var int last_touch = 0      // -1 the upper band, +1 the lower band, 0 none since 18:00
+int t_open_clock = hour(time, "America/New_York") * 100 + minute(time, "America/New_York")
+if t_open_clock == 1800
+    last_touch := 0
+if t_new
+    t_high := high
+    t_low := low
+else
+    t_high := math.max(t_high, high)
+    t_low := math.min(t_low, low)
+if t_ends
+    array.push(t_closes, close)
+    if array.size(t_closes) > bb_length
+        array.shift(t_closes)
+    int t_close_clock = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+    bool premarket = t_close_clock > 1800 or t_close_clock <= 930
+    if premarket and array.size(t_closes) == bb_length
+        float t_mean = array.avg(t_closes)
+        float t_dev = array.stdev(t_closes, false)
+        bool t_up = t_high >= t_mean + bb_mult * t_dev
+        bool t_dn = t_low <= t_mean - bb_mult * t_dev
+        if t_up and not t_dn
+            last_touch := -1
+        else if t_dn and not t_up
+            last_touch := 1
+
+// ===== the chart's Bollinger Band =====
+float basis = ta.sma(close, bb_length)
+float spread = ta.stdev(close, bb_length)
+float upper = basis + bb_mult * spread
+float lower = basis - bb_mult * spread
+
+// ===== the day's steps: 0 waiting for the open, 1 in trade 1, 2 trade 1 stopped (re-entry allowed), 3 done,
+// 4 in the reversal after the premarket touch (done once it closes) =====
+int clock_close = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+bool first_close = clock_close == 935
+bool closing_time = clock_close >= out_hr * 100 + out_mn and clock_close < 1800
+bool reentry_hours = clock_close > 935 and clock_close <= last_hr * 100 + last_mn
+var int step = 0
+var int first_side = 0
+var int stopped_bar = 0
+var bool mid_done = false
+var float day_open = na
+bool new_day = ta.change(time("D")) != 0
+if new_day
+    step := 0
+    first_side := 0
+    mid_done := false
+if hour(time, "America/New_York") * 100 + minute(time, "America/New_York") == 930
+    day_open := open
+// A trade that closed since the last bar moves the day on.
+if step == 1 and strategy.position_size == 0
+    step := strategy.closedtrades.profit(strategy.closedtrades - 1) < 0 and not closing_time ? 2 : 3
+    stopped_bar := bar_index
+if step == 2 and strategy.position_size == 0 and strategy.closedtrades > 0 and (strategy.closedtrades.entry_id(strategy.closedtrades - 1) == "Again" or strategy.closedtrades.entry_id(strategy.closedtrades - 1) == "Turn")
+    step := 3
+
+float own_long_stop = close - stop_dollars / pv
+float own_short_stop = close + stop_dollars / pv
+float own_long_target = close + tp_dollars / pv
+float own_short_target = close - tp_dollars / pv
+
+if strategy.position_size == 0 and not closing_time
+    if step == 0 and first_close and not na(roc5) and roc5 != 0 and use_colour and pm_colour != (roc5 > 0 ? 1 : -1)
+        // The Pure Momentum colour disagrees with the ROC: no first trade today.
+        step := 3
+    else if step == 0 and first_close and not na(roc5) and roc5 != 0
+        first_side := roc5 > 0 ? 1 : -1
+        step := 1
+        if first_side > 0
+            if in_session
+                strategy.entry("Open", strategy.long)
+            strategy.exit("XO", "Open", stop=own_long_stop, limit=own_long_target)
+        else
+            if in_session
+                strategy.entry("Open", strategy.short)
+            strategy.exit("XO", "Open", stop=own_short_stop, limit=own_short_target)
+    else if step == 2 and use_touch and reentry_hours and bar_index == stopped_bar and last_touch == -first_side
+        // The premarket touch pointed the other way: reverse at the stop.
+        step := 4
+        if first_side > 0
+            strategy.entry("Turn", strategy.short)
+            strategy.exit("XT", "Turn", stop=own_short_stop, limit=own_short_target)
+        else
+            strategy.entry("Turn", strategy.long)
+            strategy.exit("XT", "Turn", stop=own_long_stop, limit=own_long_target)
+    else if step == 2 and use_reentry and reentry_hours and bar_index > stopped_bar and not na(lower)
+        if first_side > 0 and close < lower
+            if in_session
+                strategy.entry("Again", strategy.long)
+            strategy.exit("XA", "Again", stop=own_long_stop, limit=own_long_target)
+        else if first_side < 0 and close > upper
+            if in_session
+                strategy.entry("Again", strategy.short)
+            strategy.exit("XA", "Again", stop=own_short_stop, limit=own_short_target)
+bool afternoon = clock_close > mid_hr * 100 + mid_mn and clock_close <= last_hr * 100 + last_mn
+if use_midband and afternoon and not mid_done and strategy.position_size == 0 and not closing_time and not na(basis[slope_bars]) and not na(day_open)
+    if basis > basis[slope_bars] and close > day_open and low <= basis and close >= basis
+        mid_done := true
+        strategy.entry("Middle", strategy.long)
+        strategy.exit("XM", "Middle", stop=own_long_stop, limit=own_long_target)
+    else if basis < basis[slope_bars] and close < day_open and high >= basis and close <= basis
+        mid_done := true
+        strategy.entry("Middle", strategy.short)
+        strategy.exit("XM", "Middle", stop=own_short_stop, limit=own_short_target)
+if strategy.position_size != 0 and closing_time
+    strategy.close_all(comment="Out at 15:55")
+plot(upper, "Band upper", color=#F23645)
+plot(basis, "Band middle", color=#2962FF)
+plot(lower, "Band lower", color=#089981)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

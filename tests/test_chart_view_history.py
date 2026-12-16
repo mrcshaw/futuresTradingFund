@@ -11,6 +11,7 @@ class ResearchHistoryTest(unittest.TestCase):
         chart_view._RESEARCH.clear()
         chart_view._ARCHIVE.clear()
         chart_view._HISTORY.clear()
+        chart_view._HOURLY.clear()
 
     def test_ym_draws_from_the_research_bars(self):
         rows = [{"t": 1793577000 + 300 * index, "o": 52000.0 + index, "h": 52010.0 + index, "l": 51990.0 + index,
@@ -19,7 +20,7 @@ class ResearchHistoryTest(unittest.TestCase):
         with mock.patch("futuresfund.research_bars.research_series", return_value=rows) as series, \
              mock.patch("futuresfund.chart_feed.live_bars", return_value=[]),              mock.patch("futuresfund.chart_feed.archived_bars", return_value=[]):
             payload = chart_view.chart_payload("YM1!", "5m", 100)
-        series.assert_called_once_with("YM", "5m", include_live=False)
+        series.assert_any_call("YM", "5m", include_live=False)  # the 1-hour key levels read "1h" too
         self.assertEqual(len(payload["candles"]), 5)
         self.assertEqual(payload["candles"][-1]["c"], 52009.0)
         self.assertTrue(payload["candles"][0]["t"].endswith("+00:00"))

@@ -116,6 +116,7 @@
  "reviewed": [
   "30 SI 5m",
   "7 GF 1h",
+  "7 GF 5m",
   "7 LE 1h",
   "7 SI 15m",
   "7 SI 5m"
@@ -127,5 +128,8 @@
   "NG 5m",
   "SI 15m"
  ],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "repairs": 3
 }

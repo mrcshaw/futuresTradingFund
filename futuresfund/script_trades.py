@@ -673,10 +673,11 @@ def view(moment: datetime | None = None) -> dict:
         if _close_at_day_end(data, now):
             _save(data)
     listed = data["accounts"]
+    feed = _from_ninjatrader(data)
     if listed:
         data["positions"] = {key: row for key, row in data["positions"].items() if row.get("account") in listed}
         data["trades"] = [row for row in data["trades"] if row.get("account") in listed]
-    missing = [key for key, held in data["positions"].items() if held.get("entry") is None]
+    missing =[key for key, held in data["positions"].items() if held.get("entry") is None]
     if missing:
         with _LOCK:
             kept = _load()
@@ -798,7 +799,66 @@ def view(moment: datetime | None = None) -> dict:
         "listed": sorted(listed),
         "strategies": strategies,
         "day": today,
+        "feed": feed,
     }
+
+
+# An alert this close to a fill names the strategy that made it.
+_ALERT_REACH = timedelta(minutes=5)
+
+
+def _from_ninjatrader(data: dict) -> dict:
+    """Swap in NinjaTrader's real fills for every account NinjaTrader knows (owner, 2026-12-13).
+
+    Those accounts' positions and trades come from the fills, not from the alerts. The strategy name comes from
+    the alert sent closest to the fill, within five minutes. Accounts NinjaTrader does not know keep the
+    alert-built rows. Returns where the page's trades came from.
+    """
+    from futuresfund import nt_fills
+
+    rows = nt_fills.fills()
+    known = nt_fills.accounts()
+    status = nt_fills.status()
+    if not known:
+        return {**status, "used": False, "accounts_from_fills": []}
+    trades, positions = nt_fills.round_trips([row for row in rows if row["account"] in known])
+    alerts = []
+    for event in data.get("events") or []:
+        try:
+            root = root_of(event.get("instrument") or "")
+            moment = datetime.fromisoformat(event["time"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        for account in event.get("accounts") or []:
+            alerts.append((account, root, moment, event.get("strategy")))
+
+    def strategy(account: str, root: str, stamp: str):
+        try:
+            moment = datetime.fromisoformat(stamp)
+        except (TypeError, ValueError):
+            return None
+        best = None
+        for name, alert_root, when, label in alerts:
+            if name != account or not label or root not in (alert_root, *family(alert_root)):
+                continue
+            gap = abs(when - moment)
+            if gap <= _ALERT_REACH and (best is None or gap < best[0]):
+                best = (gap, label)
+        return best[1] if best else None
+
+    for row in trades:
+        row["strategy"] = strategy(row["account"], row["root"], row["opened"])
+    for row in positions:
+        row["strategy"] = strategy(row["account"], row["root"], row["opened"])
+    data["positions"] = {
+        key: row for key, row in data["positions"].items() if row.get("account") not in known
+    }
+    for row in positions:
+        data["positions"][f"{row['account']}|{row['instrument']}"] = row
+    data["trades"] = [row for row in data["trades"] if row.get("account") not in known] + trades
+    data["trades"].sort(key=lambda row: row.get("closed") or "")
+    used = sorted({row["account"] for row in trades} | {row["account"] for row in positions})
+    return {**status, "used": True, "accounts_from_fills": used}
 
 
 def _stale(stamp: str | None, now: datetime) -> bool:

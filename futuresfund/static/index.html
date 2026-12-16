@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Cache-Control" content="no-store" />
   <title>Futures desk</title>
-  <link rel="stylesheet" href="/static/styles.css?v=98" />
+  <link rel="stylesheet" href="/static/styles.css?v=99" />
   <link rel="stylesheet" href="/static/workflow.css?v=4" />
 </head>
 <body>
@@ -63,6 +63,12 @@
             <small id="clock-date">Meeting 8:00am</small>
           </div>
           <div class="run-pill" id="run-pill">Idle</div>
+          <div class="alert-light" id="alert-light" data-state="unknown">
+            <button type="button" id="alert-light-button" aria-expanded="false" aria-controls="alert-light-detail" title="TradingView price alerts">
+              <span class="alert-dot" aria-hidden="true"></span><span id="alert-light-text">Alerts</span>
+            </button>
+            <div class="alert-light-detail" id="alert-light-detail" hidden></div>
+          </div>
         </div>
       </header>
       <section class="desk-bar" id="hq-paper">
@@ -213,7 +219,8 @@
           <div>
             <p class="kicker">Floor</p>
             <h2>Live trades</h2>
-            <p class="role">The trades the TradingView scripts place on the prop accounts, read from their alerts. This page only tracks them: it never sends an order. The live profit or loss uses the latest TradingView price, before commissions.</p>
+            <p class="role">The trades on the prop accounts. For every account NinjaTrader on this PC knows, positions and trades come from NinjaTrader's own record of its fills, so a missed TradingView alert cannot leave them wrong; the strategy name comes from the alert sent with the fill. Other accounts are read from the TradingView alerts. This page only tracks them: it never sends an order. The live profit or loss uses the latest TradingView price, before commissions.</p>
+            <p class="role" id="trades-feed"></p>
           </div>
         </div>
         <div class="trades-totals" id="trades-totals"></div>
@@ -359,6 +366,9 @@
                 <th>Each version last week</th>
                 <th>2 weeks (gauge)</th>
                 <th>4 weeks (gauge)</th>
+                <th title="The average winning trade over the weeks measured, one contract">Average win</th>
+                <th title="The average losing trade over the weeks measured, one contract">Average loss</th>
+                <th title="Win rate x average win + loss rate x average loss: what one trade makes on average">Expectancy</th>
                 <th>Worst day</th>
                 <th>In blends</th>
                 <th>This week</th>
@@ -374,7 +384,7 @@
           <div>
             <p class="kicker">Floor</p>
             <h2>Weekly strategies</h2>
-            <p class="role">The weekly blends, one strategy at a time: the strategy library for the market as it is now. Every strategy here made money on its year (research's test). Each is measured four ways on its latest bars: both sides, shorts only, longs only and with the trend, and the version that won the largest share of its trades last week is the one shown. A strategy is in for the week when that version won 80% or more of at least 3 trades and made money. Pick an instrument; the highest win rate last week comes first, then the most profit. Profits are on one contract of the strategy's own chart, the way TradingView shows the script; each account column shows it sized alone on that account, inside the drawdown you set on the Weekly blends tab and the account's contract limit. The last 2 and 4 weeks are gauges only. The Blend researcher updates this with the weekly blends, every two hours.</p>
+            <p class="role">The weekly blends, one strategy at a time: the strategy library for the market as it is now. Every strategy here made money on its year (research's test). Each is measured four ways on its latest bars: both sides, shorts only, longs only and with the trend, and the version that won the largest share of its trades last week is the one shown. A strategy is in for the week when that version won 80% or more of at least 3 trades and made money. Pick an instrument; the highest win rate last week comes first, then the most profit. Last week is measured the way TradingView's Last 7 days range shows it: the script started cold at midnight 7 days back. Profits are on one contract of the strategy's own chart, the way TradingView shows the script; each account column shows it sized alone on that account, inside the drawdown you set on the Weekly blends tab and the account's contract limit. The last 2 and 4 weeks are gauges only. The Blend researcher updates this with the weekly blends, every two hours.</p>
           </div>
         </div>
         <p class="hint" id="singles-status"></p>
@@ -383,6 +393,12 @@
             <select id="singles-market"><option value="">All instruments</option></select>
           </label>
           <label class="check-inline"><input type="checkbox" id="singles-in-week" checked /> Only strategies in for the week</label>
+          <label>TradingView bars
+            <select id="bars-import-root"></select>
+          </label>
+          <label>1 minute export<input type="file" id="bars-import-file" accept=".csv,text/csv" /></label>
+          <button type="button" class="secondary" id="bars-import" title="TradingView's own 1 minute bars (Export chart data… on the 1 minute chart) replace the minutes the desk filled from Yahoo while the alerts were down">Import</button>
+          <span class="hint" id="bars-import-status"></span>
         </div>
         <div class="table-scroll">
           <table id="singles-table">
@@ -397,6 +413,9 @@
                 <th data-sort="best_version">Each version last week</th>
                 <th data-sort="win2">2 weeks (gauge)</th>
                 <th data-sort="win4">4 weeks (gauge)</th>
+                <th data-sort="average_win" title="The average winning trade over the weeks measured, one contract">Average win</th>
+                <th data-sort="average_loss" title="The average losing trade over the weeks measured, one contract">Average loss</th>
+                <th data-sort="expectancy" title="Win rate x average win + loss rate x average loss: what one trade makes on average">Expectancy</th>
                 <th data-sort="size50k">50k sized alone</th>
                 <th data-sort="size100k">100k sized alone</th>
                 <th data-sort="in_week">This week</th>
@@ -406,6 +425,166 @@
           </table>
         </div>
         <p class="hint" id="singles-empty"></p>
+      </section>
+      <section class="book blends-page" id="news" hidden>
+        <div class="book-head">
+          <div>
+            <p class="kicker">Floor</p>
+            <h2>Market news</h2>
+            <p class="role">News that moves the Nasdaq, the S&amp;P 500 and gold. Every story gets an impact score from 0 to 10 from its topics (the Fed, inflation, jobs, tariffs, war, gold, megacap tech), urgent words, a squawk source, and how many sources carry it. The NQ, ES and GC columns show what each market did 5, 15 and 30 minutes after the story, in points and as a multiple of a normal 15-minute move, from the desk's own 1-minute alert candles. Big moves are 5-minute moves four times their normal size, with the stories from the 15 minutes before them. Nothing here places an order.</p>
+          </div>
+          <button type="button" id="news-refresh">Refresh</button>
+        </div>
+        <p class="hint" id="news-status"></p>
+        <h3>US calendar this week</h3>
+        <div class="table-scroll"><table id="news-calendar"><thead><tr><th>When (ET)</th><th>Impact</th><th>Event</th><th>Forecast</th><th>Previous</th><th>Actual</th></tr></thead><tbody></tbody></table></div>
+        <h3>Big moves</h3>
+        <div class="table-scroll"><table id="news-moves"><thead><tr><th>When (ET)</th><th>Market</th><th>5-minute move</th><th>News before it</th></tr></thead><tbody></tbody></table></div>
+        <h3>Stories</h3>
+        <div class="blends-controls">
+          <label>Market <select id="news-market"><option value="">All</option><option value="NQ">NQ</option><option value="ES">ES</option><option value="GC">GC</option></select></label>
+          <label>Impact at least <select id="news-min"><option value="0">0</option><option value="3" selected>3</option><option value="5">5</option><option value="7">7</option></select></label>
+        </div>
+        <div class="table-scroll"><table id="news-table"><thead><tr><th>When (ET)</th><th>Impact</th><th>Story</th><th>Sources</th><th>Markets</th><th>NQ after</th><th>ES after</th><th>GC after</th></tr></thead><tbody></tbody></table></div>
+        <h3>Which news moves the market</h3>
+        <p class="hint">The average move 15 minutes after each topic's stories, as a multiple of a normal 15-minute move, over the stories kept (three days).</p>
+        <div class="table-scroll"><table id="news-topics"><thead><tr><th>Topic</th><th>Stories</th><th>Average move after</th><th>Largest</th></tr></thead><tbody></tbody></table></div>
+      </section>
+      <section class="book blends-page" id="streaks" hidden>
+        <div class="book-head">
+          <div>
+            <p class="kicker">Floor</p>
+            <h2>Win streaks</h2>
+            <p class="role">The Weekly strategies that are winning trade after trade right now: the winning trades in a row back from each strategy's newest trade, on the version the Weekly strategies tab shows. Days all won counts the session days in a row on which every trade won; five of them sends the "Five days, every trade won" email. Profits are on one contract of the strategy's own chart. Since is the day the streak's first winning trade closed; every streak shown is still unbroken on the latest bars, and a strategy leaves the table at its first losing trade, when its rerun stops reaching today, or when it has gone 7 days without a winning trade. A streak says what the backtest did on the latest bars; it is not a forecast. The Blend researcher updates this with the weekly blends, every two hours.</p>
+          </div>
+        </div>
+        <h3>Longest all-win runs, searched (Streak researcher)</h3>
+        <p class="role">On each instrument, the two strategies that won every trade for the most weeks in a row back from the newest bars, with at least 2 trades every week, from 4 weeks up. Every figure is measured the way TradingView shows it: the script is started cold on the first date of the range in the row and run to the newest bar, so setting the Strategy Tester to that range shows the same trades. A script that needs a long history first (a 1,250-bar average, a 2,000-bar profile) takes few trades on a short range, on TradingView and here. The win rate over the last 4 weeks ranks first, then more trades in less time; the length of time comes last. The Streak researcher starts from the best versions in the Weekly strategies, moves one input at a time to its neighbouring values (values only, each script keeps its own exits), and keeps a change that scores better. A row that includes bars the desk filled from Yahoo says so: TradingView can differ there until its own bars are imported. Searching values for a perfect record fits the past. It searches again every four hours, carrying on from where it stopped.</p>
+        <p class="hint" id="streak-search-status"></p>
+        <div class="library-tools">
+          <button type="button" class="ghost" id="streak-search-refresh">Search again now</button>
+        </div>
+        <div class="table-scroll">
+          <table id="streak-search-table">
+            <thead>
+              <tr>
+                <th data-sort="rank" title="The Streak researcher's order across every instrument: win rate first, then trades a week, then the trades; time last. Click any heading to sort by it; click again to reverse.">#</th>
+                <th data-sort="market">Instrument</th>
+                <th data-sort="win">Won, last 4 weeks</th>
+                <th data-sort="per_week">Trades a week</th>
+                <th data-sort="trades">Trades</th>
+                <th data-sort="weeks">Weeks all won</th>
+                <th data-sort="days" title="Set these dates in TradingView's Strategy Tester to see the same trades.">TradingView range</th>
+                <th data-sort="title">Strategy</th>
+                <th data-sort="chart">Chart</th>
+                <th data-sort="version">Version</th>
+                <th data-sort="profit">Streak profit</th>
+                <th data-sort="changed">Values changed</th>
+                <th data-sort="year_win" title="The kept run on the year, with history.">The year</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <h3>Winning trades in a row now (Weekly strategies)</h3>
+        <p class="hint" id="streaks-status"></p>
+        <div class="library-tools">
+          <label>Instrument
+            <select id="streaks-market"><option value="">All instruments</option></select>
+          </label>
+          <label>At least
+            <select id="streaks-min"><option value="2">2 wins in a row</option><option value="3" selected>3 wins in a row</option><option value="5">5 wins in a row</option><option value="10">10 wins in a row</option></select>
+          </label>
+        </div>
+        <div class="table-scroll">
+          <table id="streaks-table">
+            <thead>
+              <tr>
+                <th data-sort="wins">Wins in a row</th>
+                <th data-sort="title">Strategy</th>
+                <th data-sort="chart">Chart</th>
+                <th data-sort="version">Version</th>
+                <th data-sort="profit">Streak profit</th>
+                <th data-sort="first">Since</th>
+                <th data-sort="days">Days all won</th>
+                <th data-sort="win1">Last week won</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="hint" id="streaks-empty"></p>
+      </section>
+      <section class="book blends-page" id="confluence" hidden>
+        <div class="book-head">
+          <div>
+            <p class="kicker">Floor</p>
+            <h2>Confluence</h2>
+            <p class="role">Checklists where several strategies agree on a trade (Confluence researcher). On each chart the desk reads every library strategy's own entry as a signal on every bar, and searches for two to four different strategies whose signals agree within a few bars. One script holds the checklist: it enters on the first bar where enough signals agree one way and none points the other way, with the desk's dollar stop and take profit, flat by 16:00. A checklist is chosen on the 90 days before the last four weeks. That choice is not a test: the strategies were tuned on those days, and the search tries so many combinations that some look perfect by luck. The test is the bars the search never saw, with the script started cold on the first of them, the way TradingView's date range starts it. A row is called held only after at least 10 trades there that made money, with a win rate that is sure to clear what the stop and target need to break even, and what entering on every bar would have won, by 10 points. Under 10 trades it is too early to say. Rows are never kept, dropped or ranked by that test, so it stays fair; a row that does not hold is shown as such and then archived.</p>
+          </div>
+        </div>
+        <p class="hint" id="confluence-status"></p>
+        <div class="library-tools">
+          <label>Instrument <select id="confluence-market"><option value="">All instruments</option></select></label>
+          <button type="button" class="ghost" id="confluence-refresh">Look again now</button>
+        </div>
+        <div class="table-scroll">
+          <table id="confluence-table">
+            <thead><tr>
+              <th data-sort="market">Instrument</th>
+              <th data-sort="chart">Chart</th>
+              <th data-sort="title" title="How many of the listed signals must agree, and for how many bars a signal stays good. Click the checklist to view or copy its script.">Checklist</th>
+              <th data-sort="status" title="Held: at least 10 trades on the unseen bars, a profit, and a sure win rate 10 points over the line to beat. Too early: under 10 trades.">Verdict</th>
+              <th data-sort="unseen_win" title="Trades entered on the bars the search never saw, after every strategy on the checklist caught up from its cold start and after the last date any of them was tuned on. Under 20 trades the count is shown, not a percentage.">Won on unseen bars</th>
+              <th data-sort="unseen_profit">Profit, unseen</th>
+              <th data-sort="after_win" title="Trades entered after the checklist was first listed here.">Since listed</th>
+              <th data-sort="recent" title="Trades of the last 14 and 7 days in the range that starts on the TradingView date. TradingView's own Last 7 days range starts the script cold again and can differ.">Last 14 / 7 days</th>
+              <th data-sort="line" title="The win rate the stop and target need to make nothing after costs, and what entering on every bar would have won with them on the same bars. The higher of the two is the line to beat.">Line to beat</th>
+              <th data-sort="loss" title="The average winning trade, the average losing trade and the biggest loss on the unseen bars, and how many trades the 16:00 close ended.">Wins and losses</th>
+              <th data-sort="found_win" title="The 90 days the checklist was chosen on. Not a test.">Chosen on (not a test)</th>
+              <th data-sort="year_win" title="The year before the unseen bars, with the strategies' history. Hindsight: they were tuned on it.">The year before</th>
+              <th data-sort="chance" title="The same search run on shuffled days: each day's signals moved onto another day's prices. A real search has to beat 19 of the 20.">Against shuffled days</th>
+              <th data-sort="range" title="Set this start date in TradingView's Strategy Tester to see the same trades: the desk ran the script started cold on that date.">TradingView range</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <h3>Each chart's search</h3>
+        <p class="role">What the search tried on each chart, and what the same search found on shuffled days. A chart whose search does no better than shuffled days found luck, and its rows say so.</p>
+        <div class="table-scroll">
+          <table id="confluence-charts">
+            <thead><tr>
+              <th data-sort="market">Instrument</th>
+              <th data-sort="chart">Chart</th>
+              <th data-sort="searched">Searched</th>
+              <th data-sort="members">Strategies</th>
+              <th data-sort="tried">Combinations run</th>
+              <th data-sort="passed">Passed the 90 days</th>
+              <th data-sort="distinct" title="Checklists that took different trades. Two that took the same trades are one checklist.">Different checklists</th>
+              <th data-sort="chance">Shuffled days</th>
+              <th data-sort="note">Note</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <h3>The signals on each chart</h3>
+        <p class="role">Each library strategy read as a signal: 1 on a bar where its own code reaches a long entry, -1 for a short one, with the strategy run as if it never holds a trade. So a strategy also signals while its own trade would be open, a wait counted from its last exit never applies, and an entry armed by its last losing trade never fires. A strategy is left out when it cannot be read that way, when its signal is not its own entries, or when it needs more history than TradingView's date range gives.</p>
+        <div class="table-scroll">
+          <table id="confluence-members">
+            <thead><tr>
+              <th data-sort="market">Instrument</th>
+              <th data-sort="chart">Chart</th>
+              <th data-sort="name">Strategy</th>
+              <th data-sort="used">In the search</th>
+              <th data-sort="signals">Signals on the 90 days</th>
+              <th data-sort="recall" title="The share of the strategy's own entries that fall on its signal.">Matches its own entries</th>
+              <th data-sort="per_trade" title="Signals for each of its own trades. Many signals a trade, or signals bar after bar, is a standing state, not a trigger.">Signals per own trade</th>
+              <th data-sort="pairs" title="The strategies it may share a checklist with: on the 90 days their signals met the same way at least 5 times within 8 bars, and at least twice as often as the opposite way.">Pairs with</th>
+              <th data-sort="reason">Note</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
       </section>
       <section class="book blends-page" id="evals" hidden>
         <div class="book-head">
@@ -734,11 +913,14 @@
               <th data-sort="trades">Total trades</th>
               <th data-sort="win_rate">Percent profitable</th>
               <th data-sort="profit_factor">Profit factor</th>
-              <th data-sort="expectancy" title="What one trade makes on average after costs: the net profit over the trades">Expectancy</th>
+              <th data-sort="average_win" title="The average winning trade, worked out from the net profit, the win rate and the profit ratio">Average win</th>
+              <th data-sort="average_loss" title="The average losing trade, worked out from the net profit, the win rate and the profit ratio">Average loss</th>
+              <th data-sort="expectancy" title="What one trade makes on average after costs: win rate x average win + loss rate x average loss">Expectancy</th>
               <th data-sort="expectancy_r" title="The expectancy in R: what one trade makes on average divided by what it risks, its dollar stop times its contracts. 0.2R to 0.5R is usually good">Expectancy (R)</th>
               <th data-sort="biggest_winner">Biggest win</th>
               <th data-sort="biggest_loser">Biggest loss</th>
               <th data-sort="months">Months to pass</th>
+              <th data-sort="recent_30" title="The strategy run again each day with its filed inputs over the last 30 days, then the last 90 (owner, 2026-12-16). Holding up: both made money. Slipping: the 90 days did, the 30 did not. Failing: the 90 days lost.">Last 30 / 90 days</th>
               <th data-sort="added_at">Added</th>
               <th></th>
             </tr>
@@ -766,11 +948,14 @@
               <th data-sort="trades">Total trades</th>
               <th data-sort="win_rate">Percent profitable</th>
               <th data-sort="profit_factor">Profit factor</th>
-              <th data-sort="expectancy" title="What one trade makes on average after costs: the net profit over the trades">Expectancy</th>
+              <th data-sort="average_win" title="The average winning trade, worked out from the net profit, the win rate and the profit ratio">Average win</th>
+              <th data-sort="average_loss" title="The average losing trade, worked out from the net profit, the win rate and the profit ratio">Average loss</th>
+              <th data-sort="expectancy" title="What one trade makes on average after costs: win rate x average win + loss rate x average loss">Expectancy</th>
               <th data-sort="expectancy_r" title="The expectancy in R: what one trade makes on average divided by what it risks, its dollar stop times its contracts. 0.2R to 0.5R is usually good">Expectancy (R)</th>
               <th data-sort="biggest_winner">Biggest win</th>
               <th data-sort="biggest_loser">Biggest loss</th>
               <th data-sort="months">Months to pass</th>
+              <th data-sort="recent_30" title="The strategy run again each day with its filed inputs over the last 30 days, then the last 90 (owner, 2026-12-16). Holding up: both made money. Slipping: the 90 days did, the 30 did not. Failing: the 90 days lost.">Last 30 / 90 days</th>
               <th data-sort="added_at">Added</th>
               <th></th>
             </tr>
@@ -980,6 +1165,6 @@
   </div>
   <div id="agent-tip" class="agent-tip" hidden></div>
   <script type="module" src="/static/workflow.js?v=19"></script>
-  <script type="module" src="/static/app.js?v=216"></script>
+  <script type="module" src="/static/app.js?v=221"></script>
 </body>
 </html>

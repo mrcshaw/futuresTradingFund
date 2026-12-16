@@ -8,7 +8,7 @@
 // changes as the chart grows, so a backtest would repaint. The profile drawing (boxes, polylines,
 // labels, zigzag, the real-time leg) is removed; the swing and profile calculations are the indicator's.
 
-//@version=6
+//@version=5
 strategy("Swing Profile", overlay=true,
   initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
@@ -103,10 +103,10 @@ if flipped and not na(highSwing.index) and not na(lowSwing.index) and not na(pri
     swingBottom = math.min(highSwing.price, lowSwing.price)
 
     // Number of volume bins. A leg narrower than one bin has no profile, so it gives no signal.
-    binCount = int(math.abs(highSwing.price - lowSwing.price) / priceBinSize)
+    binCount = int(math.abs(highSwing.price - lowSwing.price) / float(priceBinSize))
 
     if binCount > 0
-        binStep  = math.abs(highSwing.price - lowSwing.price) / binCount
+        binStep  = math.abs(highSwing.price - lowSwing.price) / float(binCount)
 
         lastSwingIndex = math.max(highSwing.index, lowSwing.index)
         prevSwingIndex = math.min(highSwing.index, lowSwing.index)
@@ -126,7 +126,7 @@ if flipped and not na(highSwing.index) and not na(lowSwing.index) and not na(pri
             candleVol   = volume[i]
 
             for k = 0 to binCount - 1
-                binMidPrice = swingBottom + (k * binStep) + (binStep / 2)
+                binMidPrice = swingBottom + (k * binStep) + (binStep / 2.0)
 
                 if math.abs(binMidPrice - candleClose) < binStep
 

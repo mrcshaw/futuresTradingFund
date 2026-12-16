@@ -1,0 +1,221 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": 1172.0,
+   "max_drawdown": 1767.5,
+   "trades": 8
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 737.0,
+   "max_drawdown": 905.5,
+   "trades": 3
+  },
+  "min_delta_pct": {
+   "value": 1.75,
+   "net_profit": -524.0,
+   "max_drawdown": 2047.5,
+   "trades": 4
+  },
+  "vwma_len": {
+   "value": 80,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "vwma_slope_len": {
+   "value": 20,
+   "net_profit": -32.0,
+   "max_drawdown": 1555.5,
+   "trades": 2
+  },
+  "confirm_candles": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "use_trail": {
+   "value": false,
+   "net_profit": -613.0,
+   "max_drawdown": 1936.5,
+   "trades": 3
+  },
+  "trail_min_dollars": {
+   "value": 1000.0,
+   "net_profit": -613.0,
+   "max_drawdown": 1936.5,
+   "trades": 3
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -584.0,
+   "max_drawdown": 1936.5,
+   "trades": 4
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": -442.0,
+   "max_drawdown": 1296.5,
+   "trades": 2
+  },
+  "sess_end_hr": {
+   "value": 2,
+   "net_profit": 29.0,
+   "max_drawdown": 1555.5,
+   "trades": 1
+  },
+  "sess_end_mn": {
+   "value": 10,
+   "net_profit": -394.0,
+   "max_drawdown": 1936.5,
+   "trades": 4
+  },
+  "stop_dollars": {
+   "value": 37.5,
+   "net_profit": -383.0,
+   "max_drawdown": 732.5,
+   "trades": 3
+  },
+  "tp_dollars": {
+   "value": 150.0,
+   "net_profit": -458.0,
+   "max_drawdown": 807.5,
+   "trades": 3
+  },
+  "cooldown_bars": {
+   "value": 2,
+   "net_profit": -659.0,
+   "max_drawdown": 1008.5,
+   "trades": 4
+  }
+ },
+ "flat": [
+  "min_slope",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "use_daily_limits",
+  "daily_loss_limit",
+  "daily_profit_cap",
+  "sess_start_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 7.0,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 1,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "pv": 5.0,
+   "stop_dollars": 150.0,
+   "tp_dollars": 600.0,
+   "use_trail": true,
+   "trail_pct": 75.0,
+   "trail_step_amt": 250.0,
+   "trail_step_pct": 80.0,
+   "trail_min_dollars": 250.0,
+   "use_daily_limits": true,
+   "daily_loss_limit": 1000.0,
+   "daily_profit_cap": 2000.0
+  },
+  "net_profit": -493.0,
+  "max_drawdown": 842.5,
+  "trades": 3,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -21.0,
+  "biggest_loser": -306.0,
+  "held_loser": -306.0,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 1,
+    "pnl": -166.0,
+    "favorable": 134.5,
+    "adverse": -180.5
+   },
+   {
+    "exit": "Open P&L > SL Risk",
+    "trades": 1,
+    "pnl": -306.0,
+    "favorable": 74.5,
+    "adverse": -625.5
+   },
+   {
+    "exit": "Session Close",
+    "trades": 1,
+    "pnl": -21.0,
+    "favorable": 144.5,
+    "adverse": -370.5
+   }
+  ]
+ },
+ "read": true,
+ "version": 5,
+ "repairs": 3,
+ "stalled": true,
+ "reviewed": [
+  "30 CL 1h",
+  "365 PA 1h",
+  "7 ES 1h",
+  "7 PL 1h",
+  "90 PA 15m"
+ ],
+ "answer": {
+  "because": "The run is short on both counts that matter \u2014 48 trades against the 59 the year needs and $13,772 against $38,000 \u2014 with a median week of $0 and the best 5 weeks carrying 111.5 percent of the profit, so the entry is too tight to spread trades across the year; the only loosening the probes measured as better was a shorter profile lookback (30 gave profit 1172.0 and 8 trades on the 21 sessions where the current 75 gave -493.0 and 3), while every other loosening measured worse or emptied the chart ",
+  "script": null,
+  "params": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "profile_lookback": 30,
+   "profile_rows": 10,
+   "min_delta_pct": 8.75,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "confirm_candles": 1,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 500.0,
+   "tp_dollars": 600.0,
+   "use_trail": true,
+   "trail_min_dollars": 250.0
+  },
+  "settings": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "profile_lookback": 75,
+   "profile_rows": 10,
+   "min_delta_pct": 8.75,
+   "vwma_len": 20,
+   "vwma_slope_len": 5,
+   "confirm_candles": 1,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 500.0,
+   "tp_dollars": 600.0,
+   "use_trail": true,
+   "trail_min_dollars": 250.0
+  },
+  "redesign": false
+ }
+}

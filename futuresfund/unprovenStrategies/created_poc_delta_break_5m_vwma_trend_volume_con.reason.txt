@@ -1,0 +1,1 @@
+created_poc_delta_break_5m_vwma_trend_volume_con.pine had no profit after 20 attempts. It was scrapped. The researcher who wrote it will create a new script.

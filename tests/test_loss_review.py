@@ -1,0 +1,175 @@
+"""The loss review: where a draft's losses sit, the questions it raises, and one revision (owner, 2026-12-07)."""
+
+import tempfile
+import threading
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest import mock
+from zoneinfo import ZoneInfo
+
+from futuresfund import creation_template, loss_review, strategy_team
+from futuresfund.backtrader_engine import Bar
+from futuresfund.board import Board
+
+ET = ZoneInfo("America/New_York")
+START = int(datetime(2026, 6, 1, 0, 0, tzinfo=ET).astimezone(timezone.utc).timestamp())
+
+
+def rising_bars(count: int = 3000) -> list[Bar]:
+    """A steady 5 minute uptrend: two points a bar with a small wiggle, so every entry has an up trend behind it."""
+    bars = []
+    for index in range(count):
+        close = 20000.0 + 2.0 * index + (3.0 if index % 2 else -3.0)
+        bars.append(Bar(START + 300 * index, close - 1, close + 4, close - 4, close, 100.0))
+    return bars
+
+
+def stamp(index: int) -> str:
+    return datetime.fromtimestamp(START + 300 * index, timezone.utc).astimezone(ET).strftime("%Y-%m-%d %H:%M")
+
+
+def trades_on(bars: list[Bar]) -> list[dict]:
+    """Longs with the trend win; shorts against it lose."""
+    rows = []
+    for number, index in enumerate(range(600, 2900, 40)):
+        long = number % 3 != 0
+        rows.append({"side": "long" if long else "short", "pnl": 400.0 if long else -300.0,
+                     "entry_time": stamp(index), "exit_time": stamp(index + 6)})
+    return rows
+
+
+class LossReviewTests(unittest.TestCase):
+    def test_the_states_find_the_trades_taken_against_the_trend(self):
+        bars = rising_bars()
+        found = loss_review.states(trades_on(bars), bars, "5m")
+        against = found["trend"]["against"]
+        self.assertEqual(against[1], 20)                      # every short
+        self.assertEqual(against[2], 0)
+        self.assertLess(against[3], 0)                        # lost in the first half
+        self.assertLess(against[4], 0)                        # and in the second
+        self.assertEqual(found["trend"]["with"][2], found["trend"]["with"][1])
+        review = loss_review.findings(found, "5m")
+        self.assertEqual(review[0]["key"], "trend")
+        self.assertTrue(review[0]["steady"])
+        self.assertIn("against the 40-hour trend", review[0]["finding"])
+        self.assertIn("in both halves of the run", review[0]["finding"])
+        self.assertIn("480 bars", review[0]["guard"])
+        line = loss_review.lines(review)[0]
+        self.assertTrue(line.startswith("Does it lose when the trade goes against the bigger trend?"))
+
+    def test_a_small_run_and_a_run_with_no_losing_state_raise_nothing(self):
+        bars = rising_bars()
+        self.assertEqual(loss_review.states(trades_on(bars)[:5], bars, "5m"), {})
+        winners = [{**trade, "pnl": 100.0} for trade in trades_on(bars)]
+        self.assertEqual(loss_review.findings(loss_review.states(winners, bars, "5m"), "5m"), [])
+
+    def test_a_state_reads_only_bars_up_to_the_entry(self):
+        bars = rising_bars()
+        trades = trades_on(bars)
+        cut = [trade for trade in trades if trade["entry_time"] <= stamp(1500)]
+        early = loss_review.states(cut, bars[:1502], "5m")
+        whole = loss_review.states(cut, bars, "5m")
+        self.assertEqual(early, whole)
+
+    def test_every_new_script_is_asked_the_questions_and_reads_the_last_reviews(self):
+        text = creation_template.fill_prompt("NQ", "5-minute", examples=[], timeframe="5m", reviews=[
+            {"title": "Draft A", "review": ["Would a VWMA slope have kept it out of these trades? 30 of 90 lost. Guard: add it."]}])
+        self.assertIn("ask where this entry will lose", text)
+        self.assertIn("The bigger trend may be right, but is it there right now?", text)
+        self.assertIn("Is it trading chop", text)
+        self.assertIn("Draft A:", text)
+        self.assertIn("30 of 90 lost", text)
+
+    def test_a_revision_gets_the_draft_its_result_and_the_guard(self):
+        text = creation_template.fill_prompt("NQ", "5-minute", examples=[], revise={
+            "name": "created_a.pine", "result": "$20,000 profit, 41% won.",
+            "findings": ["Is it trading chop? 30 of 90 lost. Guard: add a chop guard."], "fill": "x = 1\nlong_signal = true"})
+        self.assertTrue(text.startswith("Revise YOUR PART of the draft below for NQ"))
+        self.assertIn("$20,000 profit", text)
+        self.assertIn("Guard: add a chop guard.", text)
+        self.assertIn("long_signal = true", text)
+        self.assertNotIn("Fill in the template below with a new", text)
+        self.assertNotIn("ask where this entry will lose", text)
+
+    def test_the_fill_is_read_back_from_a_built_script(self):
+        script = creation_template.template("T", "lib", "a = input.int(1, 'A', minval=1, maxval=5)\nlong_signal = a > 0\nshort_signal = false")
+        self.assertEqual(creation_template.fill_of(script).splitlines()[0], "a = input.int(1, 'A', minval=1, maxval=5)")
+        self.assertEqual(creation_template.fill_of("//@version=5\nstrategy('x')"), "")
+
+
+class RevisionTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        for name, value in (("REVISIONS_PATH", root / "revisions.json"), ("TARGETS_PATH", root / "targets.json"),
+                            ("QUEUE_PATH", root / "queue.json"), ("LESSONS_PATH", root / "lessons.json")):
+            patch = mock.patch.object(strategy_team, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        bars = rising_bars()
+        self.states = loss_review.states(trades_on(bars), bars, "5m")
+        self.fill = "a = input.int(1, 'A', minval=1, maxval=5)\nlong_signal = a > 0\nshort_signal = false"
+        self.source = creation_template.template("T", "lib", self.fill)
+
+    def trial(self, profit: float) -> dict:
+        return {"net_profit": profit, "max_drawdown": 3000.0, "trades": 58, "win_rate": 65.5, "states": self.states}
+
+    def test_a_profitable_draft_under_the_bar_goes_back_once(self):
+        board = Board()
+        review, asked = strategy_team._review_draft(board, "created_a.pine", "NQ", "5m", "5-minute", [self.trial(9200.0)], self.source)
+        self.assertTrue(asked)
+        self.assertIn("against the 40-hour trend", review[0])
+        texts = [m["text"] for m in board.snapshot()["messages"]]
+        self.assertTrue(any(text.startswith("Loss review of created_a.pine") for text in texts))
+        self.assertIsNone(strategy_team.take_revision("15m"))
+        request = strategy_team.take_revision("5m")
+        self.assertEqual((request["name"], request["root"], request["fill"]), ("created_a.pine", "NQ", self.fill))
+        self.assertIn("$9,200 profit", request["result"])
+        self.assertIsNone(strategy_team.take_revision("5m"))
+
+    def test_a_draft_that_passed_and_a_revision_are_not_sent_back(self):
+        board = Board()
+        review, asked = strategy_team._review_draft(board, "created_a.pine", "NQ", "5m", "5-minute", [self.trial(9200.0)], self.source, passed=True)
+        self.assertTrue(review)
+        self.assertFalse(asked)
+        strategy_team.enqueue_script("created_a_2.pine", target={"root": "NQ", "timeframe": "5m", "revision_of": "created_a.pine"}, front=True)
+        self.assertTrue(strategy_team.is_revision("created_a_2.pine"))
+        _review, asked = strategy_team._review_draft(board, "created_a_2.pine", "NQ", "5m", "5-minute", [self.trial(9200.0)], self.source)
+        self.assertFalse(asked)
+
+    def test_a_revision_is_next_in_engine_4s_queue(self):
+        strategy_team.enqueue_script("created_old.pine", target={"root": "ES", "timeframe": "5m"})
+        strategy_team.enqueue_script("created_a_2.pine", target={"root": "NQ", "timeframe": "5m", "revision_of": "created_a.pine"}, front=True)
+        self.assertEqual(strategy_team.take_queued_script(), "created_a_2.pine")
+        self.assertEqual(strategy_team.target_for("created_a_2.pine"), ("NQ", "5m"))
+        self.assertFalse(strategy_team.is_revision("created_old.pine"))
+
+    def test_the_developer_revises_before_it_waits_on_the_backlog(self):
+        board = Board()
+        strategy_team.request_revision("created_a.pine", "NQ", "5m", loss_review.findings(self.states, "5m"), "result", self.fill)
+        calls = []
+
+        def handoff(board_, cards, source_name, desk, library_note="", target=None, revise=None):
+            calls.append((source_name, target, (revise or {}).get("name")))
+            board_.cancel.set()
+            return "queued"
+
+        desk = {"timeframe": "5m", "label": "5-minute", "strategy_developer": "5 min strategy developer"}
+        with mock.patch.object(strategy_team, "_read_queue", return_value=["d.pine"] * strategy_team.QUEUE_LIMIT), \
+                mock.patch.object(strategy_team, "handoff", handoff):
+            strategy_team.run_chart_creation(board, threading.Event(), desk)
+        self.assertEqual(calls, [("a loss review", "NQ", "created_a.pine")])
+
+    def test_the_next_drafts_on_the_chart_read_the_review(self):
+        strategy_team.record_lesson({"name": "a", "title": "A", "instrument": "NQ", "timeframe": "5m", "review": ["Q? F. Guard: G."]})
+        strategy_team.record_lesson({"name": "b", "title": "B", "instrument": "ES", "timeframe": "5m", "review": ["Q2? F2. Guard: G2."]})
+        strategy_team.record_lesson({"name": "c", "title": "C", "instrument": "NQ", "timeframe": "5m"})
+        self.assertEqual([row["name"] for row in strategy_team.review_lessons("NQ", "5m")], ["a"])
+        self.assertEqual([row["name"] for row in strategy_team.review_lessons("GC", "5m")], ["a", "b"])
+        self.assertEqual(strategy_team.review_lessons("NQ", "15m"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

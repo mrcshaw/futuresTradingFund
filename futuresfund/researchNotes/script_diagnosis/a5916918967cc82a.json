@@ -146,8 +146,12 @@
   ]
  },
  "reviewed": [
+  "30 GC 5m",
   "7 ES 15m",
-  "7 ES 5m"
+  "7 ES 1h",
+  "7 ES 5m",
+  "90 ES 15m",
+  "90 ES 5m"
  ],
  "empty_charts": [
   "GC 1h"

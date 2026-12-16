@@ -1,0 +1,33 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The last change (sess_end_hr 16\u219212) cut the run to one trade and a $73.5 loss, moving farther from the goal, and the desk requires the session to flatten at 16:00 New York, so the end hour returns to 16.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "multi": 8.0,
+   "filter_sig": false,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "multi": 8.0,
+   "filter_sig": false,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 12
+  },
+  "redesign": false
+ },
+ "version": 5
+}

@@ -1,0 +1,34 @@
+{
+ "reviewed": [
+  "7 GC 15m"
+ ],
+ "answer": {
+  "because": "The last 5 runs were frozen \u2014 every input the search moved (stop_dollars, er_len, er_min, entry_start, entry_end, flat_at, desk limits) produced the identical profit, drawdown, and trade count, which means the script's logic is ignoring those inputs at the current settings. The script is sound (it reads stop_dollars and tp_dollars correctly), but the entry conditions are too restrictive at er_len=7, er_min=0.4, and the current entry window, producing only 4 trades. The measured attempts show tha",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "sess_end_hr": 16,
+   "stop_dollars": 250,
+   "er_len": 10,
+   "er_min": 0.4,
+   "use_trail": true,
+   "entry_start": 940,
+   "entry_end": 1500,
+   "flat_at": 1555
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "sess_end_hr": 16,
+   "stop_dollars": 250,
+   "er_len": 7,
+   "er_min": 0.4,
+   "use_trail": true,
+   "entry_start": 940,
+   "entry_end": 1500,
+   "flat_at": 1555
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

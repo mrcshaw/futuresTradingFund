@@ -1,0 +1,37 @@
+{
+ "reviewed": [
+  "30 GC 5m"
+ ],
+ "answer": {
+  "because": "profit ($18,493) is already far above the $3,635 the 30-day stage needs, so the miss is the 51.4% win rate against the 60% required, and the losing side of the book is the XS/XL exits (12 short-stop trades -502, 8 reversal trades -1,088) that come from entering on the breakout bar itself with confirm_candles=1; confirm_candles is the entry input the search moves most (8,339 moves), so requiring two confirming candles drops the marginal POC breaks that die into those exits while leaving far more ",
+  "script": null,
+  "params": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "profile_lookback": 20,
+   "profile_rows": 50,
+   "vwma_len": 20,
+   "confirm_candles": 2,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 2,
+   "stop_dollars": 750.0,
+   "tp_dollars": 1000.0
+  },
+  "settings": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "profile_lookback": 20,
+   "profile_rows": 50,
+   "vwma_len": 20,
+   "confirm_candles": 1,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 2,
+   "stop_dollars": 750.0,
+   "tp_dollars": 1000.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

@@ -1,5 +1,21 @@
 {
   "engine": "pinets-1",
   "objective": "micro-ratio@3000/2500",
-  "rows": []
+  "rows": [
+    {
+      "id": "added_final_nq_open_roc_band_re_entry_any_chart-82084902d256",
+      "title": "Final NQ Open ROC + Band Re-entry Any Chart",
+      "script": "Final NQ Open ROC + Band Re-entry Any Chart",
+      "file": "added_final_nq_open_roc_band_re_entry_any_chart_82084902.pine",
+      "contract": "NQ1!",
+      "contract_label": "Nasdaq",
+      "timeframe": "5m",
+      "net_profit": null,
+      "max_drawdown": null,
+      "trades": null,
+      "kind": "Added",
+      "primary": true,
+      "added_at": "2026-12-16 01:00"
+    }
+  ]
 }

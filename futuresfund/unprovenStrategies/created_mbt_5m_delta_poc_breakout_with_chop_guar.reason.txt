@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the MBT 5-minute chart. The library keeps a strategy after at least 59 trades. This run has 37, so it was not filed. created_mbt_5m_delta_poc_breakout_with_chop_guar.pine was kept in unprovenStrategies and is not tested again.

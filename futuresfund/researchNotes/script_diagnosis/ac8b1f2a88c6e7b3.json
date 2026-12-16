@@ -1,4 +1,26 @@
 {
  "stalled": true,
- "version": 5
+ "version": 5,
+ "reviewed": [
+  "7 YM 1h"
+ ],
+ "answer": {
+  "because": "The 7-day run had 2 trades, 0% win rate, -$242 profit, and the biggest loss (-$121) exceeded the biggest win, failing the 80% win rate and loss-size requirements. The 21-session measurement shows rsi_len=5 improved profit from -1914 to -580 with fewer trades (20 vs 44), indicating better signal quality that should produce a higher win rate.",
+  "script": null,
+  "params": {
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "sess_end_hr": 16,
+   "rsi_len": 5,
+   "cooldown_bars": 3
+  },
+  "settings": {
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "sess_end_hr": 16,
+   "rsi_len": 14,
+   "cooldown_bars": 3
+  },
+  "redesign": false
+ }
 }

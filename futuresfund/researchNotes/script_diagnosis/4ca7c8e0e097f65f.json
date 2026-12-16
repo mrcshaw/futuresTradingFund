@@ -1,33 +1,44 @@
 {
  "reviewed": [
+  "30 ES 5m",
   "30 YM 15m",
   "30 YM 5m",
-  "90 ES 5m"
+  "365 GC 5m",
+  "90 ES 5m",
+  "90 GC 5m"
  ],
  "answer": {
-  "because": "The measured miss is 8 trades and $5,112 profit, below the 30-day needs of 9 trades and $9,692. The only measured session change that raises the trade count to at least 9 while keeping positive profit is use_session False, with 23 trades and $3,209.5.",
+  "because": "The 90-day run misses the win-rate gate at 51.8% versus the required 55% for $38,846, and the measured cooldown attempts show shorter cooldown_bars raised both profit and win rate.",
   "script": null,
   "params": {
-   "stop_dollars": 2000,
-   "tp_dollars": 2500,
-   "vidya_length": 10,
+   "desk_trade_side": "short",
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "vidya_length": 19,
    "vidya_momentum": 20,
-   "band_distance": 4.16,
-   "cooldown_bars": 5,
+   "band_distance": 1.0638,
+   "cooldown_bars": 16,
    "use_session": false,
-   "sess_start_hr": 3,
-   "sess_end_hr": 23
+   "sess_start_hr": 1,
+   "sess_end_hr": 10,
+   "desk_daily_loss": 1875,
+   "desk_daily_profit": 3500,
+   "desk_max_trades_day": 6
   },
   "settings": {
-   "stop_dollars": 2000,
-   "tp_dollars": 2500,
-   "vidya_length": 10,
+   "desk_trade_side": "short",
+   "stop_dollars": 1500,
+   "tp_dollars": 1750,
+   "vidya_length": 19,
    "vidya_momentum": 20,
-   "band_distance": 4.16,
-   "cooldown_bars": 5,
-   "use_session": true,
-   "sess_start_hr": 3,
-   "sess_end_hr": 23
+   "band_distance": 1.0638,
+   "cooldown_bars": 32,
+   "use_session": false,
+   "sess_start_hr": 1,
+   "sess_end_hr": 10,
+   "desk_daily_loss": 1875,
+   "desk_daily_profit": 3500,
+   "desk_max_trades_day": 6
   },
   "redesign": false
  },

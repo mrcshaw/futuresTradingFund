@@ -403,7 +403,7 @@ def _ladder_line() -> str:
 
     return (
         f"On the full-size chart every dollar stop starts at ${STOP_LADDER[0]:,.0f}, whatever the script wrote. "
-        f"The stop rises through {dollar_list(STOP_LADDER)}, the largest stop (maxval={STOP_CAP:.0f}), then the take profit rises with no maximum. "
+        f"The stop rises through {dollar_list(STOP_LADDER)}, the largest stop (maxval={STOP_CAP:.0f}), then the take profit rises, no further than an average session moves on the chart. "
         f"The trades are counted on the micro, so those stops are {dollar_list([rung / 10 for rung in STOP_LADDER])} on one micro, plus the commission. "
     )
 
@@ -473,7 +473,7 @@ def _brief(script: str, trials: list[dict], current: dict, why: str = "", respon
         why,
         acceptance_line(),
         f"A result whose risk on one trade is above ${sizing['risk_cap']:,.0f} at one micro stays off. "
-        f"The dollar stop on the full-size chart stays at or under ${STOP_CAP:,.0f} (maxval={STOP_CAP:.0f}), and the take profit stays larger than the stop with no maximum.",
+        f"The dollar stop on the full-size chart stays at or under ${STOP_CAP:,.0f} (maxval={STOP_CAP:.0f}), and the take profit stays larger than the stop and no larger than an average session moves, so the trade finishes inside the session.",
         "The stop and the take profit in the settings are dollars on the full-size chart. Each attempt's profit, drawdown and largest loss "
         "are for one micro for each contract the script trades, and the solved size is named beside them.",
         "The stop holds at the entry price for the whole trade. Never move it with the close, and never let it move away from a losing trade. If a loss runs past the stop, repair that.",

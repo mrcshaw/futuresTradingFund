@@ -1,0 +1,32 @@
+{
+ "reviewed": [
+  "7 CL 15m",
+  "7 CL 5m"
+ ],
+ "answer": {
+  "because": "The best 7-day run is only $34 with PF 1.133 and a -$51 loss versus a $29 win, and lookback is the next measured lever after the fixed 16:00 session, so try the measured 30-bar POC profile.",
+  "script": null,
+  "params": {
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "sess_end_hr": 16,
+   "lookback": 30,
+   "cooldown_bars": 1,
+   "desk_daily_loss": 150,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 4
+  },
+  "settings": {
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "sess_end_hr": 16,
+   "lookback": 60,
+   "cooldown_bars": 1,
+   "desk_daily_loss": 150,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 4
+  },
+  "redesign": false
+ },
+ "version": 5
+}

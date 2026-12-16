@@ -1,0 +1,43 @@
+{
+ "reviewed": [
+  "7 M2K 15m",
+  "7 M2K 5m"
+ ],
+ "answer": {
+  "because": "Every recent attempt bled with only 2\u20133 trades and a 0.0 profit factor, and the single probe that beat the baseline on profit, drawdown and trade count at once was the profile resolution \u2014 profile_rows at 5 gave profit 1074.0, drawdown 657.5 and 6 trades against 577.0 / 716.5 / 3 at 10 rows, and profile_rows is the input that moved profit the most in the search history ($34,811 over 3836 moves). Cutting the profile to 5 rows widens each price row, so the point-of-control zone carries more volume",
+  "script": null,
+  "params": {
+   "profile_lookback": 113,
+   "profile_rows": 5,
+   "min_delta_pct": 5.0,
+   "min_slope": 0.0,
+   "confirm_candles": 1,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "stop_dollars": 250.0,
+   "tp_dollars": 500.0,
+   "use_breakeven": false,
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3"
+  },
+  "settings": {
+   "profile_lookback": 113,
+   "profile_rows": 10,
+   "min_delta_pct": 5.0,
+   "min_slope": 0.0,
+   "confirm_candles": 1,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 8,
+   "stop_dollars": 250.0,
+   "tp_dollars": 500.0,
+   "use_breakeven": false,
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3"
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

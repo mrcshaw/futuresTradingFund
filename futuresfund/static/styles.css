@@ -304,6 +304,24 @@ h1 { margin: 0; font-size: 22px; font-weight: 650; }
   white-space: nowrap;
 }
 
+/* The TradingView alert light (owner, 2026-12-10): green while minute alerts arrive, red after three quiet minutes. */
+.alert-light { position: relative; }
+.alert-light > button {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--line); border-radius: 0; padding: 6px 12px;
+  background: var(--panel); color: inherit; white-space: nowrap; cursor: pointer;
+}
+.alert-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.alert-light[data-state="green"] .alert-dot { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.alert-light[data-state="red"] .alert-dot { background: var(--red); box-shadow: 0 0 6px var(--red); }
+.alert-light[data-state="red"] > button { border-color: var(--red); color: var(--red); }
+.alert-light-detail {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(560px, 90vw);
+  border: 1px solid var(--line); background: var(--bg); padding: 12px; font-size: 13px;
+}
+.alert-light-detail p { margin: 0 0 8px; }
+.alert-light-detail code { display: block; word-break: break-all; padding: 6px; background: var(--panel); margin: 4px 0 8px; }
+
 .lead {
   border-bottom: 1px solid var(--line);
   padding: 12px 22px 14px;
@@ -474,6 +492,9 @@ button.chart-tab-close {
 .library-tools { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin: 8px 0 12px; }
 .library-tools[hidden] { display: none; }
 .row-delete { padding: 4px 8px; font-size: 12px; }
+.recent-good { color: #22c55e; font-weight: 600; }
+.recent-warn { color: #f59e0b; font-weight: 600; }
+.recent-bad { color: #ef4444; font-weight: 600; }
 #chart-open[hidden] { display: none; }
 #library { overflow-x: auto; }
 #library-table tbody tr, #untested-table tbody tr { cursor: pointer; }
@@ -1383,3 +1404,10 @@ ul.gap-scripts li {
 #singles-table th.sorted { color: var(--text); }
 #singles-table th.sorted[data-dir="asc"]::after { content: " \25B2"; font-size: 0.75em; }
 #singles-table th.sorted[data-dir="desc"]::after { content: " \25BC"; font-size: 0.75em; }
+
+/* Confluence (owner, 2026-12-14): every table sorts by its headings */
+#confluence-table th[data-sort], #confluence-charts th[data-sort], #confluence-members th[data-sort] { cursor: pointer; user-select: none; }
+#confluence-table th.sorted, #confluence-charts th.sorted, #confluence-members th.sorted { color: var(--text); }
+#confluence-table th.sorted[data-dir="asc"]::after, #confluence-charts th.sorted[data-dir="asc"]::after, #confluence-members th.sorted[data-dir="asc"]::after { content: " \25B2"; font-size: 0.75em; }
+#confluence-table th.sorted[data-dir="desc"]::after, #confluence-charts th.sorted[data-dir="desc"]::after, #confluence-members th.sorted[data-dir="desc"]::after { content: " \25BC"; font-size: 0.75em; }
+#confluence td { vertical-align: top; }

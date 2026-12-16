@@ -1,0 +1,52 @@
+{
+ "reviewed": [
+  "7 CL 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run has a 0.0 profit factor and no winning trades. The last move from stop_dollars 500 to 14 moved farther, so restore the $500 stop against the $750 target.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 40,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": false,
+   "adx_len": 63,
+   "adx_smooth": 7,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 50,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "settings": {
+   "stop_dollars": 14,
+   "tp_dollars": 750,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "bb_len": 40,
+   "kc_len": 20,
+   "use_tr": true,
+   "use_adx": false,
+   "adx_len": 63,
+   "adx_smooth": 7,
+   "adx_level": 20.0,
+   "use_wma": true,
+   "wma_len": 120,
+   "desk_daily_loss": 50,
+   "desk_daily_profit": 2350,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 10
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "stalled": true
+}

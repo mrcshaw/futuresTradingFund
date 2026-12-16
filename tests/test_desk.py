@@ -30,6 +30,8 @@ NAMES = {
     "Blend researcher",
     "Evaluation researcher",
     "Trend researcher",
+    "Streak researcher",
+    "Confluence researcher",
     "Systems Administrator",
     "Compliance & Operations",
     "Ingestion",

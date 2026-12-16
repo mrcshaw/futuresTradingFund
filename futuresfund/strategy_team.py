@@ -46,9 +46,11 @@ CREATION_ATTEMPTS = 100
 CREATION_CHART = "5m"
 QUEUE_PATH = NOTES / "creation_queue.json"
 TARGETS_PATH = NOTES / "creation_targets.json"   # the instrument and chart each draft was written for
+REVISIONS_PATH = NOTES / "creation_revisions.json"   # drafts the loss review sends back to their developer, once each
 _LIBRARY_SEEN: set[str] = set()
 CONFIRM_CHARTS = ("15m",)
 MAX_SENT_BACK = 3
+QUEUE_LIMIT = 20               # drafts waiting for engine 4 before the writers pause
 _create_lock = threading.Lock()
 CARDS_PATH = NOTES / "strategy_cards.json"
 LESSONS_PATH = NOTES / "creation_lessons.json"
@@ -1250,7 +1252,11 @@ def prepare_backtest(source: str, root: str) -> str:
         point = point_value(root)
     except ValueError:
         point = 50.0
-    converted, _note = convert_atr_exit(ensure_session(ensure_costs(source)), point, root=root)
+    # Every script the desk runs is Pine version 5 (owner, 2026-12-14: "for the scripts that have version=6 replace
+    # with version=5"). A version 6 script is converted so that it divides as it did; one that cannot be is left.
+    from futuresfund.pine_version5 import as_version_5
+
+    converted, _note = convert_atr_exit(ensure_session(ensure_costs(as_version_5(source))), point, root=root)
     prepared = ensure_risk_management(converted, point)
     fixed, _notes = repair_for_pine(prepared)
     # A dollar stop written with a lower maxval (the desk's old $700) may go up to risk_style.STOP_CAP.
@@ -1671,6 +1677,23 @@ def _stop_points(dollars: float, point_value: float) -> str:
     return f"{int(points)}" if points >= 1 else f"{points:.3f}".rstrip("0").rstrip(".")
 
 
+def _trend_line(target: str | None) -> str:
+    """One line for a target that is trending now (owner, 2026-12-03: research the markets that are trending)."""
+    if not target:
+        return ""
+    try:
+        from futuresfund.trend_blend import sides_in_use
+
+        side = sides_in_use().get(str(target).upper())
+    except Exception:
+        return ""
+    if side not in ("long", "short"):
+        return ""
+    way = "down" if side == "short" else "up"
+    return (f"{target} is trending {way} now, and the trend blends trade only its {side}s while the trend lasts. "
+            f"Write the entries so the {side}s pay in a market moving {way}; the desk side switch sets the side.")
+
+
 def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_limit: int = 5200, chart: str | None = None, library_note: str = "", target: str | None = None) -> str:
     """Ask for one new script, written from scratch from successful backtests.
 
@@ -1733,6 +1756,7 @@ def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_li
             f"{results_line()} Those golden figures are for one full-size contract; one micro makes a tenth of them. "
             f"Aim for a profit / drawdown like that on {target}."
         ) if target else results_line(),
+        *[line for line in (_trend_line(target),) if line],
         "Delta volume breakout results that clear the acceptance, by instrument: " + " ".join(coverage_lines()),
         *_input_effect_lines(),
         "",
@@ -1812,12 +1836,12 @@ def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_li
         "The take profit stays on the last close on purpose, so a winner can run. Do not lock it to the entry price. "
         "A created script that shows no profit after 20 attempts is scrapped, and a new script is written. "
         "Do not put a created script in the learning folder until one run clears the acceptance. "
-        f"The stop is not larger than ${stop_cap:,} on the full-size chart. The take profit has no maximum. use_trail stays false. "
+        f"The stop is not larger than ${stop_cap:,} on the full-size chart. The take profit is no larger than an average session moves on the chart. use_trail stays false. "
         "Write the stop and the take profit in dollars. Do not set the exit with atr_len, stop_mult, tp_mult, atr_mult_sl, or atr_mult_tp, and do not write atr * stop_mult as the stop. "
         "An exit like that is converted to the dollar stop before the backtest: the ATR distance becomes stop_dollars / pv and the multiplier is removed, because changing a multiplier does not keep the loss inside the dollar stop. "
         "On every bar, if strategy.position_size is not zero and stop_dollars is not na and strategy.openprofit is at or below minus stop_dollars, strategy.close_all(comment=\"Open P&L > SL Risk\"). "
         f"On the full-size chart every dollar stop starts at ${STOP_LADDER[0]:,.0f}. The search measures stops of {dollar_list(STOP_LADDER)}, "
-        "and the take profit on steps up to $10,000. There is no maximum on the take profit. "
+        "and the take profit on steps up to $10,000. The take profit stays inside how far an average session moves, so the trade finishes in the session. "
         f"On one micro those stops are {dollar_list([rung / 10 for rung in STOP_LADDER])}, plus the commission. "
         "The stop is checked on every price of the bar. A fill past the stop on a gap or thin volume is accepted. "
         f"Do not write a script that takes more than {TRADE_SAVE_MAX} trades a year; the desk would have to cut its trades with daily limits and a longer cooldown. "
@@ -1962,17 +1986,24 @@ def _read_queue(path: Path | None = None) -> list[str]:
     return [str(row) for row in rows if str(row).strip()] if isinstance(rows, list) else []
 
 
-def enqueue_script(name: str, path: Path | None = None, target: dict | None = None) -> None:
-    """Engine 4 develops this file next. Writers do not wait for that backtest. target is the instrument and chart it was written for."""
+def enqueue_script(name: str, path: Path | None = None, target: dict | None = None, front: bool = False) -> None:
+    """Engine 4 develops this file next. Writers do not wait for that backtest. target is the instrument and chart it was written for.
+
+    front puts it ahead of the drafts already waiting: a revision answers a question engine 4 just raised."""
     queue_file = path or QUEUE_PATH
     with _create_lock:
         rows = _read_queue(queue_file)
-        rows.append(name)
+        if front:
+            rows.insert(0, name)
+        else:
+            rows.append(name)
         queue_file.parent.mkdir(parents=True, exist_ok=True)
         queue_file.write_text(json.dumps({"kind": "creation_queue", "scripts": rows}, indent=1), encoding="utf-8")
         if target:
             kept = _read_targets()
             kept[name] = {"root": str(target.get("root") or "ES").upper(), "timeframe": str(target.get("timeframe") or CREATION_CHART)}
+            if target.get("revision_of"):
+                kept[name]["revision_of"] = str(target["revision_of"])
             TARGETS_PATH.parent.mkdir(parents=True, exist_ok=True)
             TARGETS_PATH.write_text(json.dumps(kept, indent=1), encoding="utf-8")
 
@@ -2000,6 +2031,103 @@ def target_for(name: str) -> tuple[str, str]:
         timeframe = CREATION_CHART
     root = str(row.get("root") or "ES").upper()
     return (root if root in ENGINE_ROOTS else "ES"), timeframe
+
+
+# ----- the loss review (owner, 2026-12-07): where a draft's losses sit, and one revision that answers it
+
+def loss_findings(trials, timeframe: str) -> list[dict]:
+    """The loss review of a draft's best run: the market states its losses sit in (loss_review.findings)."""
+    from futuresfund import loss_review
+    from futuresfund.objective import research_rank
+
+    rows = [row for row in trials or () if isinstance(row, dict) and row.get("states")]
+    if not rows:
+        return []
+    return loss_review.findings(max(rows, key=research_rank).get("states"), timeframe)
+
+
+def is_revision(name: str) -> bool:
+    return bool((_read_targets().get(name) or {}).get("revision_of"))
+
+
+def _read_revisions() -> list[dict]:
+    try:
+        data = json.loads(REVISIONS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    rows = data.get("revisions") if isinstance(data, dict) else data
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+
+def request_revision(name: str, root: str, timeframe: str, found: list[dict], result: str, fill: str) -> bool:
+    """Send a tested draft back to its chart's developer with the loss review. A revision is never revised again."""
+    from futuresfund import loss_review
+
+    if not found or not fill or is_revision(name):
+        return False
+    with _create_lock:
+        rows = [row for row in _read_revisions() if row.get("name") != name]
+        rows.append({"name": name, "root": str(root).upper(), "timeframe": timeframe, "result": result,
+                     "findings": loss_review.lines(found), "fill": fill, "time": _now()})
+        REVISIONS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        REVISIONS_PATH.write_text(json.dumps({"kind": "creation_revisions", "revisions": rows[-50:]}, indent=1), encoding="utf-8")
+    return True
+
+
+def take_revision(timeframe: str) -> dict | None:
+    """The oldest draft waiting to be revised on this chart."""
+    with _create_lock:
+        rows = _read_revisions()
+        for index, row in enumerate(rows):
+            if str(row.get("timeframe")) == str(timeframe):
+                rows.pop(index)
+                REVISIONS_PATH.write_text(json.dumps({"kind": "creation_revisions", "revisions": rows}, indent=1), encoding="utf-8")
+                return row
+    return None
+
+
+def review_lessons(root: str, timeframe: str, limit: int = 3) -> list[dict]:
+    """The newest creation lessons for this instrument and chart that carry a loss review."""
+    rows = [row for row in _read_lessons() if row.get("review") and str(row.get("timeframe")) == str(timeframe)]
+    same = [row for row in rows if str(row.get("instrument") or "").upper() == str(root).upper()]
+    return (same or rows)[-limit:]
+
+
+def _review_draft(board, name: str, root: str, timeframe: str, label: str, trials, source: str, passed: bool = False) -> tuple[list[str], bool]:
+    """Ask where the draft's losses sit, post it, and send a draft that can be answered back for one revision.
+
+    Returns the review's lines and whether a revision was asked for. A draft is sent back when its best run made
+    money, or would have without the trades in the first finding's state. A draft that cleared the acceptance
+    (passed) keeps its review and is not sent back.
+    """
+    from futuresfund import creation_template, loss_review
+    from futuresfund.objective import research_rank
+
+    found = loss_findings(trials, timeframe)
+    if not found:
+        return [], False
+    shown = loss_review.lines(found)
+    board.post(LESSON_WRITER, f"Loss review of {name} on the {root} {label} chart. " + " ".join(shown), kind="report", channel=LESSON_WRITER)
+    rows = [row for row in trials or () if isinstance(row, dict) and row.get("states")]
+    best = max(rows, key=research_rank) if rows else {}
+    try:
+        profit = float(best.get("net_profit") or 0)
+    except (TypeError, ValueError):
+        profit = 0.0
+    if passed or (profit <= 0 and found[0]["without"] <= 0):
+        return shown, False
+    result = (f"${profit:,.0f} profit, ${float(best.get('max_drawdown') or 0):,.0f} drawdown, {best.get('trades')} trades, "
+              f"{best.get('win_rate')}% won on the last year of the {root} {label} chart. It did not clear the acceptance.")
+    asked = request_revision(name, root, timeframe, found, result, creation_template.fill_of(source))
+    if asked:
+        board.post(
+            LESSON_WRITER,
+            f"{name} goes back to the {label} strategy developer once, to add a guard for the first finding. "
+            "Engine 4 tests the revision next.",
+            kind="log",
+            channel=LESSON_WRITER,
+        )
+    return shown, asked
 
 
 def take_queued_script(path: Path | None = None) -> str:
@@ -2040,15 +2168,47 @@ def run_chart_creation(board, pause, desk: dict) -> None:
             if not _sleep(board, pause, 5):
                 return
             continue
+        revise = take_revision(str(desk.get("timeframe") or CREATION_CHART))
+        if revise:
+            # The loss review sent a tested draft back: its developer adds the guard, and engine 4 tests it next.
+            board.set_status(developer, "working")
+            board.set_task(developer, f"Revising {revise['name']} after its loss review", working=True)
+            board.post(
+                developer,
+                f"Revising {revise['name']} for {revise['root']}: " + " ".join((revise.get("findings") or [])[:1]),
+                kind="log",
+                channel=developer,
+            )
+            outcome = handoff(board, [], "a loss review", desk, target=revise["root"], revise=revise)
+            if board.cancel.is_set() or outcome == "stopped":
+                return
+            continue
+        waiting = len(_read_queue())
+        if waiting >= QUEUE_LIMIT:
+            # Engine 4 tests one draft at a time; writing more only lengthens the wait (owner, 2026-12-07: 2,179
+            # drafts were queued and none had been tested in days).
+            if not announced:
+                board.post(
+                    developer,
+                    f"{waiting:,} drafts are waiting for engine 4, so the {label} strategy developer stops writing until "
+                    f"fewer than {QUEUE_LIMIT} wait.",
+                    kind="log",
+                    channel=developer,
+                )
+                announced = True
+            board.set_activity(developer, f"Waiting: {waiting:,} drafts are queued for engine 4.")
+            if not _sleep(board, pause, 60):
+                return
+            continue
         announced = False
         board.set_status(developer, "working")
-        board.set_task(developer, f"Writing a new {label} strategy from scratch", working=True)
+        board.set_task(developer, f"Writing a new {label} strategy from the library's best strategies", working=True)
         ready = [card for card in measured_cards(saved_cards()) if not team_wrote(str(card.get("file") or ""))]
         library_note, library_ids = new_library_lines()
-        source_name = "the successful backtests" if library_note else "from scratch"
+        source_name = "the successful backtests" if library_note else "the library's best strategies"
         board.post(
             developer,
-            f"Writing a new {label} strategy from scratch from {source_name}. Engine 4 will develop it.",
+            f"Writing a new {label} strategy from {source_name}. Engine 4 will develop it.",
             kind="log",
             channel=developer,
         )
@@ -2074,38 +2234,59 @@ def run_chart_creation(board, pause, desk: dict) -> None:
             return
 
 
-def handoff(board, cards: list[dict], source_name: str, desk: dict, library_note: str = "", target: str | None = None) -> str:
-    """Write one delta volume breakout script for one instrument and queue it for engine 4.
+def handoff(board, cards: list[dict], source_name: str, desk: dict, library_note: str = "", target: str | None = None,
+            revise: dict | None = None) -> str:
+    """Write one script of the developers' focus (creation_focus: an opening-range strategy since 2026-12-15) for one
+    instrument and queue it for engine 4.
 
-    The chart engines study it only after one of engine 4's runs clears the acceptance.
+    The chart engines study it only after one of engine 4's runs clears the acceptance. With revise (a draft the
+    loss review sent back), the developer adds the guard to that draft's own part and the revision goes to the
+    front of engine 4's queue.
     """
-    from futuresfund.delta_core import CORE_TEXT, has_core, next_target
+    from futuresfund.creation_focus import CORE_NAMES, CORE_TEXT, LABEL, has_core
+    from futuresfund.delta_core import next_target
     from futuresfund.learn import file_indicators, pine_facts
 
     developer = desk["strategy_developer"]
     label = desk["label"]
     timeframe = str(desk.get("timeframe") or CREATION_CHART)
     root = (target or next_target(timeframe)).upper()
-    reply = _ask(
-        board,
-        developer,
-        f"Writing one delta volume breakout script for {root} on the {label} chart after {source_name}",
-        prompt_for(cards, chart=label, library_note=library_note, target=root),
-    )
-    if board.cancel.is_set():
-        return "stopped"
-    written = extract_pine(reply)
-    # repair_pine converts an ATR exit to the dollar stop; the note says so on the board. Both run on this
-    # draft's contract: $2,000 and $2,500 on a full-size chart ($50 and $100 for a draft on a micro chart).
+    # The developer fills in the desk's template from the strategy library's scripts (owner, 2026-12-04):
+    # the version line, strategy(), the stop, the session, and the entries and exits are the desk's.
+    # A reply that cannot be used is sent back once with the reason before it counts as sent back.
+    from futuresfund import creation_template
     from futuresfund.research_rules import chart_root
 
-    with chart_root(root):
-        _converted, atr_note = convert_atr_exit(written)
-        source = repair_pine(written)
-        # Checked on the chart it is written for: a micro's $10 stop is one micro's tick, not the full size's.
-        problems = pine_problems(source)
-    if source and not problems and not has_core(source):
-        problems = [f"It is not a delta volume breakout. Every new script keeps {CORE_TEXT}."]
+    examples = [] if revise else creation_template.library_examples(root)
+    reviews = [] if revise else review_lessons(root, timeframe)
+    problems_text, previous, atr_note, source, problems = "", "", "", "", []
+    for _round in range(2):
+        reply = _ask(
+            board,
+            developer,
+            (f"Revising {revise['name']} for {root} on the {label} chart after its loss review" if revise else
+             f"Filling in the template with {LABEL} for {root} on the {label} chart")
+            + (" (second try)" if problems_text else ""),
+            creation_template.fill_prompt(root, label, examples=examples, problems=problems_text, previous=previous,
+                                          reviews=reviews, revise=revise, timeframe=timeframe),
+        )
+        if board.cancel.is_set():
+            return "stopped"
+        built = creation_template.build(reply, root, label)
+        previous = built["fill"]
+        problems = list(built["problems"])
+        source = ""
+        if not problems:
+            with chart_root(root):
+                _converted, atr_note = convert_atr_exit(built["source"])
+                source = repair_pine(built["source"])
+                # Checked on the chart it is written for: a micro's $10 stop is one micro's tick, not the full size's.
+                problems = pine_problems(source)
+            if not problems and not has_core(source):
+                problems = [f"It is not {LABEL}. Every new script keeps {CORE_TEXT}. {CORE_NAMES}"]
+        if not problems:
+            break
+        problems_text = " ".join(problems)
     title = _title_from(source) if source else "No script"
     if problems:
         board.post(
@@ -2135,14 +2316,17 @@ def handoff(board, cards: list[dict], source_name: str, desk: dict, library_note
         channel=SCRIPT_CHECKER,
     )
     name = _store_created(title, source)
-    enqueue_script(name, target={"root": root, "timeframe": timeframe})
+    enqueue_script(name, target={"root": root, "timeframe": timeframe, "revision_of": (revise or {}).get("name") or ""},
+                   front=bool(revise))
     facts = pine_facts(source) if source else {}
     from futuresfund.exemplars import indicator_names
 
     used = indicator_names(source)
     file_indicators(board, name, source, developer)
     verdict = (
-        f"Queued {name} for engine 4. The {label} strategy developer wrote it for {root} and saved it in draftStrategies. "
+        (f"Queued {name} for engine 4, next in line. It is {revise['name']} revised after its loss review. " if revise else
+         f"Queued {name} for engine 4. ") +
+        f"The {label} strategy developer wrote it for {root} and saved it in draftStrategies. "
         f"Engine 4 develops it on the last year of the {root} {label} chart. "
         "It enters createdStrategies only after one run clears the acceptance. Then the chart engines test it on every instrument."
     )
@@ -2305,6 +2489,12 @@ def _develop_queued(board, pause, name: str) -> str:
         "accepted": False,
         "promoted": "",
     }
+    # The loss review: where the best run's losses sit. It is kept on the lesson, the next drafts on this chart read
+    # it, and a draft it can answer goes back to its developer once.
+    review, _asked = _review_draft(board, name, root, timeframe, label, trials, source,
+                                   passed=any(passes_acceptance(row) for row in trials or ()))
+    if review:
+        lesson["review"] = review
     if getattr(trials, "scrapped", False):
         note = (trials[-1].get("note") if trials else "") or f"{name} was scrapped after 20 attempts with no profit."
         record_lesson({**lesson, "verdict": note})
@@ -2359,7 +2549,7 @@ def _develop_queued(board, pause, name: str) -> str:
             f"{name} was kept in unprovenStrategies and is not tested again."
         )
         if _in_drafts(path) or path.parent == CREATED:
-            set_unproven(path, verdict)
+            set_unproven(path, verdict + ("\n\nLoss review:\n" + "\n".join(f"- {line}" for line in review) if review else ""))
         record_lesson({
             **lesson,
             "net_profit": best.get("net_profit") if best else None,

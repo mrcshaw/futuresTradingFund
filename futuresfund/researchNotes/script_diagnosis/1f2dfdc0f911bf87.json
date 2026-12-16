@@ -128,5 +128,50 @@
   "90 CL 5m"
  ],
  "empty_charts": [],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "answer": {
+  "because": "The wiring is sound \u2014 the strategy.exit stop and limit read stop_dollars and tp_dollars, the open-profit guard enforces the dollar stop, and the session filter is connected (use_session=False takes the run to zero trades) \u2014 but the 100-bar profile is too wide for this 2-minute day-shift breakout: the 21-session run lost $5,256 on 16 trades that all closed short at a 12.5% win rate, and the 25-bar lookback was the only probe that turned the result positive (+$298 on 12 trades, $1,377 drawdown, th",
+  "script": null,
+  "params": {
+   "trade_contracts": 1,
+   "pv": 1000.0,
+   "stop_dollars": 450,
+   "tp_dollars": 750,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 14,
+   "sess_end_mn": 0,
+   "profile_lookback": 25,
+   "poc_zone_pct": 10.0,
+   "delta_min_pct": 81.2496,
+   "pivot_len": 33,
+   "use_reversal": false
+  },
+  "settings": {
+   "trade_contracts": 1,
+   "pv": 1000.0,
+   "stop_dollars": 450,
+   "tp_dollars": 750,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 14,
+   "sess_end_mn": 0,
+   "profile_lookback": 100,
+   "poc_zone_pct": 10.0,
+   "delta_min_pct": 81.2496,
+   "pivot_len": 33,
+   "use_reversal": false
+  },
+  "redesign": false
+ }
 }

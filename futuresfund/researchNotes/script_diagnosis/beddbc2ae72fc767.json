@@ -136,6 +136,7 @@
   "M2K 1h"
  ],
  "version": 5,
- "asks": 1,
- "read": false
+ "asks": 2,
+ "read": true,
+ "repairs": 3
 }

@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the SI 5-minute chart. The drawdown is $88,480, more than the $25,000 limit, so this strategy was not included. created_si_delta_poc_breakout_with_band_trend.pine was kept in unprovenStrategies and is not tested again.

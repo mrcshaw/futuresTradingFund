@@ -1,0 +1,275 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 25,
+   "net_profit": -82.75,
+   "max_drawdown": 91.25,
+   "trades": 4
+  },
+  "tp_dollars": {
+   "value": 62,
+   "net_profit": 127.25,
+   "max_drawdown": 39.0,
+   "trades": 4
+  },
+  "profile_lookback": {
+   "value": 35,
+   "net_profit": 174.25,
+   "max_drawdown": 56.75,
+   "trades": 2
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 237.75,
+   "max_drawdown": 48.0,
+   "trades": 1
+  },
+  "delta_min": {
+   "value": 2.0,
+   "net_profit": 985.0,
+   "max_drawdown": 129.0,
+   "trades": 10
+  },
+  "zone_rows": {
+   "value": 6,
+   "net_profit": -11.0,
+   "max_drawdown": 33.0,
+   "trades": 1
+  },
+  "poc_dom_min": {
+   "value": 4.8,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "side_switch": {
+   "value": 2,
+   "net_profit": 49.5,
+   "max_drawdown": 94.25,
+   "trades": 3
+  },
+  "atr_len": {
+   "value": 56,
+   "net_profit": -64.0,
+   "max_drawdown": 198.5,
+   "trades": 4
+  },
+  "ema_fast_len": {
+   "value": 84,
+   "net_profit": 32.75,
+   "max_drawdown": 14.25,
+   "trades": 1
+  },
+  "ema_slow_len": {
+   "value": 15,
+   "net_profit": -23.5,
+   "max_drawdown": 31.75,
+   "trades": 1
+  },
+  "vwma_len": {
+   "value": 12,
+   "net_profit": 62.0,
+   "max_drawdown": 94.25,
+   "trades": 3
+  },
+  "min_slope_atr": {
+   "value": 0.2,
+   "net_profit": 62.0,
+   "max_drawdown": 94.25,
+   "trades": 3
+  },
+  "vol_ma_len": {
+   "value": 5,
+   "net_profit": -26.5,
+   "max_drawdown": 113.5,
+   "trades": 4
+  },
+  "vol_mult": {
+   "value": 0.5,
+   "net_profit": -228.75,
+   "max_drawdown": 228.75,
+   "trades": 5
+  },
+  "flow_min": {
+   "value": 1.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "brk_atr": {
+   "value": 0.4,
+   "net_profit": -57.75,
+   "max_drawdown": 192.25,
+   "trades": 4
+  },
+  "body_atr": {
+   "value": 1.2,
+   "net_profit": 21.75,
+   "max_drawdown": 33.0,
+   "trades": 2
+  },
+  "max_range_atr": {
+   "value": 0.625,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "cooldown_bars": {
+   "value": 48,
+   "net_profit": 21.75,
+   "max_drawdown": 33.0,
+   "trades": 2
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "slope_len",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 140,
+   "profile_rows": 12,
+   "delta_min": 8.0,
+   "zone_rows": 2,
+   "poc_dom_min": 1.2,
+   "side_switch": 0,
+   "atr_len": 14,
+   "ema_fast_len": 21,
+   "ema_slow_len": 60,
+   "vwma_len": 50,
+   "slope_len": 6,
+   "min_slope_atr": 0.05,
+   "vol_ma_len": 20,
+   "vol_mult": 1.1,
+   "flow_min": 0.25,
+   "brk_atr": 0.1,
+   "body_atr": 0.3,
+   "max_range_atr": 2.5,
+   "cooldown_bars": 12
+  },
+  "net_profit": 38.5,
+  "max_drawdown": 96.0,
+  "trades": 4,
+  "win_rate": 50.0,
+  "profit_factor": 2.116,
+  "biggest_winner": 40.25,
+  "biggest_loser": -23.5,
+  "held_loser": -23.5,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 4,
+    "pnl": 38.5,
+    "favorable": 91.06,
+    "adverse": -43.31
+   }
+  ]
+ },
+ "reviewed": [
+  "30 M2K 1h",
+  "365 SI 1h",
+  "7 PA 15m",
+  "90 MBT 15m",
+  "90 MBT 5m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "answer": {
+  "because": "The take profit is set far beyond what these trades ever reach \u2014 the 17 stop/limit exits made only $2,038 while the 17 session-close exits made $65,413, with typical favorable excursion of just $3,590 on those exits and $5,886 on the session ones \u2014 so the $15,000 limit almost never fires and the year is decided by the $3,000 stop and the 16:00 close, which is why 34 trades gave 47.1% winners, a median week of $0 and losses in 7 of 13 months. Bringing tp_dollars down to a reachable $4,000, still ",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 3000,
+   "tp_dollars": 4000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 140,
+   "profile_rows": 12,
+   "delta_min": 5.0,
+   "zone_rows": 2,
+   "poc_dom_min": 1.2,
+   "side_switch": 0,
+   "atr_len": 7,
+   "ema_fast_len": 84,
+   "ema_slow_len": 90,
+   "vwma_len": 50,
+   "slope_len": 39,
+   "min_slope_atr": 0.05,
+   "vol_ma_len": 20,
+   "vol_mult": 1.1,
+   "flow_min": 0.0625,
+   "brk_atr": 0.1,
+   "body_atr": 0.0938,
+   "max_range_atr": 3.75,
+   "cooldown_bars": 3
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 3000,
+   "tp_dollars": 15000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 140,
+   "profile_rows": 12,
+   "delta_min": 5.0,
+   "zone_rows": 2,
+   "poc_dom_min": 1.2,
+   "side_switch": 0,
+   "atr_len": 7,
+   "ema_fast_len": 84,
+   "ema_slow_len": 90,
+   "vwma_len": 50,
+   "slope_len": 39,
+   "min_slope_atr": 0.05,
+   "vol_ma_len": 20,
+   "vol_mult": 1.1,
+   "flow_min": 0.0625,
+   "brk_atr": 0.1,
+   "body_atr": 0.0938,
+   "max_range_atr": 3.75,
+   "cooldown_bars": 3
+  },
+  "redesign": false
+ },
+ "stalled": true
+}

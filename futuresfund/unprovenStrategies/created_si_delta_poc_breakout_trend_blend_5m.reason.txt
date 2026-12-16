@@ -1,0 +1,5 @@
+No run cleared the acceptance on the last year of the SI 5-minute chart. The drawdown is $92,305, more than the $19,000 limit, so this strategy was not included. created_si_delta_poc_breakout_trend_blend_5m.pine was kept in unprovenStrategies and is not tested again.
+
+Loss review:
+- Is it chasing: entering after price has already run far from its average? 39 of 178 trades were taken more than 3 average bar ranges away from the 55-bar VWMA: 28% won and they lost $8,854, in both halves of the run. The other 139 made $41,221 (32% won). Guard: Limit how far price may be from the VWMA at entry, in average bar ranges, as an input; or wait for a pullback toward the VWMA before entering.
+- Is it trading chop, where price goes back and forth and stops are hit in a row? 98 of 178 trades were taken while price was going sideways (net move under a tenth of its path over 60 bars): 28% won and they lost $7,253. The other 80 made $39,620 (35% won). Guard: Add a chop guard: the net move over the last 60 bars divided by the sum of the bar-to-bar moves must be above an input (start at 0.10) before a signal counts.

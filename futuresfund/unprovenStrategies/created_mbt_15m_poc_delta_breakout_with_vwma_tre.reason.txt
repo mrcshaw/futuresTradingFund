@@ -1,0 +1,5 @@
+No run cleared the acceptance on the last year of the MBT 15-minute chart. The library keeps a strategy after at least 59 trades. This run has 5, so it was not filed. created_mbt_15m_poc_delta_breakout_with_vwma_tre.pine was kept in unprovenStrategies and is not tested again.
+
+Loss review:
+- Is it trading chop, where price goes back and forth and stops are hit in a row? 7 of 19 trades were taken while price was going sideways (net move under a tenth of its path over 60 bars): 29% won and they lost $640, in both halves of the run. The other 12 made $1,323 (58% won). Guard: Add a chop guard: the net move over the last 60 bars divided by the sum of the bar-to-bar moves must be above an input (start at 0.10) before a signal counts.
+- Does it lose when the bigger timeframe shows no trend at all? 12 of 19 trades were taken while the last 40 hours showed no trend: 42% won and they lost $278. The other 7 made $960 (57% won). Guard: Measure the move across the last 160 bars (40 hours) against the chart's usual movement and take no trade while it is small: a ranging market, not a trend.

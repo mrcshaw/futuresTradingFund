@@ -7,7 +7,7 @@
 // The block calculations are the indicator's. Only the drawing (lines, fills, labels) is removed.
 // Nothing here repaints: every signal is on a closed bar and reads only past bars.
 
-//@version=6
+//@version=5
 strategy("Volume Order Blocks", overlay=true,
   initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,

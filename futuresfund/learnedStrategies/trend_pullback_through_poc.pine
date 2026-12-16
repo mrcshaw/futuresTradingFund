@@ -1,0 +1,345 @@
+//@version=5
+// Trend Pullback Through POC. Built from Day Shift Delta Volume Breakout colored Back ground Good Copy (owner, 2026-12-07).
+// 5 minute chart. The trend comes from the last 40 closed 1 hour candles.
+// Short: the 1 hour trend is down and a 5 minute bar closes ABOVE a red POC band (selling pressure at the POC).
+// Long: the 1 hour trend is up and a 5 minute bar closes BELOW a green POC band (buying pressure at the POC).
+// The trend has to be there right now too: the POC band itself has moved the trend's way over the last 240 bars.
+// Entry: that close arms the side, and the entry is the bar where the 19 SMA turns to point the trend's way.
+// Exit: the dollar stop, the dollar take profit, the session end.
+strategy("Trend Pullback Through POC", overlay=true,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
+  max_bars_back=5000)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=5, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv                = input.float(20, "Point Value ($)")
+stop_dollars      = input.int(1500, "Stop ($)", minval=50, maxval=5000)
+tp_dollars        = input.int(3000, "Take Profit ($)", minval=50)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+// ===== VOLUME PROFILE =====
+profile_lookback = input.int(120, "Profile Lookback (bars)", minval=20, maxval=2000, step=10)
+profile_rows     = input.int(10, "Price Levels (rows)", minval=5, maxval=100, step=5, tooltip="More rows = finer resolution but slower.")
+
+// ===== DELTA VOLUME =====
+min_delta_pct = input.float(1.2837, "Min Delta Imbalance (%)", minval=0, maxval=80, step=5, tooltip="The POC band is red or green only when its net delta is past this % of the POC volume.")
+
+// ===== 1 HOUR TREND =====
+trend_tf   = input.timeframe("60", "Trend chart")
+trend_bars = input.int(40, "Trend candles", minval=10, maxval=200, tooltip="The trend is the straight-line move across this many closed trend candles.")
+trend_min  = input.float(2.0, "Trend strength (1h ranges)", minval=0.0, maxval=20.0, step=0.5, tooltip="The straight-line move across the trend candles, counted in average 1 hour ranges. Past this it is a trend; under it the market is ranging and no trade is taken.")
+
+// ===== ENTRY =====
+entry_mode = input.string("SMA turns the trend's way", "Entry", options=["First close beyond the POC", "SMA turns the trend's way", "Price crosses the SMA"], tooltip="First close beyond the POC enters on the pullback bar itself. The other two wait for the pullback to end: after that bar, the SMA turns to point the trend's way (down for a short), or price closes back across the SMA.")
+sma_len    = input.int(19, "Entry SMA length", minval=2, maxval=200)
+cross_wait = input.int(30, "Bars to wait for the SMA after the pullback", minval=1, maxval=500, tooltip="The SMA turn or crossover counts only this many bars after the close beyond the POC. One entry in that time.")
+min_run = input.float(0.0, "Wait for a run beyond the POC (time-of-day ranges)", minval=0.0, maxval=20.0, step=0.5, tooltip="0 = enter on the first close beyond the band. Above 0, wait until the close is this many average 5 minute ranges, for this time of day, beyond the band.")
+tod_sessions = input.int(14, "Time-of-day range sessions", minval=1, maxval=30)
+
+// ===== THE TREND RIGHT NOW (chop guards) =====
+band_bars = input.int(240, "POC must have moved with the trend over (bars)", minval=0, maxval=2000, step=10, tooltip="Long only when the POC band is higher than it was this many bars ago, short only when it is lower. A flat band is a range, whatever the 1 hour trend says. 0 = off.")
+use_vwma       = input.bool(false, "Require the VWMA slope with the trade")
+vwma_len       = input.int(55, "Trend VWMA Length", minval=1)
+vwma_slope_len = input.int(5, "VWMA Slope Lookback (bars)", minval=1)
+min_slope      = input.float(0, "Min VWMA Slope (pts)", minval=0.0)
+
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+
+// ===== DAILY LIMITS =====
+use_daily_limits  = input.bool(false, "Enable Daily Limits")
+daily_loss_limit  = input.float(2500, "Daily Loss Limit ($)", minval=0, tooltip="Stop trading for the day after losing this much. 0 = disabled.")
+daily_profit_cap  = input.float(6000, "Daily Profit Cap ($)", minval=0, tooltip="Stop trading for the day after making this much. 0 = disabled.")
+
+// ===== COMPUTED =====
+float stop_pts = stop_dollars / pv
+float tp_pts   = tp_dollars / pv
+
+// ===== SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// ===== DAILY P&L =====
+var float daily_pnl      = 0.0
+var int   last_reset_day  = -1
+var bool  daily_locked    = false
+
+int today = dayofweek(time, "America/New_York") * 10000 + year(time) * 100 + dayofmonth(time, "America/New_York")
+if today != last_reset_day
+    daily_pnl     := 0.0
+    daily_locked  := false
+    last_reset_day := today
+
+if use_daily_limits and strategy.closedtrades > 0
+    int total_closed = strategy.closedtrades
+    float running = 0.0
+    for i = 0 to total_closed - 1
+        int trade_day = dayofweek(strategy.closedtrades.exit_time(i), "America/New_York") * 10000 + year(strategy.closedtrades.exit_time(i)) * 100 + dayofmonth(strategy.closedtrades.exit_time(i), "America/New_York")
+        if trade_day == today
+            running += strategy.closedtrades.profit(i)
+    daily_pnl := running
+
+if use_daily_limits
+    if (daily_loss_limit > 0 and daily_pnl <= -daily_loss_limit) or (daily_profit_cap > 0 and daily_pnl >= daily_profit_cap)
+        daily_locked := true
+        if strategy.position_size != 0
+            strategy.close_all(comment="Daily Limit")
+
+// ===== 1 HOUR TREND: the straight-line move across the last trend candles, in average 1 hour ranges =====
+// Read from closed trend candles only, so a backtest never sees the future and a live chart never repaints.
+trend_read(int bars) =>
+    float t_range = na(close[1]) ? high - low : math.max(high - low, math.abs(high - close[1]), math.abs(low - close[1]))
+    float h_range = na
+    h_range := na(h_range[1]) ? t_range : h_range[1] + (t_range - h_range[1]) / 14.0
+    float move = na
+    if bar_index >= bars - 1 and h_range > 0
+        float sum_xy = 0.0
+        float sum_xx = 0.0
+        for j = 0 to bars - 1
+            float x = j - (bars - 1) / 2.0
+            sum_xy := sum_xy + x * close[bars - 1 - j]
+            sum_xx := sum_xx + x * x
+        move := sum_xy / sum_xx * bars / h_range
+    move[1]
+
+float trend_move = request.security(syminfo.tickerid, trend_tf, trend_read(trend_bars), lookahead=barmerge.lookahead_on)
+bool trend_up = not na(trend_move) and trend_move > trend_min
+bool trend_dn = not na(trend_move) and trend_move < -trend_min
+
+// ===== VWMA: the 5 minute trend line, a filter only when switched on =====
+float vwma_val   = ta.vwma(close, vwma_len)
+float vwma_slope = vwma_val - vwma_val[vwma_slope_len]
+bool  vwma_up    = vwma_slope > min_slope
+bool  vwma_dn    = vwma_slope < -min_slope
+
+// ===== TIME-OF-DAY RANGE: the average 5 minute range of this time of day over the last sessions =====
+int SLOTS = 1440
+var array<float> tod_vals   = array.new_float(SLOTS * 30, 0.0)
+var array<float> tod_sums   = array.new_float(SLOTS, 0.0)
+var array<int>   tod_counts = array.new_int(SLOTS, 0)
+float bar_range = na(close[1]) ? high - low : math.max(high - low, math.abs(high - close[1]), math.abs(low - close[1]))
+int tod_slot = bar_hr * 60 + bar_mn
+int tod_seen = array.get(tod_counts, tod_slot)
+float tod_range = tod_seen >= tod_sessions ? array.get(tod_sums, tod_slot) / tod_sessions : na
+// This bar joins the average only after it is read.
+int tod_cell = (tod_seen % tod_sessions) * SLOTS + tod_slot
+if tod_seen >= tod_sessions
+    array.set(tod_sums, tod_slot, array.get(tod_sums, tod_slot) - array.get(tod_vals, tod_cell))
+array.set(tod_vals, tod_cell, bar_range)
+array.set(tod_sums, tod_slot, array.get(tod_sums, tod_slot) + bar_range)
+array.set(tod_counts, tod_slot, tod_seen + 1)
+
+// ===== VOLUME PROFILE WITH DELTA =====
+int lb   = math.min(profile_lookback, bar_index)
+int rows = profile_rows
+
+float prof_hi   = ta.highest(high, lb > 0 ? lb : 1)
+float prof_lo   = ta.lowest(low, lb > 0 ? lb : 1)
+float prof_span = prof_hi - prof_lo
+float step_size = prof_span > 0 ? prof_span / rows : na
+
+var array<float> vol_total = array.new_float(100, 0.0)
+var array<float> vol_up    = array.new_float(100, 0.0)
+var array<float> vol_dn    = array.new_float(100, 0.0)
+
+float poc_price = na
+float poc_hi    = na
+float poc_lo    = na
+float poc_delta_pct = na
+int   poc_row   = 0
+
+if not na(step_size) and prof_span > 0 and lb > 1
+    for a = 0 to 2
+        arr = a == 0 ? vol_total : a == 1 ? vol_up : vol_dn
+        if arr.size() != rows
+            arr.clear()
+            for i = 0 to rows - 1
+                arr.push(0.0)
+        else
+            for i = 0 to rows - 1
+                arr.set(i, 0.0)
+
+    for iBar = 0 to lb - 1
+        float bar_vol = volume[iBar]
+        if bar_vol <= 0
+            continue
+
+        float bar_lo  = low[iBar]
+        float bar_hi  = high[iBar]
+        bool  bar_up  = close[iBar] >= open[iBar]
+
+        int s_row = math.max(math.floor((bar_lo - prof_lo) / step_size), 0)
+        int e_row = math.min(math.floor((bar_hi - prof_lo) / step_size), rows - 1)
+        int span  = e_row - s_row + 1
+
+        if span <= 0
+            continue
+
+        float per_row = bar_vol / span
+        for k = 0 to span - 1
+            int r = s_row + k
+            if r >= 0 and r < rows
+                vol_total.set(r, vol_total.get(r) + per_row)
+                if bar_up
+                    vol_up.set(r, vol_up.get(r) + per_row)
+                else
+                    vol_dn.set(r, vol_dn.get(r) + per_row)
+
+    // Find POC
+    float max_vol = 0.0
+    for r = 0 to rows - 1
+        float v = vol_total.get(r)
+        if v > max_vol
+            max_vol := v
+            poc_row := r
+
+    poc_price := prof_lo + (poc_row + 0.5) * step_size
+    poc_lo    := prof_lo + poc_row * step_size
+    poc_hi    := prof_lo + (poc_row + 1) * step_size
+
+    // Delta at POC
+    float poc_up  = vol_up.get(poc_row)
+    float poc_dn  = vol_dn.get(poc_row)
+    float poc_tot = vol_total.get(poc_row)
+    poc_delta_pct := poc_tot > 0 ? ((poc_up - poc_dn) / poc_tot) * 100 : 0.0
+
+// The POC band's color: green is buying pressure, red is selling pressure.
+bool poc_green = not na(poc_delta_pct) and poc_delta_pct > min_delta_pct
+bool poc_red   = not na(poc_delta_pct) and poc_delta_pct < -min_delta_pct
+
+// ===== THE PULLBACK: a run of closes beyond the band, against the 1 hour trend =====
+bool above_red   = not na(poc_hi) and poc_red and close > poc_hi
+bool below_green = not na(poc_lo) and poc_green and close < poc_lo
+
+var bool run_short   = false
+var bool fired_short = false
+var bool run_long    = false
+var bool fired_long  = false
+
+if above_red
+    if not run_short
+        run_short   := true
+        fired_short := false
+else
+    run_short := false
+if below_green
+    if not run_long
+        run_long   := true
+        fired_long := false
+else
+    run_long := false
+
+// How far the close is beyond the band, in this time of day's average 5 minute ranges.
+float run_above = above_red and not na(tod_range) and tod_range > 0 ? (close - poc_hi) / tod_range : na
+float run_below = below_green and not na(tod_range) and tod_range > 0 ? (poc_lo - close) / tod_range : na
+bool far_enough_short = min_run <= 0 or (not na(run_above) and run_above >= min_run)
+bool far_enough_long  = min_run <= 0 or (not na(run_below) and run_below >= min_run)
+
+bool short_setup = run_short and not fired_short and trend_dn and in_session and not daily_locked and far_enough_short
+bool long_setup  = run_long and not fired_long and trend_up and in_session and not daily_locked and far_enough_long
+if short_setup
+    fired_short := true
+if long_setup
+    fired_long := true
+
+// The trend right now: the POC band has moved the trend's way, and when switched on the VWMA slopes that way.
+// A run beyond the band gets one chance: a setup these guards turn down is not taken later in the same run.
+float poc_mid = (poc_hi + poc_lo) / 2
+bool band_up = band_bars <= 0 or (not na(poc_mid[band_bars]) and poc_mid > poc_mid[band_bars])
+bool band_dn = band_bars <= 0 or (not na(poc_mid[band_bars]) and poc_mid < poc_mid[band_bars])
+bool now_up  = band_up and (not use_vwma or vwma_up)
+bool now_dn  = band_dn and (not use_vwma or vwma_dn)
+
+// The SMA entry: the close beyond the band arms the side, and the SMA turning the trend's way (or price closing
+// back across it) is the entry, while the trend and the guards still hold. One entry for each arming.
+float sma_val = ta.sma(close, sma_len)
+float sma_step = sma_val - sma_val[1]
+bool on_turn  = entry_mode == "SMA turns the trend's way"
+// The turn: the SMA points up on this bar and did not on the bar before (down for a short).
+bool cross_up = on_turn ? (sma_step > 0 and sma_step[1] <= 0) : (close > sma_val and close[1] <= sma_val[1])
+bool cross_dn = on_turn ? (sma_step < 0 and sma_step[1] >= 0) : (close < sma_val and close[1] >= sma_val[1])
+var int armed_long_bar  = na
+var int armed_short_bar = na
+var int fired_long_bar  = na
+var int fired_short_bar = na
+if long_setup
+    armed_long_bar := bar_index
+if short_setup
+    armed_short_bar := bar_index
+bool long_cross  = not na(armed_long_bar) and bar_index - armed_long_bar <= cross_wait and cross_up and trend_up and now_up and in_session and not daily_locked and (na(fired_long_bar) or bar_index - fired_long_bar > cross_wait)
+bool short_cross = not na(armed_short_bar) and bar_index - armed_short_bar <= cross_wait and cross_dn and trend_dn and now_dn and in_session and not daily_locked and (na(fired_short_bar) or bar_index - fired_short_bar > cross_wait)
+if long_cross
+    fired_long_bar := bar_index
+if short_cross
+    fired_short_bar := bar_index
+
+bool on_cross  = entry_mode != "First close beyond the POC"
+bool short_sig = (on_cross ? short_cross : short_setup and now_dn) and strategy.position_size == 0
+bool long_sig  = (on_cross ? long_cross : long_setup and now_up) and not short_sig and strategy.position_size == 0
+
+// ===== ENTRIES: plain stop loss and take profit =====
+if long_sig
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+else if short_sig
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+
+// ===== POC PRESSURE: fill only when delta meets min_delta_pct =====
+float delta_strength = 0.0
+color channel_fill = na
+if not na(poc_delta_pct) and min_delta_pct > 0
+    if poc_delta_pct > min_delta_pct
+        delta_strength := math.min(1.0, poc_delta_pct / min_delta_pct)
+        channel_fill := color.new(color.green, 95 - math.round(delta_strength * 45))
+    else if poc_delta_pct < -min_delta_pct
+        delta_strength := math.min(1.0, -poc_delta_pct / min_delta_pct)
+        channel_fill := color.new(color.red, 95 - math.round(delta_strength * 45))
+
+// ===== PLOT =====
+float plo  = not na(poc_lo) ? poc_lo : na
+float ppoc = not na(poc_price) ? poc_price : na
+float phi  = not na(poc_hi) ? poc_hi : na
+plot(sma_val, "Entry SMA", color.yellow, linewidth=1)
+plot(vwma_val, "VWMA", vwma_up ? color.lime : vwma_dn ? color.red : color.gray, linewidth=2)
+plot_lo  = plot(plo, "POC Low", #2962FF, style=plot.style_stepline, linewidth=2)
+plot_poc = plot(ppoc, "POC", color.yellow, style=plot.style_stepline, linewidth=1)
+plot_hi  = plot(phi, "POC High", #2962FF, style=plot.style_stepline, linewidth=2)
+fill(plot_lo, plot_hi, channel_fill)
+plot(strategy.position_size != 0 ? (strategy.position_size > 0 ? strategy.position_avg_price - stop_pts : strategy.position_avg_price + stop_pts) : na, "Stop", color.fuchsia, style=plot.style_stepline, linewidth=2)
+
+plotshape(short_setup and not now_dn, "Short turned down: the trend is not there right now", shape.xcross, location.abovebar, color.gray, size=size.tiny)
+plotshape(long_setup and not now_up, "Long turned down: the trend is not there right now", shape.xcross, location.belowbar, color.gray, size=size.tiny)
+plotshape(long_sig, "Long Signal", shape.triangleup, location.belowbar, color.lime, size=size.small)
+plotshape(short_sig, "Short Signal", shape.triangledown, location.abovebar, color.red, size=size.small)
+bgcolor(trend_dn ? color.new(color.red, 94) : trend_up ? color.new(color.green, 94) : na, title="1h trend shade")
+
+plot(trend_move, "1h trend (1h ranges)", color.orange, display=display.data_window)
+plot(not na(run_above) ? run_above : run_below, "Run beyond POC (time-of-day ranges)", color.aqua, display=display.data_window)
+plot(tod_range, "Time-of-day 5m range (pts)", color.gray, display=display.data_window)
+plot(not na(poc_delta_pct) ? poc_delta_pct : na, "POC Delta %", color.orange, display=display.data_window)

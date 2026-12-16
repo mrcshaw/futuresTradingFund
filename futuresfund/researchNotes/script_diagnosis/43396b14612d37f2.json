@@ -1,41 +1,38 @@
 {
  "reviewed": [
+  "365 CL 5m",
   "90 CL 15m"
  ],
  "answer": {
-  "because": "The 90-day run made $19,484, missing the $29,538 target, and `stop_dollars` is the largest measured lever with a huge impact on profit, so widening the stop to the next scale value allows breakout trades to survive adverse moves.",
+  "because": "The year's win rate is 43.4%, far below the 62.2% needed at $33,818 profit, and the 21-session probe shows `mdpct=5.0` raised profit from 1253 to 3777 with a better profit/drawdown ratio, so a looser delta filter should let more of the stronger breakouts through and lift both profit and win rate.",
   "script": null,
   "params": {
-   "stop_dollars": 1500,
-   "tp_dollars": 1250,
-   "lbars": 1,
-   "mxlvl": 10,
+   "desk_trade_side": "long",
+   "stop_dollars": 5000,
+   "tp_dollars": 7500,
+   "lbars": 3,
+   "mxlvl": 8,
    "mdpct": 5.0,
-   "delta_agree": true,
-   "cooldown_bars": 24,
+   "delta_agree": false,
+   "cooldown_bars": 13,
    "use_session": true,
    "sess_start_hr": 8,
    "sess_start_mn": 0,
-   "sess_end_hr": 23,
-   "desk_daily_loss": 3000,
-   "desk_daily_profit": 2350,
-   "desk_max_trades_day": 3
+   "sess_end_hr": 23
   },
   "settings": {
-   "stop_dollars": 1000,
-   "tp_dollars": 1250,
-   "lbars": 1,
-   "mxlvl": 10,
-   "mdpct": 5.0,
-   "delta_agree": true,
-   "cooldown_bars": 24,
+   "desk_trade_side": "long",
+   "stop_dollars": 5000,
+   "tp_dollars": 7500,
+   "lbars": 3,
+   "mxlvl": 8,
+   "mdpct": 25.0,
+   "delta_agree": false,
+   "cooldown_bars": 13,
    "use_session": true,
    "sess_start_hr": 8,
    "sess_start_mn": 0,
-   "sess_end_hr": 23,
-   "desk_daily_loss": 3000,
-   "desk_daily_profit": 2350,
-   "desk_max_trades_day": 3
+   "sess_end_hr": 23
   },
   "redesign": false
  },

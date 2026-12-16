@@ -1,0 +1,33 @@
+{
+ "reviewed": [
+  "7 MES 5m"
+ ],
+ "answer": {
+  "because": "The 7-day run lost money with only 20% winners; length is the input that moved profit most, and length=12 measured 935 profit over 21 sessions versus -56.25 now, so a shorter SMA length should cross sooner and finish trades before the $10 stop.",
+  "script": null,
+  "params": {
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "length": 12,
+   "mult1": 1,
+   "mult2": 6,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 15
+  },
+  "settings": {
+   "stop_dollars": 10,
+   "tp_dollars": 50,
+   "length": 37,
+   "mult1": 1,
+   "mult2": 6,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 15
+  },
+  "redesign": false
+ },
+ "version": 5
+}

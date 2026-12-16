@@ -1,0 +1,54 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The biggest losing trade (-$1,706) exceeded the biggest winning trade ($1,269) because the $2,000 stop on the full-size chart allowed a single loss to run past the $1,500 daily loss limit before the halt triggered. Reducing the stop to $1,500 lowers the risk per trade to $150 on the micro, which reduces the solved position size and brings the maximum loss within the limit of the maximum win while maintaining the profit factor of 3.389.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 1500,
+   "tp_dollars": 2500,
+   "i_vf_en": false,
+   "i_ce_p1": 7,
+   "i_ce_gam": 0.1953,
+   "i_ce_kap": 1,
+   "i_am_cc": true,
+   "i_am_cf": true,
+   "cooldown_bars": 40,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "desk_daily_loss": 1500,
+   "desk_daily_profit": 81,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 2000,
+   "tp_dollars": 2500,
+   "i_vf_en": false,
+   "i_ce_p1": 7,
+   "i_ce_gam": 0.1953,
+   "i_ce_kap": 1,
+   "i_am_cc": true,
+   "i_am_cf": true,
+   "cooldown_bars": 40,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "desk_daily_loss": 1500,
+   "desk_daily_profit": 81,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "reviewed": [
+  "30 YM 15m"
+ ]
+}

@@ -149,7 +149,10 @@
  },
  "reviewed": [
   "30 CL 1h",
+  "30 CL 5m",
+  "365 CL 1h",
   "90 CL 15m",
+  "90 CL 1h",
   "90 CL 5m"
  ],
  "empty_charts": [],

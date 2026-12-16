@@ -1296,11 +1296,243 @@
    "text": "Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy ESOnly.txt stopped on an engine error on Engine 37 (LE 1-hour): [Errno 2] No such file or directory: '/app/futuresfund/learningStrategies/Day Shift Delta Volume Breakout colored Back ground No trailing stop Good Copy ESOnly.txt'. It was not marked finished.",
    "source": "board",
    "repeats": 1
+  },
+  {
+   "time": "2026-12-02T22:10:04-05:00",
+   "last": "2026-12-02T22:39:34-05:00",
+   "desk": "Ingestion",
+   "text": "The alert was not recorded: 'PL!' is not a futures root this desk knows.",
+   "source": "board",
+   "repeats": 27
+  },
+  {
+   "time": "2026-12-02T22:13:12-05:00",
+   "last": "2026-12-02T22:38:59-05:00",
+   "desk": "Ingestion",
+   "text": "The alert was not recorded: 'PA!' is not a futures root this desk knows.",
+   "source": "board",
+   "repeats": 16
+  },
+  {
+   "time": "2026-12-05T02:08:01-05:00",
+   "last": "2026-12-05T02:08:01-05:00",
+   "desk": "Creation tester",
+   "text": "created_mbt_5m_delta_poc_breakout_trend_blended_.pine attempt 1 on created_mbt_5m_delta_poc_breakout_trend_blended_.pine: The script stopped in PineTS: Index 8 is out of bounds, array size is 8.",
+   "source": "engine",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-08T16:26:24-05:00",
+   "last": "2026-12-08T16:26:24-05:00",
+   "desk": "Portfolio Manager",
+   "text": "Email not sent: Futures fund research report: EMA BB Mean Reversion NQ on SI 5-minute. The report was not emailed: [Errno -5] No address associated with hostname",
+   "source": "mail",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-08T16:27:03-05:00",
+   "last": "2026-12-08T16:27:03-05:00",
+   "desk": "Portfolio Manager",
+   "text": "Email not sent: Futures fund library: Alpha Signal Engine. The report was not emailed: [Errno -5] No address associated with hostname",
+   "source": "mail",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-08T16:35:34-05:00",
+   "last": "2026-12-08T16:35:34-05:00",
+   "desk": "Portfolio Manager",
+   "text": "Email not sent: New in the strategy library: Alpha Signal Engine. The report was not emailed: [Errno -5] No address associated with hostname",
+   "source": "mail",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-08T16:42:20-05:00",
+   "last": "2026-12-08T16:42:20-05:00",
+   "desk": "Portfolio Manager",
+   "text": "Email not sent: Futures fund research report: Multi-Distribution Volume Profile 1min on NQ 5-minute. The report was not emailed: [Errno -5] No address associated with hostname",
+   "source": "mail",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-10T02:14:17-05:00",
+   "last": "2026-12-10T02:14:17-05:00",
+   "desk": "Portfolio Manager",
+   "text": "Email not sent: 2 new strategies in the strategy library. The report was not emailed: [Errno -5] No address associated with hostname",
+   "source": "mail",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-10T02:14:56-05:00",
+   "last": "2026-12-10T02:14:56-05:00",
+   "desk": "Portfolio Manager",
+   "text": "Email not sent: TradingView alerts stopped: tunnel down, address unchanged. The report was not emailed: [Errno -2] Name or service not known",
+   "source": "mail",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-10T11:27:01-05:00",
+   "last": "2026-12-10T21:39:03-05:00",
+   "desk": "Ingestion",
+   "text": "A script trade alert was not tracked: The alert named no account.",
+   "source": "board",
+   "repeats": 4279
+  },
+  {
+   "time": "2026-12-10T11:27:17-05:00",
+   "last": "2026-12-10T17:01:13-05:00",
+   "desk": "Ingestion",
+   "text": "A script trade alert was not tracked: market_position must be long, short or flat.",
+   "source": "board",
+   "repeats": 1503
+  },
+  {
+   "time": "2026-12-10T18:01:03-05:00",
+   "last": "2026-12-10T21:39:00-05:00",
+   "desk": "Ingestion",
+   "text": "A script trade alert was not tracked: market_position must be long, short or flat.",
+   "source": "board",
+   "repeats": 1000
+  },
+  {
+   "time": "2026-12-10T23:01:02-05:00",
+   "last": "2026-12-10T23:01:02-05:00",
+   "desk": "Blend researcher",
+   "text": "The weekly blends run stopped: [Errno 13] Permission denied: '/app/futuresfund/researchNotes/weekly_blend_trades.json.tmp' -> '/app/futuresfund/researchNotes/weekly_blend_trades.json'",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-10T23:22:37-05:00",
+   "last": "2026-12-10T23:22:37-05:00",
+   "desk": "Creation tester",
+   "text": "created_mbt_5m_delta_poc_breakout_with_vwma_tren.pine attempt 1 on created_mbt_5m_delta_poc_breakout_with_vwma_tren.pine: The script stopped in PineTS: Index 10 is out of bounds, array size is 10.",
+   "source": "engine",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-12T04:59:08-05:00",
+   "last": "2026-12-12T04:59:08-05:00",
+   "desk": "1 hour chart developer",
+   "text": "GC Double Top Bottom 5min.pine stopped on an engine error on Engine 17 (GC 1-hour): [Errno 2] No such file or directory: '/app/futuresfund/learningStrategies/GC Double Top Bottom 5min.pine'. It was not marked finished.",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-12T10:38:45-05:00",
+   "last": "2026-12-12T10:38:45-05:00",
+   "desk": "Creation tester",
+   "text": "created_nq_5m_delta_poc_breakout_adx_wma.pine attempt 1 on created_nq_5m_delta_poc_breakout_adx_wma.pine: The script stopped in PineTS: Failed to transpile Pine Script version 5: \"range\" cannot be used as a variable or function name. at 49:7",
+   "source": "engine",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-14T14:18:41-05:00",
+   "last": "2026-12-14T14:18:41-05:00",
+   "desk": "Blend researcher",
+   "text": "The weekly blends run stopped: [Errno 13] Permission denied: '/app/futuresfund/researchNotes/weekly_blend_trades.json.tmp' -> '/app/futuresfund/researchNotes/weekly_blend_trades.json'",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-14T18:50:12-05:00",
+   "last": "2026-12-14T18:50:12-05:00",
+   "desk": "Trend researcher",
+   "text": "The trend blends run stopped: [Errno 13] Permission denied: '/app/futuresfund/researchNotes/trend_trades.json.tmp' -> '/app/futuresfund/researchNotes/trend_trades.json'",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-14T19:41:41-05:00",
+   "last": "2026-12-14T19:41:41-05:00",
+   "desk": "Blend researcher",
+   "text": "The weekly blends run stopped: [Errno 13] Permission denied: '/app/futuresfund/researchNotes/weekly_blend_trades.json.tmp' -> '/app/futuresfund/researchNotes/weekly_blend_trades.json'",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-15T00:05:05-05:00",
+   "last": "2026-12-15T00:05:05-05:00",
+   "desk": "Blend researcher",
+   "text": "The weekly blends run stopped: [Errno 13] Permission denied: '/app/futuresfund/researchNotes/weekly_blend_trades.json.tmp' -> '/app/futuresfund/researchNotes/weekly_blend_trades.json'",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-15T15:56:28-05:00",
+   "last": "2026-12-15T15:56:28-05:00",
+   "desk": "Blend researcher",
+   "text": "The weekly blends run stopped: [Errno 13] Permission denied: '/app/futuresfund/researchNotes/weekly_blend_trades.json.tmp' -> '/app/futuresfund/researchNotes/weekly_blend_trades.json'",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-15T17:32:33-05:00",
+   "last": "2026-12-15T17:32:33-05:00",
+   "desk": "Blend researcher",
+   "text": "The weekly blends run stopped: [Errno 13] Permission denied: '/app/futuresfund/researchNotes/weekly_blend_trades.json.tmp' -> '/app/futuresfund/researchNotes/weekly_blend_trades.json'",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-15T20:47:19-05:00",
+   "last": "2026-12-15T20:47:19-05:00",
+   "desk": "Blend researcher",
+   "text": "The weekly blends run stopped: [Errno 13] Permission denied: '/app/futuresfund/researchNotes/weekly_blend_trades.json.tmp' -> '/app/futuresfund/researchNotes/weekly_blend_trades.json'",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-16T01:55:39-05:00",
+   "last": "2026-12-16T01:55:39-05:00",
+   "desk": "Blend researcher",
+   "text": "The weekly blends run stopped: [Errno 13] Permission denied: '/app/futuresfund/researchNotes/weekly_blend_trades.json.tmp' -> '/app/futuresfund/researchNotes/weekly_blend_trades.json'",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-16T02:19:10-05:00",
+   "last": "2026-12-16T02:19:10-05:00",
+   "desk": "Blend researcher",
+   "text": "The weekly blends run stopped: [Errno 13] Permission denied: '/app/futuresfund/researchNotes/weekly_blend_trades.json.tmp' -> '/app/futuresfund/researchNotes/weekly_blend_trades.json'",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-16T03:34:06-05:00",
+   "last": "2026-12-16T03:34:06-05:00",
+   "desk": "Blend researcher",
+   "text": "The weekly blends run stopped: [Errno 13] Permission denied: '/app/futuresfund/researchNotes/weekly_blend_trades.json.tmp' -> '/app/futuresfund/researchNotes/weekly_blend_trades.json'",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-16T04:35:35-05:00",
+   "last": "2026-12-16T04:35:35-05:00",
+   "desk": "Systems Administrator",
+   "text": "The acceptance criteria were changed in the book file. Found: min_profit 38000.0, profit_factor 1.3, win_rate 43.0, use_win_rate True, min_trades 100, risk_cap 3000.0, max_fall 12000.0, drawdown_times 0.0. Put back: min_profit 38000.0, profit_factor 1.4, win_rate 43.0, use_win_rate True, min_trades 100, risk_cap 3000.0, max_fall 12000.0, drawdown_times 0.0. Why: The book file (last written 2026-12-16 04:35:35) no longer held the owner's numbers, and no save inside the desk process changed them, so another process wrote the book: a test run or another program using /root/.futuresfund.",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-16T04:35:51-05:00",
+   "last": "2026-12-16T04:35:51-05:00",
+   "desk": "Systems Administrator",
+   "text": "The acceptance criteria were changed in the book file. Found: min_profit 38000.0, profit_factor 1.4, win_rate 43.0, use_win_rate True, min_trades 100, risk_cap 3000.0, max_fall 12000.0, drawdown_times 0.0. Put back: min_profit 38000.0, profit_factor 1.3, win_rate 43.0, use_win_rate True, min_trades 100, risk_cap 3000.0, max_fall 12000.0, drawdown_times 0.0. Why: The book file (last written 2026-12-16 04:35:35) no longer held the owner's numbers, and no save inside the desk process changed them, so another process wrote the book: a test run or another program using /root/.futuresfund.",
+   "source": "board",
+   "repeats": 1
+  },
+  {
+   "time": "2026-12-16T09:09:22-05:00",
+   "last": "2026-12-16T09:09:22-05:00",
+   "desk": "Creation tester",
+   "text": "created_mbt_delta_volume_breakout_15m.pine attempt 1 on created_mbt_delta_volume_breakout_15m.pine: The script stopped in PineTS: Index 10 is out of bounds, array size is 10.",
+   "source": "engine",
+   "repeats": 1
   }
  ],
  "last_report": {
-  "time": "2026-12-02T17:24:33-05:00",
-  "errors": 1,
+  "time": "2026-12-15T17:09:06-05:00",
+  "errors": 4,
   "sent": true,
   "reason": "sent",
   "to": "thefutureoffuturestrading@gmail.com"

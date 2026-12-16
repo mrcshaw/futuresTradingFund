@@ -5,7 +5,7 @@
 // The liquidity lines, their volume labels and the volume statistics label only draw, so they are left out.
 // The VIDYA is worked out at the top level instead of inside a function, with the same formula.
 
-//@version=6
+//@version=5
 strategy("Volumatic VIDYA", overlay=true,
   initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
@@ -84,10 +84,10 @@ float atr_value = ta.atr(200)
 float momentum = ta.change(source)
 float sum_pos_momentum = math.sum(momentum >= 0 ? momentum : 0.0, vidya_momentum)
 float sum_neg_momentum = math.sum(momentum >= 0 ? 0.0 : -momentum, vidya_momentum)
-float abs_cmo = math.abs(100 * (sum_pos_momentum - sum_neg_momentum) / (sum_pos_momentum + sum_neg_momentum))
-float alpha = 2 / (vidya_length + 1)
+float abs_cmo = math.abs(100 * (sum_pos_momentum - sum_neg_momentum) / float(sum_pos_momentum + sum_neg_momentum))
+float alpha = 2 / float(vidya_length + 1)
 var float vidya_raw = 0.0
-vidya_raw := alpha * abs_cmo / 100 * source + (1 - alpha * abs_cmo / 100) * nz(vidya_raw[1])
+vidya_raw := alpha * abs_cmo / 100.0 * source + (1 - alpha * abs_cmo / 100.0) * nz(vidya_raw[1])
 float vidya_value = ta.sma(vidya_raw, 15)
 
 // Upper and lower bands
@@ -150,7 +150,7 @@ if strategy.position_size == 0
 if strategy.position_size > 0
     base_long_stop = strategy.position_avg_price - stop_dollars / pv
     if use_trail and strategy.openprofit >= trail_min_dollars
-        trail_buffer_pts = (strategy.openprofit * trail_pct / 100 + (trail_step_amt > 0 ? math.floor(strategy.openprofit / trail_step_amt) * stop_dollars * trail_step_pct / 100 : 0)) / pv
+        trail_buffer_pts = (strategy.openprofit * trail_pct / 100.0 + (trail_step_amt > 0 ? math.floor(strategy.openprofit / float(trail_step_amt)) * stop_dollars * trail_step_pct / 100.0 : 0)) / pv
         long_trail_stop := math.max(base_long_stop, math.max(nz(long_trail_stop[1]), close - trail_buffer_pts))
         if use_trail and not na(long_trail_stop) and close <= long_trail_stop
             strategy.close_all(comment="Trail Long")
@@ -158,7 +158,7 @@ if strategy.position_size > 0
 if strategy.position_size < 0
     base_short_stop = strategy.position_avg_price + stop_dollars / pv
     if use_trail and strategy.openprofit >= trail_min_dollars
-        trail_buffer_pts = (strategy.openprofit * trail_pct / 100 + (trail_step_amt > 0 ? math.floor(strategy.openprofit / trail_step_amt) * stop_dollars * trail_step_pct / 100 : 0)) / pv
+        trail_buffer_pts = (strategy.openprofit * trail_pct / 100.0 + (trail_step_amt > 0 ? math.floor(strategy.openprofit / float(trail_step_amt)) * stop_dollars * trail_step_pct / 100.0 : 0)) / pv
         short_trail_stop := math.min(base_short_stop, math.min(nz(short_trail_stop[1]), close + trail_buffer_pts))
         if use_trail and not na(short_trail_stop) and close >= short_trail_stop
             strategy.close_all(comment="Trail Short")

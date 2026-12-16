@@ -1,7 +1,41 @@
 {
  "reviewed": [
+  "30 M2K 5m",
   "30 MBT 5m",
+  "7 M2K 5m",
+  "90 MBT 5m",
   "90 MNQ 5m"
  ],
- "version": 5
+ "version": 5,
+ "answer": {
+  "because": "The last run took 12 trades and made $825, just short of the 15 trades and $837 the 90-day stage needs; the search measured trade_breaks=True as adding trades and turning profit positive (14 trades, +$530.5 vs 5 trades, -$533 on the 21-session probe), so enabling it loosens the entry without touching the stop or target.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 100,
+   "tp_dollars": 500,
+   "pivotLength": 168,
+   "probabilityThreshold": 0.112,
+   "trade_breaks": true,
+   "use_session": false,
+   "sess_start_hr": 23,
+   "sess_start_mn": 0,
+   "sess_end_hr": 5
+  },
+  "settings": {
+   "desk_trade_side": "trend",
+   "desk_trade_trend": "adx/4h/14/3",
+   "stop_dollars": 100,
+   "tp_dollars": 500,
+   "pivotLength": 168,
+   "probabilityThreshold": 0.112,
+   "trade_breaks": false,
+   "use_session": false,
+   "sess_start_hr": 23,
+   "sess_start_mn": 0,
+   "sess_end_hr": 5
+  },
+  "redesign": false
+ }
 }

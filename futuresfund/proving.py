@@ -257,8 +257,10 @@ def _pine(source: str, params: dict, root: str, row: dict | None = None, timefra
         except (TypeError, ValueError, re.error):
             pass
     from futuresfund.entry_filters import remove_entry_filters
+    from futuresfund.pine_version5 import as_version_5
 
-    return remove_entry_filters(_with_point_value(text, float(POINT_VALUE.get(root, 50))))
+    # Handed out as Pine version 5 (owner, 2026-12-14).
+    return as_version_5(remove_entry_filters(_with_point_value(text, float(POINT_VALUE.get(root, 50)))))
 
 
 def _entry(data: dict, file: str, root: str, timeframe: str) -> dict:

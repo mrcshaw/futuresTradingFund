@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the GC 15-minute chart. The library keeps a strategy after at least 59 trades. This run has 57, so it was not filed. created_gc_15m_poc_delta_breakout_with_vwma_dist.pine was kept in unprovenStrategies and is not tested again.

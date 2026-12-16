@@ -1,0 +1,1 @@
+created_si_poc_delta_breakout_with_vwma_trend_an.pine had no profit after 20 attempts. It was scrapped. The researcher who wrote it will create a new script.

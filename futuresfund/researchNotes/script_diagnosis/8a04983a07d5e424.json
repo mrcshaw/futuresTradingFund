@@ -1,0 +1,123 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -1347.0,
+   "max_drawdown": 1591.5,
+   "trades": 2
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": -1347.0,
+   "max_drawdown": 1591.5,
+   "trades": 2
+  },
+  "vidya_length": {
+   "value": 2,
+   "net_profit": -9369.0,
+   "max_drawdown": 9613.5,
+   "trades": 4
+  },
+  "vidya_momentum": {
+   "value": 5,
+   "net_profit": -1844.0,
+   "max_drawdown": 2288.5,
+   "trades": 4
+  },
+  "band_distance": {
+   "value": 0.5,
+   "net_profit": -17032.0,
+   "max_drawdown": 22449.0,
+   "trades": 10
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": 726.0,
+   "max_drawdown": 4499.5,
+   "trades": 9
+  },
+  "sess_start_hr": {
+   "value": 23,
+   "net_profit": 5134.0,
+   "max_drawdown": 1491.5,
+   "trades": 6
+  },
+  "sess_start_mn": {
+   "value": 10,
+   "net_profit": -536.0,
+   "max_drawdown": 1430.5,
+   "trades": 1
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 726.0,
+   "max_drawdown": 4499.5,
+   "trades": 9
+  }
+ },
+ "flat": [
+  "shadow",
+  "cooldown_bars",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 0.1,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "vidya_length": 10,
+   "vidya_momentum": 20,
+   "band_distance": 2.0,
+   "shadow": true,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": 92.5,
+  "max_drawdown": 131.0,
+  "trades": 2,
+  "win_rate": 50.0,
+  "profit_factor": 1.826,
+  "biggest_winner": 204.5,
+  "biggest_loser": -112.0,
+  "held_loser": -112.0,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 2,
+    "pnl": 92.5,
+    "favorable": 143.5,
+    "adverse": -68.25
+   }
+  ]
+ },
+ "read": true,
+ "version": 5,
+ "reviewed": [
+  "365 SI 1h",
+  "7 HG 1h",
+  "7 M2K 1h",
+  "7 PL 1h",
+  "7 YM 1h",
+  "90 MES 15m"
+ ],
+ "stalled": true
+}

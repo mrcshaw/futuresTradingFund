@@ -1,0 +1,1 @@
+created_m2k_delta_volume_breakout_5m.pine had no profit after 20 attempts. It was scrapped. The researcher who wrote it will create a new script.

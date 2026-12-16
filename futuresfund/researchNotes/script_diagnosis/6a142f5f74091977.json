@@ -1,0 +1,218 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 25,
+   "net_profit": -46.0,
+   "max_drawdown": 46.0,
+   "trades": 1
+  },
+  "tp_dollars": {
+   "value": 62,
+   "net_profit": -71.0,
+   "max_drawdown": 71.0,
+   "trades": 1
+  },
+  "profile_lookback": {
+   "value": 24,
+   "net_profit": -605.0,
+   "max_drawdown": 605.0,
+   "trades": 5
+  },
+  "profile_rows": {
+   "value": 48,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "zone_atr": {
+   "value": 1.2,
+   "net_profit": 347.0,
+   "max_drawdown": 156.5,
+   "trades": 3
+  },
+  "brk_atr": {
+   "value": 0.8,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "poc_share_min": {
+   "value": 24.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "vol_ma_len": {
+   "value": 5,
+   "net_profit": 113.0,
+   "max_drawdown": 136.5,
+   "trades": 2
+  },
+  "vol_mult": {
+   "value": 0.5,
+   "net_profit": 113.0,
+   "max_drawdown": 126.5,
+   "trades": 2
+  },
+  "ema_len": {
+   "value": 200,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "rsi_len": {
+   "value": 50,
+   "net_profit": -242.0,
+   "max_drawdown": 242.0,
+   "trades": 2
+  },
+  "rsi_dn": {
+   "value": 20.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "delta_min",
+  "atr_len",
+  "ema_slope_len",
+  "min_slope_atr",
+  "rsi_up",
+  "cooldown_bars",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 20.0,
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 96,
+   "profile_rows": 12,
+   "delta_min": 12.0,
+   "zone_atr": 0.3,
+   "brk_atr": 0.2,
+   "poc_share_min": 6.0,
+   "atr_len": 14,
+   "vol_ma_len": 20,
+   "vol_mult": 1.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope_atr": 0.05,
+   "rsi_len": 14,
+   "rsi_up": 55.0,
+   "rsi_dn": 45.0,
+   "cooldown_bars": 15
+  },
+  "net_profit": -121.0,
+  "max_drawdown": 121.0,
+  "trades": 1,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -121.0,
+  "biggest_loser": -121.0,
+  "held_loser": -121.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": -121.0,
+    "favorable": -5.5,
+    "adverse": -115.5
+   }
+  ]
+ },
+ "reviewed": [
+  "30 M2K 1h",
+  "7 GC 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "answer": {
+  "because": "The 30-day run produced only 4 trades and $168.5 profit, missing the 5-trade and $283 thresholds; the breakout buffer `brk_atr` gates how far price must clear the POC zone before a signal fires, and at 0.2 ATR it is too wide for the M2K 1h range, suppressing valid breakouts. Lowering it to 0.15 ATR lets more qualifying breakouts through without loosening the delta, trend, or volume filters that protect trade quality.",
+  "script": null,
+  "params": {
+   "stop_dollars": 10,
+   "tp_dollars": 75,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 96,
+   "profile_rows": 7,
+   "delta_min": 6.0,
+   "zone_atr": 0.3,
+   "brk_atr": 0.15,
+   "poc_share_min": 6.0,
+   "atr_len": 14,
+   "vol_ma_len": 20,
+   "vol_mult": 1.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope_atr": 0.05,
+   "rsi_len": 14,
+   "rsi_up": 55.0,
+   "rsi_dn": 45.0,
+   "cooldown_bars": 15
+  },
+  "settings": {
+   "stop_dollars": 10,
+   "tp_dollars": 75,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 96,
+   "profile_rows": 7,
+   "delta_min": 6.0,
+   "zone_atr": 0.3,
+   "brk_atr": 0.2,
+   "poc_share_min": 6.0,
+   "atr_len": 14,
+   "vol_ma_len": 20,
+   "vol_mult": 1.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope_atr": 0.05,
+   "rsi_len": 14,
+   "rsi_up": 55.0,
+   "rsi_dn": 45.0,
+   "cooldown_bars": 15
+  },
+  "redesign": false
+ },
+ "stalled": true
+}

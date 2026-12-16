@@ -1,0 +1,1 @@
+created_gc_15m_delta_poc_breakout_with_trend_and.pine had no profit after 20 attempts. It was scrapped. The researcher who wrote it will create a new script.

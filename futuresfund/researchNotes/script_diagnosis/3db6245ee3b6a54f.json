@@ -1,0 +1,29 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The last step cut the session end from 23 to 22 and the same single trade went from $964 profit to $139 (drawdown unchanged at $605.5), so the narrowed window is the miss, not the stop or target; the measured best window on this script is start 8 / end 23 ($1,928 on 2 trades, $705.5 drawdown), and with start held at 16 the end hour is the one input that restores profit \u2014 22 gave $139, 23 gave $964, 11 gave no trades at all. Reversing that step is the only measured move back toward the goal, and ",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 16,
+   "sess_start_mn": 0,
+   "sess_end_hr": 23
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 750,
+   "tp_dollars": 1000,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 16,
+   "sess_start_mn": 0,
+   "sess_end_hr": 22
+  },
+  "redesign": false
+ },
+ "version": 5
+}

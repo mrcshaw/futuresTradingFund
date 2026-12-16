@@ -1,0 +1,118 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 125,
+   "net_profit": -146.0,
+   "max_drawdown": 146.0,
+   "trades": 1
+  },
+  "tp_dollars": {
+   "value": 188,
+   "net_profit": 174.0,
+   "max_drawdown": 5.5,
+   "trades": 1
+  },
+  "pivotLength": {
+   "value": 4,
+   "net_profit": 213.0,
+   "max_drawdown": 521.0,
+   "trades": 2
+  },
+  "probabilityThreshold": {
+   "value": 0.175,
+   "net_profit": 118.0,
+   "max_drawdown": 1117.5,
+   "trades": 7
+  },
+  "trade_breaks": {
+   "value": true,
+   "net_profit": 639.0,
+   "max_drawdown": 1853.5,
+   "trades": 6
+  }
+ },
+ "flat": [
+  "targetRespects",
+  "cooldown_bars",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_hr",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "pivotLength": 14,
+   "targetRespects": 3,
+   "probabilityThreshold": 0.7,
+   "trade_breaks": false,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": 734.0,
+  "max_drawdown": 295.5,
+  "trades": 1,
+  "win_rate": 100.0,
+  "profit_factor": null,
+  "biggest_winner": 734.0,
+  "biggest_loser": 734.0,
+  "held_loser": 734.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": 734.0,
+    "favorable": 739.5,
+    "adverse": -295.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 YM 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "answer": {
+  "because": "The 7-day run made $426 with 4 trades and a 50% win rate, missing the $731 and 60% needed. trade_breaks at True measured $639 profit with 6 trades \u2014 the closest gain among the tested inputs and the second-most-sensitive input after cooldown_bars.",
+  "script": null,
+  "params": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "pivotLength": 14,
+   "probabilityThreshold": 0.35,
+   "trade_breaks": true
+  },
+  "settings": {
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "pivotLength": 14,
+   "probabilityThreshold": 0.35,
+   "trade_breaks": false
+  },
+  "redesign": false
+ }
+}

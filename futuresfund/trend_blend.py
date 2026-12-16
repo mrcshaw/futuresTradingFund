@@ -310,6 +310,8 @@ def rerun(candidate: dict, frames: dict | None = None, side: str | None = None, 
             "from": wb._stamp(int(run[0].epoch)), "through": wb._stamp(int(run[-1].epoch)),
             "through_epoch": int(run[-1].epoch),
         })
+        # Last week as TradingView's Last 7 days shows it: the script started cold at the week's start.
+        entry["week"] = wb.cold_week(text, run, timeframe, root, entry["through"])
     except Exception as error:  # one strategy's failure must not stop the rest
         entry["error"] = str(error)[:300]
     return entry
@@ -340,6 +342,11 @@ def stale(candidate: dict, entry, frames: dict) -> bool:
         return True
     if entry.get("error"):
         return _age(entry) > RETRY_SECONDS
+    # Bars filled in after this run was made (owner, 2026-12-11: the Dec 7-10 alert gap filled from Yahoo): rerun.
+    from futuresfund.yahoo_fill import filled_at
+
+    if filled_at(candidate["root"]) > time.time() - _age(entry):
+        return True
     if _age(entry) < RERUN_AFTER_SECONDS:
         return False
     latest = _latest(candidate["root"], candidate["timeframe"], frames)
@@ -930,7 +937,8 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
     for cand in pool_rows:
         entry = store.get(cand["key"])
         if isinstance(entry, dict) and not entry.get("error") and entry.get("trades"):
-            measured.append((cand, entry, unit_trades(cand, entry, fee)))
+            shown = wb.tv_week(entry)   # last week as TradingView's Last 7 days shows it
+            measured.append((cand, shown, unit_trades(cand, shown, fee)))
     roots = sorted({cand["root"] for cand, _e, _u in measured})
     if hourly_by_root is None:
         hourly_by_root = {}
@@ -1004,7 +1012,8 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
         own = side_run(entry, side, within=FRESH_DAYS * 86400, setting=setting if side == "trend" else None)
         source, source_unit = entry, unit
         if own:
-            source = {**entry, "trades": own["trades"]}
+            own = wb.tv_week(own)
+            source = {**entry, "trades": own["trades"], "week_from": own.get("week_from")}
             source_unit = unit_trades(cand, source, fee)
         if side == "trend":
             timed = timed_reader(cand["root"])
@@ -1185,6 +1194,7 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
         "rows": owner_rows + wb.capped(rows, MEMBER_CAP, SHOWN), "owner_sets": len(owner_rows),
         "dropped_for_trail": dropped, "quiet_last_week": quiet,
         "losing_week": losing_week, "week_by_week": WEEK_BY_WEEK,
+        "data_holes": _week_holes(pool, trend._stamp(newest) if newest else None),
         "strategies": strategies,
         "blend_splits": blend_splits(store, by_key, fee),
     }
@@ -1357,6 +1367,62 @@ def _save(result: dict) -> None:
         wb._write(result_path(), result)
 
 
+# The owner's sets are held to the researcher's own rule (owner, 2026-12-03: "the trendblend has gone negative the blend
+# is not valid and should be replaced as part of the on going research"): a set that lost money in any of the last
+# WEEK_BY_WEEK weeks is moved to owner_blends/retired, kept and no longer blended, and its row leaves the table.
+RETIRED_DIR = "retired"
+
+
+def _week_holes(pool: list, through: str | None) -> dict[str, list[str]]:
+    """Each pooled market's alert-candle holes in the last week (owner, 2026-12-11: the alerts stopped Dec 7 to Dec 10
+    and the tab went empty with only "fewer than 5 trades in the last 7 days" to say why)."""
+    if not through:
+        return {}
+    cache: dict = {}
+    roots = sorted({item["candidate"]["root"] for item in pool if isinstance(item, dict) and item.get("candidate")})
+    out = {}
+    for root in roots:
+        try:
+            holes = wb.week_holes(root, through, cache=cache)
+        except Exception:
+            traceback.print_exc()
+            continue
+        if holes:
+            out[root] = holes
+    return out
+
+
+def retire_losing_sets(result: dict, folder=None) -> list[dict]:
+    """Retire every owner's set in this result that lost money in one of the last weeks. Returns what was retired."""
+    import shutil
+
+    folder = wb.owner_dir() if folder is None else folder
+    by_name = {found["name"]: found["folder"] for found in wb.owner_sets(folder)}
+    retired, kept = [], []
+    for row in result.get("rows") or []:
+        name = row.get("owner")
+        weeks = row.get("weeks") or []
+        if not name or not row.get("members") or not weeks or no_losing_week(weeks) or name not in by_name:
+            kept.append(row)
+            continue
+        source = folder / by_name[name]
+        target = folder / RETIRED_DIR / f"{by_name[name]} retired {date.today().isoformat()}"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(source), str(target))
+        except OSError:
+            traceback.print_exc()
+            kept.append(row)
+            continue
+        text = ", ".join(wb._money(float(week.get('profit') or 0)) for week in weeks)
+        retired.append({"name": name, "folder": target.name, "weeks": text})
+    if retired:
+        result["rows"] = kept
+        result["owner_sets"] = sum(1 for row in kept if row.get("owner"))
+        result["retired_sets"] = retired
+    return retired
+
+
 def _post(text: str, kind: str = "report") -> None:
     board = _BOARD["board"]
     if board is None:
@@ -1380,6 +1446,78 @@ def _set_status(status: str) -> None:
         traceback.print_exc()
 
 
+def measure_weeks(limit: int | None = None, threads: int = RERUN_THREADS) -> dict:
+    """Add the TradingView week (weekly_blend.cold_week) to every kept run in this store that lacks it: each
+    strategy's own run, its trend-side run and its shorts-only and longs-only copies. A week runs in a second or two."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    known = load_trades()
+    setting = trend_setting()
+    todo = []
+    for row in trend_candidates():
+        entry = known.get(row["key"])
+        if not isinstance(entry, dict) or entry.get("error") or not entry.get("trades"):
+            continue
+        if not wb.has_week(entry):
+            todo.append((row, (), None, None))
+        own = entry.get(SIDE_RUN)
+        if isinstance(own, dict) and own.get("trades") and not wb.has_week(own):
+            if own.get("side") != "trend":
+                todo.append((row, (SIDE_RUN,), own.get("side"), None))
+            elif own.get("setting") == setting_key(setting):
+                todo.append((row, (SIDE_RUN,), "trend", setting))
+        runs = entry.get(SIDE_RUNS) if isinstance(entry.get(SIDE_RUNS), dict) else {}
+        for side in ("short", "long"):
+            copy = runs.get(side)
+            if isinstance(copy, dict) and copy.get("trades") and not wb.has_week(copy):
+                todo.append((row, (SIDE_RUNS, side), side, None))
+    if limit:
+        todo = todo[:limit]
+    _STATUS.update({"step": "measuring last week", "done": 0, "total": len(todo), "current": ""})
+    local = threading.local()
+    with _LOCK:
+        saver = _Saver(load_trades())
+
+    def one(item):
+        row, path, side, trend_setting_ = item
+        frames = getattr(local, "frames", None)
+        if frames is None:
+            frames = local.frames = {}
+        _STATUS["current"] = f"{row['title']} {row['root']} {row['timeframe']} last week"
+        with _LOCK:
+            run = saver.store.get(row["key"])
+            for step in path:
+                run = run.get(step) if isinstance(run, dict) else None
+            run = dict(run) if isinstance(run, dict) else None
+        if run is None:
+            return
+        week = wb.add_week(row, run, frames, side, trend_setting_)
+        with _LOCK:
+            target = saver.store.get(row["key"])
+            for step in path:
+                target = target.get(step) if isinstance(target, dict) else None
+            if isinstance(target, dict) and target.get("through") == run.get("through"):
+                target["week"] = week
+                saver.changed()
+            _STATUS["done"] += 1
+
+    try:
+        with ThreadPoolExecutor(max_workers=max(1, int(threads)), thread_name_prefix="trend-week") as workers:
+            list(workers.map(one, todo))
+    finally:
+        with _LOCK:
+            saver.flush()
+    _STATUS["current"] = ""
+    return {"measured": len(todo)}
+
+
+def prune_trades() -> dict:
+    """Keep this store to the strategies the trend blends rerun now (the library and the owner's sets)."""
+    pool = {row["key"] for row in trend_candidates()}
+    with _LOCK:
+        return wb.prune_store(trades_path(), pool, "trend_trades")
+
+
 def refresh(rerun: bool = True) -> dict:
     """Rerun what has newer bars, then read the trend, score the indicators and blend."""
     if not _RUN_LOCK.acquire(blocking=False):
@@ -1388,6 +1526,10 @@ def refresh(rerun: bool = True) -> dict:
     _set_status("working")
     try:
         if rerun:
+            pruned = prune_trades()
+            if pruned.get("archived"):
+                _post(f"Archived the kept trades of {pruned['archived']} strategies no longer in the library to "
+                      f"researchNotes/archive_trades; {pruned['kept']} stay.", "log")
             done = rerun_stale()
             if done["rerun"]:
                 _post(f"Reran {done['rerun']} strategies on their latest bars, keeping each trade's side.", "log")
@@ -1402,8 +1544,15 @@ def refresh(rerun: bool = True) -> dict:
             recent = rerun_recent_sides()
             if recent["rerun"]:
                 _post(f"Reran {recent['rerun']} shorts-only and longs-only copies on their latest bars, for the weekly blends.", "log")
+            weeks = measure_weeks()
+            if weeks["measured"]:
+                _post(f"Measured last week as TradingView's Last 7 days shows it for {weeks['measured']} runs.", "log")
         _STATUS["step"] = "blending"
         result = compute()
+        for retired in retire_losing_sets(result):
+            _post(f"Retired the owner's set {retired['name']}: it lost money in one of the last {WEEK_BY_WEEK} weeks "
+                  f"({retired['weeks']}), so it no longer fits the market. Its scripts are kept in "
+                  f"researchNotes/{wb.OWNER_SETS}/{RETIRED_DIR}/{retired['folder']}; the researcher's blends take its place.")
         _save(result)
         _post(" ".join(lines(result, top=2)))
         return {"started": True, "rows": len(result["rows"])}

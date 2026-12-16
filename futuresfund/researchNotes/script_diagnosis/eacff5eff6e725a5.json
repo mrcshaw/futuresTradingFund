@@ -129,5 +129,8 @@
   "LE 15m",
   "GF 1h"
  ],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "repairs": 3
 }

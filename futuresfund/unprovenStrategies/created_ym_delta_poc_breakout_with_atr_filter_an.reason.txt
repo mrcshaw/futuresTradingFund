@@ -1,0 +1,4 @@
+No run cleared the acceptance on the last year of the YM 15-minute chart. The library keeps a strategy after at least 59 trades. This run has 36, so it was not filed. created_ym_delta_poc_breakout_with_atr_filter_an.pine was kept in unprovenStrategies and is not tested again.
+
+Loss review:
+- Is it trading chop, where price goes back and forth and stops are hit in a row? 19 of 36 trades were taken while price was going sideways (net move under a tenth of its path over 60 bars): 42% won and they lost $1,119. The other 17 made $7,628 (65% won). Guard: Add a chop guard: the net move over the last 60 bars divided by the sum of the bar-to-bar moves must be above an input (start at 0.10) before a signal counts.

@@ -178,7 +178,22 @@ def next_target(timeframe: str) -> str:
     with _rounds_lock:
         turn = _rounds.get(timeframe, 0)
         _rounds[timeframe] = turn + 1
+    # Every other turn goes to an instrument that is trending now (owner, 2026-12-03: start researching strategies for
+    # the markets that are trending), so the trend blends get new scripts while the trend lasts.
+    trending = [root for root in (str(name).upper() for name in research_instruments()) if root in _trending()]
+    if trending and turn % 2 == 0:
+        return trending[(turn // 2 + _CHART_OFFSET.get(timeframe, 0)) % len(trending)]
     return pool[(turn + _CHART_OFFSET.get(timeframe, 0)) % len(pool)]
+
+
+def _trending() -> dict[str, str]:
+    """Each trending instrument's side from the last trend blends, or nothing when they cannot be read."""
+    try:
+        from futuresfund.trend_blend import sides_in_use
+
+        return sides_in_use()
+    except Exception:
+        return {}
 
 
 def golden_numbers() -> str:

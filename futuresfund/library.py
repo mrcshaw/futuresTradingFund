@@ -135,12 +135,102 @@ def search_library(contract: str | None = None, query: str = "") -> dict:
     chosen = str(contract or "ES1!").strip()
     needle = str(query or "").strip().lower()
     limits = _limits()
+    recent = recent_results()
     return {
         "contract": chosen,
         "contracts": _shelves(),
-        "strategies": [shown_row(row, limits) for row in _matching(_rows(), chosen, needle)],
-        "untested": _matching(_with_verdict(_untested_rows(), limits), chosen, needle),
+        "strategies": [_with_recent(shown_row(row, limits), recent) for row in _matching(_rows(), chosen, needle)],
+        "untested": [_with_recent(row, recent) for row in _matching(_with_verdict(_untested_rows(), limits), chosen, needle)],
     }
+
+
+# ===== Recent market check (owner, 2026-12-16) =====
+# "in recent market conditions these are terrible ... add that as a step in the research flow": a library row is
+# filed from a one-year search that ended on its tuning date, and nothing measured it again after that. Every
+# day the desk runs each library strategy, with its filed inputs and no search, over the last 30 and 90 days
+# (the proving stages' windows) and records the result beside the row. Nothing leaves the shelf for it: the
+# row is labelled Holding up, Slipping or Failing, so the owner sees which ones still work before using one.
+RECENT_DAYS = (30, 90)
+
+
+def _recent_path() -> Path:
+    return _NOTES / "library_recent.json"
+
+
+def recent_results() -> dict:
+    """{id|contract: {"checked_at", "verdict", "30": {...}, "90": {...}}}; empty before the first check."""
+    try:
+        data = json.loads(_recent_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def recent_verdict(windows: dict) -> str:
+    """Holding up: both windows made money. Slipping: the 90 days did, the last 30 did not. Failing: the 90 days lost."""
+    month = (windows.get("30") or {}).get("net_profit")
+    quarter = (windows.get("90") or {}).get("net_profit")
+    if month is None or quarter is None:
+        return "Not measured"
+    if float(quarter) <= 0:
+        return "Failing"
+    if float(month) <= 0:
+        return "Slipping"
+    return "Holding up"
+
+
+def _with_recent(row: dict, recent: dict) -> dict:
+    found = recent.get(f"{row.get('id')}|{row.get('contract')}")
+    return dict(row, recent=found) if found else row
+
+
+def recheck_recent(slot: int = 3, cancel=None) -> dict:
+    """Measure every library strategy on the last 30 and 90 days with its filed inputs and record the verdicts."""
+    from futuresfund.backtrader_engine import run_script
+    from futuresfund.objective import stage_sessions
+    from futuresfund.research_bars import research_series
+
+    shelves = [item.get("contract") for item in _shelves()]
+    rows: dict[str, dict] = {}
+    for contract in shelves:
+        found = search_library(contract, "")
+        for row in found["strategies"] + found["untested"]:
+            rows.setdefault(f"{row.get('id')}|{row.get('contract')}", row)
+    frames: dict[tuple, list] = {}
+    results = recent_results()
+    counts = {"Holding up": 0, "Slipping": 0, "Failing": 0, "Not measured": 0}
+    for key, row in rows.items():
+        if cancel is not None and cancel.is_set():
+            break
+        contract = str(row.get("contract") or "")
+        root = _RESEARCH_ROOT.get(contract)
+        timeframe = str(row.get("timeframe") or "")
+        script = library_script(str(row.get("id") or ""), contract) if root else None
+        if not script or timeframe not in {"2m", "5m", "15m", "1h"}:
+            continue
+        if (root, timeframe) not in frames:
+            frames[(root, timeframe)] = research_series(root, timeframe, until_hole=True)
+        windows = {}
+        for days in RECENT_DAYS:
+            measured = run_script(script["pine"], frames[(root, timeframe)], timeframe, None, cancel, root,
+                                  f"Recent {days} days {row.get('title')}", slot, sessions=int(stage_sessions(days))) or {}
+            if measured.get("error") or measured.get("fatal") or measured.get("blocked") or measured.get("net_profit") is None:
+                continue
+            # The dollars the library table shows: full-size when the trades were counted on a micro.
+            full = (measured.get("full_size") or {}) if measured.get("trades_on") else {}
+            windows[str(days)] = {
+                "net_profit": full.get("net_profit", measured.get("net_profit")),
+                "max_drawdown": full.get("max_drawdown", measured.get("max_drawdown")),
+                **{field: measured.get(field) for field in ("trades", "win_rate", "profit_factor", "tested_from")},
+            }
+        verdict = recent_verdict(windows)
+        counts[verdict] += 1
+        results[key] = {"checked_at": _filed_at(), "verdict": verdict, **windows}
+        path = _recent_path()
+        temp = path.with_suffix(".tmp")
+        temp.write_text(json.dumps(results, indent=1), encoding="utf-8")
+        temp.replace(path)
+    return counts
 
 
 def _limits() -> dict | None:
@@ -334,15 +424,20 @@ def _accepted_untested(row: dict) -> bool:
 def waiting_rows(rows: list[dict]) -> list[dict]:
     """Rows on the Not tested list, once each, ordered by profit / drawdown, highest first.
 
-    A row on this list is never taken off by the desk (owner, 2026-11-12): not when the acceptance
-    numbers or the research rules change, not when another version of the same name is filed on the
-    same contract and timeframe, and not when its script file moves. A profitable result stays until
-    the owner deletes it. The same id twice keeps the later copy.
+    One version of a strategy is kept on a contract and timeframe, the best (owner, 2026-12-15: "the
+    strategy library is full of strategies that have the same values but inch up the take profit to make
+    more on the same strategy then file it as a new strategy, make it so the best is kept"). Best is
+    _pick_best's: a run that passes acceptance beats one that does not, then the higher _ratio. A row is
+    not taken off when the acceptance numbers or the research rules change, or when its script file
+    moves. A strategy added by hand always stays. The same id twice keeps the later copy. Callers
+    archive what this leaves out (_archive_dropped), so no row vanishes.
     """
     once: dict = {}
     for row in rows:
         once[row.get("id") or id(row)] = dict(row)
-    return _by_ratio(list(once.values()))
+    added = [row for row in once.values() if row.get("kind") == "Added"]
+    found = [row for row in once.values() if row.get("kind") != "Added"]
+    return _by_ratio(_pick_best(found) + added)
 
 
 def _merge_untested(untested: list[dict], shelf: list[dict]) -> list[dict]:
@@ -363,8 +458,8 @@ def record_untested(entry: dict) -> bool:
 
     It is filed when it passes acceptance. A repeat of the same result is not filed
     again, and neither is a run no better (profit / drawdown) than a passing one already
-    filed for the same name, contract and timeframe. A better run is added beside it:
-    nothing already on the list is taken off (owner, 2026-11-12).
+    filed for the same name, contract and timeframe. A better run takes that one's place,
+    and the one it replaces goes to the deleted archive (owner, 2026-12-15).
     """
     if not measured_on_one_year(entry):
         return False
@@ -388,8 +483,9 @@ def record_untested(entry: dict) -> bool:
             for row in rows
         ):
             return False
-        # A better one joins the list beside every row already there: a filing never takes another row off.
+        # A better one takes the place of the versions of the same name on this contract and chart.
         shown = waiting_rows([row for row in rows if row.get("id") != stored.get("id")] + [stored])
+        _archive_dropped([row for row in rows if row.get("id") != stored.get("id")], shown, _LOST_SLOT)
         _write_untested(shown)
         return True
 
@@ -487,8 +583,11 @@ def library_script(strategy_id: str, contract: str | None = None) -> dict | None
     title = str((row or {}).get("title") or _strategy_title(pine) or filename)
     from futuresfund.entry_filters import remove_entry_filters
 
+    from futuresfund.pine_version5 import as_version_5
+
     # The script as written with its values set: no desk entry filters and no notes added on top (owner, 2026-11-12).
-    return {"id": strategy_id, "title": title, "pine": remove_entry_filters(pine)}
+    # A version 6 script is handed out as version 5 (owner, 2026-12-14), converted so that it divides as it did.
+    return {"id": strategy_id, "title": title, "pine": as_version_5(remove_entry_filters(pine))}
 
 
 def _measured_script(name) -> str:
@@ -672,7 +771,8 @@ def _only_backed(rows: list[dict]) -> list[dict]:
 def _untested_rows() -> list[dict]:
     """One-year shelf runs, plus everything already waiting, until the five-year test.
 
-    Nothing already on the list is taken off here (waiting_rows): only the owner's Delete removes a row.
+    A version left out because a better one of the same name is on the list goes to the deleted
+    archive (waiting_rows); nothing else is taken off here.
     """
     with _INDEX_LOCK:
         current = _load_untested()
@@ -680,6 +780,7 @@ def _untested_rows() -> list[dict]:
             return []
         merged = _merge_untested(current, _load_index_rows())
         if [_untested_token(row) for row in current] != [_untested_token(row) for row in merged]:
+            _archive_dropped(current, merged, _LOST_SLOT)
             _write_untested(merged)
         return [dict(row) for row in merged]
 
@@ -1424,6 +1525,7 @@ def recover_passed() -> dict:
                     found[key] = entry
     shown = waiting_rows(list(existing) + list(found.values()))
     with _INDEX_LOCK:
+        _archive_dropped(list(existing), shown, _LOST_SLOT)
         _write_untested(shown)
     kept_ids = {row.get("id") for row in shown}
     added = [row for row in found.values() if row.get("id") in kept_ids]

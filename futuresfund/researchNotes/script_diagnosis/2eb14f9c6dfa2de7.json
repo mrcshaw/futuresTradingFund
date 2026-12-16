@@ -1,0 +1,123 @@
+{
+ "sessions": 21,
+ "unread": [],
+ "moved": {
+  "stop_dollars": {
+   "value": 25,
+   "net_profit": -488.0,
+   "max_drawdown": 488.0,
+   "trades": 8
+  },
+  "sma_len": {
+   "value": 64,
+   "net_profit": -786.0,
+   "max_drawdown": 786.0,
+   "trades": 6
+  },
+  "er_len": {
+   "value": 5,
+   "net_profit": -1616.0,
+   "max_drawdown": 1738.5,
+   "trades": 16
+  },
+  "er_min": {
+   "value": 0.1,
+   "net_profit": -1223.0,
+   "max_drawdown": 1345.5,
+   "trades": 13
+  },
+  "noise_days": {
+   "value": 30,
+   "net_profit": -917.0,
+   "max_drawdown": 917.0,
+   "trades": 7
+  },
+  "entry_start": {
+   "value": 1555,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "entry_end": {
+   "value": 930,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "flat_at": {
+   "value": 935,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  }
+ },
+ "flat": [
+  "brk_len",
+  "use_trail",
+  "use_session",
+  "sess_start_hr",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "pv": 1000.0,
+   "stop_dollars": 100,
+   "sma_len": 16,
+   "brk_len": 8,
+   "er_len": 20,
+   "er_min": 0.4,
+   "noise_days": 14,
+   "use_trail": true,
+   "entry_start": 940,
+   "entry_end": 1500,
+   "flat_at": 1555
+  },
+  "net_profit": -1048.0,
+  "max_drawdown": 1048.0,
+  "trades": 8,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -131.0,
+  "biggest_loser": -131.0,
+  "held_loser": -131.0,
+  "exits": [
+   {
+    "exit": "Short stop",
+    "trades": 6,
+    "pnl": -786.0,
+    "favorable": 81.17,
+    "adverse": -125.5
+   },
+   {
+    "exit": "Long stop",
+    "trades": 2,
+    "pnl": -262.0,
+    "favorable": 214.5,
+    "adverse": -125.5
+   }
+  ]
+ },
+ "reviewed": [
+  "30 CL 15m",
+  "30 CL 1h",
+  "7 CL 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true
+}

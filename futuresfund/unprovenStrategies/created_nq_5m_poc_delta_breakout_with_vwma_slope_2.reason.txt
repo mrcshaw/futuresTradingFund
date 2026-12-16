@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the NQ 5-minute chart. The library keeps a profit over $38,000 a year ($3,167 a month) on this chart. This run made $1,984, so it was not filed. created_nq_5m_poc_delta_breakout_with_vwma_slope_2.pine was kept in unprovenStrategies and is not tested again.

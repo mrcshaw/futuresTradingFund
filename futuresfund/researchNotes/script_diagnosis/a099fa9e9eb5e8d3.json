@@ -1,7 +1,8 @@
 {
  "reviewed": [
   "30 M2K 5m",
-  "7 MES 5m"
+  "7 MES 5m",
+  "90 MNQ 5m"
  ],
  "answer": {
   "because": "the 7-day run made $61.25 with a -$63.5 loss bigger than the $63 win, so raise tp_dollars from 75 to 100 to let the winning trade run past the loss.",

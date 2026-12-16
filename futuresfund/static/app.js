@@ -63,8 +63,44 @@ function fullSize(row) {
   return { profit: item.net_profit ?? null, drawdown: item.max_drawdown ?? null };
 }
 
-// Expectancy: what one trade makes on average after costs, the net profit shown over the trades.
+// The average win and the average loss (a negative number) of a row, in the dollars the row shows (owner, 2026-12-09).
+// A row that carries them (the weekly tables, from their trades) uses its own. A library row has only totals, so they
+// are worked out from them: the net profit over the trades is p x W + (1 - p) x L, and the profit ratio is W / |L|
+// (or the profit factor is p x W / ((1 - p) x |L|) when no ratio is stored).
+function tradeAverages(row) {
+  const item = row || {};
+  if (item.average_win != null || item.average_loss != null) {
+    return { win: item.average_win ?? null, loss: item.average_loss ?? null, rate: item.win_rate ?? null };
+  }
+  const profit = Number(fullSize(item).profit);
+  const trades = Number(item.trades);
+  const rate = Number(item.win_rate) / 100;
+  if (item.net_profit == null && fullSize(item).profit == null) return { win: null, loss: null, rate: null };
+  if (!Number.isFinite(profit) || !Number.isFinite(trades) || trades <= 0 || !Number.isFinite(rate)) return { win: null, loss: null, rate: null };
+  const perTrade = profit / trades;
+  if (rate >= 1) return { win: perTrade, loss: null, rate: 100 };
+  if (rate <= 0) return { win: null, loss: perTrade, rate: 0 };
+  let ratio = Number(item.profit_ratio);
+  if (!Number.isFinite(ratio) || ratio <= 0) {
+    const factor = Number(item.profit_factor);
+    if (Number.isFinite(factor) && factor > 0) ratio = factor * (1 - rate) / rate;
+  }
+  if (!Number.isFinite(ratio) || ratio <= 0) return { win: null, loss: null, rate: rate * 100 };
+  const edge = rate * ratio - (1 - rate);           // the average trade in average losses
+  if (Math.abs(edge) < 1e-6) return { win: null, loss: null, rate: rate * 100 };
+  const loss = perTrade / edge;                      // |L|
+  if (!Number.isFinite(loss) || loss <= 0) return { win: null, loss: null, rate: rate * 100 };
+  return { win: ratio * loss, loss: -loss, rate: rate * 100 };
+}
+
+// Expectancy from the averages: win rate x average win + loss rate x average loss (the loss is negative).
+// With both averages it equals the net profit over the trades; without them it falls back to that.
 function libraryExpectancy(row) {
+  const { win, loss, rate } = tradeAverages(row);
+  if (win != null && loss != null && rate != null) {
+    const p = Number(rate) / 100;
+    return p * Number(win) + (1 - p) * Number(loss);
+  }
   const profit = Number(fullSize(row).profit);
   const trades = Number(row?.trades);
   if (row?.net_profit == null && fullSize(row).profit == null) return null;
@@ -212,6 +248,9 @@ function renderChannels() {
     { name: "Live trades", id: "live", role: "The trades the TradingView scripts place on the prop accounts. Tracking only.", responsibilities: ["Each script trade on its chart with the live profit or loss", "Every account's positions and numbers", "The profit and drawdown of all the strategies combined", "Never sends an order"] },
     { name: "Weekly blends", id: "blends", role: "The Blend researcher's table: profitable backtested strategies run together, the most consistent blends first, sized for the 100k and 50k accounts.", responsibilities: ["The Blend researcher runs it on its own, every two hours", "Every blend of 2 to 4 instruments, one strategy on each, kept when every 2-week stretch made money", "Near misses tried again at other size mixes", "Consistency first: every week up, then the most weeks up", "Sized from one micro up to full-size contracts inside each account's limits", "Every start day tried against the account's trail"] },
     { name: "Weekly strategies", id: "singles", role: "The weekly blends one strategy at a time, by instrument: the version of each strategy that won the most last week, highest win rate first, then the most profit.", responsibilities: ["Every strategy that made money on its year, measured four ways on its latest bars", "The version that won the largest share of last week's trades is shown", "In for the week at 80% or more of at least 3 trades", "Pick an instrument from the dropdown", "Sized alone on the 50k and the 100k", "The last 2 and 4 weeks are gauges only"] },
+    { name: "Market news", id: "news", role: "News that moves NQ, ES and gold, scored for impact, with what the market did after it.", responsibilities: ["FinancialJuice, Reuters, CNN, Yahoo Finance, the New York Times, CNBC, MarketWatch, ForexLive and the Fed", "An impact score from 0 to 10 for each story", "The move in NQ, ES and GC 5, 15 and 30 minutes after it", "Big moves, the 15 minutes before high-impact US events, and the emails"] },
+    { name: "Win streaks", id: "streaks", role: "The Streak researcher's longest all-win runs on each instrument, and the Weekly strategies winning trade after trade right now.", responsibilities: ["Each instrument's top two: weeks in a row with every trade won, at least 2 trades a week, from 4 weeks up", "Values searched by the Streak researcher every four hours", "Winning trades in a row back from each strategy's newest trade", "The version the Weekly strategies tab shows", "Days on which every trade won; five sends the email", "Pick an instrument and the shortest streak shown"] },
+    { name: "Confluence", id: "confluence", role: "The Confluence researcher's checklists: two to four strategies whose signals agree on a trade, judged on the bars its search never saw.", responsibilities: ["One script for each checklist: it enters when enough of its signals agree and none points the other way", "Chosen on the 90 days before the last four weeks, which is not a test", "Judged on the bars the search never saw, the script started cold as TradingView's date range does", "Held takes 10 unseen trades and a sure win rate over the line to beat", "Each chart's search is run again on shuffled days to see what luck alone finds"] },
     { name: "Evaluation blends", id: "evals", role: "The Evaluation researcher's table: blends sized to make +$6,000 within 30 days on a 100k evaluation, on a $3,500 or a $3,000 trail.", responsibilities: ["The Evaluation researcher runs it on its own, every two hours", "Every blend of 1 to 4 instruments, one strategy on each, screened for speed against the trail", "Sized inside the 100k contract limit for each trail", "Every start day tried: +$6,000 within 30 days passes", "The weekly blends stay for the live accounts"] },
     { name: "Long vs short", id: "sides", role: "The Trend researcher's report: what each strategy's longs and shorts made over the last 2, 4 and 8 weeks and the year, from reruns on the latest bars.", responsibilities: ["Every profitable backtested strategy rerun on its latest bars, each trade with its side", "Longs against shorts over 2, 4 and 8 weeks and the year", "The top weekly and evaluation blends at their sizes, split the same way", "Shows which strategies make their money on the short side lately"] },
     { name: "Trend blends", id: "trends", role: "The Trend researcher's blends that trade with the market trend: shorts in a down trend, longs in an up trend, both while ranging.", responsibilities: ["Reads each instrument's trend on the 1-hour chart or higher, adjustable", "Scores which trend indicator suits this desk's own trades", "Blends 1 to 4 instruments that trade with the trend, judged on recent weeks and the year", "The Trend column: Short, Long or Mixed"] },
@@ -230,9 +269,9 @@ function renderChannels() {
   channelsEl.innerHTML = groups.map((group) => `
     <div class="team-label">${group.team}</div>
     ${group.agents.map((agent) => {
-      const key = ["headquarters", "book", "rnd", "engine", "active", "library", "indicators", "proving", "golden", "workflow", "chart", "live", "blends", "singles", "evals", "sides", "trends", "notifications"].includes(agent.id) ? agent.id : agent.name;
+      const key = ["headquarters", "book", "rnd", "engine", "active", "library", "indicators", "proving", "golden", "workflow", "confluence", "chart", "live", "blends", "singles", "streaks", "news", "evals", "sides", "trends", "notifications"].includes(agent.id) ? agent.id : agent.name;
       const active = state.channel === key;
-      const dot = ["headquarters", "book", "rnd", "engine", "active", "library", "indicators", "proving", "golden", "workflow", "chart", "live", "blends", "singles", "evals", "sides", "trends", "notifications"].includes(key) ? "" : `<span class="dot ${statusOf(agent.name)}"></span>`;
+      const dot = ["headquarters", "book", "rnd", "engine", "active", "library", "indicators", "proving", "golden", "workflow", "confluence", "chart", "live", "blends", "singles", "streaks", "news", "evals", "sides", "trends", "notifications"].includes(key) ? "" : `<span class="dot ${statusOf(agent.name)}"></span>`;
       const lines = state.snapshot.agent_logs?.[agent.name];
       const ownLine = lines && lines.length ? lines[lines.length - 1] : "";
       const taskText = ownLine || state.snapshot.agent_tasks?.[agent.name] || "";
@@ -658,6 +697,9 @@ function renderFeed() {
     workflow: { name: "research workflow design", team: "Research", role: "Every research step, agent, engine and file, live. Click a step to see what really happens and change its settings." },
     chart: { name: "chart", team: "Floor", role: "Candles for each futures contract." },
     blends: { name: "weekly blends", team: "Floor", role: "The Blend researcher's blends of profitable backtested strategies: every 2-week stretch up, the most consistent first, sized for the 100k and 50k accounts. Apart from research." },
+    news: { name: "market news", team: "Floor", role: "News that moves NQ, ES and gold, scored for impact, with the move after each story." },
+    streaks: { name: "win streaks", team: "Floor", role: "The Weekly strategies winning trade after trade right now, the longest streak first." },
+    confluence: { name: "confluence", team: "Floor", role: "Checklists where several strategies' signals agree on a trade, judged on the bars the search never saw." },
     evals: { name: "evaluation blends", team: "Floor", role: "The Evaluation researcher's blends for a 100k evaluation: +$6,000 within 30 days without touching the trail. The weekly blends stay for the live accounts." },
     singles: { name: "weekly strategies", team: "Floor", role: "The weekly blends one strategy at a time, by instrument: the strategy library for the market as it is now." },
     sides: { name: "long vs short", team: "Floor", role: "The Trend researcher's report: longs against shorts for every strategy and the top blends over the last 2, 4 and 8 weeks and the year." },
@@ -666,7 +708,7 @@ function renderFeed() {
     notifications: { name: "notifications", team: "Floor", role: "Who gets each kind of email the desk sends." },
   };
   const current = pages[state.channel] || state.roster.find((agent) => agent.name === state.channel);
-  const deskPage = ["book", "engine", "rnd", "active", "library", "indicators", "proving", "golden", "workflow", "chart", "live", "blends", "singles", "evals", "sides", "trends", "notifications"].includes(state.channel);
+  const deskPage = ["book", "engine", "rnd", "active", "library", "indicators", "proving", "golden", "workflow", "confluence", "chart", "live", "blends", "singles", "streaks", "news", "evals", "sides", "trends", "notifications"].includes(state.channel);
   document.querySelector("#feed").hidden = deskPage;
   const callMeeting = document.querySelector("#call-meeting");
   if (callMeeting) callMeeting.hidden = state.channel !== "headquarters";
@@ -702,6 +744,12 @@ function renderFeed() {
   if (state.channel === "blends") ensureBlends();
   document.querySelector("#singles").hidden = state.channel !== "singles";
   if (state.channel === "singles") ensureSingles();
+  document.querySelector("#streaks").hidden = state.channel !== "streaks";
+  document.querySelector("#confluence").hidden = state.channel !== "confluence";
+  document.querySelector("#news").hidden = state.channel !== "news";
+  if (state.channel === "news") ensureNews();
+  if (state.channel === "streaks") ensureStreaks();
+  if (state.channel === "confluence") ensureConfluence();
   document.querySelector("#evals").hidden = state.channel !== "evals";
   if (state.channel === "evals") ensureEvals();
   document.querySelector("#sides").hidden = state.channel !== "sides";
@@ -1102,6 +1150,9 @@ async function refreshOnce() {
   if (state.channel === "live") ensureTrades();
   if (state.channel === "blends") ensureBlends();
   if (state.channel === "singles") ensureSingles();
+  if (state.channel === "streaks") ensureStreaks();
+  if (state.channel === "confluence") ensureConfluence();
+  if (state.channel === "news") ensureNews();
   if (state.channel === "evals") ensureEvals();
   if (state.channel === "sides" || state.channel === "trends") ensureTrends();
   if (state.channel === "engine") loadChecks();
@@ -1362,19 +1413,43 @@ function drawCandles(payload) {
   }
 }
 
+// The first slot shown when the newest bar sits at the right edge.
+function chartLatestStart(count, visible) {
+  return Math.max(0, count - visible);
+}
+
+// The chart can be pulled left past the newest bar into empty future time, until only a quarter of it holds bars.
+function chartMaxStart(count, visible) {
+  const keep = Math.max(8, Math.round(visible * 0.25));
+  return Math.max(chartLatestStart(count, visible), count - keep);
+}
+
+// Moves the chart to `start`. At or past the newest bar it follows new bars, keeping the empty space it was given.
+function placeChart(chart, start) {
+  const count = state.chartCount || 0;
+  const visible = visibleCount(chart);
+  const latest = chartLatestStart(count, visible);
+  const next = Math.max(0, Math.min(chartMaxStart(count, visible), Math.round(start)));
+  chart.start = next;
+  chart.follow = next >= latest;
+  chart.ahead = chart.follow ? next - latest : 0;
+}
+
 function drawCandlePlot(payload, canvas, readout) {
   const all = withGaps(chartCandles(payload), payload.timeframe);
   const chart = state.charts.find((item) => item.id === state.chartId) || state.charts[0];
   const visible = visibleCount(chart);
-  let start = 0;
-  if (chart && all.length > visible) {
-    if (chart.follow !== false) start = all.length - visible;
-    else start = Math.min(chart.start || 0, all.length - visible);
+  const latestStart = chartLatestStart(all.length, visible);
+  const maxStart = chartMaxStart(all.length, visible);
+  let start = latestStart;
+  if (chart) {
+    if (chart.follow !== false) start = latestStart + (Number(chart.ahead) || 0);
+    else start = chart.start || 0;
+    start = Math.max(0, Math.min(maxStart, start));
     chart.start = start;
-  } else if (chart) {
-    chart.start = 0;
   }
-  syncChartScroll(all.length, visible, start);
+  state.chartCount = all.length;
+  syncChartScroll(maxStart, start);
   const candles = all.slice(start, start + visible);
   const context = canvas.getContext("2d");
   const width = canvas.width;
@@ -1396,7 +1471,7 @@ function drawCandlePlot(payload, canvas, readout) {
   if (selected.delta && (payload.indicators || []).includes("delta")) panes.push("delta");
   const pad = { top: 12, right: 78, bottom: 22, left: 8 };
   const plotW = width - pad.left - pad.right;
-  const slot = plotW / candles.length;
+  const slot = plotW / visible;
   const weights = { price: 5, volume: 1.3, macd: 1.6, delta: 1.3 };
   const total = panes.reduce((sum, name) => sum + weights[name], 0);
   const usable = height - pad.top - pad.bottom - (panes.length - 1) * 8;
@@ -1410,7 +1485,9 @@ function drawCandlePlot(payload, canvas, readout) {
   context.strokeStyle = "#1e2a3a";
   context.fillStyle = "#8b98a5";
   context.font = "11px Segoe UI, sans-serif";
-  drawPrice(context, candles, payload.orders || [], boxes.price, slot, pad, width);
+  const levels = chartLevels(payload, candles);
+  const priceY = drawPrice(context, candles, payload.orders || [], boxes.price, slot, pad, width, levels.filter((level) => level.fits).map((level) => level.price));
+  if (priceY) drawLevels(context, levels, priceY, boxes.price, pad, width);
   if (boxes.volume) drawHistogram(context, candles, boxes.volume, slot, pad, width, "v", "Volume");
   if (boxes.macd) drawMacd(context, candles, boxes.macd, slot, pad, width);
   if (boxes.delta) drawHistogram(context, candles, boxes.delta, slot, pad, width, "delta", "Volume delta");
@@ -1419,14 +1496,93 @@ function drawCandlePlot(payload, canvas, readout) {
   const lastDrawn = [...candles].reverse().find((item) => item.kind === "candle");
   context.fillStyle = "#8b98a5";
   if (first) context.fillText(first.candle.et, pad.left, height - 6);
-  if (lastDrawn) context.fillText(lastDrawn.candle.et, width - 180, height - 6);
-  state.chartSlot = (width - pad.left - pad.right) / candles.length;
+  const empty = visible - candles.length;
+  if (empty > 0 && latest) {
+    // Empty future time to the right of the newest bar: a dotted line where it starts and the time at the edge.
+    const edge = pad.left + candles.length * slot;
+    context.strokeStyle = "rgba(139, 152, 165, 0.35)";
+    context.setLineDash([2, 4]);
+    context.beginPath();
+    context.moveTo(edge, pad.top);
+    context.lineTo(edge, height - pad.bottom);
+    context.stroke();
+    context.setLineDash([]);
+    const tail = all[all.length - 1];
+    const step = barMillis(payload.timeframe);
+    const after = tail.kind === "gap" ? tail.minutes * 60000 : step;
+    const ahead = Date.parse(latest.candle.t) + after + (empty - 1) * step;
+    context.fillStyle = "#8b98a5";
+    if (Number.isFinite(ahead)) context.fillText(easternStamp(ahead), width - pad.right - 112, height - 6);
+    if (lastDrawn && edge - pad.left > 260) context.fillText(lastDrawn.candle.et, Math.max(pad.left + 130, edge - 112), height - 6);
+  } else if (lastDrawn) {
+    context.fillText(lastDrawn.candle.et, width - 180, height - 6);
+  }
+  state.chartSlot = slot;
   if (readout && latest) {
     const live = latest.candle.forming ? "  forming" : "";
     const hole = [...candles].reverse().find((item) => item.kind === "gap");
     const missing = hole ? `  no prices for ${gapLabel(hole.minutes)}` : "";
-    readout.textContent = `${payload.contract} ${payload.timeframe}${live}  ${latest.candle.et} ET${candleFacts(latest.candle)}${missing}`;
+    readout.textContent = `${payload.contract} ${payload.timeframe}${live}  ${latest.candle.et} ET${candleFacts(latest.candle)}${missing}${levelFacts(payload.levels)}`;
   }
+}
+
+function easternStamp(epoch) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(epoch)).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+}
+
+// The 1-hour key levels the desk sent: at most a resistance above the price and a support below it.
+// A level within one screen of the candles widens the price scale to show it; one further away is
+// named at the top or bottom edge instead, so it does not squash the candles.
+function chartLevels(payload, candles) {
+  const found = payload.levels || {};
+  const priced = candles.filter((item) => item.kind === "candle").map((item) => item.candle);
+  if (!priced.length) return [];
+  const low = Math.min(...priced.map((candle) => candle.l));
+  const high = Math.max(...priced.map((candle) => candle.h));
+  const span = Math.max(high - low, 1e-9);
+  return [["resistance", "R", "#ef5350"], ["support", "S", "#26a69a"]]
+    .filter(([side]) => found[side] && Number.isFinite(Number(found[side].price)))
+    .map(([side, mark, color]) => {
+      const price = Number(found[side].price);
+      const fits = price <= high + span && price >= low - span;
+      return { side, mark, color, price, fits, et: found[side].et };
+    });
+}
+
+function drawLevels(context, levels, y, box, pad, width) {
+  levels.forEach((level) => {
+    const text = `${level.mark} ${level.price.toFixed(2)}`;
+    if (!level.fits) {
+      context.fillStyle = level.color;
+      const where = level.side === "resistance" ? box.top + 12 : box.top + box.height - 4;
+      context.fillText(`1h ${text} ${level.side === "resistance" ? "↑" : "↓"}`, width - pad.right - 110, where);
+      return;
+    }
+    const yy = y(level.price);
+    context.strokeStyle = level.color;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(pad.left, yy);
+    context.lineTo(width - pad.right, yy);
+    context.stroke();
+    context.lineWidth = 1;
+    context.fillStyle = level.color;
+    context.fillRect(width - pad.right + 2, yy - 8, 74, 16);
+    context.fillStyle = "#fff";
+    context.fillText(text, width - pad.right + 5, yy + 4);
+  });
+}
+
+function levelFacts(levels) {
+  if (!levels) return "";
+  const parts = [];
+  if (levels.resistance) parts.push(`resistance ${Number(levels.resistance.price).toFixed(2)}`);
+  if (levels.support) parts.push(`support ${Number(levels.support.price).toFixed(2)}`);
+  return parts.length ? `  1h ${parts.join("  ")}` : "";
 }
 
 function visibleCount(chart) {
@@ -1466,16 +1622,13 @@ function zoomChart(direction) {
   const next = direction < 0 ? Math.max(24, Math.round(current * 0.7)) : Math.min(800, Math.round(current * 1.4));
   const end = (chart.start || 0) + current;
   chart.visible = next;
-  chart.start = Math.max(0, end - next);
-  const total = chartCandles(state.chartData).length;
-  chart.follow = chart.start >= Math.max(0, total - next);
+  placeChart(chart, end - next);
   drawCandles(state.chartData);
 }
 
-function syncChartScroll(count, visible, start) {
+function syncChartScroll(max, start) {
   const bar = document.querySelector("#chart-scroll");
   if (!bar) return;
-  const max = Math.max(0, count - visible);
   bar.max = String(max);
   bar.value = String(Math.min(start, max));
   bar.disabled = max === 0;
@@ -2319,8 +2472,11 @@ function librarySortValue(row, key) {
   if (key === "full_drawdown") return fullSize(row).drawdown;
   if (key === "expectancy") return libraryExpectancy(row);
   if (key === "expectancy_r") return libraryExpectancyR(row);
+  if (key === "average_win") return tradeAverages(row).win;
+  if (key === "average_loss") return tradeAverages(row).loss;
   if (key === "sized_profit") return atSize(row).profit;
   if (key === "sized_drawdown") return atSize(row).drawdown;
+  if (key === "recent_30") return row.recent?.["30"]?.net_profit ?? null;
   return row[key];
 }
 
@@ -2355,6 +2511,19 @@ function libraryRowTip(row) {
   return parts.join(" ");
 }
 
+// The recent market check (owner, 2026-12-16): the row run again over the last 30 and 90 days with its filed inputs.
+function recentCell(row) {
+  const recent = row.recent;
+  if (!recent) return "";
+  const part = (days) => {
+    const item = recent[days];
+    if (!item || item.net_profit == null) return `${days} days: no result`;
+    return `${days} days: ${money(item.net_profit)}, ${item.trades ?? 0} trades${item.win_rate == null ? "" : `, ${item.win_rate}% won`}`;
+  };
+  const tone = recent.verdict === "Holding up" ? "good" : recent.verdict === "Failing" ? "bad" : "warn";
+  return `<span class="recent-${tone}">${escapeHtml(recent.verdict)}</span><small>${escapeHtml(part("30"))}</small><small>${escapeHtml(part("90"))}</small><small>Checked ${escapeHtml(recent.checked_at || "")}</small>`;
+}
+
 function libraryRow(row) {
   const shown = atSize(row);
   const full = fullSize(row);
@@ -2375,11 +2544,14 @@ function libraryRow(row) {
     <td>${row.trades ?? ""}</td>
     <td>${row.win_rate == null ? "" : `${row.win_rate}%`}</td>
     <td>${escapeHtml(row.profit_factor)}</td>
+    <td>${tradeAverages(row).win == null ? "" : money(tradeAverages(row).win)}</td>
+    <td>${tradeAverages(row).loss == null ? "" : money(tradeAverages(row).loss)}</td>
     <td>${libraryExpectancy(row) == null ? "" : money(libraryExpectancy(row))}</td>
     <td title="${libraryRisk(row) == null ? "No dollar stop is recorded" : `1R is ${escapeHtml(money(libraryRisk(row)))}: the stop times the contracts`}">${rMultiple(libraryExpectancyR(row))}</td>
     <td>${row.biggest_winner == null ? "" : money(row.biggest_winner)}</td>
     <td>${row.biggest_loser == null ? "" : money(row.biggest_loser)}</td>
     <td>${escapeHtml(row.months)}</td>
+    <td>${recentCell(row)}</td>
     <td>${escapeHtml(row.added_at || "")}</td>
     <td><button type="button" class="row-delete" data-delete="${escapeHtml(row.id)}" data-contract="${escapeHtml(row.contract)}">Delete</button></td>
   </tr>`;
@@ -3010,6 +3182,7 @@ document.querySelector("#chart-timeframe").addEventListener("change", (event) =>
   if (!chart) return;
   chart.timeframe = event.target.value;
   chart.follow = true;
+  chart.ahead = 0;
   chart.start = 0;
   state.chartData = null;
   ensureChart();
@@ -3053,8 +3226,7 @@ document.querySelector("#chart-open").addEventListener("submit", (event) => {
 document.querySelector("#chart-scroll").addEventListener("input", (event) => {
   const chart = state.charts.find((item) => item.id === state.chartId);
   if (!chart || !state.chartData) return;
-  chart.start = Number(event.target.value);
-  chart.follow = chart.start >= Number(event.target.max);
+  placeChart(chart, Number(event.target.value));
   drawCandles(state.chartData);
 });
 const chartCanvas = document.querySelector("#chart-canvas");
@@ -3069,14 +3241,15 @@ chartCanvas.addEventListener("wheel", (event) => {
   const chart = state.charts.find((item) => item.id === state.chartId);
   const bar = document.querySelector("#chart-scroll");
   if (!chart || !bar || bar.disabled) return;
-  const step = event.deltaY > 0 ? 12 : -12;
-  chart.start = Math.max(0, Math.min(Number(bar.max), (chart.start || 0) + step));
-  chart.follow = chart.start >= Number(bar.max);
+  const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+  const step = delta > 0 ? 12 : -12;
+  placeChart(chart, (chart.start || 0) + step);
   drawCandles(state.chartData);
 }, { passive: false });
 chartCanvas.addEventListener("pointerdown", (event) => {
   const chart = state.charts.find((item) => item.id === state.chartId);
-  if (!chart) return;
+  // A chart still loading has no place yet: a drag then would start from its oldest bar.
+  if (!chart || !state.chartData || state.chartData.contract !== chart.contract || state.chartData.timeframe !== chart.timeframe) return;
   chartCanvas.setPointerCapture(event.pointerId);
   state.chartDrag = { x: event.clientX, start: chart.start || 0 };
 });
@@ -3086,8 +3259,7 @@ chartCanvas.addEventListener("pointermove", (event) => {
   const bar = document.querySelector("#chart-scroll");
   if (!chart || !bar) return;
   const bars = Math.round((state.chartDrag.x - event.clientX) / (state.chartSlot || 8));
-  chart.start = Math.max(0, Math.min(Number(bar.max), state.chartDrag.start + bars));
-  chart.follow = chart.start >= Number(bar.max);
+  placeChart(chart, state.chartDrag.start + bars);
   drawCandles(state.chartData);
 });
 chartCanvas.addEventListener("pointerup", () => {
@@ -3739,6 +3911,9 @@ function renderBlends() {
       <td><small>${Object.entries(row.versions || {}).map(([name, v]) => `${escapeHtml(VERSION_WORDS[name] || name)}: ${v.win == null ? "no trades" : `${v.win}% of ${v.trades}`}`).join(" · ")}</small></td>
       <td>${row.win2 == null ? "—" : `${row.win2}%`} <small>${row.trades2 ?? 0} trades</small></td>
       <td>${row.win4 == null ? "—" : `${row.win4}%`} <small>${row.trades4 ?? 0} trades</small></td>
+      <td>${row.average_win == null ? "—" : money(row.average_win)}</td>
+      <td>${row.average_loss == null ? "—" : money(row.average_loss)}</td>
+      <td>${libraryExpectancy(row) == null ? "—" : money(libraryExpectancy(row))} <small>${row.win_rate == null ? "" : `${row.win_rate}% of ${row.trades ?? 0}`}</small></td>
       <td>${row.worst_day == null ? "—" : wholeDollars(row.worst_day)}</td>
       <td>${inBlends == null ? "—" : inBlends}</td>
       <td>${row.in_week ? "<strong>In</strong>" : "Not this week"}${missed.length ? ` <small>missed: ${escapeHtml(missed.join(", "))}</small>` : ""}</td>
@@ -4170,7 +4345,7 @@ function renderTrends() {
   let rising = 0;
   rows.forEach((row) => { counts[row.trend] = (counts[row.trend] || 0) + 1; rising += row.improving ? 1 : 0; });
   document.querySelector("#trends-summary").textContent = rows.length
-    ? `The top ${rows.length} blends by the last 4 weeks' profit times their win rate squared, all-trend-side blends first, that made money over the last 8, 4 and 2 weeks and lost money in none of the last 4 weeks to ${data.recent_through}: ${counts.Short} short, ${counts.Long} long, ${counts.Mixed} mixed; ${rising} with a rising weekly pace. ${(data.tried || 0).toLocaleString("en-US")} blends tried from the best ${data.pool || 0} strategies.${data.dropped_for_trail ? ` ${data.dropped_for_trail} blends were dropped because they would breach both trails even on micros.` : ""}${data.quiet_last_week ? ` ${data.quiet_last_week} had fewer than 5 trades in the last 7 days.` : ""}${data.losing_week ? ` ${data.losing_week} lost money in one of the last 4 weeks.` : ""}${data.left_out?.length ? ` Left out, data behind: ${data.left_out.join(", ")}.` : ""}`
+    ? `The top ${rows.length} blends by the last 4 weeks' profit times their win rate squared, all-trend-side blends first, that made money over the last 8, 4 and 2 weeks and lost money in none of the last 4 weeks to ${data.recent_through}: ${counts.Short} short, ${counts.Long} long, ${counts.Mixed} mixed; ${rising} with a rising weekly pace. ${(data.tried || 0).toLocaleString("en-US")} blends tried from the best ${data.pool || 0} strategies.${data.dropped_for_trail ? ` ${data.dropped_for_trail} blends were dropped because they would breach both trails even on micros.` : ""}${data.quiet_last_week ? ` ${data.quiet_last_week} had fewer than 5 trades in the last 7 days.` : ""}${data.losing_week ? ` ${data.losing_week} lost money in one of the last 4 weeks.` : ""}${data.left_out?.length ? ` Left out, data behind: ${data.left_out.join(", ")}.` : ""}${Object.keys(data.data_holes || {}).length ? ` Alert candles are missing from the last week on ${Object.keys(data.data_holes).join(", ")} (${escapeHtml([...new Set(Object.values(data.data_holes).flat())].slice(0, 3).join("; "))}), so last week's trades are short and blends can fall under 5 trades until a full week has arrived.` : ""}`
     : (data.computed_at ? "No blend made money over each of the last 8, 4 and 2 weeks with the trend rule yet." : "");
   document.querySelector("#trends-table tbody").innerHTML = rows.map((row) => row.owner && !(row.members || []).length ? `
     <tr class="trend-owner">
@@ -4423,6 +4598,26 @@ function tradesCharts() {
   return [{ root: "MNQ", contract: "MNQ1!", timeframe: "5m", open: 0, accounts: [], pnl: 0 }];
 }
 
+function renderTradesFeed(feed) {
+  const line = document.querySelector("#trades-feed");
+  if (!line) return;
+  if (!feed) {
+    line.textContent = "";
+    return;
+  }
+  if (!feed.used) {
+    line.textContent = `NinjaTrader's fills are not being read: ${feed.error || "its database has no accounts"}. Trades come from the TradingView alerts.`;
+    line.className = "role warn";
+    return;
+  }
+  const last = feed.last_fill ? new Date(feed.last_fill).toLocaleString([], { timeZone: "America/New_York", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "none";
+  const names = (feed.accounts_from_fills || []).length;
+  line.textContent = `From NinjaTrader's fills: ${feed.fills} fills on ${feed.accounts} accounts, last fill ${last} New York.` +
+    (names ? ` ${names} account${names === 1 ? "" : "s"} on this page use them.` : "") +
+    (feed.error ? ` Last read failed (${feed.error}); showing the read before it.` : "");
+  line.className = feed.error ? "role warn" : "role";
+}
+
 function renderTrades() {
   const data = tradesState.data || {};
   const charts = tradesCharts();
@@ -4440,6 +4635,7 @@ function renderTrades() {
   }
   const frame = document.querySelector("#trades-timeframe");
   if (frame && document.activeElement !== frame && tradesState.timeframe) frame.value = tradesState.timeframe;
+  renderTradesFeed(data.feed);
   renderTradesPriceStatus();
   renderAnalytics();
   const combined = data.combined;
@@ -5177,6 +5373,7 @@ function singlesValue(row, key) {
   if (key === "chart") return `${row.root} ${row.timeframe}`;
   if (key === "version") return (typeof VERSION_WORDS !== "undefined" && VERSION_WORDS[row.version]) || "Both sides";
   if (key === "in_week") return row.in_week ? 1 : 0;
+  if (key === "expectancy") return libraryExpectancy(row);
   if (key === "best_version") {
     const wins = Object.values(row.versions || {}).map((v) => v.win).filter((w) => w != null);
     return wins.length ? Math.max(...wins) : null;
@@ -5186,6 +5383,12 @@ function singlesValue(row, key) {
     return sized ? sized.last_week : null;
   }
   return row[key];
+}
+
+// The week is ranked only on a full week of alert candles (owner, 2026-12-11: the alerts stopped Dec 7 to Dec 10).
+function singlesHoleNote(rows) {
+  const markets = [...new Set(rows.filter((row) => (row.data_holes || []).length).map((row) => row.root))].sort();
+  return markets.length ? ` Alert candles are missing from last week on ${markets.join(", ")}, so strategies there are not put in for the week until a full week has arrived.` : "";
 }
 
 async function ensureSingles(force = false) {
@@ -5226,6 +5429,7 @@ function renderSingles() {
     if (row.in_week) counts[market].week += 1;
   });
   const markets = Object.keys(counts).sort();
+  fillBarsImportRoots(rows);
   const options = `<option value="">All instruments (${rows.filter((r) => r.in_week).length} in for the week)</option>` + markets.map((market) => `<option value="${escapeHtml(market)}">${escapeHtml(market)} (${counts[market].week} in for the week of ${counts[market].all})</option>`).join("");
   if (select.dataset.options !== options) {
     select.innerHTML = options;
@@ -5243,7 +5447,7 @@ function renderSingles() {
   markSorted("#singles-table", singlesState.sort);
   const status = data.status || {};
   document.querySelector("#singles-status").textContent = data.computed_at
-    ? `Computed ${data.computed_at} from ${data.measured ?? rows.length} strategies; ${data.in_week ?? 0} are in for the week.${status.running ? " The Blend researcher is working on the next run." : ""}`
+    ? `Computed ${data.computed_at} from ${data.measured ?? rows.length} strategies; ${data.in_week ?? 0} are in for the week.${status.running ? " The Blend researcher is working on the next run." : ""}${singlesHoleNote(rows)}`
     : "The first run has not finished yet.";
   const words = typeof VERSION_WORDS !== "undefined" ? VERSION_WORDS : {};
   document.querySelector("#singles-table tbody").innerHTML = shown.map((row, index) => {
@@ -5251,22 +5455,53 @@ function renderSingles() {
     const accounts = row.accounts || {};
     return `<tr>
       <td>${row._rank}</td>
-      <td><a href="#" class="script-link" data-blend-script="${escapeHtml(row.key)}" title="View or copy the script, with its version set">${escapeHtml(row.title)}</a><small>${escapeHtml(row.source || "")}</small></td>
+      <td><a href="#" class="script-link" data-blend-script="${escapeHtml(row.key)}" title="View or copy the script, with its version set">${escapeHtml(row.title)}</a><small>${escapeHtml(row.source || "")}${row.hidden_versions ? ` · best of ${row.hidden_versions + 1} versions` : ""}</small></td>
       <td>${escapeHtml(row.root)} ${escapeHtml(row.timeframe)}</td>
       <td>${escapeHtml(words[row.version] || "Both sides")}</td>
-      <td><strong>${row.win1 == null ? "—" : `${row.win1}%`}</strong><small>${row.trades1 ?? 0} trades</small></td>
-      <td><strong>${row.chart_week == null ? "—" : wholeDollars(row.chart_week)}</strong><small>one ${escapeHtml(row.root)}</small></td>
+      <td><strong>${row.win1 == null ? "—" : `${row.win1}%`}</strong><small>${row.trades1 ?? 0} trades${row.week_view === "tradingview" ? ` · as TradingView's Last 7 days, from ${escapeHtml(String(row.week_from || "").slice(5, 10))}` : " · with history until its next rerun"}</small></td>
+      <td><strong>${row.chart_week == null ? "—" : wholeDollars(row.chart_week)}</strong><small>one ${escapeHtml(row.root)}${(row.filled_bars || []).length ? ` · bars from Yahoo ${escapeHtml(row.filled_bars.join(", "))}: trades there can differ from TradingView until its 1 minute export is imported` : ""}</small></td>
       <td><small>${versions}</small></td>
       <td>${row.win2 == null ? "—" : `${row.win2}%`}<small>${row.trades2 ?? 0} trades, ${wholeDollars(row.chart_profit2)}</small></td>
       <td>${row.win4 == null ? "—" : `${row.win4}%`}<small>${row.trades4 ?? 0} trades, ${wholeDollars(row.chart_profit4)}</small></td>
+      <td>${row.average_win == null ? "—" : money(row.average_win)}</td>
+      <td>${row.average_loss == null ? "—" : money(row.average_loss)}</td>
+      <td>${libraryExpectancy(row) == null ? "—" : money(libraryExpectancy(row))}<small>${row.win_rate == null ? "" : `${row.win_rate}% of ${row.trades ?? 0}`}</small></td>
       <td>${row.in_week ? singleSize(accounts["50k"]) : "—"}</td>
       <td>${row.in_week ? singleSize(accounts["100k"]) : "—"}</td>
-      <td>${row.in_week ? "<strong>In</strong>" : "Not this week"}</td>
+      <td>${row.in_week ? "<strong>In</strong>" : (row.data_holes || []).length ? `Not this week<small>alerts missing ${escapeHtml(row.data_holes.join(", "))}</small>` : "Not this week"}</td>
     </tr>`;
   }).join("");
   document.querySelector("#singles-empty").textContent = shown.length ? ""
     : singlesState.inWeek ? "No strategy on this instrument won 80% or more of at least 3 trades last week. Untick the box to see them all." : "No strategy on this instrument yet.";
 }
+
+// TradingView's own 1 minute bars replace the minutes filled from Yahoo while the alerts were down (owner, 2026-12-11).
+function fillBarsImportRoots(rows) {
+  const select = document.querySelector("#bars-import-root");
+  if (!select || select.options.length) return;
+  const roots = [...new Set(rows.map((row) => row.root))].sort();
+  select.innerHTML = roots.map((root) => `<option value="${escapeHtml(root)}">${escapeHtml(root)}</option>`).join("");
+}
+
+document.querySelector("#bars-import").addEventListener("click", async () => {
+  const status = document.querySelector("#bars-import-status");
+  const file = document.querySelector("#bars-import-file").files[0];
+  const root = document.querySelector("#bars-import-root").value;
+  if (!file) {
+    status.textContent = "Choose the CSV from TradingView's Export chart data… on the 1 minute chart.";
+    return;
+  }
+  status.textContent = `Importing ${file.name}…`;
+  try {
+    const text = await file.text();
+    const response = await fetch("/api/bars/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ root, text }) });
+    const found = await response.json();
+    if (!response.ok) throw new Error(found.detail || response.statusText);
+    status.textContent = `${found.root}: ${found.bars} bars ${found.from} → ${found.through}; ${found.replaced} Yahoo minutes replaced, ${found.added} added, ${found.alerts_kept} alert candles kept. The strategies on those bars rerun on the next pass.`;
+  } catch (error) {
+    status.textContent = `Not imported: ${error.message}`;
+  }
+});
 
 document.querySelector("#singles-market").addEventListener("change", (event) => {
   singlesState.market = event.target.value;
@@ -5284,3 +5519,549 @@ document.querySelector("#singles-in-week").addEventListener("change", (event) =>
   singlesState.inWeek = event.target.checked;
   renderSingles();
 });
+
+// Win streaks (owner, 2026-12-06): the Weekly strategies rows on several winning trades in a row.
+const streaksState = { market: "", min: 3, sort: { key: "wins", dir: "desc" } };
+const STREAKS_LOW_FIRST = new Set(["title", "chart", "version", "first"]);
+// A streak is shown only while its rerun reaches the newest bars: this many days behind the freshest rerun at most.
+const STREAK_FRESH_DAYS = 3;
+// ...and its newest winning trade is at most this many days behind those bars, so a strategy that stopped trading
+// weeks ago does not sit here on an old streak.
+const STREAK_LAST_WIN_DAYS = 7;
+
+function streakDate(iso) {
+  const parts = String(iso || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return "";
+  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][parts[1] - 1];
+  return `${month} ${parts[2]} ${parts[0]}`;
+}
+
+function streakDay(stamp) {
+  // The session day of a "YYYY-MM-DD HH:MM" stamp in New York time: from 6pm it is the next day.
+  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2})/.exec(String(stamp || ""));
+  if (!match) return null;
+  const day = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return day + (Number(match[4]) >= 18 ? 86400000 : 0);
+}
+
+function streaksValue(row, key) {
+  const streak = row.streak || {};
+  if (key === "wins" || key === "profit" || key === "first" || key === "days") return streak[key];
+  if (key === "chart") return `${row.root} ${row.timeframe}`;
+  if (key === "version") return (typeof VERSION_WORDS !== "undefined" && VERSION_WORDS[row.version]) || "Both sides";
+  return row[key];
+}
+
+async function ensureStreaks() {
+  ensureStreakSearch();
+  await ensureSingles();
+  renderStreaks();
+}
+
+// The Streak researcher (owner, 2026-12-11): each instrument's two strategies that won every trade for the most weeks
+// in a row, at least 2 trades a week, from 4 weeks up, found by searching their values.
+const streakSearchState = { data: null, at: 0, sort: { key: "rank", dir: "asc" } };
+
+async function ensureStreakSearch(force = false) {
+  if (!force && streakSearchState.data && Date.now() - streakSearchState.at < 30000) { renderStreakSearch(); return; }
+  try {
+    const response = await fetch("/api/streak-search", { cache: "no-store" });
+    streakSearchState.data = await response.json();
+    streakSearchState.at = Date.now();
+  } catch (error) {
+    document.querySelector("#streak-search-status").textContent = `The Streak researcher did not answer: ${error}`;
+    return;
+  }
+  renderStreakSearch();
+}
+
+function streakRan(streak, filled) {
+  // The dates to set in TradingView's Strategy Tester: the desk ran the script started cold on the first one.
+  const first = String(streak.from || "").slice(0, 10);
+  const through = String(streak.through || "").slice(0, 10);
+  const yahoo = (filled || []).length ? `<small class="neg" title="${escapeHtml((filled || []).join("; "))}">includes bars filled from Yahoo: TradingView can differ</small>` : "";
+  return `<strong>${escapeHtml(streakDate(first))} to ${escapeHtml(streakDate(through))}</strong><small>${streak.weeks || 0} week${streak.weeks === 1 ? "" : "s"}, started cold</small>${yahoo}`;
+}
+
+const STREAK_SEARCH_LOW_FIRST = new Set(["rank", "market", "title", "chart", "version", "changed"]);
+
+function streakSearchValue(item, key) {
+  const row = item.row;
+  const streak = row.streak || {};
+  const year = row.year || {};
+  if (key === "rank") return item.rank;
+  if (key === "market") return item.market;
+  if (key === "win") return streak.recent_win;
+  if (["per_week", "trades", "weeks", "profit"].includes(key)) return streak[key];
+  if (key === "days") return streak.from;
+  if (key === "chart") return `${row.root} ${row.timeframe}`;
+  if (key === "version") return row.version || row.side;
+  if (key === "changed") return Object.entries(row.changed || {}).map(([k, v]) => `${k} ${v}`).join(", ");
+  if (key === "year_win") return year.win;
+  return row[key];
+}
+
+function renderStreakSearch() {
+  const data = streakSearchState.data || {};
+  const rules = data.rules || {};
+  const status = data.status || {};
+  const running = status.running ? ` Searching now: ${escapeHtml(status.current || status.step || "")}.` : "";
+  document.querySelector("#streak-search-status").innerHTML = data.computed_at
+    ? `Found ${escapeHtml(data.computed_at)}: ${data.versions_read || 0} kept versions read, ${data.searched || 0} searched (${rules.tries_per_seed || 0} backtests each, started cold ${rules.search_weeks || 0} weeks back), ${data.improved || 0} improved by new values.${running}`
+    : `The first search has not finished yet.${running}`;
+  const items = [];
+  Object.keys(data.markets || {}).sort().forEach((market) => {
+    const found = data.markets[market];
+    (found.top || []).forEach((row, index) => items.push({ market, row, rank: row.order ?? index + 1 }));
+    if (!(found.top || []).length && found.best_short) items.push({ market, row: found.best_short, rank: found.best_short.order ?? 99, short: true });
+  });
+  sortBy(items, streakSearchState.sort, streakSearchValue);
+  markSorted("#streak-search-table", streakSearchState.sort);
+  document.querySelector("#streak-search-table tbody").innerHTML = items.map(({ market, row, rank, short }) => {
+    const streak = row.streak || {};
+    const year = row.year || {};
+    const changed = Object.entries(row.changed || {}).map(([k, v]) => `${k} ${v}`).join(", ");
+    return `<tr class="${short ? "muted" : ""}">
+      <td>${rank}</td>
+      <td><strong>${escapeHtml(market)}</strong></td>
+      <td><strong>${streak.recent_win == null ? "—" : `${streak.recent_win}%`}</strong><small>${streak.recent_trades || 0} trades, ${wholeDollars(streak.recent_profit)}</small></td>
+      <td>${streak.per_week || 0}</td>
+      <td><strong>${streak.trades || 0}</strong><small>${streak.weeks ? "all won" : `last week ${streak.week_won ?? 0} of ${streak.week_trades ?? 0} won`}</small></td>
+      <td><strong>${streak.weeks || 0}</strong><small>${short ? `none reached ${rules.min_weeks || 4}; ` : ""}ended by ${escapeHtml(streak.ended_by || "")}</small></td>
+      <td>${streakRan(streak, row.filled_bars)}</td>
+      <td><a href="#" class="script-link" data-streak-script="${escapeHtml(row.key)}" title="View or copy the script, with these values and its side set">${escapeHtml(row.title)}</a></td>
+      <td>${escapeHtml(row.root)} ${escapeHtml(row.timeframe)}</td>
+      <td>${escapeHtml(row.version || row.side)}</td>
+      <td>${wholeDollars(streak.profit)}<small>one ${escapeHtml(row.root)}</small></td>
+      <td><small>${escapeHtml(changed || "as kept")}</small></td>
+      <td>${year.win == null ? "—" : `${year.win}%`}<small>${year.win == null ? "not run on the year" : `${year.trades || 0} trades, ${wholeDollars(year.profit)}, drawdown ${wholeDollars(year.drawdown)}`}</small></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="13">Nothing found yet.</td></tr>`;
+}
+
+document.querySelector("#streak-search-table thead").addEventListener("click", (event) => {
+  const key = event.target.closest("th")?.dataset.sort;
+  if (!key) return;
+  if (streakSearchState.sort.key === key) streakSearchState.sort.dir = streakSearchState.sort.dir === "asc" ? "desc" : "asc";
+  else streakSearchState.sort = { key, dir: STREAK_SEARCH_LOW_FIRST.has(key) ? "asc" : "desc" };
+  renderStreakSearch();
+});
+
+document.querySelector("#streak-search-table").addEventListener("click", (event) => {
+  const link = event.target.closest("[data-streak-script]");
+  if (!link) return;
+  event.preventDefault();
+  openScriptAt(`/api/streak-search/script?key=${encodeURIComponent(link.dataset.streakScript)}`);
+});
+document.querySelector("#streak-search-refresh").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try { await fetch("/api/streak-search/refresh", { method: "POST" }); } finally { button.disabled = false; }
+  ensureStreakSearch(true);
+});
+setInterval(() => { if (state.channel === "streaks") ensureStreakSearch(true); }, 60000);
+
+// Confluence (owner, 2026-12-14): checklists where several strategies' signals agree on a trade, found by the
+// Confluence researcher and judged on the bars its search never saw.
+const confluenceState = { data: null, at: 0, missing: false, market: "", sort: { key: "status", dir: "asc" },
+  chartSort: { key: "market", dir: "asc" }, memberSort: { key: "market", dir: "asc" } };
+const CONFLUENCE_LOW_FIRST = new Set(["market", "chart", "title", "status", "range", "name", "used", "reason", "note", "searched"]);
+// Held first, then the rows still too early to say, then the ones that did not hold.
+const CONFLUENCE_ORDER = { held: 0, following: 1, "not held": 2, "too few trades": 3, "could not be run": 4 };
+const CONFLUENCE_WORDS = { held: "Held", following: "Too early to say", "not held": "Did not hold", "too few trades": "Too few trades", "could not be run": "Could not be run" };
+
+async function ensureConfluence(force = false) {
+  if (!force && (confluenceState.data || confluenceState.missing) && Date.now() - confluenceState.at < 30000) {
+    // While the researcher is not there, the line that says so stays as it is.
+    if (!confluenceState.missing) renderConfluence();
+    return;
+  }
+  try {
+    const response = await fetch("/api/confluence", { cache: "no-store" });
+    confluenceState.at = Date.now();
+    if (!response.ok) {
+      // The page is served from disk at once; the researcher itself starts with the desk.
+      confluenceState.missing = true;
+      document.querySelector("#confluence-status").textContent = response.status === 404
+        ? "The Confluence researcher starts at the next desk restart."
+        : `The Confluence researcher answered ${response.status}.`;
+      return;
+    }
+    confluenceState.missing = false;
+    confluenceState.data = await response.json();
+  } catch (error) {
+    document.querySelector("#confluence-status").textContent = `The Confluence researcher did not answer: ${error}`;
+    return;
+  }
+  renderConfluence();
+}
+
+function confluenceCount(wins, trades) {
+  // Under 20 trades a percentage says more than the trades can: the count is shown.
+  if (!trades) return "none yet";
+  if (trades < 20) return `${wins || 0} of ${trades}`;
+  return `${Math.round((1000 * (wins || 0)) / trades) / 10}%`;
+}
+
+function confluenceValue(row, key) {
+  const unseen = row.unseen || {};
+  const after = row.after || {};
+  const found = row.found || {};
+  const year = row.year || {};
+  if (key === "market") return row.market;
+  if (key === "chart") return `${row.root} ${row.timeframe}`;
+  if (key === "title") return row.title;
+  if (key === "status") return CONFLUENCE_ORDER[row.status] ?? 9;
+  if (key === "unseen_win") return unseen.trades ? unseen.win : null;
+  if (key === "unseen_profit") return unseen.trades ? unseen.profit : null;
+  if (key === "after_win") return after.trades ? after.win : null;
+  if (key === "recent") return (unseen.last14 || {}).trades ?? null;
+  if (key === "line") return row.line;
+  if (key === "loss") return unseen.biggest_loss;
+  if (key === "found_win") return found.win;
+  if (key === "year_win") return year.win;
+  if (key === "chance") return (row.chance || {}).as_good ?? null;
+  if (key === "range") return row.unseen_from;
+  return row[key];
+}
+
+function confluenceChance(chance) {
+  if (!chance) return "—";
+  const beat = chance.runs - chance.as_good;
+  return chance.beats
+    ? `<strong>beat ${beat} of ${chance.runs}</strong><small>shuffled days passed ${chance.passed_middle} combinations, at most ${chance.passed_most}</small>`
+    : `<strong>no better than shuffled days</strong><small>${chance.as_good} of ${chance.runs} shuffled searches did as well; their best rows won ${chance.shuffled_top_win ?? "—"}% on the 90 days, these ${chance.top_win ?? "—"}%</small>`;
+}
+
+function renderConfluence() {
+  const data = confluenceState.data || {};
+  const status = data.status || {};
+  const record = data.record || {};
+  const rules = data.rules || {};
+  const running = status.running ? ` Working now: ${escapeHtml(status.current || status.step || "")} (${status.done || 0} of ${status.total || 0} charts).` : "";
+  document.querySelector("#confluence-status").innerHTML = data.computed_at
+    ? `As of ${escapeHtml(data.computed_at)}: ${(data.rows || []).length} checklists on the page, ${record.held || 0} held on unseen bars, ${record.following || 0} too early to say. ${record.listed || 0} listed in all; ${record["not held"] || 0} did not hold and ${record["too few trades"] || 0} had too few trades${record["could not be run"] ? `, ${record["could not be run"]} could not be run` : ""}. Held takes ${rules.held_trades || 10} unseen trades.${running}`
+    : `The first pass has not finished yet.${running}`;
+  const select = document.querySelector("#confluence-market");
+  const markets = [...new Set((data.pools || []).map((block) => block.market).concat((data.rows || []).map((row) => row.market)))].sort();
+  const options = `<option value="">All instruments</option>${markets.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("")}`;
+  if (select.dataset.options !== options) {
+    select.innerHTML = options;
+    select.dataset.options = options;
+    select.value = confluenceState.market;
+  }
+  const wanted = (item) => !confluenceState.market || item.market === confluenceState.market;
+
+  const rows = (data.rows || []).filter(wanted);
+  sortBy(rows, confluenceState.sort, confluenceValue);
+  if (confluenceState.sort.key === "status") {
+    // Inside each verdict the owner's order: the win rate first, then more trades.
+    rows.sort((left, right) => (confluenceValue(left, "status") - confluenceValue(right, "status")) * (confluenceState.sort.dir === "asc" ? 1 : -1)
+      || ((right.unseen || {}).win ?? -1) - ((left.unseen || {}).win ?? -1)
+      || ((right.unseen || {}).trades || 0) - ((left.unseen || {}).trades || 0));
+  }
+  markSorted("#confluence-table", confluenceState.sort);
+  document.querySelector("#confluence-table tbody").innerHTML = rows.map((row) => {
+    const unseen = row.unseen || {};
+    const after = row.after || {};
+    const found = row.found || {};
+    const year = row.year || {};
+    const every = row.every_bar || {};
+    const members = (row.members || []).map((member) => `${escapeHtml(member.name)}${member.standing ? " (a standing state)" : ""}`).join("<br>");
+    const closed = row.status === "not held" || row.status === "too few trades" || row.status === "could not be run";
+    const need = row.status === "following"
+      ? `${unseen.trades || 0} of the ${rules.held_trades || 10} trades it takes`
+      : `sure of ${unseen.sure ?? "—"}%, the line is ${row.line ?? "—"}% plus ${rules.held_margin || 10}`;
+    const flags = [
+      row.goal ? "meets the 80% goal" : "",
+      row.guessed_too_many ? "too many trades ended on a bar that touched both the stop and the target" : "",
+      unseen.holed ? `${unseen.holed} trade${unseen.holed === 1 ? "" : "s"} open across a hole in the bars left out` : "",
+      row.screen_matches === false ? `engine and desk replay differ: ${escapeHtml(row.differs || "")}` : "",
+      row.error ? `could not be run: ${escapeHtml(row.error)}` : "",
+    ].filter(Boolean).join("; ");
+    const start = String(row.unseen_from || "").slice(0, 10);
+    const clean = String(row.clean_from || "").slice(0, 16);
+    return `<tr class="${closed ? "blend-breached" : ""}">
+      <td><strong>${escapeHtml(row.market)}</strong></td>
+      <td>${escapeHtml(row.root)} ${escapeHtml(row.timeframe)}</td>
+      <td><a href="#" class="script-link" data-confluence-script="${escapeHtml(row.key)}" title="View or copy the script, exactly as the desk ran it"><strong>any ${row.need} of ${row.of}</strong> within ${row.window} bar${row.window === 1 ? "" : "s"}</a><small>${members}</small><small>stop ${wholeDollars(row.stop)}, target ${wholeDollars(row.target)}</small></td>
+      <td><strong>${escapeHtml(CONFLUENCE_WORDS[row.status] || row.status || "")}</strong><small>${escapeHtml(need)}</small>${flags ? `<small>${flags}</small>` : ""}</td>
+      <td><strong>${confluenceCount(unseen.wins, unseen.trades)}</strong><small>${unseen.trades || 0} trades from ${escapeHtml(clean)}</small></td>
+      <td>${unseen.trades ? wholeDollars(unseen.profit) : "—"}<small>${unseen.trades ? `drawdown ${wholeDollars(unseen.drawdown)}` : ""}</small></td>
+      <td>${confluenceCount(after.wins, after.trades)}<small>${after.trades ? wholeDollars(after.profit) : `listed ${escapeHtml(String(row.found_at || "").slice(0, 10))}`}</small></td>
+      <td>${confluenceCount((unseen.last14 || {}).wins, (unseen.last14 || {}).trades)}<small>last 7 days: ${confluenceCount((unseen.last7 || {}).wins, (unseen.last7 || {}).trades)}</small></td>
+      <td>${row.line ?? "—"}%<small>break-even ${row.break_even ?? "—"}%; every bar ${every.win ?? "—"}%, ${wholeDollars(every.per_trade)} a trade</small></td>
+      <td>${unseen.trades ? `${wholeDollars(unseen.average_win)} / ${wholeDollars(unseen.average_loss)}` : "—"}<small>${unseen.trades ? `biggest loss ${wholeDollars(unseen.biggest_loss)}; ${unseen.day_closes || 0} closed at 16:00` : ""}</small></td>
+      <td>${found.win ?? "—"}%<small>${found.trades || 0} trades, ${wholeDollars(found.profit)}</small></td>
+      <td>${year.win ?? "—"}%<small>${year.trades || 0} trades, ${wholeDollars(year.profit)}, drawdown ${wholeDollars(year.drawdown)}</small></td>
+      <td>${confluenceChance(row.chance)}</td>
+      <td><strong>from ${escapeHtml(streakDate(start))}</strong><small>${row.bars || 0} bars, started cold${row.too_long ? "; may be more than a TradingView chart holds" : ""}</small></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="14">${data.computed_at ? "No checklist is listed on this instrument." : "Nothing found yet."}</td></tr>`;
+
+  const charts = (data.pools || []).filter(wanted);
+  sortBy(charts, confluenceState.chartSort, (block, key) => {
+    if (key === "chart") return `${block.root} ${block.timeframe}`;
+    if (key === "searched") return block.searched_at;
+    if (key === "members") return (block.members || []).length;
+    if (key === "chance") return (block.chance || {}).as_good ?? null;
+    return block[key];
+  });
+  markSorted("#confluence-charts", confluenceState.chartSort);
+  document.querySelector("#confluence-charts tbody").innerHTML = charts.map((block) => `<tr>
+      <td><strong>${escapeHtml(block.market)}</strong></td>
+      <td>${escapeHtml(block.root)} ${escapeHtml(block.timeframe)}</td>
+      <td>${escapeHtml(String(block.searched_at || "").slice(0, 16))}<small>90 days from ${escapeHtml(String(block.find_first || block.find_from || "").slice(0, 10))} to ${escapeHtml(String(block.find_last || "").slice(0, 10))}</small></td>
+      <td>${(block.members || []).length}<small>${(block.left_out || []).length} left out</small></td>
+      <td>${Number(block.tried || 0).toLocaleString("en-US")}</td>
+      <td>${Number(block.passed || 0).toLocaleString("en-US")}<small>${block.sets_passed || 0} sets of strategies</small></td>
+      <td>${block.distinct || 0}</td>
+      <td>${confluenceChance(block.chance)}</td>
+      <td>${escapeHtml(block.note || "")}</td>
+    </tr>`).join("") || `<tr><td colspan="9">No chart searched yet.</td></tr>`;
+
+  const members = [];
+  charts.forEach((block) => {
+    (block.members || []).forEach((member) => {
+      const mine = (block.pairs || []).filter((pair) => pair.a === member.name || pair.b === member.name);
+      const partners = mine.filter((pair) => pair.agrees).map((pair) => (pair.a === member.name ? pair.b : pair.a));
+      const against = mine.filter((pair) => pair.opposite > pair.same).length;
+      members.push({ ...member, market: block.market, root: block.root, timeframe: block.timeframe, used: "Yes", partners, against, pairs: partners.length });
+    });
+    (block.left_out || []).forEach((left) => members.push({ ...left, market: block.market, root: block.root, timeframe: block.timeframe, used: "Left out" }));
+  });
+  sortBy(members, confluenceState.memberSort, (item, key) => (key === "chart" ? `${item.root} ${item.timeframe}` : item[key]));
+  markSorted("#confluence-members", confluenceState.memberSort);
+  document.querySelector("#confluence-members tbody").innerHTML = members.map((item) => `<tr class="${item.used === "Yes" ? "" : "blend-breached"}">
+      <td><strong>${escapeHtml(item.market)}</strong></td>
+      <td>${escapeHtml(item.root)} ${escapeHtml(item.timeframe)}</td>
+      <td>${escapeHtml(item.name)}</td>
+      <td>${item.used}</td>
+      <td>${item.signals ?? "—"}</td>
+      <td>${item.recall == null ? "—" : `${item.recall}%`}</td>
+      <td>${item.per_trade ?? "—"}${item.standing ? "<small>a standing state, not a trigger</small>" : ""}</td>
+      <td>${item.partners ? (item.partners.length ? item.partners.map(escapeHtml).join("<br>") : "none") : "—"}${item.against ? `<small>${item.against} signal the opposite way</small>` : ""}</td>
+      <td>${escapeHtml(item.reason || (item.caught_up ? `cold start caught up ${String(item.caught_up).slice(0, 16)}; tuned through ${String(item.tuned_through || "").slice(0, 10)}` : ""))}</td>
+    </tr>`).join("") || `<tr><td colspan="9">No strategy read yet.</td></tr>`;
+}
+
+function confluenceSortClick(table, holder) {
+  document.querySelector(`${table} thead`).addEventListener("click", (event) => {
+    const key = event.target.closest("th")?.dataset.sort;
+    if (!key) return;
+    const sort = confluenceState[holder];
+    if (sort.key === key) sort.dir = sort.dir === "asc" ? "desc" : "asc";
+    else confluenceState[holder] = { key, dir: CONFLUENCE_LOW_FIRST.has(key) ? "asc" : "desc" };
+    renderConfluence();
+  });
+}
+confluenceSortClick("#confluence-table", "sort");
+confluenceSortClick("#confluence-charts", "chartSort");
+confluenceSortClick("#confluence-members", "memberSort");
+
+document.querySelector("#confluence-table").addEventListener("click", (event) => {
+  const link = event.target.closest("[data-confluence-script]");
+  if (!link) return;
+  event.preventDefault();
+  openScriptAt(`/api/confluence/script?key=${encodeURIComponent(link.dataset.confluenceScript)}`);
+});
+document.querySelector("#confluence-market").addEventListener("change", (event) => {
+  confluenceState.market = event.target.value;
+  renderConfluence();
+});
+document.querySelector("#confluence-refresh").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try { await fetch("/api/confluence/refresh", { method: "POST" }); } finally { button.disabled = false; }
+  ensureConfluence(true);
+});
+setInterval(() => { if (state.channel === "confluence") ensureConfluence(true); }, 60000);
+
+function renderStreaks() {
+  const data = blendsState.data || {};
+  const days = (data.strategies || []).map((row) => streakDay(row.through)).filter((day) => day != null);
+  const newest = days.length ? Math.max(...days) : null;
+  // Only streaks still running to today: unbroken (a loss resets wins to 0) and on a rerun that reaches the newest bars.
+  const rows = (data.strategies || []).filter((row) => (row.streak || {}).wins >= streaksState.min
+    && newest != null && streakDay(row.through) != null && newest - streakDay(row.through) <= STREAK_FRESH_DAYS * 86400000
+    && streakDay(`${(row.streak || {}).last} 00:00`) != null && newest - streakDay(`${row.streak.last} 00:00`) <= STREAK_LAST_WIN_DAYS * 86400000);
+  const select = document.querySelector("#streaks-market");
+  const counts = {};
+  rows.forEach((row) => { const market = row.market || row.root; counts[market] = (counts[market] || 0) + 1; });
+  const markets = Object.keys(counts).sort();
+  const options = `<option value="">All instruments (${rows.length})</option>` + markets.map((market) => `<option value="${escapeHtml(market)}">${escapeHtml(market)} (${counts[market]})</option>`).join("");
+  if (select.dataset.options !== options) {
+    select.innerHTML = options;
+    select.dataset.options = options;
+    select.value = markets.includes(streaksState.market) ? streaksState.market : "";
+  }
+  document.querySelector("#streaks-min").value = String(streaksState.min);
+  const shown = rows.filter((row) => !streaksState.market || (row.market || row.root) === streaksState.market);
+  sortBy(shown, streaksState.sort, streaksValue);
+  markSorted("#streaks-table", streaksState.sort);
+  const measured = (data.strategies || []).filter((row) => row.streak).length;
+  document.querySelector("#streaks-status").textContent = data.computed_at
+    ? (measured ? `Computed ${data.computed_at}: ${rows.length} of ${(data.strategies || []).length} Weekly strategies have won ${streaksState.min} or more trades in a row, unbroken to their latest bars.` : `Computed ${data.computed_at}, before the desk measured streaks. They show after the Blend researcher's next run.`)
+    : "The first run has not finished yet.";
+  const words = typeof VERSION_WORDS !== "undefined" ? VERSION_WORDS : {};
+  document.querySelector("#streaks-table tbody").innerHTML = shown.map((row) => {
+    const streak = row.streak || {};
+    return `<tr>
+      <td><strong>${streak.wins}</strong></td>
+      <td><a href="#" class="script-link" data-blend-script="${escapeHtml(row.key)}" title="View or copy the script, with its version set">${escapeHtml(row.title)}</a></td>
+      <td>${escapeHtml(row.root)} ${escapeHtml(row.timeframe)}</td>
+      <td>${escapeHtml(words[row.version] || "Both sides")}</td>
+      <td><strong>${wholeDollars(streak.profit)}</strong><small>one ${escapeHtml(row.root)}</small></td>
+      <td><strong>${escapeHtml(streakDate(streak.first))}</strong></td>
+      <td>${streak.days ?? 0}</td>
+      <td>${row.win1 == null ? "—" : `${row.win1}%`}<small>${row.trades1 ?? 0} trades</small></td>
+    </tr>`;
+  }).join("");
+  document.querySelector("#streaks-empty").textContent = shown.length ? "" : `No Weekly strategy here has won ${streaksState.min} or more trades in a row.`;
+}
+
+document.querySelector("#streaks-market").addEventListener("change", (event) => {
+  streaksState.market = event.target.value;
+  renderStreaks();
+});
+document.querySelector("#streaks-min").addEventListener("change", (event) => {
+  streaksState.min = Number(event.target.value) || 3;
+  renderStreaks();
+});
+document.querySelector("#streaks-table thead").addEventListener("click", (event) => {
+  const key = event.target.closest("th")?.dataset.sort;
+  if (!key) return;
+  if (streaksState.sort.key === key) streaksState.sort.dir = streaksState.sort.dir === "asc" ? "desc" : "asc";
+  else streaksState.sort = { key, dir: STREAKS_LOW_FIRST.has(key) ? "asc" : "desc" };
+  renderStreaks();
+});
+
+
+
+// ===== The TradingView alert light (owner, 2026-12-10) =====
+// Green while a price alert arrived in the last three minutes, red after that while the market is open, gray while it
+// is closed. The panel shows the desk's newest public address; the full alert link (it holds the webhook token) only
+// comes back to a page opened on the desk's own computer.
+async function refreshAlertLight() {
+  const box = document.querySelector("#alert-light");
+  if (!box) return;
+  let data;
+  try {
+    const response = await fetch("/api/alert-status", { cache: "no-store" });
+    if (!response.ok) throw new Error(String(response.status));
+    data = await response.json();
+  } catch (error) {
+    box.dataset.state = "unknown";
+    document.querySelector("#alert-light-text").textContent = "Alerts: no answer";
+    return;
+  }
+  const minutes = data.age_seconds == null ? null : Math.floor(data.age_seconds / 60);
+  const ago = data.age_seconds == null ? "never" : data.age_seconds < 60 ? `${data.age_seconds}s ago` : minutes < 120 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ago`;
+  box.dataset.state = data.state;
+  const quiet = data.quiet_markets || [];
+  document.querySelector("#alert-light-text").textContent =
+    data.state === "green" ? "Alerts live" : data.state === "red" ? (quiet.length && data.age_seconds != null && data.age_seconds <= data.limit_seconds ? `No alerts: ${quiet.join(", ")}` : `No alerts · ${ago}`) : "Market closed";
+  const lines = [
+    `<p><strong>${data.state === "green" ? "Price alerts are arriving." : data.state === "red" ? "No price alert for more than three minutes while the market is open." : "The market is closed; alerts resume at the open."}</strong> Last alert: ${escapeHtml(data.last_alert_et || "none")} ET (${escapeHtml(ago)}).</p>`,
+    `<p>The desk's address now:</p><code>${escapeHtml(data.address || "No address yet")}</code>`,
+  ];
+  if ((data.markets || []).length) {
+    lines.push(`<p>Each market's newest alert candle:</p><p>${data.markets.map((m) => {
+      const late = m.age_seconds > data.limit_seconds;
+      return `<span style="color:${late ? "var(--red)" : "var(--green)"}">${escapeHtml(m.root)} ${escapeHtml(m.last_et.slice(5))}</span>`;
+    }).join(" · ")}</p>`);
+  }
+  if (data.price_alert_url) {
+    lines.push(`<p>TradingView price alert webhook (paste into each alert's Webhook URL):</p><code>${escapeHtml(data.price_alert_url)}</code>`);
+    lines.push(`<button type="button" class="ghost" data-copy-alert="${escapeHtml(data.price_alert_url)}">Copy alert link</button>`);
+    if (data.trade_alert_url) lines.push(`<p>Trade tracking webhook (sends no orders):</p><code>${escapeHtml(data.trade_alert_url)}</code>`);
+  } else {
+    lines.push(`<p>The full alert link holds the webhook token, so it is only shown when the desk is opened on its own computer.</p>`);
+  }
+  lines.push(`<p><small>A free Cloudflare quick tunnel gets a new address each time it restarts. When the light turns red, check that the alerts use the address above.</small></p>`);
+  document.querySelector("#alert-light-detail").innerHTML = lines.join("");
+}
+
+document.querySelector("#alert-light-button")?.addEventListener("click", (event) => {
+  const detail = document.querySelector("#alert-light-detail");
+  const open = detail.hidden;
+  detail.hidden = !open;
+  event.currentTarget.setAttribute("aria-expanded", String(open));
+});
+document.querySelector("#alert-light-detail")?.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-copy-alert]");
+  if (!button) return;
+  try { await navigator.clipboard.writeText(button.dataset.copyAlert); button.textContent = "Copied"; } catch (error) { button.textContent = "Select the link above and copy it"; }
+});
+refreshAlertLight();
+setInterval(refreshAlertLight, 15000);
+
+
+// ===== Market news (owner, 2026-12-10) =====
+const newsState = { data: null, loading: false, at: 0, min: 0, market: "" };
+
+async function ensureNews(force = false) {
+  if (newsState.loading || (!force && Date.now() - newsState.at < 30000 && newsState.data)) { renderNews(); return; }
+  newsState.loading = true;
+  try {
+    const response = await fetch("/api/news", { cache: "no-store" });
+    newsState.data = await response.json();
+    newsState.at = Date.now();
+  } catch (error) {
+    document.querySelector("#news-status").textContent = `The news feed did not answer: ${error}`;
+  } finally {
+    newsState.loading = false;
+  }
+  renderNews();
+}
+
+function newsTime(epoch) {
+  if (!epoch) return "—";
+  return new Date(epoch * 1000).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+function newsMove(moves, root) {
+  const row = (moves || {})[root];
+  if (!row) return "—";
+  return ["5", "15", "30"].filter((k) => row[k]).map((k) => {
+    const m = row[k];
+    const big = m.x != null && m.x >= 3;
+    return `<span class="${m.points >= 0 ? "pos" : "neg"}"${big ? ' style="font-weight:700"' : ""}>${m.points >= 0 ? "+" : ""}${m.points}</span><small>${k}m${m.x != null ? ` ${m.x}x` : ""}</small>`;
+  }).join(" ");
+}
+
+function renderNews() {
+  const data = newsState.data;
+  if (!data) return;
+  const status = document.querySelector("#news-status");
+  const errors = (data.errors || []).map((e) => e.name).filter(Boolean);
+  status.textContent = `${data.polled_at ? `Checked ${newsTime(data.polled_at)} ET.` : "The first check has not run yet."} Sources: ${(data.sources || []).join(", ")}.${errors.length ? ` Not answering right now: ${errors.join(", ")}.` : ""} A story at ${data.alert_score}/10 or more, a 5-minute move ${data.big_move} times normal, and the 15 minutes before a high-impact US event are posted to headquarters and emailed (Notifications page, Market news and big moves).`;
+  const now = Date.now() / 1000;
+  document.querySelector("#news-calendar tbody").innerHTML = (data.calendar || []).map((e) => `<tr class="${e.time < now ? "muted" : ""}">
+      <td>${escapeHtml(newsTime(e.time))}</td><td>${e.impact === "High" ? "<strong>High</strong>" : "Medium"}</td><td>${escapeHtml(e.title)}</td>
+      <td>${escapeHtml(e.forecast || "—")}</td><td>${escapeHtml(e.previous || "—")}</td><td>${escapeHtml(e.actual || "—")}</td></tr>`).join("")
+    || `<tr><td colspan="6">No US event this week yet.</td></tr>`;
+  document.querySelector("#news-moves tbody").innerHTML = (data.moves || []).map((m) => `<tr>
+      <td>${escapeHtml(newsTime(m.start))}</td><td>${escapeHtml(m.root)}</td>
+      <td class="${m.points >= 0 ? "pos" : "neg"}"><strong>${m.points >= 0 ? "+" : ""}${m.points}</strong> <small>${m.x}x normal</small></td>
+      <td><small>${(m.stories || []).map((s) => `${escapeHtml(s.title)} (${escapeHtml((s.sources || []).join(", "))})`).join("<br>") || "No story in the 15 minutes before it"}</small></td></tr>`).join("")
+    || `<tr><td colspan="4">No 5-minute move ${data.big_move} times its normal size in the last three days.</td></tr>`;
+  document.querySelector("#news-topics tbody").innerHTML = (data.topics || []).map((r) => `<tr><td>${escapeHtml(r.topic)}</td><td>${r.stories}</td><td><strong>${r.average_x}x</strong></td><td>${r.max_x}x</td></tr>`).join("")
+    || `<tr><td colspan="4">Not enough stories with candles after them yet.</td></tr>`;
+  const min = Number(document.querySelector("#news-min")?.value || 0);
+  const market = document.querySelector("#news-market")?.value || "";
+  const stories = (data.stories || []).filter((s) => (s.score || 0) >= min && (!market || (s.markets || []).includes(market)));
+  document.querySelector("#news-table tbody").innerHTML = stories.map((s) => `<tr>
+      <td>${escapeHtml(newsTime(s.first))}</td>
+      <td><strong class="${s.score >= data.alert_score ? "neg" : ""}">${s.score}</strong></td>
+      <td>${s.link ? `<a href="${escapeHtml(s.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(s.title)}</a>` : escapeHtml(s.title)}<small>${escapeHtml((s.topics || []).join(", "))}${s.urgent ? " · urgent" : ""}</small></td>
+      <td><small>${escapeHtml((s.sources || []).join(", "))}</small></td>
+      <td>${escapeHtml((s.markets || []).join(" "))}</td>
+      <td>${newsMove(s.moves, "NQ")}</td><td>${newsMove(s.moves, "ES")}</td><td>${newsMove(s.moves, "GC")}</td></tr>`).join("")
+    || `<tr><td colspan="8">No story at this score yet.</td></tr>`;
+}
+
+document.querySelector("#news-min")?.addEventListener("change", renderNews);
+document.querySelector("#news-market")?.addEventListener("change", renderNews);
+document.querySelector("#news-refresh")?.addEventListener("click", () => ensureNews(true));
+setInterval(() => { if (state.channel === "news") ensureNews(); }, 60000);

@@ -73,3 +73,19 @@ class AnswerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_a_candle_posted_to_the_trade_address_is_recorded_not_logged_as_an_untracked_trade(self):
+        # Owner, 2026-12-11: price alerts on the trade address were logged as untracked trade alerts 5,000 times a day.
+        seen, done = [], threading.Event()
+
+        def record(_board, signal):
+            seen.append(signal["price"])
+            done.set()
+
+        with mock.patch.object(server, "handle_interval", side_effect=record), \
+                mock.patch.object(server, "_track_script_trade") as tracked:
+            answer = self.client.post(f"/hooks/trades/{TOKEN}", content=CANDLE)
+            self.assertEqual(answer.status_code, 200)
+            self.assertTrue(done.wait(10))
+        self.assertEqual(seen, [1.5])
+        tracked.assert_not_called()

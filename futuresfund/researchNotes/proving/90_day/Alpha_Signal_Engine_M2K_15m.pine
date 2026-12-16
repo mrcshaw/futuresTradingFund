@@ -4,7 +4,7 @@
 // stop and target, the opposite signal as the script's own exit, a session filter that closes
 // everything at the session end, and a cooldown.
 
-//@version=6
+//@version=5
 strategy("Alpha Signal Engine", overlay=true,
   initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
@@ -114,7 +114,7 @@ float atr = ta.atr(i_ce_p1)[1]
 // Quantum Pulse Alignment ENGINE
 // ------------------------------------------------------------------
 
-float _atrPct = atr / math.max(close[1], syminfo.mintick) * 100.0
+float _atrPct = atr / float(math.max(close[1], syminfo.mintick)) * 100.0
 
 float _vfP25 = ta.percentile_nearest_rank(_atrPct, i_vf_lb, 25)
 float _vfP50 = ta.percentile_nearest_rank(_atrPct, i_vf_lb, 50)
@@ -143,13 +143,13 @@ float _eff_am_cf_q = i_vf_en ? i_am_cf_q * _gamMult : i_am_cf_q
 // (continued)
 // ------------------------------------------------------------------
 
-float _pmRaw    = math.abs(close[1] - close[2]) / math.max(close[2], syminfo.mintick)
+float _pmRaw    = math.abs(close[1] - close[2]) / float(math.max(close[2], syminfo.mintick))
 float _pmP95    = ta.percentile_nearest_rank(_pmRaw, 100, 95)
 float priceMove = math.min(_pmRaw, nz(_pmP95, _pmRaw))
 
 float dynRaw = _eff_gam + (atr / close[1]) * _eff_phi + priceMove * _eff_tau
 
-float _alpha        = 2.0 / (_eff_kap + 1.0)
+float _alpha        = 2.0 / float(_eff_kap + 1.0)
 float _rawHalf      = dynRaw * atr
 var float _bandHalf = na
 _bandHalf          := na(_bandHalf[1]) ? _rawHalf : _alpha * _rawHalf + (1.0 - _alpha) * _bandHalf[1]
@@ -181,7 +181,7 @@ bool vtfFlat = i_am_ca ? (math.abs(trendLine[1] - trendLine[2]) < atr * _eff_am_
 float _lrCurr    = ta.linreg(trendLine[1], i_am_cb_n, 0)
 float _lrPrev    = ta.linreg(trendLine[1], i_am_cb_n, 1)
 float _lrSlope   = _lrCurr - _lrPrev
-float _normSlope = math.abs(_lrSlope) / math.max(atr, syminfo.mintick)
+float _normSlope = math.abs(_lrSlope) / float(math.max(atr, syminfo.mintick))
 bool  tifFlat    = i_am_cb ? (_normSlope < _eff_am_cb_z) : false
 
 float _volSma    = ta.sma(volume, i_am_cc_n)
@@ -193,7 +193,7 @@ float _hlPctile = ta.percentile_nearest_rank(_hlRange, i_am_cd_n, i_am_cd_p)
 float _eff_hlPctile = i_vf_en ? _hlPctile * _gamMult : _hlPctile
 bool  cdfFlat       = i_am_cd ? (_hlRange <= nz(_eff_hlPctile, _hlRange + 1)) : false
 
-float _bpsDelta = math.abs(trendLine[1] - trendLine[2]) / math.max(close[2], syminfo.mintick) * 10000.0
+float _bpsDelta = math.abs(trendLine[1] - trendLine[2]) / float(math.max(close[2], syminfo.mintick)) * 10000.0
 bool  bpfFlat   = i_am_ce ? (_bpsDelta < _eff_am_ce_q) : false
 
 bool breakoutDetected = i_am_cf and (math.abs(close[1] - close[2]) > atr * _eff_am_cf_q)
@@ -244,7 +244,7 @@ if longSignal and strategy.position_size < 0 and not long_sig
 // VISUALIZATION
 // ------------------------------------------------------------------
 
-float _rawStrength   = math.abs(close[1] - trendLine[1]) / math.max(atr, syminfo.mintick)
+float _rawStrength   = math.abs(close[1] - trendLine[1]) / float(math.max(atr, syminfo.mintick))
 float _trendStrength = math.min(1.0, _rawStrength / 3.0)
 
 color _cGrad = displayDirection == 1

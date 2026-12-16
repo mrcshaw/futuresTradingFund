@@ -1,0 +1,46 @@
+{
+ "stalled": true,
+ "version": 5,
+ "reviewed": [
+  "30 MES 5m"
+ ],
+ "answer": {
+  "because": "All 11 trades in the best run closed by Daily Limit because desk_daily_profit = 1 cuts every winner after $1 of open profit before it can reach the $750 take profit; raising desk_daily_profit lets trades run toward the target.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "tp_dollars": 750,
+   "sess_end_hr": 16,
+   "mode": "Profit",
+   "gather_min": 33,
+   "entry_end_hr": 12,
+   "entry_end_mn": 0,
+   "eod_hr": 5,
+   "eod_mn": 45,
+   "max_stop": 100.0,
+   "max_attempts": 5,
+   "desk_daily_loss": 1,
+   "desk_daily_profit": 100,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 5
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "tp_dollars": 750,
+   "sess_end_hr": 16,
+   "mode": "Profit",
+   "gather_min": 33,
+   "entry_end_hr": 12,
+   "entry_end_mn": 0,
+   "eod_hr": 5,
+   "eod_mn": 45,
+   "max_stop": 100.0,
+   "max_attempts": 5,
+   "desk_daily_loss": 1,
+   "desk_daily_profit": 1,
+   "desk_max_trades_day": 0,
+   "desk_cooldown_bars": 5
+  },
+  "redesign": false
+ }
+}

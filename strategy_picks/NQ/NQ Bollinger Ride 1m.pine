@@ -1,0 +1,124 @@
+//@version=5
+// Built from: the Bollinger Bands indicator (20, 2, SMA) on the NQ 15-minute chart, owner's charts 2026-12-15.
+// Put this on the NQ1! 1-minute chart. The band is the 15-minute chart's band as it stands live: the last 19 finished
+// 15-minute closes and the price now. The trade is taken on the minute price leaves the band, without waiting for the
+// 15-minute candle to close, and ridden minute by minute.
+// Entry: the first 1-minute close outside the live band, between 09:30 and 11:30 New York, on a minute with at least
+//        twice the volume of the 20 minutes before it. Long above the band, short below.
+// Exit:  momentum lost, the first minute that closes back inside the live band; or the stop, one ATR of the 15-minute
+//        candles from the entry; or 15:55.
+strategy("NQ Bollinger Ride 1m", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=1, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+sess_bar_hr = hour(time, "America/New_York")
+sess_bar_mn = minute(time, "America/New_York")
+sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
+sess_clock_start = sess_start_hr * 100 + sess_start_mn
+sess_clock_end = sess_end_hr * 100 + sess_end_mn
+in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
+if not in_session
+    strategy.close_all(comment="Session")
+
+band_minutes = input.int(15, "Band chart (minutes: 5 or 15 tested)", minval=1, maxval=60)
+bb_length    = input.int(20, "Band length (candles of that chart)", minval=2)
+bb_mult      = input.float(2.0, "Band width (standard deviations)", minval=0.1, step=0.1)
+atr_length   = input.int(14, "ATR length (15-minute candles)", minval=1)
+stop_atr     = input.float(1.0, "Stop (ATRs of the 15-minute candles)", minval=0.05, step=0.05)
+vol_mult     = input.float(2.0, "Entry minute volume (times the 20 minutes before)", minval=0.0, step=0.1)
+start_hr     = input.int(9, "Entries from (hour, New York)")
+start_mn     = input.int(30, "Entries from (minute)")
+end_hr       = input.int(11, "Entries until (hour)")
+end_mn       = input.int(30, "Entries until (minute)")
+pv           = input.float(20, "Point Value ($)")
+stop_dollars = input.int(5000, "Largest stop ($)", minval=10, maxval=5000)
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+// ===== the 15-minute candles, from the minutes =====
+float cnd_ms = band_minutes * 60000.0
+float cnd_no = math.floor(time / cnd_ms)
+bool cnd_new = na(cnd_no[1]) or cnd_no != cnd_no[1]
+var float cnd_high = na
+var float cnd_low = na
+var float prev_close = na
+var float[] closes = array.new_float(0)
+var float[] ranges = array.new_float(0)
+if cnd_new
+    // The candle before has finished: its close and its true range join the lists.
+    if not na(cnd_high)
+        float last_close = close[1]
+        float tr = na(prev_close) ? cnd_high - cnd_low : math.max(cnd_high - cnd_low, math.max(math.abs(cnd_high - prev_close), math.abs(cnd_low - prev_close)))
+        array.push(closes, last_close)
+        array.push(ranges, tr)
+        if array.size(closes) > bb_length - 1
+            array.shift(closes)
+        if array.size(ranges) > atr_length
+            array.shift(ranges)
+        prev_close := last_close
+    cnd_high := high
+    cnd_low := low
+else
+    cnd_high := math.max(cnd_high, high)
+    cnd_low := math.min(cnd_low, low)
+
+// ===== the live band =====
+float upper = na
+float lower = na
+float atr15 = na
+if array.size(closes) == bb_length - 1 and array.size(ranges) == atr_length
+    float total = array.sum(closes) + close
+    float squares = close * close
+    for k = 0 to array.size(closes) - 1
+        squares += math.pow(array.get(closes, k), 2)
+    float mean = total / bb_length
+    float spread = math.sqrt(math.max(squares / bb_length - mean * mean, 0))
+    upper := mean + bb_mult * spread
+    lower := mean - bb_mult * spread
+    atr15 := array.avg(ranges)
+// On the chart the band is drawn on, the band is TradingView's own Bollinger Bands, to the cent.
+float own_basis = ta.sma(close, bb_length)
+float own_spread = ta.stdev(close, bb_length)
+if timeframe.isminutes and timeframe.multiplier == band_minutes
+    upper := own_basis + bb_mult * own_spread
+    lower := own_basis - bb_mult * own_spread
+plot(upper, "Band upper (the script's)", color=#F23645)
+plot(lower, "Band lower (the script's)", color=#089981)
+
+int clock_t = hour(time, "America/New_York") * 100 + minute(time, "America/New_York")
+bool entry_hours = clock_t >= start_hr * 100 + start_mn and clock_t < end_hr * 100 + end_mn
+bool loud = volume >= vol_mult * ta.sma(volume, 20)[1]
+bool long_signal = entry_hours and loud and not na(upper) and close > upper and not (close[1] > upper[1])
+bool short_signal = entry_hours and loud and not na(lower) and close < lower and not (close[1] < lower[1])
+
+// ===== entries and exits =====
+int clock_close = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+bool closing_time = clock_close >= 1555 and clock_close < 1800
+if strategy.position_size > 0 and (closing_time or close <= upper)
+    strategy.close_all(comment=closing_time ? "Out at 15:55" : "Back inside the band")
+else if strategy.position_size < 0 and (closing_time or close >= lower)
+    strategy.close_all(comment=closing_time ? "Out at 15:55" : "Back inside the band")
+else if strategy.position_size == 0 and not closing_time
+    float stop_d = math.min(stop_atr * atr15, stop_dollars / pv)
+    float ride_long_stop = close - stop_d
+    float ride_short_stop = close + stop_d
+    if long_signal
+        if in_session
+            strategy.entry("Long", strategy.long)
+        strategy.exit("XL", "Long", stop=ride_long_stop)
+    else if short_signal
+        if in_session
+            strategy.entry("Short", strategy.short)
+        strategy.exit("XS", "Short", stop=ride_short_stop)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

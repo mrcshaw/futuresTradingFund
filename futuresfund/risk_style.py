@@ -101,7 +101,7 @@ _PROPOSED = {
         "When a run's drawdown goes past the limit on the strategy library page, try the trail before raising the stop. "
         "use_trail true keeps 50 percent of the peak, starts after 2 percent of the account, "
         "and tightens by 50 percent every 1 percent of the account. "
-        f"The stop on the full-size chart caps at ${STOP_CAP:,.0f} and the take profit has no maximum."
+        f"The stop on the full-size chart caps at ${STOP_CAP:,.0f} and the take profit stays inside how far an average session moves."
     ),
     "losing-and-too-many-trades": (
         "On a losing script with more than 600 trades a year, tighten the entry before moving the stop "
@@ -329,7 +329,7 @@ def _proposed(issue: str) -> str:
             f"When a run draws down past {share}, try the trail before raising the stop. "
             "use_trail true keeps 50 percent of the peak, starts after 2 percent of the account, "
             "and tightens by 50 percent every 1 percent of the account. "
-            f"The stop on the full-size chart caps at ${STOP_CAP:,.0f} and the take profit has no maximum."
+            f"The stop on the full-size chart caps at ${STOP_CAP:,.0f} and the take profit stays inside how far an average session moves."
         )
     return _PROPOSED.get(issue, "")
 

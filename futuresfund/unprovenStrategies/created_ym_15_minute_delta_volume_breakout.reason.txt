@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the YM 15-minute chart. The library keeps a strategy after at least 60 trades. This run has 54, so it was not filed. created_ym_15_minute_delta_volume_breakout.pine was kept in unprovenStrategies and is not tested again.

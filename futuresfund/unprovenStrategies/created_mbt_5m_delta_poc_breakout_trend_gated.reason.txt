@@ -1,0 +1,4 @@
+No run cleared the acceptance on the last year of the MBT 5-minute chart. The library keeps a strategy after at least 59 trades. This run has 28, so it was not filed. created_mbt_5m_delta_poc_breakout_trend_gated.pine was kept in unprovenStrategies and is not tested again.
+
+Loss review:
+- Is it trading chop, where price goes back and forth and stops are hit in a row? 7 of 28 trades were taken while price was going sideways (net move under a tenth of its path over 60 bars): 29% won and they lost $176. The other 21 made $1,114 (48% won). Guard: Add a chop guard: the net move over the last 60 bars divided by the sum of the bar-to-bar moves must be above an input (start at 0.10) before a signal counts.

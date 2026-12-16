@@ -1,0 +1,37 @@
+{
+ "reviewed": [
+  "90 GC 15m"
+ ],
+ "answer": {
+  "because": "The 90-day test needs \u226580% win rate but the run has 66.7% (12 wins, 6 losses out of 18 trades). The search moved sma_len from 4\u21922 for profit, but sma_len=1 gave 54.17% win rate over 24 trades while sma_len=2 gave 66.67% over 18 trades \u2014 the trend is that a smoother cross raises win rate. Going back to sma_len=4 should cut the whipsaw losses that hold the win rate below 80%, trading a few marginal trades for the win rate the stage demands, while keeping trade count near the 15 minimum.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "ema55_len": 128,
+   "sma_len": 4,
+   "ema55_slope_len": 20,
+   "min_slope": 0.1875,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 1,
+   "desk_daily_profit": 1,
+   "desk_max_trades_day": 1
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "ema55_len": 128,
+   "sma_len": 2,
+   "ema55_slope_len": 20,
+   "min_slope": 0.1875,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 23,
+   "desk_daily_loss": 1,
+   "desk_daily_profit": 1,
+   "desk_max_trades_day": 1
+  },
+  "redesign": false
+ },
+ "version": 5
+}

@@ -1,0 +1,4 @@
+No run cleared the acceptance on the last year of the HG 5-minute chart. At $41,686 the year needs a win rate of at least 60 percent. This run's win rate is 52.8 percent, so it was not filed. created_hg_5m_poc_delta_breakout_with_trend_and_.pine was kept in unprovenStrategies and is not tested again.
+
+Loss review:
+- Is it trading chop, where price goes back and forth and stops are hit in a row? 78 of 307 trades were taken while price was going sideways (net move under a tenth of its path over 60 bars): 47% won and they lost $1,858. The other 229 made $43,544 (55% won). Guard: Add a chop guard: the net move over the last 60 bars divided by the sum of the bar-to-bar moves must be above an input (start at 0.10) before a signal counts.

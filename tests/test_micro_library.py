@@ -78,16 +78,17 @@ class MicroLibraryTests(unittest.TestCase):
         self.assertFalse(library.record_untested(bigger))
         self.assertEqual(sorted(row["id"] for row in library._load_untested()), ["es-15m", "es-5m", "gc-5m"])
 
-    def test_a_better_run_is_added_and_nothing_filed_is_taken_off(self):
+    def test_a_better_run_takes_the_place_of_the_one_filed(self):
         # 1,200 / 300 is a ratio of 4: three MES make $3,600 inside the $1,000 drawdown.
         self.assertTrue(library.record_untested(micro("first", 1200.0, 300.0)))
         # More profit on one micro at a ratio of 3.2 is not better: it is not added.
         self.assertFalse(library.record_untested(micro("richer", 1600.0, 500.0)))
         self.assertEqual([row["id"] for row in library._load_untested()], ["first"])
-        # Less profit on one micro at a ratio near 4.9 is better: it is added and the first row stays (owner, 2026-11-12).
+        # Less profit on one micro at a ratio near 4.9 is better: it takes the first row's place, and the first
+        # row goes to the deleted archive (owner, 2026-12-15: one version of a strategy, the best).
         self.assertTrue(library.record_untested(micro("steadier", 1000.0, 200.0)))
-        self.assertEqual([row["id"] for row in library._load_untested()], ["steadier", "first"])
-        self.assertEqual(library.deleted_rows(), [])
+        self.assertEqual([row["id"] for row in library._load_untested()], ["steadier"])
+        self.assertEqual([item["row"]["id"] for item in library.deleted_rows()], ["first"])
 
     def test_a_passing_row_beats_a_failing_one_whatever_the_ratio(self):
         # One micro of the second run already falls $1,200: it fails the drawdown, though its ratio is higher.
@@ -153,18 +154,17 @@ class MicroLibraryTests(unittest.TestCase):
         self.assertEqual(shown["size"], "1 MES")
         self.assertNotEqual(shown["fails"], "")
 
-    def test_two_old_versions_of_one_name_both_stay_on_the_list(self):
+    def test_two_old_versions_of_one_name_keep_the_better(self):
         # Filed under two risk bands before the change: five contracts and one contract of the same name on NQ 15m.
         five = legacy("five", 140950.0, 34525.0, 365, contract="NQ1!", trade_contracts=5)
         one = legacy("one", 31609.0, 4942.5, 151, contract="NQ1!", trade_contracts=1)
         library._write_untested([five, one])
         shown = library.search_library("all")["untested"]
-        # Five MNQ fall more than $1,000, so that version fails today's drawdown box. It stays on the list with
-        # its reason: the desk never takes a profitable result off (owner, 2026-11-12).
-        self.assertEqual([(row["id"], row["size"]) for row in shown], [("one", "2 MNQ"), ("five", "5 MNQ")])
-        self.assertEqual(sorted(row["id"] for row in library._load_untested()), ["five", "one"])
-        self.assertEqual(library.deleted_rows(), [])
-        self.assertNotEqual(shown[1]["fails"], "")
+        # Five MNQ fall more than $1,000, so that version fails today's drawdown box; the one that passes is kept
+        # and the other goes to the deleted archive (owner, 2026-12-15).
+        self.assertEqual([(row["id"], row["size"]) for row in shown], [("one", "2 MNQ")])
+        self.assertEqual([row["id"] for row in library._load_untested()], ["one"])
+        self.assertEqual([item["row"]["id"] for item in library.deleted_rows()], ["five"])
 
     # ---- rows filed after the change ----
 
@@ -210,20 +210,21 @@ class MicroLibraryTests(unittest.TestCase):
         self.assertGreater(start, 0)
         for line in lines[:start]:
             self.assertTrue(line.startswith("// "), line)
-        self.assertEqual(lines[start], "//@version=6")
+        self.assertEqual(lines[start], "//@version=5")
         self.assertTrue(lines[start + 1].startswith("strategy("))
         return lines[:start]
 
     def test_the_library_script_is_the_script_with_its_values_and_no_notes(self):
         library._write_untested([library._stamp_untested(micro("new", 1200.0, 300.0))])
         opened = library.library_script("new", "ES1!")
-        # The script is handed out as written with its values set: no notes on top (owner, 2026-11-12).
-        self.assertTrue(opened["pine"].startswith("//@version=6"))
+        # The script is handed out as written with its values set: no notes on top (owner, 2026-11-12). A version 6
+        # script is handed out as version 5 (owner, 2026-12-14: "for the scripts that have version=6 replace with version=5").
+        self.assertTrue(opened["pine"].startswith("//@version=5"))
         self.assertNotIn("Run this script on", opened["pine"])
         # The script itself is the one for the ES chart: the row's inputs, ES's point value, no change of size.
         self.assertIn('input.int(14, "Length")', opened["pine"])
         self.assertIn("input.float(50,", opened["pine"])
-        body = opened["pine"].split("//@version=6\n", 1)[1]
+        body = opened["pine"].split("//@version=5\n", 1)[1]
         self.assertEqual(body.count("\n"), SCRIPT.count("\n") - 1)
 
     def test_an_old_row_says_it_was_repriced_and_a_micro_chart_row_names_its_own_contract(self):
@@ -248,7 +249,7 @@ class MicroLibraryTests(unittest.TestCase):
             self.assertEqual(passed[key], row[key])
         self.assertEqual(passed["net_profit"], 120.0)
         script = proving.passed_script(kept["id"], 7)
-        self.assertTrue(script["pine"].startswith("//@version=6"))
+        self.assertTrue(script["pine"].startswith("//@version=5"))
         self.assertNotIn("Place the orders on", script["pine"])
         self.assertIn('input.int(14, "Length")', script["pine"])
 

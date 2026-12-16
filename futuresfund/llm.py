@@ -1,4 +1,4 @@
-"""One client per desk, on one loaded Qwen3.8 27B dense model.
+"""One client per desk, on one loaded Qwen4 35B-A3B mixture-of-experts model.
 
 Histories and logs stay on that desk. A desk does not take a lock that makes
 another desk wait. Each engine has its own process.
@@ -27,11 +27,13 @@ CONTEXT_CAP = 40960
 # Leave the rest of the window for the reply.
 COMPACT_AT = 20000
 
-# Qwen3.8-27B dense. The served build is Q5_K_M, about 20GB, on a 32GB RTX 5090.
+# Qwen4-35B-A3B (owner, 2026-12-04), a mixture of experts with about 3B parameters working per token.
+# The served build is Unsloth's UD-IQ4_XS GGUF: 20.5GB on the 32GB RTX 5090 and the 11.5GB n-gram table
+# in system RAM. Qwen3.8 27B (futures-qwen38) stays installed to switch back with FUTURES_LLM_BASE.
 # FUTURES_LLM_BASE replaces the served name. FUTURES_LLM_<ID> replaces one desk's alias.
-MOE_BASE = "smtek/Qwen3.8-27B:Q5_K_M"
-SERVED_MODEL = "futures-qwen38"
-_MODELFILE = Path(__file__).resolve().parent / "models" / "Qwen38.Modelfile"
+MOE_BASE = "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS"
+SERVED_MODEL = "futures-qwen4"
+_MODELFILE = Path(__file__).resolve().parent / "models" / "Qwen4.Modelfile"
 _DESK_ALIASES = (
     "desk-quant-trader",
     "desk-portfolio",
@@ -72,7 +74,7 @@ def reasoning_model() -> str:
 
 
 def runner_model(name: str) -> str:
-    """A desk alias runs on the shared Qwen3.8 27B. Any other name is used as given."""
+    """A desk alias runs on the shared Qwen4 35B-A3B. Any other name is used as given."""
     if name in _BASES:
         return reasoning_model()
     return name or reasoning_model()
@@ -365,14 +367,14 @@ def _clip(text: str, limit: int = 1500) -> str:
 
 def _instance_line() -> str:
     return (
-        "You are this desk's own instance of Qwen3.8 27B, a dense model. "
+        "You are this desk's own instance of Qwen4 35B-A3B, a mixture-of-experts model. "
         "The loaded weights are shared so the desk stays responsive, and this instance does not wait on another desk. "
     )
 
 
-# Extra-high thinking. This Qwen build rejects "xhigh". Ollama's highest
-# accepted level is max (above high, medium, and low).
-THINK_LEVEL = "max"
+# Qwen4's thinking levels are xhigh, high, low and off. High (owner, 2026-12-04): at xhigh it writes about three
+# times the tokens of a typical model, and on Qwen3.8's max most script writes ran out of time with no script.
+THINK_LEVEL = "high"
 # A max thinking pass runs for minutes, and it waits behind other desks on the one model. Ten minutes
 # (2026-11-20): at five, most script writes and compile repairs were cut off with an empty reply (1,027 of 1,771
 # model calls on Nov 20, the successful ones taking 4 to 4.5 minutes), and research ran out of runnable scripts.
@@ -555,7 +557,7 @@ def _request_parts(model: str, messages: list[dict], *, think: bool = False, num
 
 
 def ensure_agent_models() -> None:
-    """Build the one Qwen3.8 27B the desks share, once that model is installed."""
+    """Build the one Qwen4 35B-A3B the desks share, once that model is installed."""
     import shutil
     import subprocess
 

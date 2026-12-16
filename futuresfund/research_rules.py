@@ -8,8 +8,9 @@ The take profit stays larger than the stop: a stop of 100 keeps the take
 profit above 100. A larger target is still tried. A stop entered as a percent
 of the account is not larger than 3 percent. A dollar stop is not larger than
 $5,000. Those are dollars on the full-size chart, where the script runs; its
-trades are counted on the micro, a tenth of them (micro_account.py). There is
-no maximum on the take profit.
+trades are counted on the micro, a tenth of them (micro_account.py). The take
+profit is no larger than how far an average session moves on the chart
+(session_reach.py, owner 2026-12-14), so a trade can finish inside the session.
 """
 
 from __future__ import annotations
@@ -24,7 +25,8 @@ _TARGET_DOLLARS = ("tp_dollars", "take_profit", "tp_dollar", "target_dollars")
 _TARGET_PCT = ("tp_pct",)
 _TARGET_POINTS = ("take_profit_points", "tp_pts", "tp_points")
 EXIT_DOLLAR_STEP = 50.0
-# The stop is measured on these dollars. The take profit has no maximum, so its steps run on until the search stops gaining.
+# The stop is measured on these dollars. The take profit steps run on until the search stops gaining or reaches
+# how far an average session moves (target_cap).
 # A full-size chart starts at the first rung and walks the other two (owner, 2026-11-12). The trades are
 # The stop starts at $100 and works up to $5,000, $10 to $500 on a micro (owner, 2026-11-18: "add 100 and 250";
 # before that it started at $500, owner 2026-11-13: scripts with $500 to $750 did well).
@@ -146,6 +148,13 @@ def dollar_list(amounts) -> str:
     return ", ".join(shown[:-1]) + f", and {shown[-1]}" if len(shown) > 1 else shown[0]
 
 
+def _reach_text(root: str | None = None) -> str:
+    reach = target_cap(root)
+    if reach is None:
+        return " no further than an average session moves"
+    return f" up to ${reach:,.0f}, how far an average session moves on this chart"
+
+
 def ladder_text(root: str | None = None) -> str:
     """The opening stop and take profit, and the stops the search measures, for this contract."""
     stops = stop_ladder(root)
@@ -153,11 +162,11 @@ def ladder_text(root: str | None = None) -> str:
         return (
             f"On the full-size chart every dollar stop starts at ${stops[0]:,.0f}, whatever the script wrote, "
             "and the take profit at the script's own value, raised when it is not larger than the stop. "
-            f"The stop is measured at {dollar_list(stops)}, then the take profit rises with no maximum."
+            f"The stop is measured at {dollar_list(stops)}, then the take profit rises{_reach_text(root)}."
         )
     return (
         f"The stop starts at ${stops[0]:,.0f} and the take profit at ${opening_target(root):,.0f}. "
-        f"The stop rises through {dollar_list(stops)}, then the take profit rises with no maximum."
+        f"The stop rises through {dollar_list(stops)}, then the take profit rises{_reach_text(root)}."
     )
 
 
@@ -353,13 +362,30 @@ def exit_cap(name: str) -> float | None:
     target = "takeprofit" in compact or "target" in compact or compact.startswith("tp")
     if percent:
         return TP_PCT_CAP if target else _scaled(STOP_PCT_CAP)
-    return TP_CAP if target else _scaled(STOP_CAP)
+    if target:
+        reach = target_cap()
+        return min(TP_CAP, reach) if reach is not None else TP_CAP
+    return _scaled(STOP_CAP)
+
+
+def target_cap(root: str | None = None) -> float | None:
+    """The largest dollar take profit on this chart: how far an average session moves (session_reach).
+
+    With no root, the chart of the search that is running. None when no chart is set or it has too few bars.
+    """
+    name = _root_name(root)
+    if not name:
+        return None
+    from futuresfund.session_reach import session_reach
+
+    return session_reach(name)
 
 
 def _cap_dollars(params: dict) -> dict:
     """A percent stop stays at or under 10 percent of the account. A dollar stop stays at or under $5,000.
 
-    Both are risk_style's caps, in dollars on the full-size chart. The take profit has no maximum.
+    Both are risk_style's caps, in dollars on the full-size chart. A dollar take profit stays at or under
+    how far an average session moves on the chart (target_cap), so the trade can finish inside the session.
     """
     from futuresfund.risk_style import TP_CAP, TP_PCT_CAP, stop_cap, stop_pct_cap
 
@@ -377,10 +403,12 @@ def _cap_dollars(params: dict) -> dict:
         value = updated.get(name)
         if _number(value) and float(value) > STOP_CAP:
             updated[name] = _typed(value, STOP_CAP)
+    reach = target_cap()
+    target_top = min(TP_CAP, reach) if reach is not None else TP_CAP
     for name in _TARGET_DOLLARS:
         value = updated.get(name)
-        if _number(value) and float(value) > TP_CAP:
-            updated[name] = _typed(value, TP_CAP)
+        if _number(value) and float(value) > target_top:
+            updated[name] = _typed(value, target_top)
     return updated
 
 
@@ -429,7 +457,12 @@ def risk_problems(source: str) -> list[str]:
 
     inputs = _float_inputs(source)
     point = _point_value(inputs)
-    tick_dollars = None if point is None else point * 0.25
+    # One tick of the chart the script is checked on: silver's is 0.005, not the index futures' 0.25
+    # (2026-12-04: every SI draft's $500 stop was sent back as "smaller than one tick ($1,250)").
+    from futuresfund.contracts import TICK_SIZE
+
+    tick = TICK_SIZE.get(_chart_root.get() or "", 0.25)
+    tick_dollars = None if point is None else point * tick
     # A micro chart's stops are a tenth of the full-size dollars, so one tick is a tenth too ($10 stop, 2026-11-18).
     if tick_dollars is not None and is_micro():
         tick_dollars *= MICRO_SCALE

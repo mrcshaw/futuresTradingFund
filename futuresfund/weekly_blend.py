@@ -227,12 +227,40 @@ def deleted_path() -> Path:
     return _notes() / "weekly_blend_deleted.json"
 
 
-def _read(path: Path, default):
+# The stores read once per change: a 50 MB trade store was parsed on every page view and every measurement (owner,
+# 2026-12-11: "the scripts take a really long time to load"). A file is parsed again only when its size or time changes.
+_FILES: dict[str, tuple[tuple, object]] = {}
+_FILES_LOCK = threading.Lock()
+
+
+def _file_mark(path: Path):
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        found = os.stat(path)
+    except OSError:
+        return None
+    return (found.st_mtime_ns, found.st_size)
+
+
+def _read(path: Path, default):
+    mark = _file_mark(path)
+    if mark is None:
         return default
-    return data if isinstance(data, type(default)) else default
+    name = str(path)
+    with _FILES_LOCK:
+        kept = _FILES.get(name)
+    if kept is None or kept[0] != mark:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return default
+        if not isinstance(data, type(default)):
+            return default
+        with _FILES_LOCK:
+            _FILES[name] = (mark, data)
+    else:
+        data = kept[1]
+    # The top level is the caller's own; the entries are shared, and every caller that changes one writes the store.
+    return dict(data) if isinstance(data, dict) else list(data)
 
 
 def _write(path: Path, data) -> None:
@@ -240,6 +268,33 @@ def _write(path: Path, data) -> None:
     temp = path.with_name(path.name + ".tmp")
     temp.write_text(json.dumps(data, separators=(",", ":"), sort_keys=True), encoding="utf-8")
     os.replace(temp, path)
+    with _FILES_LOCK:
+        _FILES[str(path)] = (_file_mark(path), dict(data) if isinstance(data, dict) else list(data))
+
+
+def prune_store(path: Path, keep: set[str], label: str) -> dict:
+    """Move the store's entries for strategies no longer measured to a dated gzip in researchNotes/archive_trades,
+    so the store holds only the current pool (owner, 2026-12-11: 3,328 entries, 643 current, 51 MB; the old ones
+    were read and written on every measurement). Returns the counts."""
+    import gzip
+
+    store = _read(path, {})
+    gone = {key: entry for key, entry in store.items() if key not in keep}
+    if not gone:
+        return {"kept": len(store), "archived": 0}
+    folder = path.parent / "archive_trades"
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{label}_{time.strftime('%Y-%m-%d_%H%M%S')}.json.gz"
+    with gzip.open(target, "wt", encoding="utf-8") as handle:
+        json.dump(gone, handle, separators=(",", ":"))
+    _write(path, {key: entry for key, entry in store.items() if key in keep})
+    return {"kept": len(store) - len(gone), "archived": len(gone), "file": str(target)}
+
+
+def prune_trades() -> dict:
+    """Keep this store to the strategies the blends measure now."""
+    pool = {row["key"] for row in candidates(fresh_trades(), with_sides=False)}
+    return prune_store(trades_path(), pool, "weekly_blend_trades")
 
 
 def load_trades() -> dict:
@@ -405,28 +460,52 @@ def _year_best(chart: dict) -> dict | None:
     return best if profit > 0 else None
 
 
+# Each research note's candidates, kept by the file's time and size: a note holds every trial of every chart (up to
+# 32 MB) and parsing them all took 82 seconds on the desk for one click on a script (owner, 2026-12-11).
+_NOTE_ROWS: dict[str, tuple[tuple, list[dict]]] = {}
+_NOTE_ROWS_LOCK = threading.Lock()
+
+
 def note_candidates(folder: Path, source: str) -> list[dict]:
     out = []
     for path in sorted(folder.glob("*.json")):
-        try:
-            notes = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        mark = _file_mark(path)
+        if mark is None:
             continue
-        if not isinstance(notes, dict) or not isinstance(notes.get("instruments"), dict):
+        name = f"{path}|{source}"
+        with _NOTE_ROWS_LOCK:
+            kept = _NOTE_ROWS.get(name)
+        if kept is not None and kept[0] == mark:
+            out.extend(dict(row) for row in kept[1])
             continue
-        for root, record in notes["instruments"].items():
-            charts = record.get("charts") if isinstance(record, dict) else None
-            if not isinstance(charts, dict):
+        rows = _note_rows(path, source)
+        with _NOTE_ROWS_LOCK:
+            _NOTE_ROWS[name] = (mark, rows)
+        out.extend(dict(row) for row in rows)
+    return out
+
+
+def _note_rows(path: Path, source: str) -> list[dict]:
+    out: list[dict] = []
+    try:
+        notes = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return out
+    if not isinstance(notes, dict) or not isinstance(notes.get("instruments"), dict):
+        return out
+    for root, record in notes["instruments"].items():
+        charts = record.get("charts") if isinstance(record, dict) else None
+        if not isinstance(charts, dict):
+            continue
+        for timeframe, chart in charts.items():
+            best = _year_best(chart)
+            if best is None:
                 continue
-            for timeframe, chart in charts.items():
-                best = _year_best(chart)
-                if best is None:
-                    continue
-                out.append(_candidate(
-                    notes.get("title") or notes.get("file"), notes.get("file"), best.get("contract") or root, timeframe,
-                    best.get("params"), best.get("source_sha"), best.get("tested_from"), best.get("tested_through"),
-                    best.get("net_profit"), source,
-                ))
+            out.append(_candidate(
+                notes.get("title") or notes.get("file"), notes.get("file"), best.get("contract") or root, timeframe,
+                best.get("params"), best.get("source_sha"), best.get("tested_from"), best.get("tested_through"),
+                best.get("net_profit"), source,
+            ))
     return out
 
 
@@ -681,6 +760,24 @@ def on_side(pine: str, side: str | None) -> str:
             f"strategy.risk.allow_entry_in({SIDES[side]})\n")
 
 
+def tv_check_words(root: str, timeframe: str) -> str:
+    """How to check a desk copy on TradingView so its trades match the desk's (owner, 2026-12-07: an NQ 5m copy showed
+    no trades on a 15 minute chart with the Last 7 days range). The desk runs every strategy on its full history,
+    as a live alert chart does. TradingView's Last 7 days range starts the script cold at the range start, so a
+    script that needs history first (a volume profile, a VWMA, pivots, the 4 hour trend) can show none of last
+    week's trades there."""
+    return (f"Check it on TradingView on {root}1! {timeframe}, the chart the desk measured: on another chart size the "
+            "trades are different. The desk's last week is measured the way TradingView's Last 7 days range shows it: "
+            "the script started cold at midnight 7 days back (owner, 2026-12-11). Bars the desk filled from Yahoo "
+            "while the alerts were down can still differ; the Weekly strategies tab names them, and TradingView's own "
+            "1 minute export replaces them.")
+
+
+def tv_check_line(root: str, timeframe: str) -> str:
+    return (f"// TradingView check: {root}1! on the {timeframe} chart only, Last 7 days: the desk measures last week the "
+            "same way, the script started cold at midnight 7 days back.\n")
+
+
 def script_view(candidate: dict, side: str | None = None, trend: dict | None = None) -> dict | None:
     """The script a blend member runs, as the desk reran it: its settings filled in, the desk's costs and daily close
     added, and for a one-side copy or a trend blend member, the desk side switch set to its side or to With the trend."""
@@ -701,8 +798,10 @@ def script_view(candidate: dict, side: str | None = None, trend: dict | None = N
         f"// Desk export {time.strftime('%Y-%m-%d')}: {candidate['title']}, {root} {candidate['timeframe']}, from {candidate.get('source') or 'the desk'}.\n"
         f"// Source file: {candidate.get('file') or 'n/a'}  version (source_sha): {candidate.get('source_sha') or 'n/a'}\n"
         "// The exact copy the desk reran for the blends: the settings filled in, desk costs and the 16:00-18:00 flat added.\n"
+        + tv_check_line(root, candidate["timeframe"])
     )
     note = f"Settings: {', '.join(f'{k} {v}' for k, v in sorted((candidate.get('params') or {}).items())) or 'as written'}."
+    note += " " + tv_check_words(root, candidate["timeframe"])
     body = run_text(candidate, pine)
     if side:
         try:
@@ -773,7 +872,8 @@ def measure_one(candidate: dict, frames: dict | None = None) -> dict:
         run = chart.bars(chart.first(None))
         if not run:
             raise ValueError("no bars")
-        raw = run_pinets(measure_text(candidate, pine), run, timeframe, root)
+        text = measure_text(candidate, pine)
+        raw = run_pinets(text, run, timeframe, root)
         trades = [kept for kept in (_per_contract(t, root) for t in raw) if kept and kept["in"] and kept["out"]]
         if not trades:
             raise ValueError("no trades")
@@ -781,6 +881,7 @@ def measure_one(candidate: dict, frames: dict | None = None) -> dict:
             "trades": trades, "count": len(trades), "net_profit": round(sum(t["pnl"] for t in trades), 2),
             "from": _stamp(int(run[0].epoch)), "through": _stamp(int(run[-1].epoch)),
         })
+        entry["week"] = cold_week(text, run, timeframe, root, entry["through"])
     except Exception as error:  # one candidate's failure must not stop the rest
         entry["error"] = str(error)[:300]
     return entry
@@ -876,7 +977,8 @@ def measure_missing(limit: int | None = None, threads: int = MEASURE_THREADS, an
     with ThreadPoolExecutor(max_workers=max(1, int(threads)), thread_name_prefix="weekly-blend-measure") as workers:
         list(workers.map(one, todo))
     _STATUS["current"] = ""
-    return {"measured": len(todo), "candidates": len(pool)}
+    weeks = measure_weeks(threads=threads, announce=announce)
+    return {"measured": len(todo), "candidates": len(pool), "weeks": weeks["measured"]}
 
 
 # --------------------------------------------------------------------------- time
@@ -885,6 +987,49 @@ def session_day(stamp: str) -> date:
     """The futures session day of a New York 'YYYY-MM-DD HH:MM': from 6:00pm it is the next day."""
     moment = datetime.strptime(stamp[:16], "%Y-%m-%d %H:%M")
     return (moment + timedelta(hours=6)).date()
+
+
+def win_streak(trades: list[dict] | None) -> dict:
+    """The run's current winning streak, back from its newest trade (owner, 2026-12-06: a tab for strategies on
+    several wins in a row, and the five-day email from the Weekly strategies). wins is the winning trades in a row;
+    days is the days in a row with a trade on which every trade won; first and last are the streak's first and newest
+    days. A day is the session day the trade was placed (owner, 2026-12-06: "a day won is only a day where a trade was
+    placed"): a day with no trade is neither a win nor a loss, and a trade that closed at 18:00 counts on the day it
+    was placed, not on the next session."""
+    ordered = []
+    for trade in trades or []:
+        try:
+            out = str(trade.get("out") or trade.get("exit_time"))
+            placed = str(trade.get("in") or trade.get("entry_time") or out)
+            ordered.append((out, placed, float(trade["pnl"])))
+        except (KeyError, TypeError, ValueError):
+            continue
+    ordered.sort()
+    wins, profit, first = 0, 0.0, None
+    for _out, placed, pnl in reversed(ordered):
+        if pnl <= 0:
+            break
+        wins += 1
+        profit += pnl
+        first = placed
+    by_day: dict[date, list[float]] = {}
+    for _out, placed, pnl in ordered:
+        try:
+            by_day.setdefault(session_day(placed), []).append(pnl)
+        except ValueError:
+            continue
+    days, day_trades, day_profit, day_first = 0, 0, 0.0, None
+    for day in sorted(by_day, reverse=True):
+        if not all(p > 0 for p in by_day[day]):
+            break
+        days += 1
+        day_trades += len(by_day[day])
+        day_profit += sum(by_day[day])
+        day_first = day
+    last = session_day(ordered[-1][1]).isoformat() if ordered and wins else None
+    return {"wins": wins, "profit": round(profit, 2), "first": session_day(first).isoformat() if first else None,
+            "last": last, "days": days, "day_trades": day_trades, "day_profit": round(day_profit, 2),
+            "day_first": day_first.isoformat() if day_first else None}
 
 
 def week_of(day: date) -> date:
@@ -1645,6 +1790,110 @@ def _rank(row: dict) -> tuple:
             -(row.get("win2") or 0.0), -(row.get("win4") or 0.0))
 
 
+# A thin market (palladium overnight) can trade nothing for half an hour; an alert outage runs hours or days.
+WEEK_HOLE_MINUTES = 90
+
+
+def _archive_minutes(root: str, cache: dict) -> tuple[list[int], list[int]]:
+    """The alert archive's minutes for a root's family (a micro and its full-size contract share their candles) from
+    its last two monthly files: every minute, and the minutes that came from Yahoo rather than TradingView."""
+    from futuresfund.chart_feed import _archive_dir
+    from futuresfund.script_trades import SAME_PRICE
+
+    family = next((group for group in SAME_PRICE if root in group), (root,))
+    key = tuple(sorted(family))
+    if key not in cache:
+        stamps, yahoo = set(), set()
+        folder = _archive_dir()
+        for member in family:
+            for path in sorted(folder.glob(f"{member}_*.jsonl"))[-2:]:
+                try:
+                    lines = path.read_text(encoding="utf-8").splitlines()
+                except OSError:
+                    continue
+                for line in lines:
+                    try:
+                        row = json.loads(line)
+                        stamp = row.get("epoch")
+                    except (ValueError, AttributeError):
+                        continue
+                    if stamp:
+                        stamps.add(int(stamp) // 1000)
+                        if row.get("source") == "yahoo":
+                            yahoo.add(int(stamp) // 1000)
+                        else:
+                            yahoo.discard(int(stamp) // 1000)   # a later TradingView row for the minute replaces Yahoo's
+        cache[key] = (sorted(stamps), sorted(yahoo))
+    return cache[key]
+
+
+def filled_spans(root: str, through: str, days: int = LAST_WEEK_DAYS, cache: dict | None = None) -> list[str]:
+    """Where last week's bars came from Yahoo rather than TradingView, as 'start → end' New York times (owner,
+    2026-12-11: trades on those bars can differ from TradingView's until its own bars are imported)."""
+    end = _epoch_of(through)
+    if not end:
+        return []
+    start = end - days * 86400
+    _all, yahoo = _archive_minutes(root, {} if cache is None else cache)
+    out, span = [], None
+    for stamp in yahoo:
+        if not start <= stamp <= end:
+            continue
+        if span and stamp - span[1] <= 3 * 3600:   # the 17:00-18:00 halt does not split a span; a weekend does
+            span[1] = stamp
+        else:
+            if span:
+                out.append(span)
+            span = [stamp, stamp]
+    if span:
+        out.append(span)
+    return [f"{_stamp(a)} → {_stamp(b + 60)}" for a, b in out]
+
+
+def week_holes(root: str, through: str, days: int = LAST_WEEK_DAYS, cache: dict | None = None) -> list[str]:
+    """Where the market's alert candles stopped for WEEK_HOLE_MINUTES or more while it was open, inside the last `days`
+    days up to `through`, as 'start → end' New York times (owner, 2026-12-11: the alerts stopped Dec 7 to Dec 10, the
+    week showed Alpha Signal Engine's 3 winners from Dec 3-4 and none of TradingView's Dec 8-10 trades). A micro and its
+    full-size contract share their candles. The newest bars come from the alerts, so a hole there is a hole in the run."""
+    from futuresfund.research_bars import _is_hole
+
+    end = _epoch_of(through)
+    if not end:
+        return []
+    start = end - days * 86400
+    stamps_all, _yahoo = _archive_minutes(root, {} if cache is None else cache)
+    if not stamps_all or stamps_all[0] > start:
+        return []   # no alert candles reach back that far: the run's bars came from elsewhere and cannot be judged here
+    stamps = [stamp for stamp in stamps_all if start <= stamp <= end]
+    out, prev = [], start
+    for stamp in stamps + [end]:
+        if stamp - prev >= WEEK_HOLE_MINUTES * 60 and _is_hole(prev, stamp, root):
+            out.append(f"{_stamp(prev)} → {_stamp(stamp)}")
+        prev = max(prev, stamp + 60)
+    return out
+
+
+def one_version_each(rows: list[dict], measured: list[tuple]) -> tuple[list[dict], list[tuple]]:
+    """One version of each strategy on each market, its best (owner, 2026-12-11: nine copies of Alpha Signal Engine on
+    MNQ 15m, each with an input moved slightly, filled the week). Best is in for the week first, then last week's win
+    rate, last week's profit and the year's profit; the others are counted on the kept row as `hidden_versions`."""
+    def rank(row):
+        return (bool(row.get("in_week")), row.get("win1") or 0.0, row.get("chart_week") or 0.0, row.get("profit") or 0.0)
+
+    best: dict[tuple, dict] = {}
+    count: dict[tuple, int] = {}
+    for row in rows:
+        group = (row.get("market") or row.get("root"), str(row.get("title") or "").strip().lower())
+        count[group] = count.get(group, 0) + 1
+        if group not in best or rank(row) > rank(best[group]):
+            best[group] = row
+    for group, row in best.items():
+        row["hidden_versions"] = count[group] - 1
+    kept = {id(row) for row in best.values()}
+    keys = {row["key"] for row in best.values()}
+    return [row for row in rows if id(row) in kept], [item for item in measured if item[0].get("key") in keys]
+
+
 def window_stats(trades: list[dict], through: str, days: int) -> dict:
     """{trades, won, profit, win} of the trades that closed in the last `days` days up to the run's last bar.
 
@@ -1655,6 +1904,119 @@ def window_stats(trades: list[dict], through: str, days: int) -> dict:
     won = sum(1 for t in kept if float(t["pnl"]) > 0)
     return {"trades": len(kept), "won": won, "profit": round(sum(float(t["pnl"]) for t in kept), 2),
             "win": round(100.0 * won / len(kept), 1) if kept else None}
+
+
+# TradingView's "Last 7 days" (owner, 2026-12-11: "TradingView is the validation"): the Strategy Tester starts the
+# script cold at midnight New York on the day 7 days back and shows the trades from there. A script run with the
+# year's history can differ on that first day: Delta Volume Breakout NQ 15m won at 21:00 on Dec 3, so its $375 daily
+# profit limit blocked the Dec 4 10:45 short that TradingView took (-$721) and the desk showed +$2,674 to TradingView's
+# -$36. Each run keeps a cold run over that week ("week"), and the tables read the week from it.
+def week_start(through: str) -> str:
+    """Midnight New York on the day LAST_WEEK_DAYS before the run's last bar's day, as 'YYYY-MM-DD HH:MM'."""
+    day = datetime.strptime(str(through)[:10], "%Y-%m-%d").date() - timedelta(days=LAST_WEEK_DAYS)
+    return f"{day.isoformat()} 00:00"
+
+
+def cold_week(text: str, run: list, timeframe: str, root: str, through: str) -> dict:
+    """The script run cold over the bars from week_start(through) to the run's end: TradingView's last-7-days view."""
+    from futuresfund.pinets_engine import run_pinets
+
+    start = week_start(through)
+    since = _epoch_of(start) or 0
+    bars = [bar for bar in run if int(bar.epoch) >= since]
+    out = {"from": start, "through": through, "at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    try:
+        trades = []
+        for item in run_pinets(text, bars, timeframe, root) if bars else []:
+            kept = _per_contract(item, root)
+            if kept and kept["in"] and kept["out"]:
+                kept["side"] = "long" if item.get("side") == "long" else "short"
+                trades.append(kept)
+        out["trades"] = trades
+    except Exception as error:
+        out["error"] = str(error)[:300]
+    return out
+
+
+def has_week(run) -> bool:
+    """True when the run carries its TradingView week on the same bars (an errored week counts: it is not retried)."""
+    week = run.get("week") if isinstance(run, dict) else None
+    return isinstance(week, dict) and week.get("through") == run.get("through")
+
+
+def tv_week(run):
+    """The run as TradingView's Last 7 days shows it: the year's trades before the week's session day, then the cold
+    week's trades. A run without its week comes back unchanged (its "week_from" is absent: measured with history)."""
+    if not isinstance(run, dict) or not isinstance(run.get("trades"), list) or not has_week(run):
+        return run
+    week = run["week"]
+    if week.get("error") or not isinstance(week.get("trades"), list):
+        return run
+    start = str(week["from"])
+    first = session_day(start)
+    trades = [t for t in run["trades"] if session_day(str(t.get("out") or start)) < first] + list(week["trades"])
+    return {**run, "trades": trades, "week_from": start}
+
+
+def add_week(candidate: dict, entry: dict, frames: dict | None = None, side: str | None = None,
+             trend: dict | None = None) -> dict:
+    """The TradingView week for a kept run that lacks it, on the run's own bars (up to its last bar)."""
+    from futuresfund.backtrader_engine import _chart_of
+    from futuresfund.research_bars import research_series
+
+    frames = {} if frames is None else frames
+    root, timeframe = candidate["root"], candidate["timeframe"]
+    through = str(entry.get("through") or "")
+    end = _epoch_of(through)
+    if not end:
+        return {"through": through, "error": "no last bar"}
+    try:
+        key = (root, timeframe)
+        if key not in frames:
+            frames[key] = research_series(root, timeframe)
+        chart = _chart_of(frames[key])
+        run = [bar for bar in chart.bars(chart.first(None)) if int(bar.epoch) <= end]
+        text = measure_text(candidate, None, side, trend)
+        return cold_week(text, run, timeframe, root, through)
+    except Exception as error:
+        return {"from": week_start(through), "through": through, "error": str(error)[:300]}
+
+
+def measure_weeks(limit: int | None = None, threads: int = MEASURE_THREADS, announce: bool = False) -> dict:
+    """Add the TradingView week to every kept run in this store that lacks it. A week runs in a second or two, so
+    this catches the whole store up without a year's rerun each."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    known = load_trades()
+    pool = candidates(fresh_trades(), with_sides=False)
+    todo = [row for row in pool
+            if isinstance(known.get(row["key"]), dict) and known[row["key"]].get("trades") and not has_week(known[row["key"]])]
+    if limit:
+        todo = todo[:limit]
+    if announce and todo:
+        _post(f"Measuring last week as TradingView's Last 7 days shows it for {len(todo)} strategies.", "log")
+    _STATUS.update({"step": "measuring last week", "done": 0, "total": len(todo), "current": ""})
+    local = threading.local()
+
+    def one(row):
+        frames = getattr(local, "frames", None)
+        if frames is None:
+            frames = local.frames = {}
+        _STATUS["current"] = f"{row['title']} {row['root']} {row['timeframe']} last week"
+        entry = known[row["key"]]
+        week = add_week(row, entry, frames, entry.get("side"))
+        with _LOCK:
+            store = load_trades()
+            kept = store.get(row["key"])
+            if isinstance(kept, dict) and kept.get("through") == entry.get("through"):
+                kept["week"] = week
+                _write(trades_path(), store)
+            _STATUS["done"] += 1
+
+    with ThreadPoolExecutor(max_workers=max(1, int(threads)), thread_name_prefix="weekly-blend-week") as workers:
+        list(workers.map(one, todo))
+    _STATUS["current"] = ""
+    return {"measured": len(todo)}
 
 
 def version_runs(candidate: dict, entry: dict, trend_entry: dict | None) -> dict:
@@ -1810,8 +2172,9 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
         except Exception:
             traceback.print_exc()
             trend_store = {}
-    # Every version of every strategy, cut to the recent weeks; a run that stopped days ago is left out.
-    by_version = dict(store)
+    # Every version of every strategy, cut to the recent weeks; a run that stopped days ago is left out. Each as
+    # TradingView's Last 7 days shows it (tv_week).
+    by_version = {key: tv_week(entry) for key, entry in store.items()}
     sides_of: dict[str, list[str]] = {}
     for cand in pool_rows:
         entry = store.get(cand["key"])
@@ -1819,7 +2182,7 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
             continue
         for side, run in version_runs(cand, entry, trend_store.get(cand["key"])).items():
             if side != "both":
-                by_version[side_copy_key(cand["key"], side)] = run
+                by_version[side_copy_key(cand["key"], side)] = tv_week(run)
                 sides_of.setdefault(cand["key"], []).append(side)
     recent = recent_store(by_version)
     pool_rows = distinct(pool_rows, recent)
@@ -1827,6 +2190,7 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
     fee = _micro_fee(limits)
     skip = set(deleted())
     measured, unmeasured, failed, rows = [], [], [], []
+    hole_cache: dict = {}
     for cand in pool_rows:
         entry = recent.get(cand["key"])
         if not isinstance(entry, dict):
@@ -1848,21 +2212,32 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
         side, week = pick_version(runs)
         chosen, run = as_version(cand, side), runs[side]
         gauges = {days: window_stats(run["trades"], run["through"], days) for days in (14, 28)}
-        in_week = bool(week["trades"] >= MIN_LAST_WEEK_TRADES and week["profit"] > 0 and (week["win"] or 0.0) >= WIN_LINE)
+        holes = week_holes(cand["root"], run.get("through") or "", cache=hole_cache)
+        in_week = bool(week["trades"] >= MIN_LAST_WEEK_TRADES and week["profit"] > 0 and (week["win"] or 0.0) >= WIN_LINE
+                       and not holes)
         compared = {name: window_stats(other["trades"], other["through"], LAST_WEEK_DAYS) for name, other in runs.items()}
         row = {**_member_row(chosen), "version": side, "in_week": in_week, "versions": compared,
+               # Where last week's figures come from: TradingView's Last 7 days view (a cold run from week_from), or
+               # the year's run with history until the strategy's next rerun adds that view.
+               "week_view": "tradingview" if run.get("week_from") else "history", "week_from": run.get("week_from"),
+               "filled_bars": filled_spans(cand["root"], run.get("through") or "", cache=hole_cache),
                "win1": week["win"], "trades1": week["trades"], "win2": gauges[14]["win"], "trades2": gauges[14]["trades"],
                "win4": gauges[28]["win"], "trades4": gauges[28]["trades"],
                # On one contract of its own chart, the way TradingView shows the script (Weekly strategies tab).
                "chart_week": week["profit"], "chart_profit2": gauges[14]["profit"], "chart_profit4": gauges[28]["profit"],
                "market": cand["market"]}
+        # The streak runs on the version's whole rerun, not only the recent weeks, so a long run of wins shows in full.
+        full = by_version.get(cand["key"] if side == "both" else side_copy_key(cand["key"], side)) or run
+        row["streak"] = win_streak(full.get("trades") if isinstance(full, dict) else run.get("trades"))
+        row["through"] = str((full if isinstance(full, dict) else run).get("through") or run.get("through") or "")
         if run.get("trades"):
             try:
                 row.update(_stats_one(chosen, run, fee))
             except Exception:
                 traceback.print_exc()
         row["checks"] = {"trades": week["trades"] >= MIN_LAST_WEEK_TRADES, "makes_money": week["profit"] > 0,
-                         "win": (week["win"] or 0.0) >= WIN_LINE}
+                         "win": (week["win"] or 0.0) >= WIN_LINE, "full_week": not holes}
+        row["data_holes"] = holes
         row.update({"passed": sum(row["checks"].values()), "of": len(row["checks"])})
         rows.append(row)
         if in_week:
@@ -1870,6 +2245,7 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
             # The strategy alone on each account (owner, 2026-11-30: the Weekly strategies tab, one strategy instead of
             # a blend): sized on the last week inside the drawdown set and the contract limit, like a blend.
             row["accounts"] = single_sizes(chosen, run, fee)
+    rows, measured = one_version_each(rows, measured)
     r_of = {cand["key"]: expectancy_r(cand, entry) for cand, entry, _unit_trades in measured}
     stats_of = {row["key"]: row for row in rows}
     groups, tried = week_groups(measured, skip)
@@ -1885,7 +2261,7 @@ def compute(store: dict | None = None, pool_rows: list[dict] | None = None, limi
         last = min(s[1] for s in spans)
         try:
             # Sized and judged on the last week; the same sizes over the 4 weeks give the gauges.
-            week_blend = Blend(members, member_bases, (last - timedelta(days=LAST_WEEK_DAYS - 1), last))
+            week_blend = Blend(members, member_bases, (last - timedelta(days=LAST_WEEK_DAYS), last))
             month_blend = Blend(members, member_bases, (max(s[0] for s in spans), last))
         except Exception:
             traceback.print_exc()
@@ -1991,6 +2367,10 @@ def refresh(measure: bool = True) -> dict:
     _set_status("working")
     try:
         if measure:
+            pruned = prune_trades()
+            if pruned.get("archived"):
+                _post(f"Archived the kept trades of {pruned['archived']} strategies no longer measured to "
+                      f"researchNotes/archive_trades; {pruned['kept']} stay.", "log")
             measure_missing(announce=True)
         _STATUS.update({"step": "blending", "current": ""})
         _post(f"Blending: every 2 to 4 instruments, one strategy on each, kept when every {PERIOD_WEEKS}-week stretch made money; "

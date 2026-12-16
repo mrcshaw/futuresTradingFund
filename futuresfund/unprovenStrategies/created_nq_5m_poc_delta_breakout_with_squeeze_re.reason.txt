@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the NQ 5-minute chart. The library keeps a strategy after at least 60 trades. This run has 14, so it was not filed. created_nq_5m_poc_delta_breakout_with_squeeze_re.pine was kept in unprovenStrategies and is not tested again.

@@ -1,0 +1,209 @@
+{
+ "sessions": 21,
+ "unread": [
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 75.0,
+   "net_profit": -384.0,
+   "max_drawdown": 384.0,
+   "trades": 4
+  },
+  "tp_dollars": {
+   "value": 750.0,
+   "net_profit": -59.0,
+   "max_drawdown": 642.0,
+   "trades": 4
+  },
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": 970.0,
+   "max_drawdown": 942.5,
+   "trades": 5
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 649.0,
+   "max_drawdown": 963.0,
+   "trades": 6
+  },
+  "min_delta_pct": {
+   "value": 12.0,
+   "net_profit": -963.0,
+   "max_drawdown": 963.0,
+   "trades": 3
+  },
+  "vwma_len": {
+   "value": 12,
+   "net_profit": -988.0,
+   "max_drawdown": 1509.5,
+   "trades": 8
+  },
+  "vwma_slope_len": {
+   "value": 1,
+   "net_profit": -642.0,
+   "max_drawdown": 642.0,
+   "trades": 2
+  },
+  "confirm_candles": {
+   "value": 1,
+   "net_profit": 1039.0,
+   "max_drawdown": 873.5,
+   "trades": 6
+  },
+  "pullback_dollars": {
+   "value": 25.0,
+   "net_profit": -593.0,
+   "max_drawdown": 642.0,
+   "trades": 3
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -1448.0,
+   "max_drawdown": 2247.0,
+   "trades": 13
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": 478.0,
+   "max_drawdown": 1213.5,
+   "trades": 7
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -446.0,
+   "max_drawdown": 1897.0,
+   "trades": 11
+  }
+ },
+ "flat": [
+  "min_slope",
+  "cooldown_bars",
+  "use_trail",
+  "use_daily_limits",
+  "daily_loss_limit",
+  "daily_profit_cap",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 3.0,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "pv": 5.0,
+   "stop_dollars": 300.0,
+   "tp_dollars": 3000.0,
+   "use_trail": true,
+   "trail_pct": 75.0,
+   "trail_step_amt": 500.0,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 450.0,
+   "use_daily_limits": true,
+   "daily_loss_limit": 1000.0,
+   "daily_profit_cap": 6000.0
+  },
+  "net_profit": 1291.0,
+  "max_drawdown": 642.0,
+  "trades": 4,
+  "win_rate": 25.0,
+  "profit_factor": 2.341,
+  "biggest_winner": 2254.0,
+  "biggest_loser": -321.0,
+  "held_loser": -321.0,
+  "exits": [
+   {
+    "exit": "XL",
+    "trades": 2,
+    "pnl": -642.0,
+    "favorable": 59.5,
+    "adverse": -315.5
+   },
+   {
+    "exit": "Desk close 16:00",
+    "trades": 1,
+    "pnl": 2254.0,
+    "favorable": 2604.5,
+    "adverse": -300.5
+   },
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": -321.0,
+    "favorable": 39.5,
+    "adverse": -315.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 ES 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "answer": {
+  "because": "the measured 7-day run's -$786 stop-out is larger than its $739 best win, so a nearer $1,000 take profit lets the measured $1,244.5 peak trade exit above the loss.",
+  "script": null,
+  "params": {
+   "profile_lookback": 180,
+   "profile_rows": 10,
+   "min_delta_pct": 3.0,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 12,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 750.0,
+   "tp_dollars": 1000.0,
+   "use_trail": true,
+   "use_daily_limits": false,
+   "daily_loss_limit": 0.0,
+   "daily_profit_cap": 0.0
+  },
+  "settings": {
+   "profile_lookback": 180,
+   "profile_rows": 10,
+   "min_delta_pct": 3.0,
+   "vwma_len": 50,
+   "vwma_slope_len": 5,
+   "min_slope": 0.1,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "pullback_dollars": 100.0,
+   "use_session": true,
+   "sess_start_hr": 12,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 750.0,
+   "tp_dollars": 3000.0,
+   "use_trail": true,
+   "use_daily_limits": false,
+   "daily_loss_limit": 0.0,
+   "daily_profit_cap": 0.0
+  },
+  "redesign": false
+ }
+}

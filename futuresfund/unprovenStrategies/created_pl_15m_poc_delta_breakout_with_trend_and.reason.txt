@@ -1,0 +1,4 @@
+No run cleared the acceptance on the last year of the PL 15-minute chart. The drawdown is $21,984, more than the $19,000 limit, so this strategy was not included. created_pl_15m_poc_delta_breakout_with_trend_and.pine was kept in unprovenStrategies and is not tested again.
+
+Loss review:
+- Would a VWMA slope have kept it out of these trades? 38 of 142 trades were taken with the 55-bar VWMA sloping against the trade: 42% won and they lost $5,473. The other 104 made $27,806 (53% won). Guard: Add a VWMA trend line: long only while the 55-bar VWMA is rising over the last 5 bars, short only while it is falling. Make the length and the minimum slope inputs.

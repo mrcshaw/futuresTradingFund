@@ -119,6 +119,17 @@ const DESK_PATCHES = [
       '_i(t,Math.abs(__l),i,r,{exitId:e.id,exitComment:e.comment}),e.status="filled",e.fill_price=i,e.fill_bar=t.idx,e.fill_time=r;return}e.status="cancelled";return}',
   },
   {
+    // An entry stop or limit the market is already past fills at the bar's open, as on
+    // TradingView: a buy stop below the price, a sell stop above it, a buy limit above it,
+    // a sell limit below it. PineTS filled it at its own price, even outside the bar. The
+    // Bollinger + RSI Double Strategy PA 15m places stop=BBlower once the close is back
+    // above the band; the library showed +$89k and TradingView -$12.9k. Its first short
+    // sold at 1574.5 on 2025-12-12 10:15, a bar that opened at 1573 and never went above 1574.
+    name: "entry past the open",
+    from: '(f===1&&s<=u.limit-c||f===-1&&n>=u.limit+c)&&(p=!0,h=u.limit)}break;case"stop":if(u.stop!==void 0){const f=Kt(u.direction);(f===1&&n>=u.stop||f===-1&&s<=u.stop)&&(p=!0,h=u.stop)}break;',
+    to: '(f===1&&s<=u.limit-c||f===-1&&n>=u.limit+c)&&(p=!0,h=f===1?Math.min(r,u.limit):Math.max(r,u.limit))}break;case"stop":if(u.stop!==void 0){const f=Kt(u.direction);(f===1&&n>=u.stop||f===-1&&s<=u.stop)&&(p=!0,h=f===1?Math.max(r,u.stop):Math.min(r,u.stop))}break;',
+  },
+  {
     // A heartbeat from the bar loop, so the desk stops a backtest only when it stops moving,
     // not when a long one is still working through its bars. __deskBeat is set by --serve.
     name: "bar heartbeat",
@@ -126,7 +137,7 @@ const DESK_PATCHES = [
     to: "for(let a=r;a<n;a++){if((a&1023)===0&&globalThis.__deskBeat&&globalThis.__deskBeat(a,n),e.idx=a,",
   },
 ];
-const DESK_VERSION = 7;
+const DESK_VERSION = 8;
 
 function deskBundle(original) {
   const patched = path.join(path.dirname(original), `pinets.desk${DESK_VERSION}.es.js`);
@@ -353,9 +364,26 @@ function deskSource(candles, lead, chartTimeframe) {
 
 const SECURITY_CALL = /request\s*\.\s*security\s*\(/;
 
+// The values of the plots a request names by title (request.plots), one per bar, null where the plot has none.
+// The Confluence researcher reads a strategy's entry signal on every bar this way (owner, 2026-12-14): the script
+// plots the signal, so nothing has to be read back from its trades. A title the script does not plot is null.
+function namedPlots(context, titles) {
+  const plots = (context && context.plots) || {};
+  const found = {};
+  for (const title of titles) {
+    const plot = plots[String(title)];
+    found[String(title)] =
+      plot && Array.isArray(plot.data)
+        ? plot.data.map((point) => (point && Number.isFinite(point.value) ? point.value : null))
+        : null;
+  }
+  return found;
+}
+
 // The closed trades of one script on these candles. Every run gets its own PineTS, so
 // nothing one script sets is seen by the next. PineTS reads the candles and does not change them.
-async function closedTrades(request, candles, lead = []) {
+// With `extra` given and plots named in the request, extra.plots gets those plots' values.
+async function closedTrades(request, candles, lead = [], extra = null) {
   const source = String(request.source || "");
   const data = SECURITY_CALL.test(source)
     ? deskSource(candles.slice(), Array.isArray(lead) ? lead : [], String(request.timeframe || "1"))
@@ -378,6 +406,7 @@ async function closedTrades(request, candles, lead = []) {
     mincontract: 1,
   };
   const context = await pine.run(arm(source));
+  if (extra && Array.isArray(request.plots)) extra.plots = namedPlots(context, request.plots);
   const strategy = context.strategy || {};
   return (strategy.closedtrades || []).filter((trade) => trade && trade.exit_time);
 }
@@ -436,7 +465,9 @@ if (process.argv.includes("--serve")) {
       } catch {}
     };
     try {
-      answer({ id, trades: await closedTrades(request, candles, lead) });
+      const extra = {};
+      const trades = await closedTrades(request, candles, lead, extra);
+      answer({ id, trades, ...extra });
     } catch (error) {
       answer({ id, error: reason(error) });
     } finally {
@@ -454,8 +485,9 @@ if (process.argv.includes("--serve")) {
 } else {
   const request = JSON.parse(fs.readFileSync(0, "utf8"));
   try {
-    const trades = await closedTrades(request, request.candles || [], request.lead || []);
-    process.stdout.write(JSON.stringify({ trades }));
+    const extra = {};
+    const trades = await closedTrades(request, request.candles || [], request.lead || [], extra);
+    process.stdout.write(JSON.stringify({ trades, ...extra }));
   } catch (error) {
     process.stdout.write(JSON.stringify({ error: reason(error) }));
     process.exitCode = 1;

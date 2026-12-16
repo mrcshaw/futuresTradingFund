@@ -1,0 +1,189 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 87.5,
+   "net_profit": -38.0,
+   "max_drawdown": 302.5,
+   "trades": 3
+  },
+  "tp_dollars": {
+   "value": 125.0,
+   "net_profit": -123.0,
+   "max_drawdown": 312.5,
+   "trades": 3
+  },
+  "profile_lookback": {
+   "value": 30,
+   "net_profit": 2330.0,
+   "max_drawdown": 551.5,
+   "trades": 10
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 2339.0,
+   "max_drawdown": 927.5,
+   "trades": 6
+  },
+  "min_delta_pct": {
+   "value": 2.5,
+   "net_profit": 2734.0,
+   "max_drawdown": 903.5,
+   "trades": 6
+  },
+  "min_slope": {
+   "value": 10.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "confirm_candles": {
+   "value": 1,
+   "net_profit": 3878.0,
+   "max_drawdown": 1640.0,
+   "trades": 12
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": 1768.0,
+   "max_drawdown": 1855.0,
+   "trades": 7
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": 184.0,
+   "max_drawdown": 80.5,
+   "trades": 1
+  },
+  "sess_end_hr": {
+   "value": 2,
+   "net_profit": 538.0,
+   "max_drawdown": 426.5,
+   "trades": 2
+  },
+  "sess_end_mn": {
+   "value": 10,
+   "net_profit": 3997.0,
+   "max_drawdown": 285.5,
+   "trades": 3
+  }
+ },
+ "flat": [
+  "ema_len",
+  "ema_slope_len",
+  "cooldown_bars",
+  "use_breakeven",
+  "be_trigger_dollars",
+  "sess_start_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "profile_lookback": 120,
+   "profile_rows": 10,
+   "min_delta_pct": 10.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope": 0.0,
+   "confirm_candles": 3,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "pv": 5.0,
+   "stop_dollars": 350.0,
+   "tp_dollars": 500.0,
+   "use_trail": false,
+   "use_breakeven": false,
+   "be_trigger_dollars": 150.0
+  },
+  "net_profit": 3807.0,
+  "max_drawdown": 285.5,
+  "trades": 3,
+  "win_rate": 100.0,
+  "profit_factor": null,
+  "biggest_winner": 1844.0,
+  "biggest_loser": 184.0,
+  "held_loser": 184.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 1,
+    "pnl": 1779.0,
+    "favorable": 1784.5,
+    "adverse": -230.5
+   },
+   {
+    "exit": "XL",
+    "trades": 1,
+    "pnl": 1844.0,
+    "favorable": 1849.5,
+    "adverse": -285.5
+   },
+   {
+    "exit": "Session Close",
+    "trades": 1,
+    "pnl": 184.0,
+    "favorable": 224.5,
+    "adverse": -80.5
+   }
+  ]
+ },
+ "reviewed": [
+  "7 CL 15m"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "answer": {
+  "because": "The inputs that previously moved the result most (stop_dollars, tp_dollars, cooldown_bars) are now producing identical results across 3 runs, indicating the strategy is not reaching its exit conditions or entry logic is blocked by the current profile configuration. The last successful change increased `profile_lookback` to 570 and `profile_rows` to 6, but the strategy is now stuck with 0% win rate and negative profit. The `min_delta_pct` is currently 4.0, which is very low compared to the golden",
+  "script": null,
+  "params": {
+   "profile_lookback": 570,
+   "profile_rows": 10,
+   "min_delta_pct": 4.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope": 0.0,
+   "confirm_candles": 1,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 1000.0,
+   "tp_dollars": 1250.0,
+   "use_breakeven": false,
+   "be_trigger_dollars": 150.0
+  },
+  "settings": {
+   "profile_lookback": 570,
+   "profile_rows": 6,
+   "min_delta_pct": 4.0,
+   "ema_len": 50,
+   "ema_slope_len": 5,
+   "min_slope": 0.0,
+   "confirm_candles": 1,
+   "cooldown_bars": 10,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "sess_end_mn": 0,
+   "stop_dollars": 1000.0,
+   "tp_dollars": 1250.0,
+   "use_breakeven": false,
+   "be_trigger_dollars": 150.0
+  },
+  "redesign": false
+ },
+ "asks": 1,
+ "read": true,
+ "stalled": true
+}

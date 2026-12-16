@@ -1,0 +1,14 @@
+FFQ-1e1a0e  NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt: it takes too many trades
+Asked by the Chart researcher at 2026-11-14 05:32:07.
+
+NQ 5 min Night Shift EMA 200 + VWMA 55 + SMA 25 Pivot Structure (Reserached).txt still takes too many trades on the GC 5m chart: 1,014 in the year. A run is filed only with at most 900 trades a year. I tried: wrote the desk trade limits into the copy this chart runs and turned on a $10,000 daily loss limit and a $7,500 daily profit limit; set the most trades a day to 3; set the most trades a day to 3; set the daily loss limit to $10,000; set the daily profit limit to $7,500; set the most trades a day to 3; set the daily loss limit to $5,000; set the daily profit limit to $3,750; set the most trades a day to 5; set the daily profit limit to $1,850; set the most trades a day to 4; set the daily profit limit to $1,850; set the most trades a day to 5; set the daily profit limit to $1,700; set the most trades a day to 4; set the daily profit limit to $1,900. I ran out of cuts to try. What should the desk do? Reply with settings such as desk_max_trades_day = 2 or desk_daily_loss = 300, or park, or retry.
+
+The script waits in awaitingAnswerStrategies and the engine took the next script.
+
+Options:
+  1. Allow at most 2 trades a day (desk_max_trades_day = 2) and test it again
+  2. Allow at most 1 trade a day (desk_max_trades_day = 1) and test it again
+  3. Put it back in the queue as it is
+  4. Park it in cannotRunStrategies
+
+Answer by email, or in the awaiting node on the Research workflow page.

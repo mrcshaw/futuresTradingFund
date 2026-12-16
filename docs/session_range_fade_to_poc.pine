@@ -1,0 +1,206 @@
+//@version=5
+// Session Range Fade to POC (owner, 2026-12-09). 5 minute chart, the session from 18:00 New York.
+// Three channels: one under the session high, one over the session low, and the session's POC row in the middle.
+// Short from the top channel and long from the bottom channel, with the POC row as the take profit.
+// The stop sits just outside the session high (low), and is never further than the dollar stop.
+// It trades only while the 1 hour chart is ranging (its ADX under 20).
+// The 19, 55 and 200 VWMAs give the entry (the 19 turning toward the POC) and the range check (a flat 200).
+strategy("Session Range Fade to POC", overlay=true,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
+  commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
+  slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false,
+  max_bars_back=5000)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=5, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv           = input.float(50, "Point Value ($)")
+stop_dollars = input.int(1500, "Stop ($)", minval=50, maxval=5000, tooltip="The furthest the stop may be from the entry. The stop itself sits just outside the session high or low.")
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+last_entry_hm = input.int(1555, "Last entry (HHMM ET)", minval=0, maxval=2359, tooltip="No new trade from this time until the next session starts at 18:00.")
+
+// ===== CHANNELS =====
+zone_pct    = input.float(10.0, "High / low channel (% of the session range)", minval=1.0, maxval=50.0, step=1.0)
+row_pct     = input.float(0.03, "POC row size (% of price)", minval=0.005, maxval=1.0, step=0.005)
+min_age     = input.int(24, "Bars into the session before trading", minval=1, maxval=300)
+min_rows    = input.int(10, "Smallest session range (POC rows)", minval=1, maxval=200)
+ext_age     = input.int(0, "Bars since the high / low was set", minval=0, maxval=300, tooltip="0 = the bar that makes the session high or low can itself be faded.")
+stop_rows   = input.int(3, "Stop beyond the high / low (POC rows)", minval=0, maxval=20)
+min_reward  = input.float(1.0, "Smallest reward for the risk", minval=0.0, maxval=10.0, step=0.5, tooltip="The distance to the POC divided by the distance to the stop.")
+
+// ===== ENTRY AND RANGE CHECK =====
+entry_mode = input.string("19 VWMA turns toward the POC", "Entry", options=["Rejection bar", "19 VWMA turns toward the POC"], tooltip="Rejection bar: the bar trades in the channel and closes back out of it, toward the POC. 19 VWMA turns: after a bar trades in the channel, the 19 VWMA turns to point at the POC.")
+turn_wait  = input.int(12, "Bars to wait for the VWMA turn", minval=1, maxval=100)
+range_mode = input.string("Price is beyond the 200 VWMA", "Range check", options=["None", "200 VWMA is flat", "The three VWMAs are close together", "Price is beyond the 200 VWMA"])
+flat_rows  = input.float(1.5, "Flat: the 200 VWMA moved less than (POC rows, 24 bars)", minval=0.1, maxval=50.0, step=0.1)
+tight_rows = input.float(4.0, "Close together: the VWMAs span less than (POC rows)", minval=0.1, maxval=50.0, step=0.1)
+use_hour_range = input.bool(true, "Only when the 1 hour chart is ranging")
+hour_adx_max   = input.float(20, "Ranging: 1 hour ADX under", minval=5, maxval=60, step=1, tooltip="ADX(14) on the last closed 1 hour candle. Under this the hour chart is ranging.")
+fast_len   = input.int(19, "Fast VWMA", minval=2)
+mid_len    = input.int(55, "Middle VWMA", minval=2)
+slow_len   = input.int(200, "Slow VWMA", minval=2)
+
+// ===== SESSION LOGIC =====
+bar_hr = hour(time, "America/New_York")
+bar_mn = minute(time, "America/New_York")
+bar_t  = bar_hr * 100 + bar_mn
+int s_start = sess_start_hr * 100 + sess_start_mn
+int s_end   = sess_end_hr * 100 + sess_end_mn
+
+bool in_session = not use_session or (s_start > s_end ? (bar_t >= s_start or bar_t < s_end) : (bar_t >= s_start and bar_t < s_end))
+
+prev_hr = hour(time[1], "America/New_York")
+prev_mn = minute(time[1], "America/New_York")
+prev_t  = prev_hr * 100 + prev_mn
+bool was_in_session = not use_session or (s_start > s_end ? (prev_t >= s_start or prev_t < s_end) : (prev_t >= s_start and prev_t < s_end))
+bool session_ended = was_in_session and not in_session
+
+if session_ended and strategy.position_size != 0
+    strategy.close_all(comment="Session Close")
+
+// A new session: the first bar at or after 18:00, or the first bar after a break of three hours.
+bool new_session = bar_t >= 1800 and (na(time[1]) or prev_t < 1800 or time - time[1] > 3 * 60 * 60 * 1000)
+bool can_enter = in_session and (bar_t >= 1800 or bar_t < last_entry_hm)
+
+// ===== THE SESSION'S CHANNELS: high, low, and the POC row =====
+int BINS = 4001
+var array<float> bins = array.new_float(BINS, 0.0)
+var bool  live      = false
+var float row       = na
+var float base      = na
+var float sess_hi   = na
+var float sess_lo   = na
+var int   hi_bar    = na
+var int   lo_bar    = na
+var int   start_bar = na
+var int   best_bin  = na
+
+if new_session
+    live      := true
+    row       := math.max(syminfo.mintick, math.round(open * row_pct / 100 / syminfo.mintick) * syminfo.mintick)
+    base      := open
+    sess_hi   := high
+    sess_lo   := low
+    hi_bar    := bar_index
+    lo_bar    := bar_index
+    start_bar := bar_index
+    best_bin  := na
+    array.fill(bins, 0.0)
+if not in_session
+    live := false
+
+float poc_lo = na
+float poc_hi = na
+if live
+    if high > sess_hi
+        sess_hi := high
+        hi_bar  := bar_index
+    if low < sess_lo
+        sess_lo := low
+        lo_bar  := bar_index
+    // This bar's volume goes into every POC row it traded through; the POC is the row with the most.
+    int first_bin = math.max(0, math.min(BINS - 1, int(math.floor((low - base) / row)) + 2000))
+    int last_bin  = math.max(0, math.min(BINS - 1, int(math.floor((high - base) / row)) + 2000))
+    float share = volume > 0 ? volume / (last_bin - first_bin + 1) : 0.0
+    for k = first_bin to last_bin
+        float total = array.get(bins, k) + share
+        array.set(bins, k, total)
+        if na(best_bin) or total > array.get(bins, best_bin)
+            best_bin := k
+    if not na(best_bin)
+        poc_lo := base + (best_bin - 2000) * row
+        poc_hi := poc_lo + row
+
+float sess_range = live ? sess_hi - sess_lo : na
+float zone       = sess_range * zone_pct / 100
+float top_edge   = sess_hi - zone
+float bot_edge   = sess_lo + zone
+int   sess_age   = live ? bar_index - start_bar : 0
+bool  range_ok   = live and sess_age >= min_age and sess_range >= min_rows * row
+
+// ===== VWMAS =====
+float v_fast = ta.vwma(close, fast_len)
+float v_mid  = ta.vwma(close, mid_len)
+float v_slow = ta.vwma(close, slow_len)
+float fast_step = v_fast - v_fast[1]
+bool turn_dn = fast_step < 0 and fast_step[1] >= 0
+bool turn_up = fast_step > 0 and fast_step[1] <= 0
+float slow_move = math.abs(v_slow - v_slow[24]) / row
+float v_span = (math.max(v_fast, v_mid, v_slow) - math.min(v_fast, v_mid, v_slow)) / row
+bool flat_ok  = range_mode != "200 VWMA is flat" or slow_move < flat_rows
+bool tight_ok = range_mode != "The three VWMAs are close together" or v_span < tight_rows
+bool side_short = range_mode != "Price is beyond the 200 VWMA" or close > v_slow
+bool side_long  = range_mode != "Price is beyond the 200 VWMA" or close < v_slow
+
+// ===== THE HOUR CHART: ranging when its ADX is low. Read from the last closed hour candle only. =====
+hour_adx_read() =>
+    [_plus, _minus, _adx] = ta.dmi(14, 14)
+    _adx[1]
+float hour_adx = request.security(syminfo.tickerid, "60", hour_adx_read(), lookahead=barmerge.lookahead_on)
+bool hour_ok = not use_hour_range or (not na(hour_adx) and hour_adx < hour_adx_max)
+
+// ===== ENTRIES =====
+// A touch: the bar trades in the channel, and the high (low) is at least ext_age bars old.
+bool touch_top = range_ok and high >= top_edge and bar_index - hi_bar >= ext_age
+bool touch_bot = range_ok and low <= bot_edge and bar_index - lo_bar >= ext_age
+// Bars since the last touch in this session.
+var int top_touch_bar = na
+var int bot_touch_bar = na
+if new_session
+    top_touch_bar := na
+    bot_touch_bar := na
+if touch_top
+    top_touch_bar := bar_index
+if touch_bot
+    bot_touch_bar := bar_index
+
+bool on_turn = entry_mode == "19 VWMA turns toward the POC"
+bool short_trigger = on_turn ? (range_ok and turn_dn and not na(top_touch_bar) and bar_index - top_touch_bar <= turn_wait) : (touch_top and close < top_edge and close < open)
+bool long_trigger  = on_turn ? (range_ok and turn_up and not na(bot_touch_bar) and bar_index - bot_touch_bar <= turn_wait) : (touch_bot and close > bot_edge and close > open)
+
+float short_stop_px = sess_hi + stop_rows * row
+float long_stop_px  = sess_lo - stop_rows * row
+float short_risk    = short_stop_px - close
+float long_risk     = close - long_stop_px
+float short_reward  = close - poc_hi
+float long_reward   = poc_lo - close
+bool short_setup = short_trigger and hour_ok and flat_ok and tight_ok and side_short and short_reward >= 3 * row and short_reward >= min_reward * short_risk
+bool long_setup  = long_trigger and hour_ok and flat_ok and tight_ok and side_long and long_reward >= 3 * row and long_reward >= min_reward * long_risk
+
+// One signal for each run of setup bars.
+bool short_new = short_setup and not short_setup[1]
+bool long_new  = long_setup and not short_setup and not long_setup[1]
+bool short_sig = short_new and can_enter and strategy.position_size == 0
+bool long_sig  = long_new and can_enter and strategy.position_size == 0
+
+if short_sig
+    float stop_px = math.min(short_stop_px, close + stop_dollars / pv)
+    strategy.entry("Short", strategy.short)
+    strategy.exit("XS", "Short", stop=stop_px, limit=poc_hi)
+else if long_sig
+    float stop_px = math.max(long_stop_px, close - stop_dollars / pv)
+    strategy.entry("Long", strategy.long)
+    strategy.exit("XL", "Long", stop=stop_px, limit=poc_lo)
+
+// ===== PLOT =====
+p_hi   = plot(live ? sess_hi : na, "Session high", color.new(#2962FF, 0), style=plot.style_stepline, linewidth=2)
+p_top  = plot(live ? top_edge : na, "High channel", color.new(#2962FF, 0), style=plot.style_stepline)
+fill(p_hi, p_top, color.new(#2962FF, 80))
+p_bot  = plot(live ? bot_edge : na, "Low channel", color.new(#2962FF, 0), style=plot.style_stepline)
+p_lo   = plot(live ? sess_lo : na, "Session low", color.new(#2962FF, 0), style=plot.style_stepline, linewidth=2)
+fill(p_bot, p_lo, color.new(#2962FF, 80))
+p_phi  = plot(poc_hi, "POC row top", color.new(color.yellow, 0), style=plot.style_stepline)
+p_plo  = plot(poc_lo, "POC row bottom", color.new(color.yellow, 0), style=plot.style_stepline)
+fill(p_phi, p_plo, color.new(color.yellow, 75))
+plot(v_fast, "19 VWMA", color.red)
+plot(v_mid, "55 VWMA", color.blue)
+plot(v_slow, "200 VWMA", color.yellow)
+plotshape(long_sig, "Long Signal", shape.triangleup, location.belowbar, color.lime, size=size.small)
+plotshape(short_sig, "Short Signal", shape.triangledown, location.abovebar, color.red, size=size.small)

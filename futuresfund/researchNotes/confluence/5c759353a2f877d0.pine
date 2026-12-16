@@ -1,0 +1,545 @@
+//@version=5
+// Built from: the entry signals of Delta Volume Breakout, EMA VWMA Cross
+// Confluence checklist for NQ1! on the 15m chart only. It was found on the 90 days before 2026-11-16; the desk never searched the bars from that day on.
+// TradingView check: Strategy Tester date range from 2026-11-16: the desk ran this script started cold on that date, as that range does.
+strategy("Confluence NQ 15m 2 of 2 Delta Volume Breakout + EMA VWMA Cross", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, max_bars_back=5000, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=1, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv                = input.float(20, "Point Value ($)")
+stop_dollars      = input.int(5000, "Stop ($)", minval=10, maxval=5000)
+tp_dollars        = input.int(7500, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+sess_bar_hr = hour(time, "America/New_York")
+sess_bar_mn = minute(time, "America/New_York")
+sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
+sess_clock_start = sess_start_hr * 100 + sess_start_mn
+sess_clock_end = sess_end_hr * 100 + sess_end_mn
+in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
+if not in_session
+    strategy.close_all(comment="Session")
+// ===== STRATEGY DEVELOPER: INPUTS AND SIGNALS =====
+// ===== CONFLUENCE CHECKLIST (desk) =====
+// Signal 1: Delta Volume Breakout
+// Signal 2: EMA VWMA Cross
+// Each signal is that strategy's own entry, read as if it never held a trade: 1 long, -1 short, 0 none.
+// Its settings are fixed in the code. A whole-number setting is written as nz(47), so that Pine divides it
+// the way it divided the input. A trade opens on the first bar where enough signals agree one way and
+// none points the other way. The stop, the target and the closes are the desk's own, in the blocks around.
+cf_need   = input.int(2, "Signals that must agree", minval=1, maxval=2)
+cf_window = input.int(8, "Bars a signal stays good", minval=1, maxval=50)
+cf_use_1  = input.bool(true, "Use signal 1: Delta Volume Breakout")
+cf_use_2  = input.bool(true, "Use signal 2: EMA VWMA Cross")
+// ===== SIGNAL 1 =====
+int cf1_sig = 0
+float cf1_pos = 0.0
+float cf1_avg = na
+float cf1_zero = 0.0
+int cf1_cnt = 0
+m1_trade_contracts = nz(1)
+m1_desk_daily_loss = nz(2800)
+m1_desk_daily_profit = nz(375)
+m1_desk_max_trades_day = nz(0)
+m1_desk_shifted = time + 21600000
+m1_desk_session_day = year(m1_desk_shifted, "America/New_York") * 10000 + month(m1_desk_shifted, "America/New_York") * 100 + dayofmonth(m1_desk_shifted, "America/New_York")
+var int m1_desk_day = 0
+var float m1_desk_day_start = 0.0
+var int m1_desk_day_entries = 0
+var int m1_desk_seen_entries = 0
+var int m1_desk_last_entry = -1000000
+var bool m1_desk_halted = false
+m1_desk_entries_now = cf1_cnt + cf1_cnt
+if m1_desk_entries_now > m1_desk_seen_entries
+    m1_desk_last_entry := bar_index
+    m1_desk_seen_entries := m1_desk_entries_now
+if m1_desk_session_day != m1_desk_day
+    m1_desk_day := m1_desk_session_day
+    m1_desk_day_start := cf1_zero + cf1_zero
+    m1_desk_day_entries := m1_desk_entries_now
+    m1_desk_halted := false
+m1_desk_day_pnl = cf1_zero + cf1_zero - m1_desk_day_start
+if (m1_desk_daily_loss > 0 and m1_desk_day_pnl <= -m1_desk_daily_loss) or (m1_desk_daily_profit > 0 and m1_desk_day_pnl >= m1_desk_daily_profit)
+    m1_desk_halted := true
+m1_desk_day_full = m1_desk_max_trades_day > 0 and m1_desk_entries_now - m1_desk_day_entries >= m1_desk_max_trades_day
+m1_desk_cooling = false
+m1_desk_locked = m1_desk_halted or m1_desk_day_full or m1_desk_cooling
+if m1_desk_halted and cf1_pos != 0
+    int cf1_skip1 = 0
+m1_pv                = 20.0
+m1_stop_dollars      = nz(700)
+m1_tp_dollars        = nz(750)
+m1_use_trail         = false
+m1_trail_pct         = 50.0
+m1_trail_step_amt    = nz(500)
+m1_trail_step_pct    = 50.0
+m1_trail_min_dollars = nz(1000)
+m1_long_stop = cf1_pos > 0 ? cf1_avg - m1_stop_dollars / m1_pv : close - m1_stop_dollars / m1_pv
+m1_long_limit = close + m1_tp_dollars / m1_pv
+m1_short_stop = cf1_pos < 0 ? cf1_avg + m1_stop_dollars / m1_pv : close + m1_stop_dollars / m1_pv
+m1_short_limit = close - m1_tp_dollars / m1_pv
+if cf1_pos != 0 and not na(m1_stop_dollars)
+    if cf1_zero <= -m1_stop_dollars
+        int cf1_skip2 = 0
+m1_profile_lookback = nz(20)
+m1_profile_rows     = nz(11)
+m1_min_delta_pct = 2.5
+m1_ema_len       = nz(40)
+m1_ema_slope_len = nz(2)
+m1_min_slope     = 0.1
+m1_confirm_candles = nz(1)
+m1_cooldown_bars   = nz(20)
+m1_use_session   = false
+m1_sess_start_hr = nz(12)
+m1_sess_start_mn = nz(0)
+m1_sess_end_hr   = nz(23)
+m1_sess_end_mn   = nz(0)
+m1_use_skip      = true
+m1_skip_start_hr = nz(8)
+m1_skip_start_mn = nz(30)
+m1_skip_end_hr   = nz(10)
+m1_skip_end_mn   = nz(30)
+m1_skip_bar_t = hour(time, "America/New_York") * 100 + minute(time, "America/New_York")
+m1_skip_from = m1_skip_start_hr * 100 + m1_skip_start_mn
+m1_skip_to = m1_skip_end_hr * 100 + m1_skip_end_mn
+m1_in_skip_window = m1_use_skip and (m1_skip_from > m1_skip_to ? (m1_skip_bar_t >= m1_skip_from or m1_skip_bar_t < m1_skip_to) : (m1_skip_bar_t >= m1_skip_from and m1_skip_bar_t < m1_skip_to))
+m1_skip_window_open = not m1_in_skip_window
+if m1_in_skip_window and cf1_pos != 0
+    int cf1_skip3 = 0
+float m1_stop_pts = m1_stop_dollars / m1_pv
+float m1_tp_pts   = m1_tp_dollars / m1_pv
+m1_bar_hr = hour(time, "America/New_York")
+m1_bar_mn = minute(time, "America/New_York")
+m1_bar_t  = m1_bar_hr * 100 + m1_bar_mn
+int m1_s_start = m1_sess_start_hr * 100 + m1_sess_start_mn
+int m1_s_end   = m1_sess_end_hr * 100 + m1_sess_end_mn
+bool m1_in_session = not m1_use_session or (m1_s_start > m1_s_end ? (m1_bar_t >= m1_s_start or m1_bar_t < m1_s_end) : (m1_bar_t >= m1_s_start and m1_bar_t < m1_s_end))
+m1_prev_hr = hour(time[1], "America/New_York")
+m1_prev_mn = minute(time[1], "America/New_York")
+m1_prev_t  = m1_prev_hr * 100 + m1_prev_mn
+bool m1_was_in_session = not m1_use_session or (m1_s_start > m1_s_end ? (m1_prev_t >= m1_s_start or m1_prev_t < m1_s_end) : (m1_prev_t >= m1_s_start and m1_prev_t < m1_s_end))
+bool m1_session_ended = m1_was_in_session and not m1_in_session
+if m1_session_ended and cf1_pos != 0
+    int cf1_skip4 = 0
+float m1_ema_val   = ta.ema(close, m1_ema_len)
+float m1_ema_slope = m1_ema_val - m1_ema_val[m1_ema_slope_len]
+bool  m1_ema_up    = m1_min_slope <= 0 or m1_ema_slope > m1_min_slope
+bool  m1_ema_dn    = m1_min_slope <= 0 or m1_ema_slope < -m1_min_slope
+int m1_lb   = math.min(m1_profile_lookback, bar_index)
+int m1_rows = m1_profile_rows
+float m1_prof_hi   = ta.highest(high, m1_lb > 0 ? m1_lb : 1)
+float m1_prof_lo   = ta.lowest(low, m1_lb > 0 ? m1_lb : 1)
+float m1_prof_span = m1_prof_hi - m1_prof_lo
+float m1_step_size = m1_prof_span > 0 ? m1_prof_span / m1_rows : na
+var array<float> m1_vol_total = array.new_float(100, 0.0)
+var array<float> m1_vol_up    = array.new_float(100, 0.0)
+var array<float> m1_vol_dn    = array.new_float(100, 0.0)
+float m1_poc_price = na
+float m1_poc_hi    = na
+float m1_poc_lo    = na
+float m1_poc_delta_pct = na
+int   m1_poc_row   = 0
+if not na(m1_step_size) and m1_prof_span > 0 and m1_lb > 1
+    for m1_a = 0 to 2
+        m1_arr = m1_a == 0 ? m1_vol_total : m1_a == 1 ? m1_vol_up : m1_vol_dn
+        if m1_arr.size() != m1_rows
+            m1_arr.clear()
+            for m1_i = 0 to m1_rows - 1
+                m1_arr.push(0.0)
+        else
+            for m1_i = 0 to m1_rows - 1
+                m1_arr.set(m1_i, 0.0)
+    for m1_iBar = 0 to m1_lb - 1
+        float m1_bar_vol = volume[m1_iBar]
+        if m1_bar_vol <= 0
+            continue
+        float m1_bar_lo  = low[m1_iBar]
+        float m1_bar_hi  = high[m1_iBar]
+        bool  m1_bar_up  = close[m1_iBar] >= open[m1_iBar]
+        int m1_s_row = math.max(math.floor((m1_bar_lo - m1_prof_lo) / m1_step_size), 0)
+        int m1_e_row = math.min(math.floor((m1_bar_hi - m1_prof_lo) / m1_step_size), m1_rows - 1)
+        int m1_span  = m1_e_row - m1_s_row + 1
+        if m1_span <= 0
+            continue
+        float m1_per_row = m1_bar_vol / m1_span
+        for m1_k = 0 to m1_span - 1
+            int m1_r = m1_s_row + m1_k
+            if m1_r >= 0 and m1_r < m1_rows
+                m1_vol_total.set(m1_r, m1_vol_total.get(m1_r) + m1_per_row)
+                if m1_bar_up
+                    m1_vol_up.set(m1_r, m1_vol_up.get(m1_r) + m1_per_row)
+                else
+                    m1_vol_dn.set(m1_r, m1_vol_dn.get(m1_r) + m1_per_row)
+    float m1_max_vol = 0.0
+    for m1_r = 0 to m1_rows - 1
+        float m1_v = m1_vol_total.get(m1_r)
+        if m1_v > m1_max_vol
+            m1_max_vol := m1_v
+            m1_poc_row := m1_r
+    m1_poc_price := m1_prof_lo + (m1_poc_row + 0.5) * m1_step_size
+    m1_poc_lo    := m1_prof_lo + m1_poc_row * m1_step_size
+    m1_poc_hi    := m1_prof_lo + (m1_poc_row + 1) * m1_step_size
+    float m1_poc_up  = m1_vol_up.get(m1_poc_row)
+    float m1_poc_dn  = m1_vol_dn.get(m1_poc_row)
+    float m1_poc_tot = m1_vol_total.get(m1_poc_row)
+    m1_poc_delta_pct := m1_poc_tot > 0 ? ((m1_poc_up - m1_poc_dn) / m1_poc_tot) * 100 : 0.0
+bool m1_above_poc = not na(m1_poc_hi) and close > m1_poc_hi and close[1] <= m1_poc_hi
+bool m1_below_poc = not na(m1_poc_lo) and close < m1_poc_lo and close[1] >= m1_poc_lo
+bool m1_delta_bull = m1_min_delta_pct <= 0 or (not na(m1_poc_delta_pct) and m1_poc_delta_pct > m1_min_delta_pct)
+bool m1_delta_bear = m1_min_delta_pct <= 0 or (not na(m1_poc_delta_pct) and m1_poc_delta_pct < -m1_min_delta_pct)
+var int m1_armed_dir        = 0
+var int m1_confirm_count    = 0
+if m1_above_poc and m1_ema_up and m1_delta_bull
+    m1_armed_dir     := 1
+    m1_confirm_count := 0
+else if m1_below_poc and m1_ema_dn and m1_delta_bear
+    m1_armed_dir     := -1
+    m1_confirm_count := 0
+if m1_armed_dir == 1
+    if close > open
+        m1_confirm_count += 1
+    else
+        m1_armed_dir     := 0
+        m1_confirm_count := 0
+else if m1_armed_dir == -1
+    if close < open
+        m1_confirm_count += 1
+    else
+        m1_armed_dir     := 0
+        m1_confirm_count := 0
+bool m1_confirmed_long  = m1_armed_dir == 1 and m1_confirm_count >= m1_confirm_candles
+bool m1_confirmed_short = m1_armed_dir == -1 and m1_confirm_count >= m1_confirm_candles
+var int m1_last_trade_bar = -9999
+bool m1_cooled_down = bar_index - m1_last_trade_bar >= m1_cooldown_bars
+bool m1_long_sig  = m1_confirmed_long and m1_in_session and m1_cooled_down and cf1_pos <= 0
+bool m1_short_sig = m1_confirmed_short and m1_in_session and m1_cooled_down and cf1_pos >= 0
+var float m1_current_stop    = 0.0
+var float m1_peak_profit_pts = 0.0
+if m1_long_sig
+    m1_current_stop    := close - m1_stop_pts
+    m1_peak_profit_pts := 0.0
+    m1_last_trade_bar  := bar_index
+    m1_armed_dir       := 0
+    m1_confirm_count   := 0
+    if m1_skip_window_open
+        if not m1_desk_locked
+            cf1_sig := 1
+else if m1_short_sig
+    m1_current_stop    := close + m1_stop_pts
+    m1_peak_profit_pts := 0.0
+    m1_last_trade_bar  := bar_index
+    m1_armed_dir       := 0
+    m1_confirm_count   := 0
+    if m1_skip_window_open
+        if not m1_desk_locked
+            cf1_sig := -1
+if m1_use_trail
+    if cf1_pos > 0
+        float m1_avg        = cf1_avg
+        float m1_profit_now = high - m1_avg
+        if m1_profit_now > m1_peak_profit_pts
+            m1_peak_profit_pts := m1_profit_now
+        if m1_peak_profit_pts >= m1_trail_min_dollars / m1_pv
+            float m1_peak_dollars = m1_peak_profit_pts * m1_pv
+            int   m1_steps        = math.floor(m1_peak_dollars / m1_trail_step_amt)
+            float m1_keep_pct     = math.min(m1_trail_pct + m1_steps * m1_trail_step_pct, 95.0)
+            float m1_new_stop     = m1_avg + m1_peak_profit_pts * (m1_keep_pct / 100.0)
+            if m1_new_stop > m1_current_stop
+                m1_current_stop := m1_new_stop
+    else if cf1_pos < 0
+        float m1_avg        = cf1_avg
+        float m1_profit_now = m1_avg - low
+        if m1_profit_now > m1_peak_profit_pts
+            m1_peak_profit_pts := m1_profit_now
+        if m1_peak_profit_pts >= m1_trail_min_dollars / m1_pv
+            float m1_peak_dollars = m1_peak_profit_pts * m1_pv
+            int   m1_steps        = math.floor(m1_peak_dollars / m1_trail_step_amt)
+            float m1_keep_pct     = math.min(m1_trail_pct + m1_steps * m1_trail_step_pct, 95.0)
+            float m1_new_stop     = m1_avg - m1_peak_profit_pts * (m1_keep_pct / 100.0)
+            if m1_new_stop < m1_current_stop
+                m1_current_stop := m1_new_stop
+m1_desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+m1_desk_closed = m1_desk_close_t >= 1600 and m1_desk_close_t < 1800
+if m1_desk_closed
+    if cf1_pos != 0
+        int cf1_skip5 = 0
+// ===== SIGNAL 2 =====
+int cf2_sig = 0
+float cf2_pos = 0.0
+float cf2_avg = na
+float cf2_zero = 0.0
+m2_trade_contracts = nz(5)
+m2_pv                = 20.0
+m2_stop_dollars      = nz(700)
+m2_tp_dollars        = nz(750)
+m2_use_trail         = false
+m2_trail_pct         = 50.0
+m2_trail_step_amt    = nz(500)
+m2_trail_step_pct    = 50.0
+m2_trail_min_dollars = nz(1000)
+m2_long_stop = cf2_pos > 0 ? cf2_avg - m2_stop_dollars / m2_pv : close - m2_stop_dollars / m2_pv
+m2_long_limit = close + m2_tp_dollars / m2_pv
+m2_short_stop = cf2_pos < 0 ? cf2_avg + m2_stop_dollars / m2_pv : close + m2_stop_dollars / m2_pv
+m2_short_limit = close - m2_tp_dollars / m2_pv
+m2_use_session = true
+m2_sess_start_hr = nz(5)
+m2_sess_start_mn = nz(0)
+m2_sess_end_hr = nz(8)
+m2_sess_end_mn = nz(1)
+m2_h = hour(time, "America/New_York")
+m2_m = minute(time, "America/New_York")
+m2_in_session = not m2_use_session or (m2_h > m2_sess_start_hr or (m2_h == m2_sess_start_hr and m2_m >= m2_sess_start_mn) or m2_h < m2_sess_end_hr or (m2_h == m2_sess_end_hr and m2_m < m2_sess_end_mn))
+string m2_TR_GRP   = "Technical Rating Confluence"
+m2_use_tr          = true
+m2_tr_source       = "All"
+m2_tr_level        = 0.08
+m2_tr_min_aligned  = nz(3)
+m2_tr_use1 = true
+m2_tr_tf1  = "2"
+m2_tr_use2 = true
+m2_tr_tf2  = "15"
+m2_tr_use3 = true
+m2_tr_tf3  = "60"
+m2_tr_use4 = true
+m2_tr_tf4  = "240"
+m2_ma_vote(float m2_ma) => na(m2_ma) or na(close) ? float(na) : m2_ma == close ? 0.0 : m2_ma < close ? 1.0 : -1.0
+m2_vote(bool m2_buy, bool m2_sell) => m2_buy ? 1.0 : m2_sell ? -1.0 : 0.0
+m2_donchian(int m2_len) => math.avg(ta.lowest(m2_len), ta.highest(m2_len))
+m2_tr_calc() =>
+    float m2_r_sma10  = m2_ma_vote(ta.sma(close, 10))
+    float m2_r_sma20  = m2_ma_vote(ta.sma(close, 20))
+    float m2_r_sma30  = m2_ma_vote(ta.sma(close, 30))
+    float m2_r_sma50  = m2_ma_vote(ta.sma(close, 50))
+    float m2_r_sma100 = m2_ma_vote(ta.sma(close, 100))
+    float m2_r_sma200 = m2_ma_vote(ta.sma(close, 200))
+    float m2_r_ema10  = m2_ma_vote(ta.ema(close, 10))
+    float m2_r_ema20  = m2_ma_vote(ta.ema(close, 20))
+    float m2_r_ema30  = m2_ma_vote(ta.ema(close, 30))
+    float m2_r_ema50  = m2_ma_vote(ta.ema(close, 50))
+    float m2_r_ema100 = m2_ma_vote(ta.ema(close, 100))
+    float m2_r_ema200 = m2_ma_vote(ta.ema(close, 200))
+    float m2_ic_conv  = m2_donchian(9)
+    float m2_ic_base  = m2_donchian(26)
+    float m2_ic_lead1 = math.avg(m2_ic_conv, m2_ic_base)
+    float m2_ic_lead2 = m2_donchian(52)
+    bool m2_ichimoku_buy  = m2_ic_lead1 > m2_ic_lead2 and close > m2_ic_lead1 and close < m2_ic_base and close[1] < m2_ic_conv and close > m2_ic_conv
+    bool m2_ichimoku_sell = m2_ic_lead2 > m2_ic_lead1 and close < m2_ic_lead2 and close > m2_ic_base and close[1] > m2_ic_conv and close < m2_ic_conv
+    float m2_r_ichimoku = (na(m2_ic_lead1) or na(m2_ic_lead2) or na(close) or na(close[1]) or na(m2_ic_base) or na(m2_ic_conv)) ? float(na) : m2_vote(m2_ichimoku_buy, m2_ichimoku_sell)
+    float m2_r_vwma = m2_ma_vote(ta.vwma(close, 20))
+    float m2_r_hma  = m2_ma_vote(ta.hma(close, 9))
+    float m2_ma_sum = 0.0
+    int   m2_ma_n   = 0
+    for m2_v in array.from(m2_r_sma10, m2_r_sma20, m2_r_sma30, m2_r_sma50, m2_r_sma100, m2_r_sma200, m2_r_ema10, m2_r_ema20, m2_r_ema30, m2_r_ema50, m2_r_ema100, m2_r_ema200, m2_r_ichimoku, m2_r_vwma, m2_r_hma)
+        if not na(m2_v)
+            m2_ma_sum += m2_v
+            m2_ma_n += 1
+    float m2_ratingMA = m2_ma_n > 0 ? m2_ma_sum / float(m2_ma_n) : float(na)
+    float m2_trend_ma = ta.sma(close, 50)
+    bool m2_up_trend   = close > m2_trend_ma
+    bool m2_down_trend = close < m2_trend_ma
+    float m2_rsi_chg = ta.change(close)
+    float m2_rsi_up = ta.rma(math.max(m2_rsi_chg, 0), 14)
+    float m2_rsi_dn = ta.rma(-math.min(m2_rsi_chg, 0), 14)
+    float m2_rsi14 = m2_rsi_dn == 0 ? 100.0 : m2_rsi_up == 0 ? 0.0 : 100 - 100 / float(1 + m2_rsi_up / m2_rsi_dn)
+    float m2_rsi14_prev = m2_rsi14[1]
+    bool m2_rsi_buy  = m2_rsi14 < 30 and m2_rsi14_prev < m2_rsi14
+    bool m2_rsi_sell = m2_rsi14 > 70 and m2_rsi14_prev > m2_rsi14
+    float m2_r_rsi = na(m2_rsi14) or na(m2_rsi14_prev) ? float(na) : m2_vote(m2_rsi_buy, m2_rsi_sell)
+    float m2_stoch_k = ta.sma(ta.stoch(close, high, low, 14), 3)
+    float m2_stoch_d = ta.sma(m2_stoch_k, 3)
+    bool m2_stoch_buy  = m2_stoch_k < 20 and m2_stoch_d < 20 and m2_stoch_k > m2_stoch_d
+    bool m2_stoch_sell = m2_stoch_k > 80 and m2_stoch_d > 80 and m2_stoch_k < m2_stoch_d
+    float m2_r_stoch = (na(m2_stoch_k) or na(m2_stoch_d)) ? float(na) : m2_vote(m2_stoch_buy, m2_stoch_sell)
+    float m2_cci_ma = ta.sma(close, 20)
+    float m2_cci_dev = 0.0
+    for m2_j = 0 to 19
+        m2_cci_dev += math.abs(close[m2_j] - m2_cci_ma)
+    m2_cci_dev := m2_cci_dev / 20.0
+    float m2_cci = na(m2_cci_ma) ? float(na) : m2_cci_dev == 0 ? 0.0 : (close - m2_cci_ma) / float(0.015 * m2_cci_dev)
+    bool m2_cci_buy  = m2_cci < -100 and m2_cci > m2_cci[1]
+    bool m2_cci_sell = m2_cci > 100 and m2_cci < m2_cci[1]
+    float m2_r_cci = (na(m2_cci) or na(m2_cci[1])) ? float(na) : m2_vote(m2_cci_buy, m2_cci_sell)
+    float m2_dm_up = ta.change(high)
+    float m2_dm_down = -ta.change(low)
+    float m2_plus_dm = na(m2_dm_up) ? float(na) : m2_dm_up > m2_dm_down and m2_dm_up > 0 ? m2_dm_up : 0.0
+    float m2_minus_dm = na(m2_dm_down) ? float(na) : m2_dm_down > m2_dm_up and m2_dm_down > 0 ? m2_dm_down : 0.0
+    float m2_tr_rma = ta.rma(ta.tr, 14)
+    float m2_di_plus = 100 * ta.rma(m2_plus_dm, 14) / m2_tr_rma
+    float m2_di_minus = 100 * ta.rma(m2_minus_dm, 14) / m2_tr_rma
+    float m2_di_sum = m2_di_plus + m2_di_minus
+    float m2_adx = 100 * ta.rma(math.abs(m2_di_plus - m2_di_minus) / float(m2_di_sum == 0 ? 1 : m2_di_sum), 14)
+    bool m2_adx_buy  = m2_adx > 20 and m2_di_plus[1] < m2_di_minus[1] and m2_di_plus > m2_di_minus
+    bool m2_adx_sell = m2_adx > 20 and m2_di_plus[1] > m2_di_minus[1] and m2_di_plus < m2_di_minus
+    float m2_r_adx = (na(m2_adx) or na(m2_di_plus[1]) or na(m2_di_minus[1])) ? float(na) : m2_vote(m2_adx_buy, m2_adx_sell)
+    float m2_ao = ta.sma(hl2, 5) - ta.sma(hl2, 34)
+    bool m2_ao_buy  = ta.crossover(m2_ao, 0) or (m2_ao > 0 and m2_ao[1] > 0 and m2_ao > m2_ao[1] and m2_ao[2] > m2_ao[1])
+    bool m2_ao_sell = ta.crossunder(m2_ao, 0) or (m2_ao < 0 and m2_ao[1] < 0 and m2_ao < m2_ao[1] and m2_ao[2] < m2_ao[1])
+    float m2_r_ao = (na(m2_ao) or na(m2_ao[2])) ? float(na) : m2_vote(m2_ao_buy, m2_ao_sell)
+    float m2_mom = close - close[10]
+    bool m2_mom_buy  = m2_mom > m2_mom[1]
+    bool m2_mom_sell = m2_mom < m2_mom[1]
+    float m2_r_mom = (na(m2_mom) or na(m2_mom[1])) ? float(na) : m2_vote(m2_mom_buy, m2_mom_sell)
+    [m2_macd_line, m2_signal_line, m2_macd_hist] = ta.macd(close, 12, 26, 9)
+    bool m2_macd_buy  = m2_macd_line > m2_signal_line
+    bool m2_macd_sell = m2_macd_line < m2_signal_line
+    float m2_r_macd = (na(m2_macd_line) or na(m2_signal_line)) ? float(na) : m2_vote(m2_macd_buy, m2_macd_sell)
+    float m2_rsi1 = ta.rsi(close, 14)
+    float m2_srsi_k = ta.sma(ta.stoch(m2_rsi1, m2_rsi1, m2_rsi1, 14), 3)
+    float m2_srsi_d = ta.sma(m2_srsi_k, 3)
+    bool m2_srsi_buy  = m2_down_trend and m2_srsi_k < 20 and m2_srsi_d < 20 and m2_srsi_k > m2_srsi_d
+    bool m2_srsi_sell = m2_up_trend and m2_srsi_k > 80 and m2_srsi_d > 80 and m2_srsi_k < m2_srsi_d
+    float m2_r_srsi = (na(m2_srsi_k) or na(m2_srsi_d)) ? float(na) : m2_vote(m2_srsi_buy, m2_srsi_sell)
+    float m2_wpr_hi = ta.highest(high, 14)
+    float m2_wpr_lo = ta.lowest(low, 14)
+    float m2_wpr = m2_wpr_hi == m2_wpr_lo ? float(na) : 100 * (close - m2_wpr_hi) / float(m2_wpr_hi - m2_wpr_lo)
+    bool m2_wpr_buy  = m2_wpr < -80 and m2_wpr > m2_wpr[1]
+    bool m2_wpr_sell = m2_wpr > -20 and m2_wpr < m2_wpr[1]
+    float m2_r_wpr = (na(m2_wpr) or na(m2_wpr[1])) ? float(na) : m2_vote(m2_wpr_buy, m2_wpr_sell)
+    float m2_bbp_ema = ta.ema(close, 13)
+    float m2_bull_power = high - m2_bbp_ema
+    float m2_bear_power = low - m2_bbp_ema
+    bool m2_bbp_buy  = m2_up_trend and m2_bear_power < 0 and m2_bear_power > m2_bear_power[1]
+    bool m2_bbp_sell = m2_down_trend and m2_bull_power > 0 and m2_bull_power < m2_bull_power[1]
+    float m2_r_bbp = (na(m2_bull_power) or na(m2_bear_power) or na(m2_bull_power[1]) or na(m2_bear_power[1])) ? float(na) : m2_vote(m2_bbp_buy, m2_bbp_sell)
+    float m2_bp_uo = close - math.min(low, close[1])
+    float m2_tr_uo = math.max(high, close[1]) - math.min(low, close[1])
+    float m2_avg7  = math.sum(m2_bp_uo, 7) / float(math.sum(m2_tr_uo, 7))
+    float m2_avg14 = math.sum(m2_bp_uo, 14) / float(math.sum(m2_tr_uo, 14))
+    float m2_avg28 = math.sum(m2_bp_uo, 28) / float(math.sum(m2_tr_uo, 28))
+    float m2_uo = 100 * (4 * m2_avg7 + 2 * m2_avg14 + m2_avg28) / 7.0
+    float m2_r_uo = na
+    if not na(m2_uo)
+        m2_r_uo := m2_vote(m2_uo > 70, m2_uo < 30)
+    float m2_osc_sum = 0.0
+    int   m2_osc_n   = 0
+    for m2_v in array.from(m2_r_rsi, m2_r_stoch, m2_r_cci, m2_r_adx, m2_r_ao, m2_r_mom, m2_r_macd, m2_r_srsi, m2_r_wpr, m2_r_bbp, m2_r_uo)
+        if not na(m2_v)
+            m2_osc_sum += m2_v
+            m2_osc_n += 1
+    float m2_ratingOsc = m2_osc_n > 0 ? m2_osc_sum / float(m2_osc_n) : float(na)
+    float m2_ratingTotal = na(m2_ratingMA) ? m2_ratingOsc : na(m2_ratingOsc) ? m2_ratingMA : (m2_ratingMA + m2_ratingOsc) / 2.0
+    [m2_ratingTotal, m2_ratingOsc, m2_ratingMA]
+[m2_tr_total, m2_tr_osc, m2_tr_ma] = m2_tr_calc()
+m2_tr_pick(float m2_total, float m2_osc, float m2_ma) =>
+    m2_tr_source == "MAs" ? m2_ma : m2_tr_source == "Oscillators" ? m2_osc : m2_total
+float m2_tr_now  = m2_tr_pick(m2_tr_total, m2_tr_osc, m2_tr_ma)
+float m2_tr_prev = m2_tr_pick(m2_tr_total[1], m2_tr_osc[1], m2_tr_ma[1])
+float m2_tr_h1 = request.security(syminfo.tickerid, m2_tr_tf1, m2_tr_prev, lookahead=barmerge.lookahead_on)
+float m2_tr_h2 = request.security(syminfo.tickerid, m2_tr_tf2, m2_tr_prev, lookahead=barmerge.lookahead_on)
+float m2_tr_h3 = request.security(syminfo.tickerid, m2_tr_tf3, m2_tr_prev, lookahead=barmerge.lookahead_on)
+float m2_tr_h4 = request.security(syminfo.tickerid, m2_tr_tf4, m2_tr_prev, lookahead=barmerge.lookahead_on)
+float m2_tr_r1 = timeframe.in_seconds(m2_tr_tf1) <= timeframe.in_seconds() ? m2_tr_now : m2_tr_h1
+float m2_tr_r2 = timeframe.in_seconds(m2_tr_tf2) <= timeframe.in_seconds() ? m2_tr_now : m2_tr_h2
+float m2_tr_r3 = timeframe.in_seconds(m2_tr_tf3) <= timeframe.in_seconds() ? m2_tr_now : m2_tr_h3
+float m2_tr_r4 = timeframe.in_seconds(m2_tr_tf4) <= timeframe.in_seconds() ? m2_tr_now : m2_tr_h4
+m2_tr_bull(bool m2_use, float m2_r) => m2_use and not na(m2_r) and m2_r > m2_tr_level ? 1 : 0
+m2_tr_bear(bool m2_use, float m2_r) => m2_use and not na(m2_r) and m2_r < -m2_tr_level ? 1 : 0
+int m2_tr_used     = (m2_tr_use1 ? 1 : 0) + (m2_tr_use2 ? 1 : 0) + (m2_tr_use3 ? 1 : 0) + (m2_tr_use4 ? 1 : 0)
+int m2_tr_need     = math.min(m2_tr_min_aligned, m2_tr_used)
+int m2_tr_bull_cnt = m2_tr_bull(m2_tr_use1, m2_tr_r1) + m2_tr_bull(m2_tr_use2, m2_tr_r2) + m2_tr_bull(m2_tr_use3, m2_tr_r3) + m2_tr_bull(m2_tr_use4, m2_tr_r4)
+int m2_tr_bear_cnt = m2_tr_bear(m2_tr_use1, m2_tr_r1) + m2_tr_bear(m2_tr_use2, m2_tr_r2) + m2_tr_bear(m2_tr_use3, m2_tr_r3) + m2_tr_bear(m2_tr_use4, m2_tr_r4)
+bool m2_tr_long_ok  = not m2_use_tr or m2_tr_used == 0 or m2_tr_bull_cnt >= m2_tr_need
+bool m2_tr_short_ok = not m2_use_tr or m2_tr_used == 0 or m2_tr_bear_cnt >= m2_tr_need
+m2_ema_len = nz(18)
+m2_vwma_len = nz(50)
+m2_ema_line = ta.ema(close, m2_ema_len)
+m2_vwma_line = ta.vwma(close, m2_vwma_len)
+m2_bull_cross = ta.crossover(m2_ema_line, m2_vwma_line)
+m2_bear_cross = ta.crossunder(m2_ema_line, m2_vwma_line)
+m2__desk_gate = ta.rsi(close, 14)
+m2__desk_long = m2__desk_gate > 50
+m2__desk_short = m2__desk_gate < 50
+if m2_in_session and cf2_pos == 0 and m2_bull_cross and m2__desk_long and m2_tr_long_ok
+    cf2_sig := 1
+if m2_in_session and cf2_pos == 0 and m2_bear_cross and m2__desk_short and m2_tr_short_ok
+    cf2_sig := -1
+if not m2_in_session and cf2_pos != 0
+    int cf2_skip1 = 0
+if cf2_pos != 0 and not na(m2_stop_dollars)
+    if cf2_zero <= -m2_stop_dollars
+        int cf2_skip2 = 0
+var table m2_tr_table = na
+if barstate.islast
+    int cf2_skip3 = 0
+m2_desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+m2_desk_closed = m2_desk_close_t >= 1600 and m2_desk_close_t < 1800
+if m2_desk_closed
+    if cf2_pos != 0
+        int cf2_skip4 = 0
+// ===== AGREEMENT =====
+var int cf_dir_1 = 0
+var int cf_dir_2 = 0
+var int cf_age_1 = 1000000
+var int cf_age_2 = 1000000
+// A break in the bars of more than half an hour (the 17:00 halt, a weekend, a holiday) ends every signal's
+// stay: a signal from before it does not agree with one after it.
+bool cf_break = not na(time[1]) and time - time[1] - (time_close - time) > 30 * 60 * 1000
+if cf_break
+    cf_age_1 := 1000000
+    cf_age_2 := 1000000
+if cf1_sig != 0
+    cf_dir_1 := cf1_sig
+    cf_age_1 := 0
+else
+    cf_age_1 := cf_age_1 + 1
+int cf_on_1 = cf_use_1 and cf_age_1 < cf_window ? cf_dir_1 : 0
+if cf2_sig != 0
+    cf_dir_2 := cf2_sig
+    cf_age_2 := 0
+else
+    cf_age_2 := cf_age_2 + 1
+int cf_on_2 = cf_use_2 and cf_age_2 < cf_window ? cf_dir_2 : 0
+int cf_longs  = (cf_on_1 > 0 ? 1 : 0) + (cf_on_2 > 0 ? 1 : 0)
+int cf_shorts = (cf_on_1 < 0 ? 1 : 0) + (cf_on_2 < 0 ? 1 : 0)
+bool cf_long_ok  = cf_longs >= cf_need and cf_shorts == 0
+bool cf_short_ok = cf_shorts >= cf_need and cf_longs == 0
+bool long_signal  = cf_long_ok and not cf_long_ok[1]
+bool short_signal = cf_short_ok and not cf_short_ok[1]
+plot(cf1_sig, "Signal 1", display=display.none)
+plot(cf2_sig, "Signal 2", display=display.none)
+plot(cf_longs, "Agree long", display=display.none)
+plot(cf_shorts, "Agree short", display=display.none)
+plotshape(long_signal, "Confluence long", shape.triangleup, location.belowbar, color.new(color.green, 0), size=size.small)
+plotshape(short_signal, "Confluence short", shape.triangledown, location.abovebar, color.new(color.red, 0), size=size.small)
+var table cf_table = table.new(position.top_right, 3, 4, border_width=1)
+if barstate.islast
+    table.cell(cf_table, 0, 0, "Signal", text_color=color.white, bgcolor=color.new(color.gray, 20), text_size=size.small)
+    table.cell(cf_table, 1, 0, "Says", text_color=color.white, bgcolor=color.new(color.gray, 20), text_size=size.small)
+    table.cell(cf_table, 2, 0, "Bars ago", text_color=color.white, bgcolor=color.new(color.gray, 20), text_size=size.small)
+    table.cell(cf_table, 0, 1, "1. Delta Volume Breakout", text_color=color.white, bgcolor=color.new(color.gray, 40), text_size=size.small)
+    table.cell(cf_table, 1, 1, cf_on_1 > 0 ? "LONG" : cf_on_1 < 0 ? "SHORT" : "-", text_color=color.white, bgcolor=cf_on_1 > 0 ? color.new(color.green, 20) : cf_on_1 < 0 ? color.new(color.red, 20) : color.new(color.gray, 40), text_size=size.small)
+    table.cell(cf_table, 2, 1, cf_age_1 >= 1000000 ? "none yet" : str.tostring(cf_age_1), text_color=color.white, bgcolor=color.new(color.gray, 40), text_size=size.small)
+    table.cell(cf_table, 0, 2, "2. EMA VWMA Cross", text_color=color.white, bgcolor=color.new(color.gray, 40), text_size=size.small)
+    table.cell(cf_table, 1, 2, cf_on_2 > 0 ? "LONG" : cf_on_2 < 0 ? "SHORT" : "-", text_color=color.white, bgcolor=cf_on_2 > 0 ? color.new(color.green, 20) : cf_on_2 < 0 ? color.new(color.red, 20) : color.new(color.gray, 40), text_size=size.small)
+    table.cell(cf_table, 2, 2, cf_age_2 >= 1000000 ? "none yet" : str.tostring(cf_age_2), text_color=color.white, bgcolor=color.new(color.gray, 40), text_size=size.small)
+    table.cell(cf_table, 0, 3, "Agree: " + str.tostring(cf_longs) + " long, " + str.tostring(cf_shorts) + " short, need " + str.tostring(cf_need), text_color=color.white, bgcolor=color.new(color.gray, 20), text_size=size.small)
+// ===== ENTRIES AND EXITS (desk) =====
+if strategy.position_size == 0 and in_session
+    if long_signal
+        strategy.entry("Long", strategy.long)
+        strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
+    else if short_signal
+        strategy.entry("Short", strategy.short)
+        strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

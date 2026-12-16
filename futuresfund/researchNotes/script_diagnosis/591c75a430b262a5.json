@@ -147,7 +147,11 @@
    }
   ]
  },
- "reviewed": [],
+ "reviewed": [
+  "7 PA 5m",
+  "7 PL 15m",
+  "7 PL 5m"
+ ],
  "empty_charts": [
   "CL 1h",
   "NG 1h",
@@ -162,5 +166,7 @@
   "LE 15m",
   "GF 1h"
  ],
- "version": 5
+ "version": 5,
+ "asks": 1,
+ "read": true
 }

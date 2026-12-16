@@ -1,4 +1,4 @@
-"""The three researchers and the manager. Each call is local Qwen. Think stays max."""
+"""The three researchers and the manager. Each call is local Qwen4. Think is high."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ from research_department.inputs import ScriptInput
 from research_department.meeting import Proposal, step_limit
 
 
-THINK_LEVEL = "max"
+THINK_LEVEL = "high"
 REPLY_SECONDS = 600
 _URL = os.environ.get("RESEARCH_LLM_URL", "http://127.0.0.1:11434/api/chat")
-_MODEL = os.environ.get("RESEARCH_LLM", "futures-qwen38")
+_MODEL = os.environ.get("RESEARCH_LLM", "futures-qwen4")
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 
 _CHANGE_RULES = (

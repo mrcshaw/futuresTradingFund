@@ -1,3 +1,9 @@
+// How this script works
+// The script builds support and resistance levels from detected pivots filtered by a logistic-regression probability threshold and a minimum number of respects, then trades the retests of those levels: it goes long when a support retest is detected and short when a resistance retest is detected, with an optional switch that also allows a long on a resistance break and a short on a support break.
+// Entries are placed with strategy.entry under the ids "Long" and "Short", and only fire when the signal is unambiguous (a bar carrying both a long and a short signal is skipped), the session filter is satisfied, the cooldown of bars since the last exit has passed, and there is no opposing position.
+// Each entry is bracketed by strategy.exit with a stop and a limit derived from dollar risk: the stop sits stop_dollars divided by the point value away from the average entry price for an open position, or from the close for a flat one, and the limit sits the take-profit distance on the other side.
+// A separate check closes everything once open profit falls to or below the negative of the dollar stop, and a desk-close block cancels orders and flattens the position between 16:00 and 18:00 New York.
+
 // Original indicator: "Support and Resistance Logistic Regression | Flux Charts".
 // Strategy version for the research desk: enters on the indicator's support and resistance
 // retests (long on a support retest, short on a resistance retest), optionally on breaks too,
@@ -5,12 +11,29 @@
 // and a cooldown. The pivots, the logistic regression and the retest rules are the indicator's own.
 // Drawing-only code (lines, labels, the time-by-bar helper) is left out.
 
-//@version=6
+//@version=5
 strategy("SR Logistic Regression", overlay=true,
-  initial_capital=25000, default_qty_type=strategy.fixed, default_qty_value=1,
+  initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1,
   commission_type=strategy.commission.cash_per_contract, commission_value=5.50,
   slippage=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, margin_long=0, margin_short=0,
   max_bars_back=2000)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv                = input.float(5, "Point Value ($)")
+stop_dollars      = input.int(500, "Stop ($)", minval=10, maxval=5000)
+tp_dollars        = input.int(750, "Take Profit ($)", minval=10)
+use_trail         = input.bool(false, "Enable Trailing Stop")
+trail_pct         = input.float(50, "Trail keep (%)", minval=0, maxval=100)
+trail_step_amt    = input.int(500, "Trail: Tighten every ($)", minval=0, maxval=2000)
+trail_step_pct    = input.float(50, "Trail step (%)", minval=0, maxval=100)
+trail_min_dollars = input.int(1000, "Trail: Min Profit ($)", minval=0, maxval=2000)
+long_stop = strategy.position_size > 0 ? strategy.position_avg_price - stop_dollars / pv : close - stop_dollars / pv
+long_limit = close + tp_dollars / pv
+short_stop = strategy.position_size < 0 ? strategy.position_avg_price + stop_dollars / pv : close + stop_dollars / pv
+short_limit = close - tp_dollars / pv
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
 
 const int retestCooldown = 3
 
@@ -29,10 +52,6 @@ sess_start_mn = input.int(0,  "Session Start Minute", group="Session")
 sess_end_hr   = input.int(16, "Session End Hour (ET)", group="Session")
 sess_end_mn   = input.int(0,  "Session End Minute", group="Session")
 
-// ===== RISK =====
-pv           = input.float(50.0, "Point Value ($)", group="Risk")
-stop_dollars = input.int(250, "Stop ($)", minval=50, maxval=700, step=10, group="Risk")
-tp_dollars   = input.int(500, "Take Profit ($)", minval=50, step=10, group="Risk")
 
 float stop_pts = stop_dollars / pv
 float tp_pts   = tp_dollars / pv
@@ -82,7 +101,7 @@ const float lr = 0.008
 
 logistic(x1, x2, y0, y1, y2, logisticTimes) =>
     exponent = math.exp(-(y0 + y1 * x1 + y2 * x2))
-    logRtn = 1.0 / (1.0 + exponent)
+    logRtn = 1.0 / float(1.0 + exponent)
 
     logRtn
 
@@ -172,10 +191,11 @@ updateSRLine (srLine sr) =>
                     if sr.timesRespected == targetRespects
                         respectedPivots.push(sr)
                 else
-                    if sr.detectedByRegression
-                        _break := true
-                    sr.endIndex := bar_index
-                    sr.endTime := time
+                    if sr.timesRespected >= targetRespects
+                        if sr.detectedByRegression
+                            _break := true
+                        sr.endIndex := bar_index
+                        sr.endTime := time
         else
             if high > sr.level
                 if close < sr.level
@@ -186,10 +206,11 @@ updateSRLine (srLine sr) =>
                     if sr.timesRespected == targetRespects
                         respectedPivots.push(sr)
                 else
-                    if sr.detectedByRegression
-                        _break := true
-                    sr.endIndex := bar_index
-                    sr.endTime := time
+                    if sr.timesRespected >= targetRespects
+                        if sr.detectedByRegression
+                            _break := true
+                        sr.endIndex := bar_index
+                        sr.endTime := time
     [_retest, _break]
 
 _supportRetestDetected = false
@@ -224,11 +245,11 @@ bool short_sig = go_short and not go_long and in_session and cooled_down and str
 
 if long_sig
     strategy.entry("Long", strategy.long)
-    strategy.exit("XL", "Long", stop=close - stop_pts, limit=close + tp_pts)
+    strategy.exit("XL", "Long", stop=long_stop, limit=long_limit)
 
 if short_sig
     strategy.entry("Short", strategy.short)
-    strategy.exit("XS", "Short", stop=close + stop_pts, limit=close - tp_pts)
+    strategy.exit("XS", "Short", stop=short_stop, limit=short_limit)
 
 plotshape(long_sig, "Long", shape.triangleup, location.belowbar, color.new(#089981, 0), size=size.tiny)
 plotshape(short_sig, "Short", shape.triangledown, location.abovebar, color.new(#f23645, 0), size=size.tiny)
@@ -237,3 +258,10 @@ alertcondition(_supportRetestDetected, "Support Retest")
 alertcondition(_resistanceRetestDetected, "Resistance Retest")
 alertcondition(_supportBreakDetected, "Support Break")
 alertcondition(_resistanceBreakDetected, "Resistance Break")
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

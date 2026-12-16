@@ -1,0 +1,25 @@
+{
+ "stalled": true,
+ "answer": {
+  "because": "The 7-day run produced only 1 trade, short of the 2-trade minimum, and the last change (sess_end_hr 11\u219210) moved profit from $11 to $57.5 by narrowing the session end. The 21-session test shows that sess_end_hr at 4 gives 5 trades and $95 profit (vs. 4 trades and $33 at the current sess_end_hr=10), so widening the session window should generate more trades in the 7-day period while maintaining profitability.",
+  "script": null,
+  "params": {
+   "swingLen": 25,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 4
+  },
+  "settings": {
+   "swingLen": 25,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_end_hr": 10
+  },
+  "redesign": false
+ },
+ "version": 5,
+ "reviewed": [
+  "30 PL 1h",
+  "7 MBT 1h"
+ ]
+}

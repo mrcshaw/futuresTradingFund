@@ -30,6 +30,29 @@ CORE_SCRIPT = (
 )
 from pathlib import Path
 
+# What the strategy developers write since 2026-12-15 (creation_focus): an opening-range strategy.
+TEMPLATE_FILL = '''or_minutes = input.int(15, "Opening range (minutes)", minval=5, maxval=60)
+or_last_hr = input.int(11, "Last entry hour", minval=9, maxval=15)
+or_last_mn = input.int(0, "Last entry minute", minval=0, maxval=59)
+int ny_t = hour(time, "America/New_York") * 100 + minute(time, "America/New_York")
+int or_end = 930 + or_minutes
+bool new_day = ta.change(time("D")) != 0
+var float or_high = na
+var float or_low = na
+var bool traded = false
+if new_day
+    or_high := na
+    or_low := na
+    traded := false
+if ny_t >= 930 and ny_t < or_end
+    or_high := na(or_high) ? high : math.max(or_high, high)
+    or_low := na(or_low) ? low : math.min(or_low, low)
+bool window = ny_t >= or_end and ny_t < or_last_hr * 100 + or_last_mn
+long_signal = window and not traded and not na(or_high) and close > or_high
+short_signal = window and not traded and not na(or_low) and close < or_low
+if long_signal or short_signal
+    traded := true'''
+
 from futuresfund.strategy_team import (
     baseline_ready,
     build_cards,
@@ -684,7 +707,8 @@ class CreationPipelineTests(unittest.TestCase):
 
         def ask(board, agent, activity, prompt):
             prompts.append(prompt)
-            return "```pine\n" + script + "```"
+            # The developer fills in the desk's template (owner, 2026-12-04).
+            return "Title: Screen Test\nBuilt from: Created EMA Band\n```pine\n" + TEMPLATE_FILL + "\n```"
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -712,23 +736,17 @@ class CreationPipelineTests(unittest.TestCase):
             self.assertEqual(strategy_team._read_queue(root / "queue.json"), ["created_screen_test.pine"])
             # The studies are on the full-size roots; the next one without a passing core here is GC.
             self.assertEqual(target, ("GC", "5m"))
-            self.assertIn("write this script for GC on the 5-minute chart", prompts[0])
-            self.assertIn("delta volume breakout", prompts[0])
+            self.assertIn("opening-range strategy for GC on the 5-minute chart", prompts[0])
+            self.assertIn("YOUR PART", prompts[0])
 
-    def test_a_micro_draft_with_an_atr_exit_is_saved_with_the_micro_50_dollar_stop(self):
+    def test_a_micro_draft_is_saved_with_the_micro_opening_stop(self):
         import re as _re
         from unittest import mock
 
         from futuresfund import strategy_team
         from futuresfund.board import Board
 
-        script = CORE_SCRIPT.replace(
-            "strategy.exit(\"XL\", from_entry=\"L\", stop=close - 8, limit=close + 16)\n",
-            "atr_val = ta.atr(14)\n"
-            "sl_mult = input.float(2.0, \"SL Mult\")\n"
-            "tp_mult = input.float(4.0, \"TP Mult\")\n"
-            "strategy.exit(\"XL\", from_entry=\"L\", stop=close - atr_val * sl_mult, limit=close + atr_val * tp_mult)\n",
-        )
+        script = "Title: Screen Test\n```pine\n" + TEMPLATE_FILL + "\n```"
         desk = {
             "timeframe": "5m", "label": "5-minute", "developer": "5 min chart developer",
             "strategy_developer": "5 min strategy developer", "researcher": "Chart researcher", "engine": 2,
@@ -742,7 +760,7 @@ class CreationPipelineTests(unittest.TestCase):
                     mock.patch.object(strategy_team, "LESSONS_PATH", root / "creation_lessons.json"), \
                     mock.patch.object(strategy_team, "QUEUE_PATH", root / "queue.json"), \
                     mock.patch.object(strategy_team, "TARGETS_PATH", root / "targets.json"), \
-                    mock.patch.object(strategy_team, "_ask", lambda *args, **kwargs: "```pine\n" + script + "```"), \
+                    mock.patch.object(strategy_team, "_ask", lambda *args, **kwargs: script), \
                     mock.patch("futuresfund.delta_core.coverage", return_value={}), \
                     mock.patch("futuresfund.learn.file_indicators", lambda *args, **kwargs: []), \
                     mock.patch("futuresfund.exemplars.NOTES", root / "researchNotes"):
@@ -756,22 +774,16 @@ class CreationPipelineTests(unittest.TestCase):
         self.assertRegex(saved, _re.compile(r"tp_dollars\s*=\s*input\.int\(50\b"))
         prepared = strategy_team.prepare_backtest(saved, "MES")
         self.assertRegex(prepared, _re.compile(r"stop_dollars\s*=\s*input\.int\(10\b"))
-        checker = " ".join(message["text"] for message in board.messages if "set its exit with ATR" in message["text"])
-        self.assertIn("$10", checker)
-        self.assertNotIn("$250", checker)
 
-    def test_a_new_script_without_the_delta_volume_breakout_core_is_sent_back(self):
+    def test_a_new_script_that_is_not_an_opening_range_strategy_is_sent_back(self):
         from unittest import mock
 
         from futuresfund import strategy_team
         from futuresfund.board import Board
 
         script = (
-            "//@version=5\n// Built from: Created EMA Band, ta.ema\n"
-            "strategy(\"Screen Test\", overlay=true, default_qty_type=strategy.fixed, default_qty_value=1)\n"
-            "len = input.int(20, minval=5, maxval=200)\n"
-            "if close > ta.ema(close, len)\n    strategy.entry(\"L\", strategy.long)\n"
-            "strategy.exit(\"XL\", from_entry=\"L\", stop=close - 8, limit=close + 16)\n"
+            "Title: Screen Test\n```pine\nlen = input.int(20, \"Len\", minval=5, maxval=200)\n"
+            "long_signal = close > ta.ema(close, len)\nshort_signal = close < ta.ema(close, len)\n```"
         )
         desk = {"timeframe": "2m", "label": "2-minute", "strategy_developer": "2min strategy developer"}
         with tempfile.TemporaryDirectory() as tmp:
@@ -780,14 +792,14 @@ class CreationPipelineTests(unittest.TestCase):
                     mock.patch.object(strategy_team, "LESSONS_PATH", root / "creation_lessons.json"), \
                     mock.patch.object(strategy_team, "QUEUE_PATH", root / "queue.json"), \
                     mock.patch.object(strategy_team, "TARGETS_PATH", root / "targets.json"), \
-                    mock.patch.object(strategy_team, "_ask", lambda *args, **kwargs: "```pine\n" + script + "```"), \
+                    mock.patch.object(strategy_team, "_ask", lambda *args, **kwargs: script), \
                     mock.patch("futuresfund.delta_core.coverage", return_value={}), \
                     mock.patch("futuresfund.exemplars.NOTES", root / "researchNotes"):
                 outcome = strategy_team.handoff(Board(), [], "Created EMA Band", desk, target="ES")
                 lessons = strategy_team.creation_lessons(1)
             self.assertEqual(outcome, "sent_back")
             self.assertFalse((root / "drafts").exists() and list((root / "drafts").glob("*.pine")))
-            self.assertIn("not a delta volume breakout", str(lessons[-1].get("verdict") or ""))
+            self.assertIn("not an opening-range strategy", str(lessons[-1].get("verdict") or ""))
 
     def test_a_developer_writes_from_scratch_from_the_creation_lessons(self):
         import threading
@@ -814,9 +826,9 @@ class CreationPipelineTests(unittest.TestCase):
                 mock.patch.object(strategy_team, "creation_lessons", return_value=[{"title": "Created EMA Band"}]), \
                 mock.patch.object(strategy_team, "new_library_lines", return_value=("", [])), \
                 mock.patch.object(strategy_team, "mark_library", lambda ids: None), \
-                mock.patch.object(strategy_team, "handoff", handoff):
+                mock.patch.object(strategy_team, "_read_queue", return_value=[]),                 mock.patch.object(strategy_team, "handoff", handoff):
             strategy_team.run_chart_creation(Board(), pause, desk)
-        self.assertEqual(calls, ["from scratch"])
+        self.assertEqual(calls, ["the library's best strategies"])
 
     def test_a_developer_keeps_writing_while_the_chart_still_has_scripts(self):
         import threading
@@ -843,9 +855,31 @@ class CreationPipelineTests(unittest.TestCase):
                 mock.patch.object(strategy_team, "creation_lessons", return_value=[]), \
                 mock.patch.object(strategy_team, "new_library_lines", return_value=("New strategies in the library. Learn from these results, then write a different strategy from scratch:\n- Fresh Band: profit 10, drawdown 4, trades 20 on 5m", ["fresh-1"])), \
                 mock.patch.object(strategy_team, "mark_library", lambda ids: None), \
-                mock.patch.object(strategy_team, "handoff", handoff):
+                mock.patch.object(strategy_team, "_read_queue", return_value=[]),                 mock.patch.object(strategy_team, "handoff", handoff):
             strategy_team.run_chart_creation(Board(), pause, desk)
         self.assertEqual(calls, [("the successful backtests", "New strategies in the library. Learn from these results, then write a different strategy from scratch:\n- Fresh Band: profit 10, drawdown 4, trades 20 on 5m")])
+
+    def test_writers_pause_while_engine_4_has_a_backlog(self):
+        """Owner, 2026-12-07: 2,179 drafts waited for engine 4, so writing more only lengthened the wait."""
+        import threading
+        from unittest import mock
+
+        from futuresfund import strategy_team
+        from futuresfund.board import Board
+
+        board = Board()
+        written = []
+
+        def stop(_board, _pause, _seconds):
+            board.cancel.set()
+            return False
+
+        desk = {"timeframe": "5m", "label": "5-minute", "strategy_developer": "5 min strategy developer"}
+        with mock.patch.object(strategy_team, "_read_queue", return_value=["d.pine"] * strategy_team.QUEUE_LIMIT),                 mock.patch("futuresfund.learn._sleep", stop),                 mock.patch.object(strategy_team, "handoff", lambda *a, **k: written.append(a) or "queued"):
+            strategy_team.run_chart_creation(board, threading.Event(), desk)
+        self.assertEqual(written, [])
+        posts = [m["text"] for m in board.snapshot()["messages"] if m["author"] == "5 min strategy developer"]
+        self.assertTrue(any("drafts are waiting for engine 4" in text for text in posts), posts)
 
     def test_the_script_check_runs_on_the_creation_engine(self):
         from unittest import mock

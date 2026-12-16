@@ -1,0 +1,154 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "st_len": {
+   "value": 200,
+   "net_profit": 26.5,
+   "max_drawdown": 50.0,
+   "trades": 2
+  },
+  "st_mult": {
+   "value": 0.875,
+   "net_profit": 116.5,
+   "max_drawdown": 50.0,
+   "trades": 2
+  },
+  "pivot_len": {
+   "value": 2,
+   "net_profit": 29.5,
+   "max_drawdown": 81.0,
+   "trades": 4
+  },
+  "delete_on_break": {
+   "value": false,
+   "net_profit": 27.0,
+   "max_drawdown": 50.0,
+   "trades": 2
+  },
+  "show_bull_retest": {
+   "value": false,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "bull_vol_pct": {
+   "value": 100.0,
+   "net_profit": 0.0,
+   "max_drawdown": 0.0,
+   "trades": 0
+  },
+  "use_session": {
+   "value": false,
+   "net_profit": -57.5,
+   "max_drawdown": 215.5,
+   "trades": 3
+  },
+  "sess_start_hr": {
+   "value": 2,
+   "net_profit": -57.5,
+   "max_drawdown": 215.5,
+   "trades": 3
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -52.0,
+   "max_drawdown": 65.0,
+   "trades": 2
+  }
+ },
+ "flat": [
+  "stop_dollars",
+  "tp_dollars",
+  "show_bear_retest",
+  "bear_vol_pct",
+  "cooldown_bars",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 5.0,
+   "stop_dollars": 500,
+   "tp_dollars": 750,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "st_len": 50,
+   "st_mult": 3.5,
+   "pivot_len": 7,
+   "delete_on_break": true,
+   "show_bull_retest": true,
+   "bull_vol_pct": 50.0,
+   "show_bear_retest": true,
+   "bear_vol_pct": 50.0,
+   "cooldown_bars": 5,
+   "use_session": true,
+   "sess_start_hr": 8,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0
+  },
+  "net_profit": -37.0,
+  "max_drawdown": 50.0,
+  "trades": 1,
+  "win_rate": 0.0,
+  "profit_factor": 0.0,
+  "biggest_winner": -37.0,
+  "biggest_loser": -37.0,
+  "held_loser": -37.0,
+  "exits": [
+   {
+    "exit": "Desk close 16:00",
+    "trades": 1,
+    "pnl": -37.0,
+    "favorable": -3.5,
+    "adverse": -50.0
+   }
+  ]
+ },
+ "reviewed": [
+  "7 M2K 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "answer": {
+  "because": "The 7-day run cleared the profit bar ($107 micro against the $73 micro requirement) but took only 1 trade where the stage needs at least 2, and every other measured loosening that added a trade (pivot_len 2 \u2192 4 trades / $29.5, delete_on_break False \u2192 2 trades / $27.0, st_len 200 \u2192 2 trades / $26.5) fell back under the profit bar, while st_mult at 0.875 tightened the volatility band so the custom supertrend flips and builds order blocks sooner, giving 2 trades and the best multi-trade profit meas",
+  "script": null,
+  "params": {
+   "st_len": 50,
+   "st_mult": 0.875,
+   "pivot_len": 7,
+   "delete_on_break": true,
+   "show_bull_retest": true,
+   "bull_vol_pct": 50.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16
+  },
+  "settings": {
+   "st_len": 50,
+   "st_mult": 3.5,
+   "pivot_len": 7,
+   "delete_on_break": true,
+   "show_bull_retest": true,
+   "bull_vol_pct": 50.0,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16
+  },
+  "redesign": false
+ }
+}

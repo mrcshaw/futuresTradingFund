@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the CL 5-minute chart. The library keeps a profit over $70,000 a year ($5,833 a month) on this chart. This run made $30,255, so it was not filed. created_cl_poc_delta_breakdown_trend_blend_5m.pine was kept in unprovenStrategies and is not tested again.

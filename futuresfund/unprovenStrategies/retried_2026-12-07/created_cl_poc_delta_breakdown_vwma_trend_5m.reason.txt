@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the CL 5-minute chart. At $34,693 the year needs a win rate of at least 80 percent. This run's win rate is 56.4 percent, so it was not filed. created_cl_poc_delta_breakdown_vwma_trend_5m.pine was kept in unprovenStrategies and is not tested again.

@@ -124,10 +124,16 @@
   ]
  },
  "reviewed": [
-  "7 LE 15m"
+  "30 PA 5m",
+  "7 LE 15m",
+  "7 PA 15m",
+  "7 PA 5m",
+  "7 PL 15m",
+  "7 PL 5m"
  ],
  "empty_charts": [],
  "version": 5,
  "asks": 2,
- "read": true
+ "read": true,
+ "repairs": 3
 }

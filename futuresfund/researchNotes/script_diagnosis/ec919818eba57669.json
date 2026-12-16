@@ -1,0 +1,51 @@
+{
+ "reviewed": [
+  "90 PL 5m"
+ ],
+ "answer": {
+  "because": "The last run achieved an 86.67% win rate and a profit factor of 10.368 but failed the profit target ($6,295 vs $9,354) due to insufficient trade volume (15 trades) and uneven weekly distribution (best 5 weeks = 88.9% of profit). Reducing `pivot_left` loosens the pivot structure requirement, increasing trade frequency to spread profit more steadily across weeks.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "long",
+   "ema55_len": 625,
+   "sma_len": 25,
+   "ema55_slope_len": 5,
+   "min_slope": 0.0469,
+   "pivot_left": 4,
+   "pivot_right": 5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "stop_dollars": 750.0,
+   "tp_dollars": 1000.0,
+   "use_trail": true,
+   "trail_pct": 45.0,
+   "trail_step_amt": 500.0,
+   "trail_step_pct": 15.0,
+   "trail_min_dollars": 500.0
+  },
+  "settings": {
+   "desk_trade_side": "long",
+   "ema55_len": 625,
+   "sma_len": 25,
+   "ema55_slope_len": 5,
+   "min_slope": 0.0469,
+   "pivot_left": 5,
+   "pivot_right": 5,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 8,
+   "stop_dollars": 750.0,
+   "tp_dollars": 1000.0,
+   "use_trail": true,
+   "trail_pct": 45.0,
+   "trail_step_amt": 500.0,
+   "trail_step_pct": 15.0,
+   "trail_min_dollars": 500.0
+  },
+  "redesign": false
+ },
+ "version": 5
+}

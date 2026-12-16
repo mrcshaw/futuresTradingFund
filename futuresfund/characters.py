@@ -327,6 +327,26 @@ CARDS: dict[str, Character] = {
             "Clear mezzo, Osaka and Seattle speech.",
             "Clear mezzo, Osaka and Seattle speech. Calm and plain.",
         ),
+        _card(
+            "Streak researcher",
+            "Kofi Mensah",
+            "kofi",
+            "streaks",
+            "M.S.",
+            "Steady and exact. He counts the weeks a record has held and says what it cost to get there.",
+            "Warm baritone, Accra and Toronto speech.",
+            "Warm baritone, Accra and Toronto speech. Steady and exact.",
+        ),
+        _card(
+            "Confluence researcher",
+            "Ines Carvalho",
+            "ines",
+            "confluence",
+            "M.S.",
+            "Careful and direct. She asks how many signals agreed before she asks what the trade made.",
+            "Even alto, Lisbon and Boston speech.",
+            "Even alto, Lisbon and Boston speech. Careful and direct.",
+        ),
     )
 }
 

@@ -1,0 +1,5 @@
+No run cleared the acceptance on the last year of the MES 15-minute chart. The library keeps a profit over $3,800 a year ($317 a month) on this chart. This run made $955, so it was not filed. created_mes_15m_poc_delta_breakout_with_vwma_tre_2.pine was kept in unprovenStrategies and is not tested again.
+
+Loss review:
+- Is it chasing: entering after price has already run far from its average? 29 of 104 trades were taken more than 3 average bar ranges away from the 55-bar VWMA: 45% won and they lost $263, in both halves of the run. The other 75 made $1,218 (52% won). Guard: Limit how far price may be from the VWMA at entry, in average bar ranges, as an input; or wait for a pullback toward the VWMA before entering.
+- Would a VWMA slope have kept it out of these trades? 33 of 104 trades were taken with the 55-bar VWMA sloping against the trade: 52% won and they lost $304. The other 71 made $1,259 (49% won). Guard: Add a VWMA trend line: long only while the 55-bar VWMA is rising over the last 5 bars, short only while it is falling. Make the length and the minimum slope inputs.

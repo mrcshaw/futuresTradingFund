@@ -1,39 +1,34 @@
 {
  "reviewed": [
+  "30 MES 15m",
   "90 MNQ 15m"
  ],
  "answer": {
-  "because": "The 90-day run is $782, far below the $2,462 micro target, with 24 trades and a high win rate, so the miss is profit volume rather than risk; lowering gather_min from 49 to 24 opens the entry window earlier and adds trades in the same one-bar EOD style.",
+  "because": "The last run made only 4 trades in the 21 sessions (the stage needs 5) and $76 against the $8,077 target, with one trade a week and every exit coming from the flatten rather than from a target, and max_attempts is pinned at its floor of 1 so only the first opening-range breakout of each day is ever taken; raising it to 2 lets a second valid breakout trade each day under the same Safe-mode filter (2\u201320 pt range, 0.5 pt margin) that produced the profitable opening, spreading entries over more week",
   "script": null,
   "params": {
-   "tp_dollars": 1000,
+   "desk_trade_side": "long",
+   "tp_dollars": 750,
    "sess_end_hr": 16,
-   "mode": "Profit",
-   "gather_min": 24,
-   "entry_end_hr": 11,
-   "entry_end_mn": 1,
-   "eod_hr": 7,
+   "mode": "Safe",
+   "gather_min": 22,
+   "entry_end_hr": 14,
+   "entry_end_mn": 0,
+   "eod_hr": 8,
    "eod_mn": 59,
-   "max_attempts": 5,
-   "desk_daily_loss": 500,
-   "desk_daily_profit": 1950,
-   "desk_max_trades_day": 0,
-   "desk_cooldown_bars": 10
+   "max_attempts": 2
   },
   "settings": {
-   "tp_dollars": 1000,
+   "desk_trade_side": "long",
+   "tp_dollars": 750,
    "sess_end_hr": 16,
-   "mode": "Profit",
-   "gather_min": 49,
-   "entry_end_hr": 11,
-   "entry_end_mn": 1,
-   "eod_hr": 7,
+   "mode": "Safe",
+   "gather_min": 22,
+   "entry_end_hr": 14,
+   "entry_end_mn": 0,
+   "eod_hr": 8,
    "eod_mn": 59,
-   "max_attempts": 5,
-   "desk_daily_loss": 500,
-   "desk_daily_profit": 1950,
-   "desk_max_trades_day": 0,
-   "desk_cooldown_bars": 10
+   "max_attempts": 1
   },
   "redesign": false
  },

@@ -1,42 +1,38 @@
 {
  "reviewed": [
+  "30 PL 5m",
+  "30 SI 5m",
   "365 SI 15m",
+  "7 PA 5m",
   "90 SI 15m"
  ],
  "answer": {
-  "because": "The 90-day run made $7,648 with only 7 trades and a 42.86% win rate, so the band-cross entry is too tight to meet the 25-trade and 48% requirements. Lower band_distance to 0.5, the measured value that increased trades from 2 to 6 in the last 21 sessions.",
+  "because": "The measured miss is profit: $2,309 against $9,692, while PF 3.14 and 63.64% wins already clear the 30-day risk gates. Halve vidya_length from 60 to 30 so the average cross tracks price more closely and the trade can finish before the $250 stop.",
   "script": null,
   "params": {
-   "desk_trade_side": "short",
-   "stop_dollars": 1000,
-   "tp_dollars": 4000,
-   "vidya_length": 5,
-   "vidya_momentum": 20,
-   "band_distance": 0.5,
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "vidya_length": 30,
+   "vidya_momentum": 55,
+   "band_distance": 2.4785,
    "use_session": false,
    "sess_start_hr": 23,
    "sess_start_mn": 0,
-   "sess_end_hr": 16,
-   "desk_daily_loss": 1600,
-   "desk_daily_profit": 9400,
-   "desk_max_trades_day": 0
+   "sess_end_hr": 8
   },
   "settings": {
-   "desk_trade_side": "short",
-   "stop_dollars": 1000,
-   "tp_dollars": 4000,
-   "vidya_length": 5,
-   "vidya_momentum": 20,
-   "band_distance": 5.4931,
+   "stop_dollars": 250,
+   "tp_dollars": 500,
+   "vidya_length": 60,
+   "vidya_momentum": 55,
+   "band_distance": 2.4785,
    "use_session": false,
    "sess_start_hr": 23,
    "sess_start_mn": 0,
-   "sess_end_hr": 16,
-   "desk_daily_loss": 1600,
-   "desk_daily_profit": 9400,
-   "desk_max_trades_day": 0
+   "sess_end_hr": 8
   },
   "redesign": false
  },
- "version": 5
+ "version": 5,
+ "stalled": true
 }

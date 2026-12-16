@@ -1,0 +1,5 @@
+No run cleared the acceptance on the last year of the CL 15-minute chart. The library keeps a strategy after at least 100 trades. This run has 81, so it was not filed. created_cl_15m_poc_delta_breakout_with_trend_gat_3.pine was kept in unprovenStrategies and is not tested again.
+
+Loss review:
+- Is it chasing: entering after price has already run far from its average? 12 of 81 trades were taken more than 3 average bar ranges away from the 55-bar VWMA: 25% won and they lost $1,412, in both halves of the run. The other 69 made $8,611 (46% won). Guard: Limit how far price may be from the VWMA at entry, in average bar ranges, as an input; or wait for a pullback toward the VWMA before entering.
+- Would a VWMA slope have kept it out of these trades? 23 of 81 trades were taken with the 55-bar VWMA sloping against the trade: 30% won and they lost $2,423. The other 58 made $9,622 (48% won). Guard: Add a VWMA trend line: long only while the 55-bar VWMA is rising over the last 5 bars, short only while it is falling. Make the length and the minimum slope inputs.

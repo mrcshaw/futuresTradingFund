@@ -1,0 +1,1 @@
+No run cleared the acceptance on the last year of the PL 15-minute chart. The library keeps a strategy after at least 60 trades. This run has 44, so it was not filed. created_pl_poc_delta_breakout_15m_trend_volume_c.pine was kept in unprovenStrategies and is not tested again.

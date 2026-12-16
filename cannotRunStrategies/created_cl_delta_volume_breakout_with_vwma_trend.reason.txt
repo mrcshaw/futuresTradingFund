@@ -1,0 +1,1 @@
+created_cl_delta_volume_breakout_with_vwma_trend.pine took no trades and made no profit 20 times in a row.

@@ -156,7 +156,7 @@ A strategy developer writes a new Pine script from scratch the whole time
 research is running. Engine 4 develops that script. New strategies in the
 library are part of the next lesson. A profitable one-year run inside a
 $35,000 drawdown is filed in the learning folder so the next script can
-improve on it. It does not arm a live trade. The base model is one loaded Qwen3.8 27B dense model.
+improve on it. It does not arm a live trade. The base model is one loaded Qwen4 35B-A3B mixture-of-experts model.
     Each desk has its own client and does not wait on another desk's client. These
 two write-ups say how to teach it. They do not ask for a model trained
 from scratch.

@@ -1,0 +1,244 @@
+{
+ "sessions": 21,
+ "unread": [
+  "use_trail",
+  "trail_pct",
+  "trail_step_amt",
+  "trail_step_pct",
+  "trail_min_dollars"
+ ],
+ "moved": {
+  "stop_dollars": {
+   "value": 25,
+   "net_profit": -749.0,
+   "max_drawdown": 1021.5,
+   "trades": 9
+  },
+  "tp_dollars": {
+   "value": 62,
+   "net_profit": -649.0,
+   "max_drawdown": 693.5,
+   "trades": 9
+  },
+  "slope_len": {
+   "value": 1,
+   "net_profit": 145.0,
+   "max_drawdown": 316.5,
+   "trades": 5
+  },
+  "profile_lookback": {
+   "value": 24,
+   "net_profit": 145.0,
+   "max_drawdown": 266.5,
+   "trades": 5
+  },
+  "profile_rows": {
+   "value": 5,
+   "net_profit": 378.0,
+   "max_drawdown": 105.5,
+   "trades": 2
+  },
+  "poc_zone_rows": {
+   "value": 1,
+   "net_profit": 268.0,
+   "max_drawdown": 527.5,
+   "trades": 12
+  },
+  "delta_min": {
+   "value": 2.0,
+   "net_profit": -510.0,
+   "max_drawdown": 1132.5,
+   "trades": 10
+  },
+  "long_delta_min": {
+   "value": 4.5,
+   "net_profit": -510.0,
+   "max_drawdown": 1132.5,
+   "trades": 10
+  },
+  "prof_delta_min": {
+   "value": 16.0,
+   "net_profit": 123.0,
+   "max_drawdown": 527.5,
+   "trades": 7
+  },
+  "trend_len": {
+   "value": 30,
+   "net_profit": -488.0,
+   "max_drawdown": 921.5,
+   "trades": 8
+  },
+  "min_slope_atr": {
+   "value": 0.4,
+   "net_profit": -66.0,
+   "max_drawdown": 499.5,
+   "trades": 6
+  },
+  "break_atr": {
+   "value": 1.2,
+   "net_profit": -66.0,
+   "max_drawdown": 449.5,
+   "trades": 6
+  },
+  "close_edge_atr": {
+   "value": 0.0875,
+   "net_profit": -44.0,
+   "max_drawdown": 477.5,
+   "trades": 4
+  },
+  "vol_ma_len": {
+   "value": 5,
+   "net_profit": -721.0,
+   "max_drawdown": 1204.5,
+   "trades": 11
+  },
+  "vol_mult": {
+   "value": 0.5,
+   "net_profit": -1754.0,
+   "max_drawdown": 1948.5,
+   "trades": 14
+  },
+  "cooldown_bars": {
+   "value": 2,
+   "net_profit": -343.0,
+   "max_drawdown": 1154.5,
+   "trades": 13
+  },
+  "sess_start_hr": {
+   "value": 4,
+   "net_profit": -255.0,
+   "max_drawdown": 688.5,
+   "trades": 5
+  },
+  "sess_end_hr": {
+   "value": 4,
+   "net_profit": -44.0,
+   "max_drawdown": 316.5,
+   "trades": 4
+  }
+ },
+ "flat": [
+  "min_span_atr",
+  "flat_slope_atr",
+  "atr_len",
+  "use_session",
+  "sess_start_mn",
+  "sess_end_mn"
+ ],
+ "untested": [],
+ "baseline": {
+  "params": {
+   "trade_contracts": 1,
+   "pv": 100.0,
+   "stop_dollars": 100,
+   "tp_dollars": 250,
+   "use_trail": false,
+   "trail_pct": 50.0,
+   "trail_step_amt": 500,
+   "trail_step_pct": 50.0,
+   "trail_min_dollars": 1000,
+   "use_session": true,
+   "sess_start_hr": 18,
+   "sess_start_mn": 0,
+   "sess_end_hr": 16,
+   "sess_end_mn": 0,
+   "profile_lookback": 96,
+   "profile_rows": 12,
+   "poc_zone_rows": 2,
+   "delta_min": 8.0,
+   "long_delta_min": 18.0,
+   "prof_delta_min": 4.0,
+   "min_span_atr": 1.0,
+   "trend_len": 120,
+   "slope_len": 5,
+   "min_slope_atr": 0.1,
+   "flat_slope_atr": 0.05,
+   "atr_len": 14,
+   "break_atr": 0.3,
+   "close_edge_atr": 0.35,
+   "vol_ma_len": 20,
+   "vol_mult": 1.1,
+   "cooldown_bars": 6
+  },
+  "net_profit": -299.0,
+  "max_drawdown": 921.5,
+  "trades": 9,
+  "win_rate": 44.44,
+  "profit_factor": 0.717,
+  "biggest_winner": 189.0,
+  "biggest_loser": -211.0,
+  "held_loser": -211.0,
+  "exits": [
+   {
+    "exit": "XS",
+    "trades": 8,
+    "pnl": -88.0,
+    "favorable": 144.5,
+    "adverse": -136.75
+   },
+   {
+    "exit": "XL",
+    "trades": 1,
+    "pnl": -211.0,
+    "favorable": -5.5,
+    "adverse": -205.5
+   }
+  ]
+ },
+ "reviewed": [
+  "365 PA 1h",
+  "7 MBT 1h"
+ ],
+ "empty_charts": [],
+ "version": 5,
+ "asks": 1,
+ "read": true,
+ "answer": {
+  "because": "The best run has 48 trades (needs 60) and only 35.3% of weeks profitable (needs 60%+), with profit concentrated in the best 5 weeks (98.1%). The entry filters are too tight \u2014 break_atr=0.6 requires price to break well beyond the POC zone, cutting trade count. Lowering break_atr to 0.45 loosens the breakout requirement, allowing more signals to fire while keeping the other quality filters intact.",
+  "script": null,
+  "params": {
+   "desk_trade_side": "short",
+   "stop_dollars": 2500,
+   "tp_dollars": 7500,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "profile_lookback": 28,
+   "profile_rows": 18,
+   "poc_zone_rows": 1,
+   "delta_min": 10.0,
+   "long_delta_min": 18.0,
+   "prof_delta_min": 3.2,
+   "trend_len": 120,
+   "slope_len": 50,
+   "min_slope_atr": 0.05,
+   "break_atr": 0.45,
+   "close_edge_atr": 0.896,
+   "vol_ma_len": 20,
+   "vol_mult": 1.1,
+   "cooldown_bars": 3
+  },
+  "settings": {
+   "desk_trade_side": "short",
+   "stop_dollars": 2500,
+   "tp_dollars": 7500,
+   "sess_start_hr": 18,
+   "sess_end_hr": 16,
+   "profile_lookback": 28,
+   "profile_rows": 18,
+   "poc_zone_rows": 1,
+   "delta_min": 10.0,
+   "long_delta_min": 18.0,
+   "prof_delta_min": 3.2,
+   "trend_len": 120,
+   "slope_len": 50,
+   "min_slope_atr": 0.05,
+   "break_atr": 0.6,
+   "close_edge_atr": 0.896,
+   "vol_ma_len": 20,
+   "vol_mult": 1.1,
+   "cooldown_bars": 3
+  },
+  "redesign": false
+ },
+ "stalled": true
+}
