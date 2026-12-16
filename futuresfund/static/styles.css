@@ -1411,3 +1411,6 @@ ul.gap-scripts li {
 #confluence-table th.sorted[data-dir="asc"]::after, #confluence-charts th.sorted[data-dir="asc"]::after, #confluence-members th.sorted[data-dir="asc"]::after { content: " \25B2"; font-size: 0.75em; }
 #confluence-table th.sorted[data-dir="desc"]::after, #confluence-charts th.sorted[data-dir="desc"]::after, #confluence-members th.sorted[data-dir="desc"]::after { content: " \25BC"; font-size: 0.75em; }
 #confluence td { vertical-align: top; }
+
+/* Total funds under management: five figures in one card (owner, 2026-12-16). */
+.account-figures.funds-figures { grid-template-columns: repeat(5, minmax(0, 1fr)); }

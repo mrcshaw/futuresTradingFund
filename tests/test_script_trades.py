@@ -376,6 +376,24 @@ class DayCloseTest(ScriptTradesTest):
         seen = script_trades.view(evening + timedelta(hours=12))
         self.assertEqual(len(seen["positions"]), 2)
 
+    def test_funds_add_every_account_and_start_the_day_before_its_trades(self):
+        # A balance entered after today's first trade already holds it: the start of the day is before it.
+        script_trades.record(ALERT, START)
+        self.price[0] = 20010.0
+        script_trades.record(alert("sell", "flat", "long"), START + timedelta(minutes=5))
+        with mock.patch.object(script_trades, "_now", lambda: START + timedelta(hours=1)):
+            script_trades.add_account("APEX4415870000061", 50880.76)
+            script_trades.add_account("TOF409861", 150000)
+            script_trades.add_account("TOF409862")
+        funds = script_trades.view(START + timedelta(hours=2))["funds"]
+        self.assertEqual(funds["accounts"], 3)
+        self.assertEqual(funds["without_balance"], 1)
+        self.assertEqual(funds["now"], 200880.76)
+        self.assertEqual(funds["closed_today"], 100.0)
+        self.assertEqual(funds["open_pnl"], 0.0)
+        self.assertEqual(funds["start_of_day"], 200780.76)
+        self.assertEqual(funds["realized"], 100.0)
+
     def test_profit_counts_only_trades_after_the_balance(self):
         script_trades.record(ALERT, START)
         self.price[0] = 20010.0
