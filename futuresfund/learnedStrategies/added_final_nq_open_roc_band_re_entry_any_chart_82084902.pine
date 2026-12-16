@@ -48,6 +48,10 @@
 // All trades: stop and take profit a fixed number of dollars from the entry ($4,000 and $2,000 on NQ). A trade still
 //             open 90 minutes after its entry is closed, win or lose (set the minutes to 0 to turn this off, or
 //             tick "only when losing"). Out at 15:55 at the latest.
+// Live guard (owner, 2026-12-16): the alerts run with "On realtime bar tick" on, so the script also runs on every
+//             tick of the candle that is still forming. Entries are only decided on a finished candle, the way the
+//             backtest decides them, and each kind of entry is taken at most once a day. Stops, targets and the
+//             exits still work tick by tick. The backtest is unchanged.
 strategy("Final NQ Open ROC + Band Re-entry Any Chart", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1, max_labels_count=500, max_lines_count=500)
 trade_contracts = input.int(1, "Contracts", minval=1, maxval=3, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
 // ===== SESSION =====
@@ -207,6 +211,19 @@ bool closing_time = clock_close >= out_hr * 100 + out_mn and clock_close < 1800
 int wait_end = open_end + wait_minutes
 bool waiting_now = small_day == "Wait for a big candle" and five_ends and close_min > open_end and close_min <= wait_end
 bool reentry_hours = close_min > open_end and clock_close <= last_hr * 100 + last_mn
+
+// ===== live guard (owner, 2026-12-16) =====
+// With "On realtime bar tick" on, the script also runs on every tick of the forming candle and forgets its own steps
+// between ticks. On 2026-12-16 that sold at 09:30:24 from a half-built opening candle that closed too small ("No
+// trade" on the chart), and sold again three more times before 09:35. bar_done lets an entry be decided only on a
+// finished candle, as in the backtest (every historical candle is finished). The varip days survive the ticks, so
+// each kind of entry is taken at most once a day even if the script runs again on the same candle.
+bool bar_done = barstate.isconfirmed
+int day_key = year(time_close, "America/New_York") * 10000 + month(time_close, "America/New_York") * 100 + dayofmonth(time_close, "America/New_York")
+varip int open_day = 0
+varip int again_day = 0
+varip int middle_day = 0
+
 var int step = 0
 var int first_side = 0
 var int stopped_bar = 0
@@ -267,7 +284,7 @@ float own_short_stop = close + stop_dollars / pv
 float own_long_target = close + tp_dollars / pv
 float own_short_target = close - tp_dollars / pv
 
-if strategy.position_size == 0 and not closing_time
+if strategy.position_size == 0 and not closing_time and bar_done
     if step == 0 and (first_close or waiting_now)
         int roc_side = na(roc5) or roc5 == 0 ? 0 : roc5 > 0 ? 1 : -1
         int candle_side = close > cur_op ? 1 : close < cur_op ? -1 : 0
@@ -352,9 +369,10 @@ if strategy.position_size == 0 and not closing_time
             p_tgt := side > 0 ? own_long_target : own_short_target
             step := 3
             label.new(bar_index, side > 0 ? low : high, "Paper " + (side > 0 ? "long" : "short") + " (paused after " + str.tostring(pause_after) + " losses): " + why, style=side > 0 ? label.style_label_up : label.style_label_down, color=color.new(color.orange, 20), textcolor=color.white, size=size.small)
-        else if side != 0
+        else if side != 0 and open_day != day_key
             first_side := side
             step := 1
+            open_day := day_key
             if first_side > 0
                 if in_session
                     strategy.entry("Open", strategy.long, comment="Open " + why)
@@ -363,7 +381,7 @@ if strategy.position_size == 0 and not closing_time
                 if in_session
                     strategy.entry("Open", strategy.short, comment="Open " + why)
                 strategy.exit("XO", "Open", stop=own_short_stop, limit=own_short_target)
-    else if step == 2 and use_reentry and reentry_hours and bar_index > stopped_bar and not na(lower) and (reentry_after == 0 or strategy.netprofit >= reentry_after)
+    else if step == 2 and use_reentry and reentry_hours and bar_index > stopped_bar and not na(lower) and (reentry_after == 0 or strategy.netprofit >= reentry_after) and again_day != day_key
         bool out_against = (first_side > 0 and close < lower) or (first_side < 0 and close > upper)
         int want = 0
         if reentry_mode == "Band close outside"
@@ -382,6 +400,8 @@ if strategy.position_size == 0 and not closing_time
         if reentry_slope and not na(basis[slope_bars])
             if (want > 0 and basis < basis[slope_bars]) or (want < 0 and basis > basis[slope_bars])
                 want := 0
+        if want != 0
+            again_day := day_key
         if want > 0
             if in_session
                 strategy.entry("Again", strategy.long)
@@ -391,13 +411,15 @@ if strategy.position_size == 0 and not closing_time
                 strategy.entry("Again", strategy.short)
             strategy.exit("XA", "Again", stop=own_short_stop, limit=own_short_target)
 bool afternoon = clock_close > mid_hr * 100 + mid_mn and clock_close <= last_hr * 100 + last_mn
-if use_midband and afternoon and not mid_done and strategy.position_size == 0 and not closing_time and not na(basis[slope_bars]) and not na(day_open)
+if use_midband and afternoon and not mid_done and strategy.position_size == 0 and not closing_time and not na(basis[slope_bars]) and not na(day_open) and bar_done and middle_day != day_key
     if basis > basis[slope_bars] and close > day_open and low <= basis and close >= basis
         mid_done := true
+        middle_day := day_key
         strategy.entry("Middle", strategy.long)
         strategy.exit("XM", "Middle", stop=own_long_stop, limit=own_long_target)
     else if basis < basis[slope_bars] and close < day_open and high >= basis and close <= basis
         mid_done := true
+        middle_day := day_key
         strategy.entry("Middle", strategy.short)
         strategy.exit("XM", "Middle", stop=own_short_stop, limit=own_short_target)
 // ===== time exit: minutes since the entry =====
