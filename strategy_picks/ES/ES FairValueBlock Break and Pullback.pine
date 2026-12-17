@@ -1,0 +1,217 @@
+//@version=5
+// Built from: "Volumetric FairValueBlock (Zeiierman)", (c) Zeiierman, licensed Creative Commons
+// Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
+// This strategy is a derivative under the same licence.
+// The indicator's detection is kept as written: a base of "Consensus Bars" candles that share a price interval,
+// then one displacement candle that opens inside the base and closes beyond it. The zone is built from the base
+// (Full Base = its highest high to its lowest low). Zones of the same direction that overlap are merged, a close
+// through the far side of a zone removes it, and the first candle that comes back to a zone is its retest.
+// The indicator's volume display is not part of the strategy: keep the indicator on the chart to see the zones.
+// Entry: "Break" trades the displacement candle at its close, in its direction.
+//        "Pullback to the zone" waits for the first retest of a zone and trades at that candle's close, in the
+//        zone's direction (long at a bullish zone, short at a bearish one).
+// One trade at a time. Stop and take profit a fixed number of dollars from the entry. Entries are decided on
+// finished candles only.
+// Desk backtest on ES, $500 stop and $1,000 target, 2026-12-16: the break lost on the 1-minute and 5-minute charts
+// and was flat on 15 minutes. The pullback on the 1-hour chart made +$6,208 (39 trades), +$6,323 (32) and -$2,002 (32)
+// in the last three years; on shorter charts it lost.
+strategy("ES FairValueBlock Break and Pullback", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== RISK =====
+pv           = input.float(50, "Point Value ($)")
+stop_dollars = input.int(500, "Stop ($)", minval=10, maxval=5000)
+tp_dollars   = input.int(1000, "Take Profit ($)", minval=10)
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+sess_bar_hr = hour(time, "America/New_York")
+sess_bar_mn = minute(time, "America/New_York")
+sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
+sess_clock_start = sess_start_hr * 100 + sess_start_mn
+sess_clock_end = sess_end_hr * 100 + sess_end_mn
+in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
+if not in_session
+    strategy.close_all(comment="Session")
+
+// ===== ENTRY =====
+entry_mode = input.string("Pullback to the zone", "Entry", options=["Break", "Pullback to the zone"])
+pb_max     = input.int(0, "Pullback: only zones younger than this many candles (0 = any age)", minval=0)
+// ===== FAIRNESS CORE (the indicator's inputs) =====
+len      = input.int(3, "Consensus Bars", minval=2, maxval=8)
+minFair  = input.float(0.25, "Minimum Shared Overlap", minval=0.05, maxval=0.90, step=0.05)
+useEff   = input.bool(true, "Efficiency Filter")
+maxEff   = input.float(0.45, "Efficiency Filter: maximum", minval=0.05, maxval=1.00, step=0.05)
+maxBase  = input.float(1.60, "Maximum Base Width (ATR)", minval=0.25, maxval=5.00, step=0.05)
+minTicks = input.int(2, "Minimum Core Width (Ticks)", minval=1, maxval=100)
+// ===== ESCAPE / DISPLACEMENT =====
+dispAtr  = input.float(1.25, "Minimum Displacement (ATR)", minval=0.50, maxval=5.00, step=0.05)
+minBody  = input.float(0.60, "Minimum Body / Range", minval=0.10, maxval=1.00, step=0.05)
+minClose = input.float(0.75, "Minimum Close Location", minval=0.50, maxval=1.00, step=0.05)
+// ===== ZONE =====
+zMode    = input.string("Full Base", "Zone Construction", options=["Core", "Adaptive", "Full Base"])
+minZAtr  = input.float(0.25, "Adaptive: Minimum Height (ATR)", minval=0.0, maxval=2.0, step=0.05)
+mergeFvb = input.bool(true, "Merge Zones")
+mergeAtr = input.float(0.10, "Merge: Minimum Overlap (ATR)", minval=0.0, maxval=5.0, step=0.05)
+maxFvb   = input.int(150, "Maximum Blocks Kept", minval=5, maxval=300)
+
+// ===== the base: candles that share a price interval =====
+float atr = ta.atr(14)
+bool ready = bar_index > 14 + len + 2
+float coreLo = na
+float coreHi = na
+float envLo = na
+float envHi = na
+float path = na
+float fair = na
+float eff = na
+float envW = na
+float coreW = na
+if ready
+    coreLo := low[1]
+    coreHi := high[1]
+    envLo := low[1]
+    envHi := high[1]
+    path := 0.0
+    for i = 2 to len
+        coreLo := math.max(coreLo, low[i])
+        coreHi := math.min(coreHi, high[i])
+        envLo := math.min(envLo, low[i])
+        envHi := math.max(envHi, high[i])
+    for i = 1 to len - 1
+        path += math.abs(close[i] - close[i + 1])
+    envW := envHi - envLo
+    coreW := math.max(coreHi - coreLo, 0.0)
+    fair := envW > syminfo.mintick ? coreW / envW : 0.0
+    if len == 2
+        eff := envW > syminfo.mintick ? math.min(math.abs(close[1] - close[2]) / envW, 1.0) : 0.0
+    else
+        float net = math.abs(close[1] - close[len])
+        eff := path > syminfo.mintick ? math.min(net / path, 1.0) : 0.0
+float refAtr = atr[1]
+bool hasCore = ready and coreW >= syminfo.mintick * minTicks
+bool effOk = not useEff or (not na(eff) and eff <= maxEff)
+bool fairBase = hasCore and fair >= minFair and effOk and envW <= refAtr * maxBase
+
+// ===== the displacement candle =====
+float rng = high - low
+float tr_now = math.max(rng, math.max(math.abs(high - close[1]), math.abs(low - close[1])))
+float bodyPct = rng > 0.0 ? math.abs(close - open) / rng : 0.0
+float bClose = rng > 0.0 ? (close - low) / rng : 0.5
+float sClose = rng > 0.0 ? (high - close) / rng : 0.5
+bool fromBase = fairBase and open >= envLo and open <= envHi
+bool disp = fromBase and tr_now >= refAtr * dispAtr and bodyPct >= minBody
+bool bFvb = barstate.isconfirmed and disp and close > envHi and bClose >= minClose
+bool sFvb = barstate.isconfirmed and disp and close < envLo and sClose >= minClose
+
+// ===== the zones: top, bottom, direction, the bar they were made on, retested or not =====
+var float[] z_top = array.new_float(0)
+var float[] z_btm = array.new_float(0)
+var int[] z_dir = array.new_int(0)
+var int[] z_born = array.new_int(0)
+var bool[] z_tested = array.new_bool(0)
+
+if bFvb or sFvb
+    int dir = bFvb ? 1 : -1
+    float nTop = coreHi
+    float nBtm = coreLo
+    if zMode == "Full Base"
+        nTop := envHi
+        nBtm := envLo
+    else if zMode == "Adaptive" and not na(refAtr)
+        float cW = coreHi - coreLo
+        float w = math.min(envHi - envLo, math.max(cW, refAtr * minZAtr))
+        if w > cW
+            nBtm := math.max(envLo, math.min(coreLo - (w - cW) * 0.5, envHi - w))
+            nTop := math.min(envHi, nBtm + w)
+    // a new zone takes in the active zones of its direction that it overlaps; the merged zone is fresh
+    if mergeFvb and not na(refAtr) and refAtr > 0 and array.size(z_top) > 0
+        int idx = array.size(z_top) - 1
+        while idx >= 0
+            float ov = math.min(nTop, array.get(z_top, idx)) - math.max(nBtm, array.get(z_btm, idx))
+            if array.get(z_dir, idx) == dir and ov > 0 and ov >= refAtr * mergeAtr
+                nTop := math.max(nTop, array.get(z_top, idx))
+                nBtm := math.min(nBtm, array.get(z_btm, idx))
+                array.remove(z_top, idx)
+                array.remove(z_btm, idx)
+                array.remove(z_dir, idx)
+                array.remove(z_born, idx)
+                array.remove(z_tested, idx)
+                idx := array.size(z_top) - 1
+            else
+                idx -= 1
+    if array.size(z_top) >= maxFvb
+        array.shift(z_top)
+        array.shift(z_btm)
+        array.shift(z_dir)
+        array.shift(z_born)
+        array.shift(z_tested)
+    array.push(z_top, nTop)
+    array.push(z_btm, nBtm)
+    array.push(z_dir, dir)
+    array.push(z_born, bar_index)
+    array.push(z_tested, false)
+
+// ===== retests and invalidation =====
+bool bTest = false
+bool sTest = false
+int test_age = 0
+if barstate.isconfirmed and array.size(z_top) > 0
+    int k = array.size(z_top) - 1
+    while k >= 0
+        if bar_index > array.get(z_born, k)
+            int d = array.get(z_dir, k)
+            float zt = array.get(z_top, k)
+            float zb = array.get(z_btm, k)
+            bool invalid = d == 1 ? close < zb : close > zt
+            bool touch = high >= zb and low <= zt
+            if invalid
+                array.remove(z_top, k)
+                array.remove(z_btm, k)
+                array.remove(z_dir, k)
+                array.remove(z_born, k)
+                array.remove(z_tested, k)
+            else if touch and not array.get(z_tested, k)
+                array.set(z_tested, k, true)
+                int age = bar_index - array.get(z_born, k)
+                if pb_max == 0 or age <= pb_max
+                    test_age := age
+                    if d == 1
+                        bTest := true
+                    else
+                        sTest := true
+        k -= 1
+
+// ===== entries: one trade at a time =====
+float long_stop = close - stop_dollars / pv
+float long_limit = close + tp_dollars / pv
+float short_stop = close + stop_dollars / pv
+float short_limit = close - tp_dollars / pv
+bool go_long = entry_mode == "Break" ? bFvb : bTest and not sTest
+bool go_short = entry_mode == "Break" ? sFvb : sTest and not bTest
+string tag = entry_mode == "Break" ? "Break" : "Pullback age " + str.tostring(test_age)
+if strategy.position_size == 0 and in_session and barstate.isconfirmed
+    if go_long
+        strategy.entry("L", strategy.long, comment=tag + " long")
+        strategy.exit("XL", "L", stop=long_stop, limit=long_limit, comment="SL/TP")
+    else if go_short
+        strategy.entry("S", strategy.short, comment=tag + " short")
+        strategy.exit("XS", "S", stop=short_stop, limit=short_limit, comment="SL/TP")
+
+if strategy.position_size != 0 and not na(stop_dollars)
+    if strategy.openprofit <= -stop_dollars
+        strategy.close_all(comment="Open P&L > SL Risk")
+
+plotshape(bFvb, "Bullish FairValueBlock", shape.triangleup, location.belowbar, color.teal, size=size.tiny)
+plotshape(sFvb, "Bearish FairValueBlock", shape.triangledown, location.abovebar, color.red, size=size.tiny)
+plotshape(bTest, "Bullish zone retest", shape.circle, location.belowbar, color.teal, size=size.tiny)
+plotshape(sTest, "Bearish zone retest", shape.circle, location.abovebar, color.red, size=size.tiny)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)
