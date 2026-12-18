@@ -340,3 +340,69 @@ class DmiTests(unittest.TestCase):
     def test_dmi_compiles_in_a_strategy(self):
         from futuresfund.pine_runtime import compile_pine
         compile_pine('//@version=5\nstrategy("D")\n[p, m, a] = ta.dmi(14, 14)\nif a > 20 and p > m\n    strategy.entry("L", strategy.long)\n')
+
+
+class TimeTextTests(unittest.TestCase):
+    """str.format_time and history on time_close (owner, 2026-12-17: the Final and the combined NQ scripts use both,
+    and the desk's gate refused them)."""
+
+    def run_script(self, body, closes, on_close=True):
+        source = HEADER.format(close="true" if on_close else "false") + body
+        return run_pine(source, _bars(closes), {}, root="ES", timeframe="2m")
+
+    # _bars starts at 2026-09-01 20:00 New York (19:00 Chicago), two minutes a bar. Each entry gets an exit a point up,
+    # which the rising closes reach on the next bar, because run_pine returns closed trades only.
+    def test_format_time_writes_the_bar_clock_in_the_zone_given(self):
+        body = 'if str.format_time(time, "HH:mm", "America/New_York") == "20:10"\n    strategy.entry("L", strategy.long)\n    strategy.exit("X", "L", limit=close + 1)\n'
+        trades = self.run_script(body, [100 + k for k in range(12)])
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0]["entry_price"], 105.25)
+
+    def test_format_time_without_a_zone_uses_the_charts_own(self):
+        body = 'if str.format_time(time, "HH:mm") == "19:10"\n    strategy.entry("L", strategy.long)\n    strategy.exit("X", "L", limit=close + 1)\n'
+        trades = self.run_script(body, [100 + k for k in range(12)])
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0]["entry_price"], 105.25)
+
+    def test_format_time_named_arguments_and_the_default_format(self):
+        body = (
+            'string when = str.format_time(time, format="yyyy-MM-dd\'T\'HH:mm:ssZ", timezone="America/New_York")\n'
+            'if when == "2026-09-01T20:04:00-0400" and str.format_time(time, timezone="UTC") == "2026-09-02T00:04:00+0000"\n'
+            '    strategy.entry("L", strategy.long)\n'
+            '    strategy.exit("X", "L", limit=close + 1)\n'
+        )
+        trades = self.run_script(body, [100 + k for k in range(12)])
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0]["entry_price"], 102.25)
+
+    def test_format_time_pieces(self):
+        from futuresfund import pine_lib as L
+
+        stamp = 1_788_307_200_000
+        self.assertEqual(L.s_format_time(stamp, "EEE d MMM yyyy h:mm a", "America/New_York"), "Tue 1 Sep 2026 8:00 PM")
+        self.assertEqual(L.s_format_time(stamp, "yy/M/d HH:mm:ss", "America/Chicago"), "26/9/1 19:00:00")
+        self.assertEqual(L.s_format_time(float("nan"), "HH:mm", "UTC"), "")
+
+    def test_history_on_time_close_is_the_earlier_bars_close(self):
+        body = 'if bar_index == 4 and time_close[1] == time and time_close[2] == time - 120000\n    strategy.entry("L", strategy.long)\n    strategy.exit("X", "L", limit=close + 1)\n'
+        trades = self.run_script(body, [100 + k for k in range(12)])
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0]["entry_price"], 104.25)
+        body = 'if bar_index == 4 and time_close[1] != time\n    strategy.entry("L", strategy.long)\n    strategy.exit("X", "L", limit=close + 1)\n'
+        self.assertEqual(self.run_script(body, [100 + k for k in range(12)]), [])
+
+    def test_the_owners_opening_scripts_pass_the_gate(self):
+        from futuresfund.pine_runtime import supported
+
+        folder = ROOT / "strategy_picks" / "NQ"
+        names = [
+            "Final NQ Open ROC+Band Re-entry Any Chart bar-close guard 5m.pine",
+            "Final NQ Open + Evening Pull 2 to 1 Combined 5m.pine",
+            "Broad market NQ Open + Evening Pull 2 to 1 Combined 5m.pine",
+        ]
+        present = [name for name in names if (folder / name).is_file()]
+        if not present:
+            self.skipTest("the owner's scripts are not in this checkout")
+        for name in present:
+            with self.subTest(name):
+                self.assertTrue(supported((folder / name).read_text(encoding="utf-8")), name)

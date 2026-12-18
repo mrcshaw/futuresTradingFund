@@ -1068,8 +1068,80 @@ def s_format(fmt, *args):
     return text
 
 
+# str.format_time (owner, 2026-12-17: the Final and the combined scripts label the time of a candle with it). Pine's
+# format letters are Java's: yyyy, yy, MMMM, MMM, MM, M, dd, d, EEEE, EEE, HH, H, hh, h, mm, m, ss, s, SSS, a, Z, z.
+# Text in single quotes and any other character pass through unchanged, so Pine's default
+# "yyyy-MM-ddTHH:mm:ssZ" keeps its T.
+_FORMAT_LETTERS = set("yMdEHhmsSaZz")
+
+
+def _format_piece(letter: str, count: int, when: datetime) -> str:
+    if letter == "y":
+        return f"{when.year:04d}" if count > 2 else f"{when.year % 100:02d}"
+    if letter == "M":
+        if count >= 4:
+            return when.strftime("%B")
+        if count == 3:
+            return when.strftime("%b")
+        return f"{when.month:0{count}d}"
+    if letter == "d":
+        return f"{when.day:0{count}d}"
+    if letter == "E":
+        return when.strftime("%A") if count >= 4 else when.strftime("%a")
+    if letter == "H":
+        return f"{when.hour:0{count}d}"
+    if letter == "h":
+        return f"{(when.hour % 12) or 12:0{count}d}"
+    if letter == "m":
+        return f"{when.minute:0{count}d}"
+    if letter == "s":
+        return f"{when.second:0{count}d}"
+    if letter == "S":
+        return f"{when.microsecond // 1000:03d}"[:count] if count <= 3 else f"{when.microsecond // 1000:03d}".ljust(count, "0")
+    if letter == "a":
+        return "AM" if when.hour < 12 else "PM"
+    if letter == "Z":
+        return when.strftime("%z")
+    if letter == "z":
+        return when.tzname() or ""
+    return letter * count
+
+
+def s_format_time(ms, fmt="yyyy-MM-ddTHH:mm:ssZ", tz="UTC"):
+    """The time, in milliseconds, written the way Pine's str.format_time writes it. na gives an empty string."""
+    if isna(ms):
+        return ""
+    when = local_time(float(ms), str(tz or "UTC"))
+    text = str(fmt) if fmt is not None and not isna(fmt) else "yyyy-MM-ddTHH:mm:ssZ"
+    out: list[str] = []
+    k = 0
+    while k < len(text):
+        ch = text[k]
+        if ch == "'":
+            end = text.find("'", k + 1)
+            if end == k + 1:
+                out.append("'")
+                k += 2
+                continue
+            if end < 0:
+                end = len(text)
+            out.append(text[k + 1:end])
+            k = end + 1
+            continue
+        if ch in _FORMAT_LETTERS:
+            run = k
+            while run < len(text) and text[run] == ch:
+                run += 1
+            out.append(_format_piece(ch, run - k, when))
+            k = run
+            continue
+        out.append(ch)
+        k += 1
+    return "".join(out)
+
+
 STR = {
-    "tostring": s_tostring, "format": s_format, "length": lambda s: len(str(s)),
+    "tostring": s_tostring, "format": s_format, "format_time": s_format_time, "length": lambda s: len(str(s)),
     "contains": lambda s, part: str(part) in str(s), "startswith": lambda s, part: str(s).startswith(str(part)),
     "endswith": lambda s, part: str(s).endswith(str(part)), "upper": lambda s: str(s).upper(),
     "lower": lambda s: str(s).lower(), "replace_all": lambda s, a, b: str(s).replace(str(a), str(b)),

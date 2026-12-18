@@ -47,10 +47,12 @@ def _sources(root: str, timeframe: str) -> tuple:
     from futuresfund.charts import chart_exports
     from futuresfund.historical_bars import cache_path, outright_files
 
+    from futuresfund import yahoo_bars
+
     stamp = []
     exports = chart_exports(root)
     frames = (timeframe, _FOLDED_FROM.get(timeframe)) if timeframe in _FOLDED_FROM else (timeframe,)
-    for path in (*outright_files(root), cache_path(root), *(item for frame in frames if frame for item in exports.get(frame, []))):
+    for path in (*outright_files(root), cache_path(root), yahoo_bars.path(root), *(item for frame in frames if frame for item in exports.get(frame, []))):
         try:
             info = path.stat()
         except OSError:
@@ -115,7 +117,13 @@ def _with_live_tail(root: str, timeframe: str, width: int, rows: list[dict], unt
             for epoch, row in sorted(_fold(minutes, width, partial=True, offset=_open_offset(root, width)).items())
             if epoch + width <= now
         ]
-        kept = (bucket, tail, _hole_at(after, sorted(minutes), root))
+        # A Yahoo 5-minute bar stands in for the alert minutes a hole lost (yahoo_bars), so a filled hole is no hole.
+        tail = _with_yahoo(root, width, tail, after=after, before=now)
+        covered = set(minutes)
+        for bar in tail:
+            if bar["source"] == "yahoo":
+                covered.update(range(int(bar["t"]), int(bar["t"]) + width, 60))
+        kept = (bucket, tail, _hole_at(after, sorted(covered), root))
         _LIVE_TAIL[key] = kept
     tail = kept[1]
     if until_hole and kept[2] is not None:
@@ -192,10 +200,39 @@ def _databento_series(root: str, timeframe: str, width: int, historical: dict[in
     for epoch, row in _export_or_folded(root, timeframe, width).items():
         folded[epoch] = row
         source[epoch] = "tradingview"
-    return [
+    rows = [
         {"t": epoch, "o": row[0], "h": row[1], "l": row[2], "c": row[3], "v": row[4], "source": source[epoch]}
         for epoch, row in sorted(folded.items())
     ]
+    return _with_yahoo(root, width, rows, before=rows[-1]["t"] + width if rows else None)
+
+
+def _with_yahoo(root: str, width: int, rows: list[dict], after: int | None = None, before: float | None = None) -> list[dict]:
+    """The rows plus Yahoo's stored 5-minute bars (yahoo_bars) where the series has no bar and the market was open.
+
+    Only the 5-minute and 15-minute charts are filled. after and before bound the slots looked at (epochs at or after
+    `after`, before `before`), so a download's own span is filled inside _databento_series and the stretch after it
+    inside the live tail, and a Yahoo bar never sits beyond the newest bar the desk has. The desk's own bars always win.
+    """
+    if width not in (300, 900):
+        return rows
+    from futuresfund import yahoo_bars
+
+    try:
+        extra = yahoo_bars.folded(root, width)
+    except Exception:  # noqa: BLE001 - a damaged fill file leaves the series as it was
+        return rows
+    if not extra:
+        return rows
+    have = {int(row["t"]) for row in rows}
+    added = [
+        {"t": epoch, "o": row[0], "h": row[1], "l": row[2], "c": row[3], "v": row[4], "source": "yahoo"}
+        for epoch, row in extra.items()
+        if epoch not in have and (after is None or epoch >= after) and (before is None or epoch < before) and _market_open(epoch, root)
+    ]
+    if not added:
+        return rows
+    return sorted(list(rows) + added, key=lambda row: int(row["t"]))
 
 
 def _export_series(root: str, timeframe: str, width: int, include_live: bool, until_hole: bool = False) -> list[dict]:
@@ -225,10 +262,11 @@ def _export_series(root: str, timeframe: str, width: int, include_live: bool, un
             continue
         bars[epoch] = row
         source[epoch] = "tradingview"
-    return [
+    rows = [
         {"t": epoch, "o": row[0], "h": row[1], "l": row[2], "c": row[3], "v": row[4], "source": source[epoch]}
         for epoch, row in sorted(bars.items())
     ]
+    return _with_yahoo(root, width, rows, before=rows[-1]["t"] + width if rows else None)
 
 
 def contract_series(symbol: str, timeframe: str) -> list[dict]:

@@ -1442,6 +1442,14 @@ class _Compiler:
         if head == "str" and len(chain) == 2:
             if fn not in L.STR:
                 raise PineUnsupported(f"{text} is not supported yet.")
+            if fn == "format_time":
+                # str.format_time(time, format, timezone): the format and the zone may be named, and the zone
+                # falls back to the chart's own (syminfo.timezone), as on TradingView.
+                compiled = [self._c(arg, scope) for arg in args]
+                moment = compiled[0] if compiled else self._c(kwargs["time"], scope)
+                fmt = compiled[1] if len(compiled) > 1 else self._c(kwargs["format"], scope) if "format" in kwargs else "'yyyy-MM-ddTHH:mm:ssZ'"
+                zone = compiled[2] if len(compiled) > 2 else self._c(kwargs["timezone"], scope) if "timezone" in kwargs else "rt.tz"
+                return f"STR['format_time']({moment}, {fmt}, {zone})"
             return f"STR['{fn}']({self._args(args, {}, scope)})"
         if head == "strategy":
             rest = chain[1:]
@@ -1574,6 +1582,10 @@ class _Compiler:
                 return f"_hv(h_{name}, {k}, v_{name})"
             if name in _SERIES_ARRAYS:
                 return f"_hx({_SERIES_ARRAYS[name]}, i, {k})"
+            if name == "time_close":
+                # time_close[k]: the close time of the bar k back (owner, 2026-12-17: the combined scripts read
+                # time_close[1] when a trade opens). An earlier bar's close is its open plus the chart width.
+                return f"(_hx(T, i, {k}) + rt.width_ms)"
             if name in ("hl2", "hlc3", "ohlc4", "hlcc4"):
                 return f"rt.composite('{name}', i, {k})"
             if name == "bar_index":
