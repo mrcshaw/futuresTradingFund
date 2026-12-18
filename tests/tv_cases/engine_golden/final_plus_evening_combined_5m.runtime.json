@@ -8,10 +8,10 @@
   "bars": "nq_5m_2026-08-11_to_2026-10-30.json",
   "bars_sha1": "258fca05002810d5fc685abe961e9f1797ca45b4",
   "desk_version": null,
-  "made": "2026-12-18 02:25",
+  "made": "2026-12-18 03:03",
   "made_from": {
     "checkout": "C:\\develop\\Python_practice\\futuresTradingFund\\.claude\\worktrees\\objective-rosalind-c630cc",
-    "commit": "uncommitted work on 7ec667b"
+    "commit": "de6a9e2"
   },
   "unsupported": null,
   "trades": [
