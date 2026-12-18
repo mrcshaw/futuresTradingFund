@@ -325,7 +325,16 @@
         "E37 PA 1h",
         "E38 PL 5m",
         "E39 PL 15m",
-        "E40 PL 1h"
+        "E40 PL 1h",
+        "E41 NG 5m",
+        "E42 NG 15m",
+        "E43 NG 1h",
+        "E44 LE 5m",
+        "E45 LE 15m",
+        "E46 LE 1h",
+        "E47 GF 5m",
+        "E48 GF 15m",
+        "E49 GF 1h"
       ],
       "files": [
         "futuresfund/learningStrategies/",
@@ -2051,7 +2060,16 @@
         "E37 PA 1h",
         "E38 PL 5m",
         "E39 PL 15m",
-        "E40 PL 1h"
+        "E40 PL 1h",
+        "E41 NG 5m",
+        "E42 NG 15m",
+        "E43 NG 1h",
+        "E44 LE 5m",
+        "E45 LE 15m",
+        "E46 LE 1h",
+        "E47 GF 5m",
+        "E48 GF 15m",
+        "E49 GF 1h"
       ],
       "files": [
         "futuresfund/createdStrategies/"

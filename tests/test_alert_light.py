@@ -36,10 +36,11 @@ class AlertLightTests(unittest.TestCase):
         self.assertEqual([row["root"] for row in shown["markets"]], ["ES", "GC", "NQ"])   # LE stopped weeks ago
 
     def test_markets_off_the_desk_do_not_turn_the_light_red(self):
-        # Owner, 2026-12-11: natural gas and cattle left the desk and QO is not traded; their old candles kept it red.
+        # Owner, 2026-12-11: markets that left the desk (then natural gas and cattle; since 2026-12-18 they are back and
+        # bonds and the euro stand in here) and QO, which is not traded: their old candles must not keep it red.
         now = 2_000_000.0
-        markets = {"NQ": now - 120, "GC": now - 120, "SIL": now - 120, "NG": now - 8 * 86400,
-                   "LE": now - 8 * 86400, "GF": now - 8 * 86400, "QO": now - 4 * 86400}
+        markets = {"NQ": now - 120, "GC": now - 120, "SIL": now - 120, "ZB": now - 8 * 86400,
+                   "6E": now - 8 * 86400, "6B": now - 8 * 86400, "QO": now - 4 * 86400}
         with mock.patch.object(alert_watch, "last_alert", return_value=now - 60), \
                 mock.patch("futuresfund.research_bars._market_open", return_value=True):
             shown = alert_watch.status(now=now, markets=markets)

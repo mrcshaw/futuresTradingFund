@@ -48,6 +48,8 @@ _runs: dict[tuple, tuple] = {}
 _RUNS_KEPT = 4
 _copies: dict[tuple, str] = {}
 _charts: dict[tuple, tuple] = {}
+# Cards whose script has rested a stop or limit entry at the broker, by (card id, script sha1): not traded.
+_resting: set[tuple] = set()
 # A trading engine process sets this. The desk and the tests read the download on every run.
 _CHART_SECONDS = 0.0
 _WATCH_SECONDS = 30
@@ -387,9 +389,10 @@ def _execution_series(root: str, frame: str, since: int = 0, *, feed: str = FEED
     Both traders add closed minutes from the desk chart. The bar still forming is
     left off; its minutes are what the stop and the target are checked against.
     """
-    from futuresfund.research_bars import _fold, _live, research_series
+    # The trader reads the uncut chart (research_bars.full_series): the quarantine is for research, not for trading.
+    from futuresfund.research_bars import _fold, _live, full_series
 
-    rows, last = _downloaded(root, frame, research_series, int(since or 0))
+    rows, last = _downloaded(root, frame, full_series, int(since or 0))
     series = [dict(row) for row in rows]
     width = WIDTH[frame]
     if feed == FEED_NT:
@@ -414,11 +417,11 @@ def _execution_series(root: str, frame: str, since: int = 0, *, feed: str = FEED
     return series
 
 
-def _downloaded(root: str, frame: str, research_series, since: int) -> tuple[list[dict], int]:
+def _downloaded(root: str, frame: str, read_series, since: int) -> tuple[list[dict], int]:
     """The downloaded bars from since on, and the epoch of the download's last bar.
 
-    A trading engine process keeps them for a few minutes. The live candles
-    after the download are added on every run.
+    read_series is research_bars.full_series, the uncut chart. A trading engine process keeps
+    the bars for a few minutes. The live candles after the download are added on every run.
     """
     import bisect
 
@@ -427,7 +430,7 @@ def _downloaded(root: str, frame: str, research_series, since: int) -> tuple[lis
         kept = _charts.get(key)
         if kept is not None and time.time() - kept[0] < _CHART_SECONDS:
             return kept[1], kept[2]
-    rows = research_series(root, frame)
+    rows = read_series(root, frame)
     last = int(rows[-1]["t"]) if rows else 0
     if since:
         rows = rows[bisect.bisect_left(rows, since, key=lambda row: int(row["t"])):]
@@ -580,12 +583,15 @@ def evaluate(board, slot_id: str) -> list[dict]:
         _key, held = _held(book, slot_id)
         mode = trading_mode(book)
         limit = _loss_limit(book, held)
-    actions = decide(slot, held, state, bars, minutes, width, mode=mode, loss_limit=limit)
+    resting = _rests_orders(board, slot, state)
+    actions = decide(slot, held, state, bars, minutes, width, mode=mode, loss_limit=limit, resting=resting)
     first = slot.get("last_bar") is None
     for action in actions:
         _apply(board, slot_id, action)
     note = None
-    if first and not actions:
+    if resting:
+        note = f"The script {RESTING_NOTE}."
+    elif first and not actions:
         note = _waiting_note(slot, state, width)
         board.post(slot["trader"], f"{slot['title']}: {note}", kind="report", channel=slot["trader"])
     _update(slot_id, last_bar=bars[-1].epoch, note=note)
@@ -605,19 +611,39 @@ def evaluate(board, slot_id: str) -> list[dict]:
     return actions
 
 
-def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list[tuple], width: int, *, mode: str = PAPER, loss_limit: float | None = None) -> list[dict]:
+RESTING_NOTE = "places stop or limit entries; the live trader cannot rest them at the broker yet, so it is not traded live"
+
+
+def _rests_orders(board, slot: dict, state: dict) -> bool:
+    """True once the script has held a stop or limit entry at the broker. The trader does not trade such a script.
+
+    The Systems Administrator is told once for each card and script text. The flag is kept for the
+    process because on the bar the order fills the script may cancel its other side, so the pending
+    list alone is empty on the very bar that would otherwise be traded.
+    """
+    key = (str(slot.get("id")), hashlib.sha1(str(slot.get("source") or "").encode("utf-8", errors="replace")).hexdigest())
+    if (state.get("pending") or {}).get("waiting") and key not in _resting:
+        _resting.add(key)
+        board.post("Systems Administrator", f"{slot['title']} {RESTING_NOTE}", kind="error", channel="Systems Administrator")
+    return key in _resting
+
+
+def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list[tuple], width: int, *, mode: str = PAPER, loss_limit: float | None = None, resting: bool = False) -> list[dict]:
     """What the trader does after this candle.
 
     held is the desk's open trade for this strategy, or None. minutes are the
     1-minute candles (epoch, open, high, low, close) after the newest finished
     bar. Each action carries the paper price, TradingView's fill, and the live
-    price, the market now.
+    price, the market now. A script holding a stop or limit entry at the broker
+    (pending "waiting", or resting since an earlier bar) is not entered: the
+    trader cannot rest the order, so it only sees a trade it already holds to its exit.
     """
     from futuresfund.tv_broker import bar_path, touch
 
     trades = state["trades"]
     engine_open = state["open"]
     pending = state["pending"]
+    resting = resting or bool(pending.get("waiting"))
     on_close = state["on_close"]
     slip = float(state["slip"])
     broker = state.get("broker")
@@ -691,7 +717,7 @@ def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list
                 }
         if exiting is None and not on_close and engine_open is not None and int(engine_open["entry_ms"]) == mine:
             for order in pending.get("queued") or []:
-                closing = order["kind"] == "close" and order.get("id") in (None, engine_open["entry_signal"])
+                closing = order["kind"] == "close" and order.get("id") in (None, engine_open.get("entry_id", engine_open["entry_signal"]))
                 flipping = order["kind"] == "entry" and (order["side"] > 0) != (side > 0)
                 if not (closing or flipping):
                     continue
@@ -719,10 +745,12 @@ def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list
                     if hit is not None:
                         break
                 if hit is not None:
+                    # The trade list's signal for the side that filled, as the engine's own list names it.
+                    exit_order = pending.get("exit") or {}
                     exiting = {
                         "price": hit[0],
                         "time": int(row[0]),
-                        "signal": (pending.get("exit") or {}).get("label") or hit[1],
+                        "signal": exit_order.get("label_loss" if hit[1] == "stop" else "label_profit") or exit_order.get("label") or hit[1],
                         "fee": fee(hit[0], qty),
                         "reason": f"The {hit[1]} at {stop if hit[1] == 'stop' else limit} was reached in the {_clock(int(row[0]))} minute.",
                     }
@@ -735,7 +763,7 @@ def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list
         elif levels != (held.get("stop"), held.get("take_profit")):
             actions.append({"do": "levels", "stop": levels[0], "limit": levels[1]})
 
-    if held is not None:
+    if held is not None or resting:
         return actions
     for trade in trades:
         mark = int(trade["entry_ms"])

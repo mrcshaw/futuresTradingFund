@@ -2,7 +2,9 @@
 
 Two kinds, each with its own list of addresses:
 
-- "library": a strategy newly added to the strategy library (either list on the library page).
+- "library": a strategy newly added to the strategy library (either list on the library page). A row filed by a
+  re-opened search (library_week: the old row's values fell under the bar on the newest year) is announced with
+  the old row in one line, "re-searched: old values under the bar, new values filed".
 - "perfect_five": a strategy whose five most recent days with trades were all winners, every trade on them won.
   The email names the script, its timeframe and its instrument. It is checked on the Weekly strategies tab's rows
   only (owner, 2026-12-06), each as the version that tab shows.
@@ -210,8 +212,46 @@ def _library_line(row: dict) -> str:
     return " - ".join(bits[:2]) + ": " + "; ".join(bits[2:])
 
 
+def _year_now(strategy_id: str, contract) -> dict:
+    """The weekly newest-year re-measure of a row (library_week), or nothing when it was not measured."""
+    try:
+        from futuresfund.library_week import year_results
+
+        return dict(year_results().get(f"{strategy_id}|{contract}") or {})
+    except Exception:
+        return {}
+
+
+def _reopened_line(row: dict, by_id: dict) -> str:
+    """One line naming both rows of a re-search: the old row whose values fell under the bar on the newest year, with
+    that measure, and the new row the values-only search filed beside it."""
+    old_id = str(row.get("reopened_from") or "")
+    old = by_id.get(old_id) or {}
+    year = _year_now(old_id, row.get("contract") or old.get("contract"))
+    name = row.get("script") or row.get("title") or row.get("id")
+    where = f"{row.get('contract') or row.get('instrument') or '?'} {row.get('timeframe') or '?'}"
+    old_bits = [old_id]
+    if year.get("win_rate") is not None or year.get("trades") is not None:
+        old_bits.append(f"on the newest year {float(year.get('win_rate') or 0):.1f}% won, {year.get('trades') or 0} trades, "
+                        f"profit {_money(year.get('net_profit'))}")
+    if year.get("misses"):
+        old_bits.append("misses " + ", ".join(sorted(str(key) for key in year["misses"])))
+    new_bits = [str(row.get("id"))]
+    if row.get("trades") is not None or row.get("win_rate") is not None:
+        new_bits.append(f"{row.get('trades') or 0} trades, {float(row.get('win_rate') or 0):.1f}% won, "
+                        f"profit {_money(row.get('net_profit'))}, drawdown {_money(row.get('max_drawdown'))}")
+    new_bits.append(f"on the {row.get('_list') or 'Not tested on the full dataset'} list")
+    return (f"{name} - {where}: re-searched: old values under the bar ({'; '.join(old_bits)}), "
+            f"new values filed ({'; '.join(new_bits)})")
+
+
 def check_library(rows: list[dict] | None = None) -> list[dict]:
-    """Email the library rows not seen before. The first check only remembers what is there."""
+    """Email the library rows not seen before. The first check only remembers what is there.
+
+    A row a re-opened search filed (reopened_from: the old row whose values fell under the bar on the newest year,
+    library_week) is announced with the old row in one line, "re-searched: old values under the bar, new values
+    filed", in the same message as the rows simply added.
+    """
     rows = library_rows() if rows is None else rows
     state = _state()
     first = "seen_library" not in state
@@ -223,9 +263,22 @@ def check_library(rows: list[dict] | None = None) -> list[dict]:
     if first:
         _save_state(state)
         return []
-    subject = (f"New in the strategy library: {new[0].get('script') or new[0].get('title')}"
-               if len(new) == 1 else f"{len(new)} new strategies in the strategy library")
-    body = "Added to the strategy library:\n\n" + "\n".join(f"- {_library_line(row)}" for row in new)
+    by_id = {row.get("id"): row for row in rows}
+    reopened = [row for row in new if row.get("reopened_from")]
+    added = [row for row in new if not row.get("reopened_from")]
+    name = new[0].get("script") or new[0].get("title")
+    if reopened and not added:
+        subject = (f"Re-searched: {name}" if len(new) == 1
+                   else f"{len(new)} strategies re-searched: old values under the bar, new values filed")
+    else:
+        subject = (f"New in the strategy library: {name}" if len(new) == 1 else f"{len(new)} new strategies in the strategy library")
+    parts = []
+    if added:
+        parts.append("Added to the strategy library:\n\n" + "\n".join(f"- {_library_line(row)}" for row in added))
+    if reopened:
+        parts.append("Re-searched: old values under the bar, new values filed:\n\n"
+                     + "\n".join(f"- {_reopened_line(row, by_id)}" for row in reopened))
+    body = "\n\n".join(parts)
     to, result = _send("library", subject, body)
     _remember_sent(state, "library", subject, to, result, len(new))
     _save_state(state)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import secrets
 import threading
 import time
@@ -324,7 +325,16 @@ class StrategyAcceptance(BaseModel):
     use_trades: bool = True
     use_profit: bool = True
     use_factor: bool = True
-    use_win_rate: bool = False
+    # The one-shot 2-to-1 rules (owner, 2026-12-18): the bracket (target at least this many times the stop), the stop
+    # cap in full-size dollars (a tenth on a micro), the realised ratio (average win over average loss) and the shape
+    # check (two windows, two entries a window, three a day, no retry after a win). One left out keeps the saved value.
+    bracket: float | None = None
+    use_bracket: bool | None = None
+    stop_cap: float | None = None
+    use_stop_cap: bool | None = None
+    realised: float | None = None
+    use_realised: bool | None = None
+    use_shape: bool | None = None
 
 
 @app.post("/api/strategy-acceptance")
@@ -473,6 +483,38 @@ def deny_risk_suggestion(suggestion_id: str):
     return {"ok": True, "suggestion": saved}
 
 
+# The backend modules of the one-shot 2-to-1 desk each expose a FastAPI APIRouter named "router": the full-data test
+# (POST and GET /api/library/full-test), the instrument round (GET /api/instruments) and the weekly re-measure
+# (POST /api/library/remeasure, GET /api/library/year-now). A module that is missing or does not import posts one
+# board line, and the desk serves every other route. The routers are included before GET /api/library/{strategy_id}
+# below, so their fixed paths under /api/library are not read as a strategy id.
+OPTIONAL_ROUTERS = ("full_data_test", "instrument_round", "library_week")
+
+
+def _include_optional_routers(names=OPTIONAL_ROUTERS) -> list[str]:
+    """Include each module's router when the module imports and has one. Returns the names that were included."""
+    included = []
+    for name in names:
+        try:
+            module = importlib.import_module(f"futuresfund.{name}")
+        except Exception as exc:  # noqa: BLE001 - one missing module must not take the desk down
+            board.post("Systems Administrator", f"The {name} routes are not available: {type(exc).__name__}: {exc}", kind="error", channel="Systems Administrator")
+            continue
+        router = getattr(module, "router", None)
+        if router is None:
+            continue
+        # Each route is added flat with add_api_route rather than app.include_router: this FastAPI keeps an included
+        # router as one lazy entry without a path, and the desk's checks and tests read the paths off app.routes.
+        for route in getattr(router, "routes", []):
+            methods = sorted(getattr(route, "methods", None) or [])
+            app.add_api_route(route.path, route.endpoint, methods=methods or None, name=getattr(route, "name", None))
+        included.append(name)
+    return included
+
+
+_include_optional_routers()
+
+
 @app.get("/api/library")
 def library(contract: str = "ES1!", q: str = ""):
     from futuresfund.crew import get_crew
@@ -527,6 +569,45 @@ def library_one(strategy_id: str, contract: str = ""):
         return row
 
     return get_crew(board).application("Opening a library script", open_script, announce=True)
+
+
+@app.get("/api/volume-clock")
+def volume_clock_table():
+    """When each instrument is busy: the volume clock's rows for the library page, one per instrument."""
+    from futuresfund import volume_clock
+
+    return volume_clock.table()
+
+
+_CLOCK_RUN = threading.Lock()
+
+
+@app.post("/api/volume-clock/refresh")
+def volume_clock_refresh():
+    """Measure the volume clock now, on its own thread; the board reports when it is done. The handler takes the lock
+    itself (not the thread), so two clicks in the same instant cannot both start a measurement; the thread releases it."""
+    from futuresfund import volume_clock
+
+    if not _CLOCK_RUN.acquire(blocking=False):
+        return {"started": False, "detail": "The volume clock is being measured already."}
+
+    def run() -> None:
+        try:
+            try:
+                clock = volume_clock.refresh_all()
+            except Exception as exc:  # the board reports it, the desk keeps running
+                board.post("Systems Administrator", f"The volume clock could not be measured: {exc}", kind="error", channel="Systems Administrator")
+                return
+            board.post("Systems Administrator", f"The volume clock was measured for {len(clock)} instruments.", kind="info", channel="Systems Administrator")
+        finally:
+            _CLOCK_RUN.release()
+
+    try:
+        threading.Thread(target=run, daemon=True, name="volume-clock-now").start()
+    except Exception:
+        _CLOCK_RUN.release()
+        raise
+    return {"started": True}
 
 
 @app.get("/api/indicators")
@@ -1689,6 +1770,22 @@ def _startup():
         yahoo_bars.supervise(board)
     except Exception as exc:
         board.post("Systems Administrator", f"The Yahoo bar pull could not start: {exc}", kind="error", channel="Systems Administrator")
+    try:
+        from futuresfund import volume_clock
+
+        # The volume clock: when each instrument is busy, measured ten minutes after the start and weekly, so the
+        # search keeps a script's windows inside the busy hours and the library page shows them (owner, 2026-12-18).
+        volume_clock.supervise(board)
+    except Exception as exc:
+        board.post("Systems Administrator", f"The volume clock could not start: {exc}", kind="error", channel="Systems Administrator")
+    try:
+        from futuresfund import library_week
+
+        # The weekly re-measure of every library row on the newest year with its exact values; a row under the bar
+        # is re-opened for a values-only search (owner, 2026-12-18).
+        library_week.supervise(board)
+    except Exception as exc:
+        board.post("Systems Administrator", f"The weekly library re-measure could not start: {exc}", kind="error", channel="Systems Administrator")
     if load_hold():
         board.set_hold_new(True)
     start_engines()

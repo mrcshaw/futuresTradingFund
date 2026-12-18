@@ -13,8 +13,12 @@ const state = {
   chartData: null,
   libraryRows: [],
   engineId: "1",
-  librarySort: { key: "full_profit", dir: "desc" },
-  untestedSort: { key: "full_profit", dir: "desc" },
+  // The owner's table rule (2026-12-18): win rate first, then more trades, time last; a click on any heading re-sorts.
+  librarySort: { key: "win_rate", dir: "desc" },
+  untestedSort: { key: "win_rate", dir: "desc" },
+  volumeClock: [],
+  instruments: [],
+  fullTest: null,
   paint: "",
 };
 
@@ -498,7 +502,7 @@ function goalLabel() {
 // then the 1h engines in their own block (16-22, in the same instrument order), then SI, CL and NG with their
 // 5m, 15m and 1h engines together (23-31), as roster.ENGINE_DESKS lays them out.
 const ENGINE_ROOTS = ["ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K"];
-const ENGINE_ADDED_ROOTS = ["SI", "CL", "HG", "MBT", "PA", "PL"];
+const ENGINE_ADDED_ROOTS = ["SI", "CL", "HG", "MBT", "PA", "PL", "NG", "LE", "GF"];
 const ENGINE_TIMEFRAMES = ["5m", "15m"];
 const ENGINE_LATER_TIMEFRAMES = ["1h"];
 const ENGINE_DEVELOPERS = { "5m": "5 min chart developer", "15m": "15 min chart developer", "1h": "1 hour chart developer" };
@@ -1805,8 +1809,9 @@ function renderAccountRules() {
 }
 
 // The numbers and the boxes of the acceptance form, in the names book.strategy_acceptance saves them under.
-const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros"];
-const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate"];
+// The bracket, the stop cap, the realised ratio and the shape box are the one-shot 2-to-1 rules (owner, 2026-12-18).
+const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros", "bracket", "stop_cap", "realised"];
+const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate", "use_bracket", "use_stop_cap", "use_realised", "use_shape"];
 
 function acceptanceStamp(rules) {
   return [...ACCEPTANCE_NUMBERS, ...ACCEPTANCE_BOXES].map((name) => rules[name]).join("|");
@@ -1930,6 +1935,11 @@ function renderAcceptancePace(form) {
     ["Profit over drawdown", same(Number(form.drawdown_times?.value) > 0 ? `On the year, the profit at least ${form.drawdown_times.value} times the drawdown. Research ranks runs by the profit less ${form.drawdown_times.value} drawdowns.` : "0: off")],
     ["Profit factor", same(form.use_factor.checked ? `above ${Number.isFinite(factor) ? factor : "—"} on every test` : "Box off")],
     ["Win rate", same(form.use_win_rate?.checked ? `at least ${Number.isFinite(winRate) ? winRate : "—"}% of the trades winning, on every test` : "Box off")],
+    // The one-shot 2-to-1 rules (owner, 2026-12-18). A form without the boxes (an older page) shows them off.
+    ["Bracket", same(form.use_bracket?.checked ? `the target at least ${Number.isFinite(Number(form.bracket?.value)) ? Number(form.bracket.value) : "—"} times the stop, both fixed when the order is placed` : "Box off")],
+    ["Stop cap", same(form.use_stop_cap?.checked ? `no stop above ${Number.isFinite(Number(form.stop_cap?.value)) ? wholeDollars(form.stop_cap.value) : "—"} on one full-size contract, a tenth on a micro` : "Box off")],
+    ["Realised ratio", same(form.use_realised?.checked ? `the average win at least ${Number.isFinite(Number(form.realised?.value)) ? Number(form.realised.value) : "—"} times the average loss` : "Box off")],
+    ["Shape", same(form.use_shape?.checked ? "at most two windows, two entries in a window on one day, three a day, no second entry in a window after its first trade won, no data hole inside the window" : "Box off")],
   ];
   if (Number.isFinite(weeksDown) && weeksDown > 0) {
     rows.push(["Losing weeks", cells((bar) => (bar.days >= 365 ? `at most ${oneDecimal(weeksDown)}% of the weeks` : "not checked"))]);
@@ -2424,7 +2434,67 @@ function renderIndicators() {
   if (empty) empty.textContent = rows.length ? `${rows.length} of ${indicatorRows.length} indicators.` : "No indicator matches.";
 }
 
-async function ensureLibrary() {
+// A side table's rows from a route another part of the desk serves. A 404 means the route's module is not on this
+// desk ({missing: true}); any other failure carries what went wrong ({failed: "HTTP 500"}), so the table can say
+// which instead of breaking the page.
+async function fetchRows(url) {
+  try {
+    const response = await fetch(url);
+    if (response.status === 404) return { missing: true };
+    if (!response.ok) return { failed: `HTTP ${response.status}` };
+    return await response.json();
+  } catch (error) {
+    return { failed: "the desk did not answer" };
+  }
+}
+
+// What a side table keeps from fetchRows: the rows (bare, or under one of the keys), null when the route is missing,
+// {failed} when it failed.
+function sideTableRows(answer, keys = []) {
+  if (answer === null || answer === undefined) return null;
+  if (Array.isArray(answer)) return answer;
+  if (typeof answer !== "object") return [];
+  if (answer.missing) return null;
+  if (answer.failed) return { failed: String(answer.failed) };
+  for (const key of keys) if (Array.isArray(answer[key])) return answer[key];
+  return [];
+}
+
+// The status line of a side table whose route is missing or failed; "" when it has rows to show.
+function sideTableNote(rows, what) {
+  if (rows === null) return `${what} is not on this desk yet; restart the desk after the update.`;
+  if (rows && !Array.isArray(rows) && rows.failed) return `${what} could not be read: ${rows.failed}; see the Systems Administrator board.`;
+  return "";
+}
+
+// The side tables change weekly, not every poll (review, 2026-12-18): the volume clock, the instruments and the
+// full-data test status are read when the library page opens and then at most once a minute; the test status every
+// five seconds while a run is in progress; all three again after the full-test button (force). The time is stamped
+// when a route is asked, so a slow route is not asked again while it is still answering.
+const SIDE_TABLES_EVERY = 60000;
+const FULL_TEST_RUNNING_EVERY = 5000;
+const sideTablesAsked = { all: 0, fullTest: 0 };
+
+// Which side routes a poll at `now` (ms) reads, from when they were last asked and the full-test status in hand.
+function sideTablesDue(now, asked, fullTest, force) {
+  if (force || now - asked.all >= SIDE_TABLES_EVERY) return { clock: true, instruments: true, fullTest: true };
+  const running = Boolean(fullTest && typeof fullTest === "object" && fullTest.running);
+  if (running && now - asked.fullTest >= FULL_TEST_RUNNING_EVERY) return { clock: false, instruments: false, fullTest: true };
+  return { clock: false, instruments: false, fullTest: false };
+}
+
+// The library page: the two strategy tables on every poll, painted as soon as /api/library answers; the side tables
+// on their own cadence (sideTablesDue), painted when they arrive.
+async function ensureLibrary(force = false) {
+  const now = Date.now();
+  const due = sideTablesDue(now, sideTablesAsked, state.fullTest, force);
+  if (due.clock && due.instruments && due.fullTest) sideTablesAsked.all = now;
+  if (due.fullTest) sideTablesAsked.fullTest = now;
+  const sides = Promise.all([
+    due.clock ? fetchRows("/api/volume-clock") : undefined,
+    due.instruments ? fetchRows("/api/instruments") : undefined,
+    due.fullTest ? fetchRows("/api/library/full-test") : undefined,
+  ]);
   const response = await fetch("/api/library?contract=all");
   const payload = await response.json().catch(() => ({}));
   state.libraryRows = payload.strategies || [];
@@ -2438,6 +2508,15 @@ async function ensureLibrary() {
     select.value = shelves.some((item) => item.contract === current) ? current : (shelves.some((item) => item.contract === "ES1!") ? "ES1!" : (shelves[0]?.contract || "ES1!"));
   }
   renderLibrary();
+  const [clock, instruments, fullTest] = await sides;
+  if (due.clock) state.volumeClock = sideTableRows(clock, ["rows"]);
+  if (due.instruments) state.instruments = sideTableRows(instruments, ["instruments", "rows"]);
+  if (due.fullTest) state.fullTest = fullTest;
+  if (due.clock || due.instruments || due.fullTest) {
+    renderFullTestStatus();
+    renderVolumeClock();
+    renderInstruments();
+  }
 }
 
 function renderLibrary() {
@@ -2451,10 +2530,11 @@ function renderLibrary() {
     rows = rows.filter((row) => row.title.toLowerCase().includes(query) || String(row.timeframe || "").toLowerCase().includes(query));
   }
   sortLibraryRows(rows, state.librarySort);
+  markSorted("#library-table", state.librarySort);
   body.innerHTML = rows.map(libraryRow).join("");
   if (empty) {
     const label = document.querySelector("#library-contract")?.selectedOptions?.[0]?.textContent || "this contract";
-    empty.textContent = rows.length ? "" : `No strategy that meets the acceptance boxes is filed under ${label}.`;
+    empty.textContent = rows.length ? "" : `No strategy that passed the full data set is filed under ${label}.`;
   }
   renderUntested();
 }
@@ -2474,11 +2554,55 @@ function renderUntested() {
     counts.textContent = (state.libraryContracts || []).map((item) => `${item.label} ${item.untested || 0}`).join(" · ");
   }
   sortLibraryRows(rows, state.untestedSort);
-  body.innerHTML = rows.map(libraryRow).join("");
+  markSorted("#untested-table", state.untestedSort);
+  body.innerHTML = rows.map(untestedRow).join("");
   if (empty) {
     const label = document.querySelector("#library-contract")?.selectedOptions?.[0]?.textContent || "this contract";
-    empty.textContent = rows.length ? "" : `No one-year strategy is waiting for the five-year test under ${label}.`;
+    empty.textContent = rows.length ? "" : `No one-year strategy is waiting for the full-data test under ${label}.`;
   }
+  renderFullTestStatus();
+  renderVolumeClock();
+  renderInstruments();
+}
+
+// The charts the full-data test runs (full_data_test.RESEARCH_CHARTS): a 2-minute chart's full data set is too large
+// to run there.
+const FULL_TEST_CHARTS = new Set(["5m", "15m", "1h"]);
+
+// Splits rows into the ids the full-data test can run and what it would leave out: a hand-added row (kind "Added")
+// has no filed values to test, and a row on a chart the test does not run would only come back skipped.
+function fullTestSelection(rows) {
+  const chosen = { ids: [], added: 0, charts: 0, chartNames: [] };
+  for (const row of rows || []) {
+    if (!row || row.id == null) continue;
+    const chart = String(row.timeframe || "");
+    if (row.kind === "Added") {
+      chosen.added += 1;
+    } else if (!FULL_TEST_CHARTS.has(chart)) {
+      chosen.charts += 1;
+      if (!chosen.chartNames.includes(chart || "blank")) chosen.chartNames.push(chart || "blank");
+    } else {
+      chosen.ids.push(String(row.id));
+    }
+  }
+  return chosen;
+}
+
+// "1 hand-added row and 2 rows on a 2m chart are left out: the test runs 5m, 15m and 1h rows with filed values."
+function fullTestSkippedText(chosen) {
+  const parts = [];
+  if (chosen.added) parts.push(`${chosen.added} hand-added ${chosen.added === 1 ? "row" : "rows"}`);
+  if (chosen.charts) parts.push(`${chosen.charts} ${chosen.charts === 1 ? "row" : "rows"} on a ${chosen.chartNames.join(" or ")} chart`);
+  if (!parts.length) return "";
+  return `${parts.join(" and ")} ${chosen.added + chosen.charts === 1 ? "is" : "are"} left out: the test runs 5m, 15m and 1h rows with filed values.`;
+}
+
+// The Not tested rows on the page right now that the full-data test can run: what "Test on the full data set" sends,
+// with the counts of the shown rows it leaves out.
+function visibleUntestedIds() {
+  const byId = new Map((state.untestedRows || []).map((row) => [String(row.id), row]));
+  const shown = Array.from(document.querySelectorAll("#untested-table tbody tr[data-library]")).map((tr) => byId.get(tr.dataset.library) || { id: tr.dataset.library });
+  return fullTestSelection(shown);
 }
 
 // What a library column sorts by. The size sorts by its micros; the profit and drawdown by the dollars shown.
@@ -2493,23 +2617,47 @@ function librarySortValue(row, key) {
   if (key === "sized_profit") return atSize(row).profit;
   if (key === "sized_drawdown") return atSize(row).drawdown;
   if (key === "recent_30") return row.recent?.["30"]?.net_profit ?? null;
+  // The shape sorts passes first (1), then misses (0); a row with no shape measured has no value.
+  if (key === "shape") {
+    const verdict = shapeVerdict(row);
+    return verdict.passes == null ? null : verdict.passes ? 1 : 0;
+  }
+  if (key === "windows") return windowsText(row);
+  if (key === "year_now") return row.year_now?.win_rate ?? null;
+  if (key.startsWith("period_")) return row.periods?.[periodNames()[key]]?.win_rate ?? null;
   return row[key];
 }
 
-// Sorts the rows of a library table in place. A row with no value for the column goes last either way.
+// The library columns that hold words: they sort as words, and their first click reads A to Z.
+function libraryTextKey(key) {
+  return ["title", "timeframe", "contract_label", "kind", "added_at", "windows"].includes(key);
+}
+
+// One column compared the way the table sorts it: words A to Z, numbers with a missing one last either way.
+function compareLibraryValues(a, b, text, dir) {
+  if (text) {
+    const cmp = String(a ?? "").localeCompare(String(b ?? ""));
+    return dir === "asc" ? cmp : -cmp;
+  }
+  const missingA = a == null || !Number.isFinite(Number(a));
+  const missingB = b == null || !Number.isFinite(Number(b));
+  if (missingA || missingB) return missingA - missingB;
+  return dir === "asc" ? Number(a) - Number(b) : Number(b) - Number(a);
+}
+
+// Sorts the rows of a library table in place by the clicked column. Rows equal on it follow the owner's rule
+// (2026-12-18): the higher win rate first, then more trades, and the time (when the row was added) last.
 function sortLibraryRows(rows, { key, dir }) {
-  const textKeys = new Set(["title", "timeframe", "contract_label", "kind", "added_at"]);
+  const ties = [["win_rate", "desc"], ["trades", "desc"], ["added_at", "desc"]];
   rows.sort((left, right) => {
-    const a = librarySortValue(left, key);
-    const b = librarySortValue(right, key);
-    if (textKeys.has(key)) {
-      const cmp = String(a ?? "").localeCompare(String(b ?? ""));
-      return dir === "asc" ? cmp : -cmp;
+    const first = compareLibraryValues(librarySortValue(left, key), librarySortValue(right, key), libraryTextKey(key), dir);
+    if (first) return first;
+    for (const [tieKey, tieDir] of ties) {
+      if (tieKey === key) continue;
+      const next = compareLibraryValues(librarySortValue(left, tieKey), librarySortValue(right, tieKey), libraryTextKey(tieKey), tieDir);
+      if (next) return next;
     }
-    const missingA = a == null || !Number.isFinite(Number(a));
-    const missingB = b == null || !Number.isFinite(Number(b));
-    if (missingA || missingB) return missingA - missingB;
-    return dir === "asc" ? Number(a) - Number(b) : Number(b) - Number(a);
+    return 0;
   });
 }
 
@@ -2540,7 +2688,99 @@ function recentCell(row) {
   return `<span class="recent-${tone}">${escapeHtml(recent.verdict)}</span><small>${escapeHtml(part("30"))}</small><small>${escapeHtml(part("90"))}</small><small>Checked ${escapeHtml(recent.checked_at || "")}</small>`;
 }
 
+// The shape caps of objective.py (WINDOWS_MAX, PER_WINDOW_MAX, PER_DAY_MAX), mirrored so the page can name the first
+// rule a row's shape misses from the figures the engine measured (row.shape).
+function shapeCaps() {
+  return { windows: 2, per_window: 2, per_day: 3 };
+}
+
+// The three periods of the full-data test, by column key, under the names full_data_test stores them on the row.
+function periodNames() {
+  return { period_year_before: "the year before", period_two_years_before: "two years before", period_older_years: "the older years" };
+}
+
+// Minutes of the New York day as HH:MM; a window that crosses midnight carries past 1440 and wraps.
+function minutesAsClock(minutes) {
+  const total = ((Math.round(Number(minutes)) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+// "09:30-17:00, 18:00-09:30": the windows the row's shape holds; "" when none was measured.
+function windowsText(row) {
+  const windows = row?.shape?.windows;
+  if (!Array.isArray(windows) || !windows.length) return "";
+  return windows
+    .filter((pair) => Array.isArray(pair) && pair.length >= 2 && Number.isFinite(Number(pair[0])) && Number.isFinite(Number(pair[1])))
+    .map((pair) => `${minutesAsClock(pair[0])}-${minutesAsClock(pair[1])}`)
+    .join(", ");
+}
+
+// Passes, or the first shape rule the row misses, from the figures the engine measured. A row without a shape
+// (filed before the rule, or hand-added) has no verdict: passes is null and the words say so.
+function shapeVerdict(row) {
+  const shape = row?.shape;
+  if (!shape || typeof shape !== "object") return { passes: null, words: "not measured" };
+  const caps = shapeCaps();
+  const windows = Array.isArray(shape.windows) ? shape.windows.length : 0;
+  if (windows > caps.windows) return { passes: false, words: `${windows} windows, at most ${caps.windows}` };
+  // Outside entries count only when the windows were declared (objective.acceptance_misses): a script without window
+  // inputs gets the day's two halves, and an entry in the maintenance hour between them is not a miss.
+  if (shape.declared && Number(shape.outside_window) > 0) return { passes: false, words: `${Number(shape.outside_window)} ${Number(shape.outside_window) === 1 ? "entry" : "entries"} outside the windows` };
+  if (Number(shape.max_per_window) > caps.per_window) return { passes: false, words: `${Number(shape.max_per_window)} entries in one window, at most ${caps.per_window}` };
+  if (Number(shape.max_per_day) > caps.per_day) return { passes: false, words: `${Number(shape.max_per_day)} entries in one day, at most ${caps.per_day}` };
+  if (Number(shape.retries_after_win) > 0) return { passes: false, words: `${Number(shape.retries_after_win)} ${Number(shape.retries_after_win) === 1 ? "retry" : "retries"} after a win` };
+  if (Number(row.holes) > 0) return { passes: false, words: `${Number(row.holes)} ${Number(row.holes) === 1 ? "day session" : "day sessions"} missing inside the window` };
+  return { passes: true, words: "Passes" };
+}
+
+// The Shape cell: the verdict in colour, then the figures under it; blank for a row whose shape was never measured.
+function shapeCell(row) {
+  const verdict = shapeVerdict(row);
+  if (verdict.passes == null) return "";
+  const shape = row.shape || {};
+  const facts = [];
+  if (shape.max_per_day != null) facts.push(`most in a day ${shape.max_per_day}`);
+  if (shape.max_per_window != null) facts.push(`in a window ${shape.max_per_window}`);
+  if (shape.days != null) facts.push(`${shape.days} trading days`);
+  if (shape.declared === false) facts.push("windows not declared: the day's two halves");
+  return `<span class="recent-${verdict.passes ? "good" : "bad"}">${escapeHtml(verdict.passes ? "Passes" : verdict.words)}</span>${facts.length ? `<small>${escapeHtml(facts.join(" · "))}</small>` : ""}`;
+}
+
+// The Year now cell (owner, 2026-12-18): the weekly re-measure on the newest year with the filed values.
+function yearNowCell(row) {
+  const now = row.year_now;
+  if (!now || typeof now !== "object") return "";
+  const parts = [];
+  if (now.win_rate != null) parts.push(`${now.win_rate}%`);
+  if (now.net_profit != null) parts.push(money(now.net_profit));
+  const tone = now.passed === true ? "good" : now.passed === false ? "bad" : "warn";
+  const verdict = now.passed === true ? "Meets the boxes" : now.passed === false ? "Under the bar" : "Measured";
+  const misses = Array.isArray(now.misses) ? now.misses : now.misses && typeof now.misses === "object" ? Object.keys(now.misses) : [];
+  return `<span class="recent-${tone}">${escapeHtml(verdict)}</span><small>${escapeHtml(parts.join(" · ") || "no result")}${now.trades != null ? ` · ${now.trades} trades` : ""}</small>${misses.length ? `<small>${escapeHtml(`misses ${misses.map((miss) => String(miss).replace(/_/g, " ")).join(", ")}`)}</small>` : ""}${now.checked_at ? `<small>Checked ${escapeHtml(now.checked_at)}</small>` : ""}`;
+}
+
+// One period of the full-data test: win rate and net profit, blank until the test is run on the row.
+function periodCell(row, name) {
+  const period = row.periods?.[name];
+  if (!period || typeof period !== "object") return "";
+  const parts = [];
+  if (period.win_rate != null) parts.push(`${period.win_rate}%`);
+  if (period.net_profit != null) parts.push(money(period.net_profit));
+  const tone = period.passed === true ? "good" : period.passed === false ? "bad" : "warn";
+  const dates = period.from || period.to ? `<small>${escapeHtml(`${period.from || ""} to ${period.to || ""}`.trim())}</small>` : "";
+  return `<span class="recent-${tone}">${escapeHtml(parts.join(" · ") || (period.error ? "Did not run" : "no result"))}</span><small>${period.trades != null ? `${period.trades} trades · ` : ""}${period.passed === true ? "passes" : period.passed === false ? "misses" : "not judged"}</small>${dates}`;
+}
+
+// A row of the library table. The Not tested table adds the three full-data periods (untestedRow).
 function libraryRow(row) {
+  return libraryCells(row, false);
+}
+
+function untestedRow(row) {
+  return libraryCells(row, true);
+}
+
+function libraryCells(row, withPeriods) {
   const shown = atSize(row);
   const full = fullSize(row);
   const tip = escapeHtml(libraryRowTip(row));
@@ -2550,6 +2790,7 @@ function libraryRow(row) {
     ? `${escapeHtml(shown.size)}<small>signals on the ${escapeHtml(row.signals_on || row.contract_label || "")} chart</small>`
     : (measured ? "<small>its own contract</small>" : "");
   const repriced = row.repriced ? `<small title="Measured in full-size dollars before the trades were counted on the micro. The dollars are a tenth of each move at the micro commission; the profit factor, win rate and weeks are as first measured.">Re-priced from the full-size result</small>` : "";
+  const periods = withPeriods ? Object.values(periodNames()).map((name) => `\n    <td>${periodCell(row, name)}</td>`).join("") : "";
   return `<tr data-library="${escapeHtml(row.id)}" data-contract="${escapeHtml(row.contract)}">
     <td>${escapeHtml(row.title)}</td>
     <td>${escapeHtml(row.fails ? `Fails: ${row.fails}` : (row.kind || (row.target_met ? "Target met" : "Under the target")))}${repriced}</td>
@@ -2568,6 +2809,9 @@ function libraryRow(row) {
     <td>${row.biggest_loser == null ? "" : money(row.biggest_loser)}</td>
     <td>${escapeHtml(row.months)}</td>
     <td>${recentCell(row)}</td>
+    <td>${shapeCell(row)}</td>
+    <td>${escapeHtml(windowsText(row))}</td>
+    <td>${yearNowCell(row)}</td>${periods}
     <td>${escapeHtml(row.added_at || "")}</td>
     <td><button type="button" class="row-delete" data-delete="${escapeHtml(row.id)}" data-contract="${escapeHtml(row.contract)}">Delete</button></td>
   </tr>`;
@@ -3153,7 +3397,7 @@ document.querySelector("#untested-table").addEventListener("click", (event) => {
   if (sort) {
     const key = sort.dataset.sort;
     if (state.untestedSort.key === key) state.untestedSort.dir = state.untestedSort.dir === "asc" ? "desc" : "asc";
-    else state.untestedSort = { key, dir: key === "title" ? "asc" : "desc" };
+    else state.untestedSort = { key, dir: libraryTextKey(key) ? "asc" : "desc" };
     renderUntested();
     return;
   }
@@ -3172,7 +3416,7 @@ document.querySelector("#library-table").addEventListener("click", (event) => {
   if (sort) {
     const key = sort.dataset.sort;
     if (state.librarySort.key === key) state.librarySort.dir = state.librarySort.dir === "asc" ? "desc" : "asc";
-    else state.librarySort = { key, dir: key === "title" ? "asc" : "desc" };
+    else state.librarySort = { key, dir: libraryTextKey(key) ? "asc" : "desc" };
     renderLibrary();
     return;
   }
@@ -3186,6 +3430,224 @@ document.querySelector("#library-table").addEventListener("click", (event) => {
 });
 document.querySelector("#library-contract").addEventListener("change", renderLibrary);
 document.querySelector("#library-search").addEventListener("input", renderLibrary);
+
+// "Test on the full data set" (owner, 2026-12-18): the Not tested rows on the page are run on the older bars research
+// never saw. The desk answers at once; the per-period cells fill in as the page re-reads the library while it runs.
+// What the last click left out, kept beside the desk's status line until the next click.
+let fullTestSkippedNote = "";
+document.querySelector("#untested-full-test")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const status = document.querySelector("#untested-full-status");
+  const chosen = visibleUntestedIds();
+  const ids = chosen.ids;
+  fullTestSkippedNote = fullTestSkippedText(chosen);
+  if (!ids.length) {
+    if (status) status.textContent = fullTestSkippedNote ? `No row shown can be tested. ${fullTestSkippedNote}` : "No row is shown to test. Pick a contract that has rows on the Not tested list.";
+    return;
+  }
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/library/full-test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (status) {
+      if (response.status === 404) status.textContent = "The full-data test is not on this desk yet; restart the desk after the update.";
+      else if (!response.ok) status.textContent = typeof body.detail === "string" && body.detail ? body.detail : "The full-data test did not start.";
+      else if (body.started === false) status.textContent = body.detail || "The full-data test is already running.";
+      else status.textContent = `Testing ${ids.length} ${ids.length === 1 ? "row" : "rows"} on the full data set; the periods fill in row by row and the board reports when it is done.${fullTestSkippedNote ? ` ${fullTestSkippedNote}` : ""}`;
+    }
+  } catch (error) {
+    if (status) status.textContent = "The full-data test did not reach the desk. Try the button again.";
+  } finally {
+    button.disabled = false;
+  }
+  ensureLibrary(true);
+});
+
+// One line about the full-data test from GET /api/library/full-test ({running, started_at, finished_at, total, done,
+// current, results: [{id, verdict, filed, periods, reason}], error}): running or not, how far, and the last results.
+function fullTestStatusText(test) {
+  if (test === null || test === undefined || test.missing) return "The full-data test is not on this desk yet.";
+  if (typeof test !== "object") return "";
+  if (test.failed) return `The full-data test status could not be read: ${test.failed}; see the Systems Administrator board.`;
+  const results = Array.isArray(test.results) ? test.results : [];
+  const count = (word) => results.filter((item) => String(item?.verdict || "").startsWith(word)).length;
+  const total = Number(test.total);
+  const done = Number(test.done);
+  const parts = [];
+  if (test.running) {
+    parts.push(Number.isFinite(total) && total > 0 && Number.isFinite(done) ? `Testing on the full data set: ${done} of ${total} rows done.` : "Testing on the full data set.");
+    if (test.current) parts.push(`Now: ${test.current}.`);
+  } else if (test.finished_at || test.started_at) {
+    parts.push(`Last full-data test ${test.finished_at ? `finished ${test.finished_at}` : `started ${test.started_at}`}${results.length ? ` on ${results.length} ${results.length === 1 ? "row" : "rows"}` : ""}.`);
+    if (results.length) parts.push(`${count("Passed")} passed every period and moved to the library, ${count("Failed")} failed a period, ${count("Skipped") + count("Not run")} skipped or not run.`);
+  } else {
+    parts.push("The full-data test has not been run yet.");
+  }
+  if (test.error) parts.push(`Error: ${test.error}`);
+  if (typeof test.detail === "string" && test.detail) parts.push(test.detail);
+  return parts.join(" ");
+}
+
+function renderFullTestStatus() {
+  const status = document.querySelector("#untested-full-status");
+  const button = document.querySelector("#untested-full-test");
+  if (!status) return;
+  const test = state.fullTest;
+  // A message the button just wrote stays until the desk's own status says something.
+  if (test && typeof test === "object" && (test.running || test.finished_at || test.started_at || test.error || test.failed)) {
+    status.textContent = `${fullTestStatusText(test)}${fullTestSkippedNote ? ` ${fullTestSkippedNote}` : ""}`;
+  } else if (!status.textContent) {
+    status.textContent = fullTestStatusText(test);
+  }
+  if (button) button.disabled = Boolean(test && typeof test === "object" && test.running);
+}
+
+// When each instrument is busy (owner, 2026-12-18): the volume clock's rows, sortable by every heading.
+const volumeClockState = { sort: { key: "busiest_hour_share", dir: "desc" } };
+const VOLUME_CLOCK_LOW_FIRST = new Set(["root"]);
+
+function volumeClockValue(row, key) {
+  return row[key] ?? null;
+}
+
+function clockShare(hours, share) {
+  if (!hours) return "";
+  return `${escapeHtml(hours)}${share == null ? "" : `<small>${escapeHtml(String(share))}% of the day</small>`}`;
+}
+
+function volumeClockRow(row) {
+  const measured = row.measured_at ? new Date(Number(row.measured_at) * 1000) : null;
+  const when = measured && !Number.isNaN(measured.getTime()) ? measured.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  return `<tr>
+    <td>${escapeHtml(row.root || "")}${row.error ? `<small>${escapeHtml(String(row.error))}</small>` : ""}</td>
+    <td>${clockShare(row.busiest_hour, row.busiest_hour_share)}</td>
+    <td>${clockShare(row.second_hour, row.second_hour_share)}</td>
+    <td>${clockShare(row.third_hour, row.third_hour_share)}</td>
+    <td>${clockShare(row.busiest_half_hour, row.busiest_half_hour_share)}</td>
+    <td>${row.evening_share == null ? "" : `${escapeHtml(String(row.evening_share))}%`}</td>
+    <td>${row.day_share == null ? "" : `${escapeHtml(String(row.day_share))}%`}</td>
+    <td>${row.sessions ?? ""}</td>
+    <td>${escapeHtml(when)}</td>
+  </tr>`;
+}
+
+function renderVolumeClock() {
+  const body = document.querySelector("#volume-clock-table tbody");
+  const status = document.querySelector("#volume-clock-status");
+  if (!body) return;
+  const rows = state.volumeClock;
+  const note = sideTableNote(rows, "The volume clock");
+  if (note) {
+    body.innerHTML = "";
+    if (status) status.textContent = note;
+    return;
+  }
+  const shown = (rows || []).slice();
+  sortBy(shown, volumeClockState.sort, volumeClockValue);
+  markSorted("#volume-clock-table", volumeClockState.sort);
+  body.innerHTML = shown.map(volumeClockRow).join("");
+  if (status) {
+    status.textContent = shown.length
+      ? `${shown.length} instruments measured over the newest year of 5-minute bars. The search keeps a window's start inside the busiest hours and the evening open.`
+      : "The volume clock has not been measured yet. It measures ten minutes after the desk starts, then once a week; Measure again now runs it at once.";
+  }
+}
+
+document.querySelector("#volume-clock-table thead")?.addEventListener("click", (event) => {
+  const th = event.target.closest("th[data-sort]");
+  if (!th) return;
+  const key = th.dataset.sort;
+  if (volumeClockState.sort.key === key) volumeClockState.sort.dir = volumeClockState.sort.dir === "asc" ? "desc" : "asc";
+  else volumeClockState.sort = { key, dir: VOLUME_CLOCK_LOW_FIRST.has(key) ? "asc" : "desc" };
+  renderVolumeClock();
+});
+document.querySelector("#volume-clock-refresh")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const status = document.querySelector("#volume-clock-status");
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/volume-clock/refresh", { method: "POST" });
+    const body = await response.json().catch(() => ({}));
+    if (status) status.textContent = body.started === false ? (body.detail || "The volume clock is being measured already.") : "Measuring the volume clock; the table fills in when it is done.";
+  } catch (error) {
+    if (status) status.textContent = "The volume clock did not reach the desk. Try the button again.";
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// Instruments (owner, 2026-12-18): every research instrument and where it stands, from GET /api/instruments.
+// The desk's order is the owner's: win rate first, then more trades, the waiting time last; a click re-sorts.
+const instrumentsState = { sort: { key: "best_win_rate", dir: "desc" } };
+const INSTRUMENTS_LOW_FIRST = new Set(["root", "best_id", "waiting_days"]);
+
+function instrumentsValue(row, key) {
+  if (key === "has_passing" || key === "under_bar_now") return row[key] ? 1 : 0;
+  if (key === "best_id") return row.best_title || row.best_id || "";
+  return row[key] ?? null;
+}
+
+// One instrument of GET /api/instruments: {root, has_passing, rows, best_id, best_title, best_contract, best_timeframe,
+// best_win_rate, best_trades, best_passes, last_remeasured, under_bar_now (a count of rows), last_touched, last_by,
+// waiting_days, in_round, next}. The row opens the best strategy's script.
+function instrumentRow(row) {
+  const root = String(row.root || "");
+  const best = row.best_title || row.best_id || "";
+  const under = Number(row.under_bar_now) || 0;
+  const rows = Number(row.rows) || 0;
+  return `<tr${row.best_id ? ` data-library="${escapeHtml(row.best_id)}" data-contract="${escapeHtml(row.best_contract || `${root}1!`)}"` : ""}>
+    <td>${escapeHtml(root)}${row.in_round === false ? "<small>not in the round</small>" : row.next != null ? `<small>next #${escapeHtml(String(row.next))} in the round</small>` : ""}</td>
+    <td>${row.has_passing ? `<span class="recent-good">Yes</span>` : `<span class="recent-warn">None yet</span>`}${rows ? `<small>${rows} ${rows === 1 ? "row" : "rows"} filed</small>` : ""}</td>
+    <td>${escapeHtml(best)}${row.best_timeframe ? `<small>${escapeHtml(row.best_timeframe)}${row.best_id && row.best_passes === false ? " · does not pass the boxes" : ""}</small>` : ""}</td>
+    <td>${row.best_win_rate == null ? "" : `${row.best_win_rate}%`}</td>
+    <td>${row.best_trades ?? ""}</td>
+    <td>${under ? `<span class="recent-bad">${under} under the bar</span>` : row.last_remeasured ? `<span class="recent-good">Meets the boxes</span>` : ""}</td>
+    <td>${escapeHtml(row.last_remeasured || "")}</td>
+    <td>${escapeHtml(row.last_touched || "")}${row.last_by ? `<small>${escapeHtml(String(row.last_by))}</small>` : ""}</td>
+    <td>${row.waiting_days == null ? "" : `${row.waiting_days} ${Number(row.waiting_days) === 1 ? "day" : "days"}`}</td>
+  </tr>`;
+}
+
+function renderInstruments() {
+  const body = document.querySelector("#instruments-table tbody");
+  const status = document.querySelector("#instruments-status");
+  if (!body) return;
+  const rows = state.instruments;
+  const note = sideTableNote(rows, "The instrument round");
+  if (note) {
+    body.innerHTML = "";
+    if (status) status.textContent = note;
+    return;
+  }
+  // The owner's order first, so rows equal on the clicked column keep it (the sort is stable).
+  const shown = (rows || []).slice().sort((a, b) => ((b.best_win_rate ?? -1) - (a.best_win_rate ?? -1)) || ((b.best_trades ?? -1) - (a.best_trades ?? -1)) || ((a.waiting_days ?? 1e9) - (b.waiting_days ?? 1e9)));
+  sortBy(shown, instrumentsState.sort, instrumentsValue);
+  markSorted("#instruments-table", instrumentsState.sort);
+  body.innerHTML = shown.map(instrumentRow).join("");
+  if (status) {
+    const passing = shown.filter((row) => row.has_passing).length;
+    status.textContent = shown.length
+      ? `${shown.length} instruments; ${passing} with a passing strategy, ${shown.length - passing} without. The creation team takes an instrument without one first, then the one that has waited longest.`
+      : "No instrument is listed yet.";
+  }
+}
+
+document.querySelector("#instruments-table")?.addEventListener("click", (event) => {
+  const th = event.target.closest("th[data-sort]");
+  if (th) {
+    const key = th.dataset.sort;
+    if (instrumentsState.sort.key === key) instrumentsState.sort.dir = instrumentsState.sort.dir === "asc" ? "desc" : "asc";
+    else instrumentsState.sort = { key, dir: INSTRUMENTS_LOW_FIRST.has(key) ? "asc" : "desc" };
+    renderInstruments();
+    return;
+  }
+  const row = event.target.closest("tr[data-library]");
+  if (row) openStrategy(row.dataset.library, "library", row.dataset.contract);
+});
 document.querySelector("#indicators-search").addEventListener("input", renderIndicators);
 document.querySelector("#indicators-kind").addEventListener("change", renderIndicators);
 document.querySelector("#indicators-table").addEventListener("click", (event) => {
@@ -3357,6 +3819,11 @@ function acceptanceSaved(rules) {
   if (rules.use_factor) on.push(`its profit factor is above ${rules.profit_factor}`);
   if (rules.use_win_rate) on.push(`at least ${rules.win_rate}% of its trades win`);
   if (rules.use_trades !== false) on.push(`it takes at least ${rules.min_trades} trades a year`);
+  // The one-shot 2-to-1 rules (owner, 2026-12-18); a desk that does not send them yet says nothing about them.
+  if (rules.use_bracket && rules.bracket != null) on.push(`its target is at least ${rules.bracket} times its stop`);
+  if (rules.use_stop_cap && rules.stop_cap != null) on.push(`no stop is above ${wholeDollars(rules.stop_cap)} on a full-size contract`);
+  if (rules.use_realised && rules.realised != null) on.push(`its average win is at least ${rules.realised} times its average loss`);
+  if (rules.use_shape) on.push("it keeps the shape: at most two windows, two entries a window, three a day, no retry after a win");
   const size = rules.max_micros != null
     ? ` The dollars are at the solved size, at most ${rules.max_micros} micros${rules.micro_commission == null ? "" : ` at ${money(rules.micro_commission)} a side`}.`
     : "";
@@ -3371,7 +3838,7 @@ acceptanceForm.addEventListener("invalid", (event) => {
   const note = document.querySelector("#acceptance-note");
   if (!note) return;
   note.classList.remove("saved");
-  note.textContent = "Those numbers were not saved. Use a profit of 0 or more, a profit factor above 0, a win rate from 0 to 100, at least 1 trade, a risk on one trade and a drawdown above 0, a commission of 0 or more, and 1 to 100 micros.";
+  note.textContent = "Those numbers were not saved. Use a profit of 0 or more, a profit factor above 0, a win rate from 0 to 100, at least 1 trade, a risk on one trade and a drawdown above 0, a commission of 0 or more, 1 to 100 micros, a bracket of 1 or more, a stop cap from $10 to $1,000, and a realised ratio above 0.";
 }, true);
 acceptanceForm.addEventListener("submit", async (event) => {
   event.preventDefault();

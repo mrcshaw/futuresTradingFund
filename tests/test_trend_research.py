@@ -50,21 +50,14 @@ class CreationTargetTests(unittest.TestCase):
         delta_core._rounds.clear()
         self.addCleanup(delta_core._rounds.clear)
 
-    def test_every_other_turn_writes_for_a_trending_instrument(self):
-        with mock.patch("futuresfund.delta_core.uncovered", return_value=["ES", "GC", "NQ"]), \
-             mock.patch("futuresfund.learn.research_instruments", return_value=["ES", "GC", "NQ", "MBT"]), \
+    def test_the_round_picks_the_instrument_and_the_trend_no_longer_steers_it(self):
+        # Since 2026-12-18 (the one-shot plan) the instrument round decides (instrument_round.next_root) and the
+        # every-other-turn trending pick is gone: the trend researcher runs on its own.
+        with mock.patch("futuresfund.instrument_round.next_root", return_value="GC") as pick, \
              mock.patch("futuresfund.trend_blend.sides_in_use", return_value={"MBT": "short"}):
-            picks = [delta_core.next_target("5m") for _ in range(4)]
-        self.assertEqual(picks[0], "MBT")
-        self.assertEqual(picks[2], "MBT")
-        self.assertNotEqual(picks[1], "MBT")
-
-    def test_no_trend_keeps_the_old_turns(self):
-        with mock.patch("futuresfund.delta_core.uncovered", return_value=["ES", "GC", "NQ"]), \
-             mock.patch("futuresfund.learn.research_instruments", return_value=["ES", "GC", "NQ", "MBT"]), \
-             mock.patch("futuresfund.trend_blend.sides_in_use", return_value={}):
             picks = [delta_core.next_target("5m") for _ in range(3)]
-        self.assertEqual(sorted(picks), ["ES", "GC", "NQ"])
+        self.assertEqual(picks, ["GC", "GC", "GC"])
+        self.assertEqual(pick.call_args_list, [mock.call("5m")] * 3)
 
     def test_the_prompt_names_the_trend(self):
         with mock.patch("futuresfund.trend_blend.sides_in_use", return_value={"MBT": "short"}):

@@ -29,7 +29,9 @@ LIBRARY_ENGINE = "pinets-1"
 OBJECTIVE_TAG = "micro-ratio"   # how the shelf is folded and sorted; see objective.py (objective.stamp adds the headquarters figures)
 _RESEARCH_ROOT = {"ES1!": "ES", "NQ1!": "NQ", "MNQ1!": "MNQ", "MES1!": "MES", "GC1!": "GC", "M2K1!": "M2K", "YM1!": "YM",
                   "SI1!": "SI", "CL1!": "CL", "HG1!": "HG", "MBT1!": "MBT",
-                  "PA1!": "PA", "PL1!": "PL"}
+                  "PA1!": "PA", "PL1!": "PL",
+                  # Back in the round since 2026-12-18 (roster.ENGINE_ROOTS): their rows are labelled and measured like the rest.
+                  "NG1!": "NG", "LE1!": "LE", "GF1!": "GF"}
 _NOTES = Path(__file__).resolve().parent / "researchNotes"
 _CACHE: dict = {"stamp": None, "rows": [], "index_mtime": None}
 _INDEX_LOCK = threading.Lock()
@@ -48,6 +50,10 @@ _NAMED = (
     ("MBT1!", "Micro bitcoin", ("bitcoin", "btc", "mbt")),
     ("PA1!", "Palladium", ("palladium",)),
     ("PL1!", "Platinum", ("platinum",)),
+    ("NG1!", "Natural gas", ("ng", "natgas", "natural gas")),
+    # Feeder before live: "cattle" alone is the live cattle market, so a feeder title has to be read first.
+    ("GF1!", "Feeder cattle", ("gf", "feeder", "feeder cattle")),
+    ("LE1!", "Live cattle", ("le", "cattle", "live cattle")),
     ("ES1!", "ES", ("es",)),
 )
 _DEFAULT = ("ES1!", "ES")
@@ -180,8 +186,18 @@ def recent_verdict(windows: dict) -> str:
 
 
 def _with_recent(row: dict, recent: dict) -> dict:
-    found = recent.get(f"{row.get('id')}|{row.get('contract')}")
-    return dict(row, recent=found) if found else row
+    """The row with its recent check (`recent`) and the weekly newest-year re-measure (`year_now`, library_week)
+    attached for the page. A row neither has measured is returned as it is."""
+    key = f"{row.get('id')}|{row.get('contract')}"
+    found = recent.get(key)
+    out = dict(row, recent=found) if found else row
+    try:
+        from futuresfund.library_week import year_results
+
+        year = year_results().get(key)
+    except Exception:
+        year = None
+    return dict(out, year_now=year) if year else out
 
 
 def recheck_recent(slot: int = 3, cancel=None) -> dict:
@@ -204,6 +220,14 @@ def recheck_recent(slot: int = 3, cancel=None) -> dict:
             break
         contract = str(row.get("contract") or "")
         root = _RESEARCH_ROOT.get(contract)
+        if not root and contract:
+            # A contract this table does not name (a chart folder added later): the desk's own roots know it.
+            from futuresfund.contracts import root_of as contract_root
+
+            try:
+                root = contract_root(contract)
+            except ValueError:
+                root = None
         timeframe = str(row.get("timeframe") or "")
         script = library_script(str(row.get("id") or ""), contract) if root else None
         if not script or timeframe not in {"2m", "5m", "15m", "1h"}:
@@ -346,6 +370,45 @@ def record_profitable(entry: dict) -> bool:
         return any(row.get("id") == entry.get("id") and row.get("primary") for row in shown)
 
 
+def record_full_test(strategy_id: str, periods: dict, contract: str | None = None) -> dict:
+    """Write the owner's full-data test (full_data_test) on the waiting row and, when every period passed, move it to the shelf.
+
+    The periods are kept on the row as `periods`, beside the filing year's figures, which stay the headline;
+    `full_tested_at` says when. A row whose periods all passed is filed through record_profitable with
+    full_dataset True and window "full dataset" and leaves the Not tested list; _merge_untested does not bring
+    it back, because a full-dataset row is not measured_on_one_year. A row that failed a period stays on the
+    list with its periods, so the owner sees how close it came. Returns {"stored", "filed", "detail"}.
+    """
+    passed = bool(periods) and all(isinstance(item, dict) and item.get("passed") for item in periods.values())
+
+    def same(row: dict) -> bool:
+        return row.get("id") == strategy_id and (not contract or row.get("contract") == contract)
+
+    with _INDEX_LOCK:
+        rows = _load_untested()
+        if rows is None:
+            return {"stored": False, "filed": False, "detail": "The Not tested list could not be read, so nothing was written."}
+        row = next((item for item in rows if same(item)), None)
+        if row is None:
+            return {"stored": False, "filed": False, "detail": "The row is not on the Not tested list."}
+        row["periods"] = periods
+        row["full_tested_at"] = _filed_at()
+        _write_untested(rows)
+        entry = dict(row, full_dataset=True, window="full dataset")
+    if not passed:
+        failed = [name for name, item in periods.items() if not (isinstance(item, dict) and item.get("passed"))]
+        return {"stored": True, "filed": False, "detail": f"Failed {', '.join(failed)}; the row stays on the Not tested list."}
+    # record_profitable takes the lock itself, and the shelf judges the filing year's figures (library_ready).
+    if not record_profitable(entry):
+        return {"stored": True, "filed": False,
+                "detail": "Every period passed, but the shelf did not take the row: its filing year does not pass today's acceptance or a better version of the same name holds the slot."}
+    with _INDEX_LOCK:
+        rows = _load_untested()
+        if rows is not None:
+            _write_untested([item for item in rows if not same(item)])
+    return {"stored": True, "filed": True, "detail": "Every period passed; the row is on the library shelf, measured on the full data set."}
+
+
 def measured_on_one_year(row: dict | None) -> bool:
     """True when this result has not been run on the five-year download.
 
@@ -460,10 +523,17 @@ def record_untested(entry: dict) -> bool:
     again, and neither is a run no better (profit / drawdown) than a passing one already
     filed for the same name, contract and timeframe. A better run takes that one's place,
     and the one it replaces goes to the deleted archive (owner, 2026-12-15).
+
+    A run from a re-opened search (library_week: the old row's values fell under the bar on the newest
+    year) keeps the old row and is filed beside it: `reopened_from` names the old row's id and is part of
+    the slot key (_shelf_key), so neither row takes the other's place.
     """
     if not measured_on_one_year(entry):
         return False
     stored = _stamp_untested(entry)
+    reopened = str(stored.get("reopened_from") or _reopened_from(stored) or "")
+    if reopened:
+        stored["reopened_from"] = reopened
     if not _has_script(stored):
         return False
     if not _accepted_untested(stored):
@@ -892,7 +962,9 @@ def recheck_library(slot: int = 3) -> dict:
     dropped = []
     tested_from = ""
     for row in rows:
-        if row.get("kind") == "Added":
+        # A hand-added row stays as it is, and so does a row the owner's full-data test moved here (full_dataset True,
+        # record_full_test): its only copy is on the shelf, so dropping it would delete it (nothing is deleted).
+        if row.get("kind") == "Added" or row.get("full_dataset") is True:
             kept.append(row)
             continue
         root = _RESEARCH_ROOT.get(str(row.get("contract") or ""), "ES")
@@ -1039,9 +1111,20 @@ def risk_slot(row: dict) -> str:
     return "over $1,000"
 
 
-def _shelf_key(row: dict) -> tuple[str, str, str]:
-    """One slot per strategy name on a contract and timeframe."""
-    return (strategy_family(row), str(row.get("contract") or ""), str(row.get("timeframe") or ""))
+def _shelf_key(row: dict) -> tuple[str, str, str, str]:
+    """One slot per strategy name on a contract and timeframe. A row a re-opened search filed (reopened_from, the old
+    row's id) has its own slot beside the old row's, so the two stay side by side."""
+    return (strategy_family(row), str(row.get("contract") or ""), str(row.get("timeframe") or ""), str(row.get("reopened_from") or ""))
+
+
+def _reopened_from(row: dict) -> str:
+    """The old row's id when this row's script is a re-opened copy (library_week writes the note); blank otherwise."""
+    try:
+        from futuresfund.library_week import reopened_from
+
+        return reopened_from(str(row.get("file") or ""))
+    except Exception:
+        return ""
 
 
 def shelf_rows(rows: list[dict]) -> list[dict]:
@@ -1487,6 +1570,8 @@ def _passed_entry(data: dict, path: Path, row: dict) -> dict | None:
 
     # The contract the trades are counted on, the size and the ratio travel with the dollars, and so do the weeks.
     entry.update({key: row[key] for key in ("weekly", *ROW_KEYS) if row.get(key) is not None})
+    # So do the shape of the trades and the data holes (owner, 2026-12-18), when the run measured them.
+    entry.update({key: row[key] for key in ("shape", "holes") if row.get(key)})
     if not _has_script(entry) or not measured_on_one_year(entry):
         return None
     return entry

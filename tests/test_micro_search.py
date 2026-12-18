@@ -124,10 +124,12 @@ class ChartListTests(unittest.TestCase):
             {"timeframe": "5m", "label": "5-minute"},
             {"timeframe": "15m", "label": "15-minute"},
         )
+        # The instrument round's order is its own test (test_instrument_round); here the research list is kept as it is.
         with mock.patch("futuresfund.roster.CHART_DESKS", desks), \
                 mock.patch("futuresfund.roster.ENGINE_ROOTS", ("ES", "GC", "NQ", "YM")), \
                 mock.patch("futuresfund.charts.chart_roots", lambda: ["ES", "GC", "MES", "MNQ", "NQ", "YM"]), \
-                mock.patch("futuresfund.learn.research_instruments", return_value=["ES", "GC", "NQ", "YM"]):
+                mock.patch("futuresfund.learn.research_instruments", return_value=["ES", "GC", "NQ", "YM"]), \
+                mock.patch("futuresfund.instrument_round.order", lambda roots, timeframe=None: list(roots)):
             pairs = [(root, desk["timeframe"]) for root, desk in learn._spare_charts()]
         self.assertEqual(pairs, [(root, chart) for root in ("ES", "GC", "NQ", "YM") for chart in ("5m", "15m")])
 
@@ -385,9 +387,12 @@ class SolvedSizeTests(_TempBook):
         self.assertFalse(learn._meets_profit_acceptance(week))
         self.assertTrue(learn._opening_is_best([{**week, "stage_days": 7, "params": {"stop_dollars": 1000.0}}]))
 
-    def test_no_profit_counts_while_the_profit_box_is_off(self):
+    def test_the_pass_counts_while_the_profit_box_is_off(self):
+        # With the profit box off (the one-shot profile) the gate is the window's pass, so a passing opening run keeps
+        # its own stop and take profit (owner, 2026-12-18); a losing one does not.
         self.save({**SAVED, "use_profit": False})
-        self.assertFalse(learn._meets_profit_acceptance(_micro_row(800.0, 90.0)))
+        self.assertTrue(learn._meets_profit_acceptance(_micro_row(800.0, 90.0)))
+        self.assertFalse(learn._meets_profit_acceptance(_micro_row(-800.0, 90.0)))
 
     def test_a_row_on_its_own_contract_is_compared_as_it_stands(self):
         own = {"net_profit": 3500.0, "max_drawdown": 400.0, "trades": 60, "stop_dollars": 100.0}
@@ -427,20 +432,30 @@ class TradeCapTests(_TempBook):
 
 class LadderTests(_TempBook):
     BASE = {"stop_dollars": 1250.0, "tp_dollars": 3000.0, "length": 20}
+    INSIDE = {"stop_dollars": 750.0, "tp_dollars": 1500.0, "length": 20}
 
-    def _first_run(self, **source):
+    def _first_run(self, base=None, **source):
         execute, calls = _executor(lambda params: dict(_micro_row(30.0, 40.0, trades=30, days=21)), root="ES", timeframe="5m", **source)
-        learn._search(dict(self.BASE), execute, learn.ACCOUNT_SIZE, 1, None, None, None, stage_days=30)
+        learn._search(dict(base or self.BASE), execute, learn.ACCOUNT_SIZE, 1, None, None, None, stage_days=30)
         return calls[0]
 
-    def test_the_first_search_opens_on_the_first_rung(self):
+    def test_the_first_search_opens_on_the_first_pair_when_the_script_is_off_the_rules(self):
+        # A $1,250 stop is above the $1,000 cap, so the study opens on the first pair: $100 with a $200 take profit.
         first = research_rules.stop_ladder("ES")[0]
         self.assertNotEqual(first, self.BASE["stop_dollars"])
-        self.assertEqual(self._first_run()["stop_dollars"], first)
+        opened = self._first_run()
+        self.assertEqual((opened["stop_dollars"], opened["tp_dollars"]), (first, 2 * first))
+
+    def test_the_first_search_keeps_a_pair_inside_the_rules(self):
+        opened = self._first_run(base=self.INSIDE)
+        self.assertEqual((opened["stop_dollars"], opened["tp_dollars"]), (750.0, 1500.0))
 
     def test_a_stage_that_starts_from_a_passed_stage_keeps_its_stop(self):
+        passed = {7: {"net_profit": 30.0, "params": dict(self.INSIDE), "stage_days": 7}}
+        self.assertEqual(self._first_run(base=self.INSIDE, stage_runs=passed)["stop_dollars"], self.INSIDE["stop_dollars"])
+        # A passed stage's stop above the cap is still held at the cap: no stop above $1,000, anywhere.
         passed = {7: {"net_profit": 30.0, "params": dict(self.BASE), "stage_days": 7}}
-        self.assertEqual(self._first_run(stage_runs=passed)["stop_dollars"], self.BASE["stop_dollars"])
+        self.assertEqual(self._first_run(stage_runs=passed)["stop_dollars"], 1000.0)
 
 
 

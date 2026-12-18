@@ -145,9 +145,9 @@ class SearchTests(unittest.TestCase):
                     None,
                 )
         self.assertEqual(len(trials), 2)
-        # A full-size chart opens at the $100 rung (owner, 2026-11-18), then the stop rises to the next step.
-        self.assertEqual(calls[0]["stop_dollars"], 100.0)
-        self.assertEqual(calls[1]["stop_dollars"], 250.0)
+        # A stop inside the $1,000 cap opens where the script put it (owner, 2026-12-18), then rises to the next rung.
+        self.assertEqual(calls[0]["stop_dollars"], 300.0)
+        self.assertEqual(calls[1]["stop_dollars"], 500.0)
         self.assertEqual(calls[1]["length"], 10)
         self.assertTrue(any("stop rises through" in item["text"] for item in board.snapshot()["messages"]))
 

@@ -192,9 +192,9 @@ class StrategyTeamTests(unittest.TestCase):
         self.assertIn("// ===== RISK =====", fixed)
         self.assertNotIn("// ===== RISK Management=====", fixed)
         self.assertIn('pv                = input.float(50, "Point Value ($)")', fixed)
-        # The shared block opens at the desk defaults: a $500 stop up to the $5,000 cap, and a $750 take profit.
-        self.assertIn('stop_dollars      = input.int(500, "Stop ($)", minval=10, maxval=5000)', fixed)
-        self.assertIn('tp_dollars        = input.int(750, "Take Profit ($)", minval=10)', fixed)
+        # The shared block opens at the desk defaults: a $500 stop up to the $1,000 cap, and a $1,000 take profit (2 to 1).
+        self.assertIn('stop_dollars      = input.int(500, "Stop ($)", minval=10, maxval=1000)', fixed)
+        self.assertIn('tp_dollars        = input.int(1000, "Take Profit ($)", minval=10)', fixed)
         self.assertNotIn("stop_pct", fixed)
         self.assertNotIn("tp_pct", fixed)
         self.assertIn("initial_capital=50000", fixed)
@@ -248,7 +248,7 @@ class StrategyTeamTests(unittest.TestCase):
         self.assertEqual(atr_exit(repaired), "")
         for gone in ("stop_mult", "tp_mult", "atr_len", "ta.atr"):
             self.assertNotIn(gone, repaired)
-        self.assertIn('stop_dollars = input.int(100, "Stop ($)", minval=10, maxval=5000, step=10)', repaired)
+        self.assertIn('stop_dollars = input.int(100, "Stop ($)", minval=10, maxval=1000, step=10)', repaired)
 
     def test_a_script_that_already_stops_on_dollars_is_not_given_a_second_block(self):
         source = "\n".join([
@@ -609,9 +609,10 @@ class CreationPipelineTests(unittest.TestCase):
         self.assertNotIn("Created EMA Band", text)
         self.assertNotIn("Lessons from scripts this creation team", text)
         self.assertIn("Not tested on the full dataset", text)
-        self.assertIn("250 points", text)
-        # The stop is measured on the dollar ladder on the full-size chart, not held to a percent of the account.
-        self.assertIn("On the full-size chart it measures stops of $100, $250, $500, $750, $1,000, $1,500, $2,000, $3,000, $4,000, and $5,000", text)
+        self.assertIn("50 points", text)
+        # The stop is measured on the dollar ladder on the full-size chart, never above $1,000, with the take profit a multiple of it.
+        self.assertIn("On the full-size chart it measures stops of $100, $250, $500, $750, and $1,000", text)
+        self.assertIn("never goes above $1,000 on any chart, crude included", text)
         self.assertNotIn("1.5 percent of the account", text)
         self.assertIn("more than 900 trades", text)
         self.assertIn("last 7 days", text)
@@ -721,7 +722,7 @@ class CreationPipelineTests(unittest.TestCase):
                     mock.patch.object(strategy_team, "TARGETS_PATH", root / "targets.json"), \
                     mock.patch.object(strategy_team, "_ask", ask), \
                     mock.patch("futuresfund.delta_core.coverage", return_value={}), \
-                    mock.patch("futuresfund.delta_core.next_target", return_value="GC"), \
+                    mock.patch("futuresfund.instrument_round.next_root", return_value="GC"), \
                     mock.patch("futuresfund.learn.file_indicators", lambda *args, **kwargs: []), \
                     mock.patch("futuresfund.exemplars.NOTES", root / "researchNotes"):
                 outcome = strategy_team.handoff(Board(), [], "Created EMA Band", desk)
@@ -736,7 +737,7 @@ class CreationPipelineTests(unittest.TestCase):
             self.assertEqual(strategy_team._read_queue(root / "queue.json"), ["created_screen_test.pine"])
             # The studies are on the full-size roots; the next one without a passing core here is GC.
             self.assertEqual(target, ("GC", "5m"))
-            self.assertIn("opening-range strategy for GC on the 5-minute chart", prompts[0])
+            self.assertIn("a one-shot 2-to-1 window strategy for GC on the 5-minute chart", prompts[0])
             self.assertIn("YOUR PART", prompts[0])
 
     def test_a_micro_draft_is_saved_with_the_micro_opening_stop(self):
@@ -770,36 +771,62 @@ class CreationPipelineTests(unittest.TestCase):
                 saved = drafts[0].read_text(encoding="utf-8") if drafts else ""
         self.assertEqual(outcome, "queued")
         self.assertNotIn("ta.atr", saved)
-        self.assertRegex(saved, _re.compile(r"stop_dollars\s*=\s*input\.int\(10\b"))
-        self.assertRegex(saved, _re.compile(r"tp_dollars\s*=\s*input\.int\(50\b"))
+        # The window skeleton's bracket on a micro chart: a $50 stop in each window under the $100 ceiling (2026-12-18).
+        self.assertRegex(saved, _re.compile(r"(?m)^stop_dollars\s*=\s*input\.int\(50\b[^\n]*maxval=100\b"))
+        self.assertRegex(saved, _re.compile(r"(?m)^w2_stop_dollars\s*=\s*input\.int\(50\b[^\n]*maxval=100\b"))
+        self.assertNotIn("tp_dollars", saved)
         prepared = strategy_team.prepare_backtest(saved, "MES")
-        self.assertRegex(prepared, _re.compile(r"stop_dollars\s*=\s*input\.int\(10\b"))
+        self.assertRegex(prepared, _re.compile(r"(?m)^stop_dollars\s*=\s*input\.int\(50\b[^\n]*maxval=100\b"))
 
-    def test_a_new_script_that_is_not_an_opening_range_strategy_is_sent_back(self):
+    def test_a_fill_that_places_its_own_orders_or_breaks_the_window_block_is_sent_back(self):
         from unittest import mock
 
         from futuresfund import strategy_team
         from futuresfund.board import Board
 
-        script = (
+        desk = {"timeframe": "2m", "label": "2-minute", "strategy_developer": "2min strategy developer"}
+        orders = (
+            "Title: Screen Test\n```pine\nlen = input.int(20, \"Len\", minval=5, maxval=200)\n"
+            "long_signal = close > ta.ema(close, len)\nshort_signal = close < ta.ema(close, len)\n"
+            "if long_signal\n    strategy.entry(\"L\", strategy.long)\n```"
+        )
+        signals = (
             "Title: Screen Test\n```pine\nlen = input.int(20, \"Len\", minval=5, maxval=200)\n"
             "long_signal = close > ta.ema(close, len)\nshort_signal = close < ta.ema(close, len)\n```"
         )
-        desk = {"timeframe": "2m", "label": "2-minute", "strategy_developer": "2min strategy developer"}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             with mock.patch.object(strategy_team, "DRAFTS", root / "drafts"), \
                     mock.patch.object(strategy_team, "LESSONS_PATH", root / "creation_lessons.json"), \
                     mock.patch.object(strategy_team, "QUEUE_PATH", root / "queue.json"), \
                     mock.patch.object(strategy_team, "TARGETS_PATH", root / "targets.json"), \
-                    mock.patch.object(strategy_team, "_ask", lambda *args, **kwargs: script), \
+                    mock.patch.object(strategy_team, "_ask", lambda *args, **kwargs: orders), \
                     mock.patch("futuresfund.delta_core.coverage", return_value={}), \
                     mock.patch("futuresfund.exemplars.NOTES", root / "researchNotes"):
                 outcome = strategy_team.handoff(Board(), [], "Created EMA Band", desk, target="ES")
                 lessons = strategy_team.creation_lessons(1)
+                self.assertEqual(outcome, "sent_back")
+                self.assertIn("places or closes orders", str(lessons[-1].get("verdict") or ""))
+                # The template writes the window block itself; the gate speaks only when a built script lost it. Here the
+                # build comes back as the plain signals shape (the confluence checklists' template), a script that compiles
+                # and really has none of the window names, so creation_focus.has_core itself decides.
+                from futuresfund import creation_template
+
+                real_build = creation_template.build
+
+                def lost_window_block(reply, root_name, chart):
+                    built = real_build(reply, root_name, chart)
+                    built["source"] = creation_template.template(built["title"], built["built_from"], built["fill"], root=root_name)
+                    return built
+
+                with mock.patch.object(strategy_team, "_ask", lambda *args, **kwargs: signals), \
+                        mock.patch.object(creation_template, "build", lost_window_block):
+                    outcome = strategy_team.handoff(Board(), [], "Created EMA Band", desk, target="ES")
+                    lessons = strategy_team.creation_lessons(1)
             self.assertEqual(outcome, "sent_back")
             self.assertFalse((root / "drafts").exists() and list((root / "drafts").glob("*.pine")))
-            self.assertIn("not an opening-range strategy", str(lessons[-1].get("verdict") or ""))
+            self.assertIn("window block is missing", str(lessons[-1].get("verdict") or ""))
+            self.assertNotIn("places or closes orders", str(lessons[-1].get("verdict") or ""))
 
     def test_a_developer_writes_from_scratch_from_the_creation_lessons(self):
         import threading

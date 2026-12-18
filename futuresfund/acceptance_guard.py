@@ -10,6 +10,9 @@ $3,000 default. "set this as the acceptance criteria and they better not change.
   (a test run or another program using the same folder) is put back.
 - Each change is written to acceptance_changes.jsonl, posted on the Systems Administrator channel and
   emailed to the owner with why it happened, so the cause can be found.
+- One exception, once (owner, 2026-12-18): at startup a saved box without the current profile's stamp is moved
+  to the profile through the page's own path (move_to_profile, book.migrate_strategy_acceptance) and the board
+  says which boxes moved; a stamped box is never touched.
 """
 
 from __future__ import annotations
@@ -73,15 +76,16 @@ class page_save:
         return False
 
 
-def pin(values: dict, before: dict | None = None) -> None:
-    """Called by the page's save: these numbers are the owner's until the page saves new ones."""
+def pin(values: dict, before: dict | None = None, *, by: str = "the strategy library page", kind: str = "set on the page") -> None:
+    """Called by the page's save: these numbers are the owner's until the page saves new ones. The one-time move
+    of the saved box to a new profile (book.migrate_strategy_acceptance) pins the same way and says so in by and kind."""
     path = pin_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(path.name + ".tmp")
     temp.write_text(json.dumps({"values": values, "saved": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                                "by": "the strategy library page"}, indent=2), encoding="utf-8")
+                                "by": by}, indent=2), encoding="utf-8")
     os.replace(temp, path)
-    record({"kind": "set on the page", "before": before, "after": values})
+    record({"kind": kind, "before": before, "after": values})
 
 
 def _caller() -> list[str]:
@@ -141,7 +145,10 @@ def check() -> dict | None:
 def _words(values: dict | None) -> str:
     if not values:
         return "none saved (the desk would use its defaults: $3,000 profit)"
-    keys = ("min_profit", "profit_factor", "win_rate", "use_win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times")
+    keys = ("min_profit", "use_profit", "profit_factor", "use_factor", "win_rate", "use_win_rate", "min_trades", "risk_cap",
+            "max_fall", "drawdown_times",
+            # The one-shot boxes (owner, 2026-12-18).
+            "bracket", "use_bracket", "stop_cap", "use_stop_cap", "realised", "use_realised", "use_shape")
     return ", ".join(f"{k} {values.get(k)}" for k in keys)
 
 
@@ -167,12 +174,44 @@ def _report(title: str, found, restored: dict, why: str) -> None:
         traceback.print_exc()
 
 
+def move_to_profile(board=None) -> dict | None:
+    """Once, at startup: a saved acceptance box without the current profile's stamp is moved to the profile
+    (book.migrate_strategy_acceptance) and one board line says which boxes moved, from what to what, and that
+    the other saved numbers stayed. Nothing is posted when nothing moved. The answer is the move, or None."""
+    from futuresfund import book as book_module
+
+    move = book_module.migrate_strategy_acceptance()
+    if move is None:
+        return None
+    changed = move.get("changed") or {}
+    if not changed:
+        return move   # the saved values were the profile's already: only the stamp was added
+    today = datetime.now().strftime("%Y-%m-%d")
+    moves = ", ".join(f"{key} from {old} to {new}" for key, (old, new) in changed.items())
+    text = (f"The strategy library page's acceptance boxes were moved to the {book_module.ACCEPTANCE_PROFILE} profile on "
+            f"{today} (owner, 2026-12-18): {moves}. Every other saved number stayed as it was. The boxes now: "
+            f"{_words(move['after'])}. Saving the page keeps them on this profile.")
+    board = board if board is not None else _BOARD["board"]
+    if board is not None:
+        try:
+            board.log("Systems Administrator", text)
+            board.post("Systems Administrator", text, kind="info", channel="Systems Administrator")
+        except Exception:
+            traceback.print_exc()
+    return move
+
+
 def supervise(board=None) -> None:
     if board is not None:
         _BOARD["board"] = board
     if ENFORCE["on"]:
         return
     ENFORCE["on"] = True
+    try:
+        # Before the first check: the saved box moves to the current profile once, through the page's own path.
+        move_to_profile(board)
+    except Exception:
+        traceback.print_exc()
 
     def loop():
         while True:

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Cache-Control" content="no-store" />
   <title>Futures desk</title>
-  <link rel="stylesheet" href="/static/styles.css?v=100" />
+  <link rel="stylesheet" href="/static/styles.css?v=101" />
   <link rel="stylesheet" href="/static/workflow.css?v=4" />
 </head>
 <body>
@@ -833,8 +833,8 @@
         <div class="book-head">
           <div>
             <p class="kicker">Strategy library</p>
-            <h2>Runs with the best profit / drawdown</h2>
-            <p class="role">A script runs on the full-size chart (ES, GC, NQ, YM) for its signals, and its trades are counted on the micro (MES, MGC, MNQ, MYM): a tenth of each price move, at the micro commission in the box below. The size is not searched. It is solved for each result: the most micros that keep the risk on one trade and the drawdown inside the two limits below, never more than the most micros. A run is filed when it has passed the 7, 30, and 90-day tests and the year meets the boxes. At its solved size it makes the profit asked, risks no more than the limit on one trade, stays inside the drawdown, has a profit factor above the box and enough trades, and on the year it loses money in no more of its weeks than the table under the boxes allows. Each test needs the profit and trade boxes pro-rated to its share of a 260-session year, 5, 21, and 64 sessions: the table shows the numbers. The risk on one trade, the drawdown, and the profit factor are the same on every test. The search steers by one number, profit / drawdown, and both lists are ordered by it, highest first. One version of each name stays on each contract and timeframe. A one-year research run stays in the list below until the longer test.</p>
+            <h2>Strategies that passed the full data set</h2>
+            <p class="role">A script runs on the full-size chart (ES, GC, NQ, YM) for its signals, and its trades are counted on the micro (MES, MGC, MNQ, MYM): a tenth of each price move, at the micro commission in the box below. The size is not searched. It is solved for each result: the most micros that keep the risk on one trade and the drawdown inside the two limits below, never more than the most micros. Research sees the newest year of bars only. A run is filed on the Not tested list below when it has passed the 7, 30, and 90-day tests and the year meets the boxes: at least the win rate asked, enough trades, a target at least the bracket times the stop, no stop above the cap ($1,000 on a full-size contract, $100 on a micro), an average win at least the realised ratio times the average loss, and the shape (at most two windows a day, two entries in a window, three a day, no second entry in a window after its first trade won). Each test needs the profit and trade boxes pro-rated to its share of a 260-session year, 5, 21, and 64 sessions: the table shows the numbers. A row moves up here when the owner-run test on the older bars passes every period. Both tables are ordered the owner's way: win rate first, then more trades, time last; click any heading to sort by it, click again to reverse. Shape shows passes or the first rule the row misses; Windows shows when the script may enter; Year now is the weekly re-measure on the newest year with the filed values. One version of each name stays on each contract and timeframe.</p>
           </div>
         </div>
         <div class="library-tools">
@@ -848,22 +848,38 @@
         </div>
         <form id="acceptance-rules" class="rules-form">
           <div class="rule has-pace">
-            <label class="rule-name"><input name="use_profit" type="checkbox" checked /> Profit above, a year at its size ($)</label>
+            <label class="rule-name"><input name="use_profit" type="checkbox" /> Profit above, a year at its size ($)</label>
             <input name="min_profit" type="number" min="0" step="any" value="3000" required />
             <small class="rule-pace" data-pace="min_profit" aria-live="polite"></small>
           </div>
           <div class="rule">
-            <label class="rule-name"><input name="use_factor" type="checkbox" checked /> Profit factor above</label>
+            <label class="rule-name"><input name="use_factor" type="checkbox" /> Profit factor above</label>
             <input name="profit_factor" type="number" min="0.1" step="any" value="1.1" required />
           </div>
           <div class="rule">
             <label class="rule-name"><input name="use_win_rate" type="checkbox" checked /> Win rate at least (%)</label>
-            <input name="win_rate" type="number" min="0" max="100" step="any" value="56" required />
+            <input name="win_rate" type="number" min="0" max="100" step="any" value="43" required />
           </div>
           <div class="rule has-pace">
             <label class="rule-name"><input name="use_trades" type="checkbox" checked /> Trades at least (a year)</label>
-            <input name="min_trades" type="number" min="1" step="1" value="50" required />
+            <input name="min_trades" type="number" min="1" step="1" value="150" required />
             <small class="rule-pace" data-pace="min_trades" aria-live="polite"></small>
+          </div>
+          <div class="rule">
+            <label class="rule-name" title="The target is at least this many times the stop, both fixed when the order is placed"><input name="use_bracket" type="checkbox" checked /> Bracket: target at least × the stop</label>
+            <input name="bracket" type="number" min="1" max="10" step="any" value="2" required aria-label="The target at least this many times the stop" />
+          </div>
+          <div class="rule">
+            <label class="rule-name" title="No stop above this on one full-size contract; a micro takes a tenth"><input name="use_stop_cap" type="checkbox" checked /> Stop at most, full size ($)</label>
+            <input name="stop_cap" type="number" min="10" max="1000" step="10" value="1000" required aria-label="The largest stop in dollars on one full-size contract" />
+          </div>
+          <div class="rule">
+            <label class="rule-name" title="The average winning trade over the average losing trade, as the year measured them"><input name="use_realised" type="checkbox" checked /> Realised: average win at least × the average loss</label>
+            <input name="realised" type="number" min="0.1" max="10" step="any" value="1.7" required aria-label="The average win at least this many times the average loss" />
+          </div>
+          <div class="rule">
+            <label class="rule-name" title="At most two windows a day, two entries in a window, three a day, no second entry in a window on a day after its first trade won, and no data hole inside the window tested"><input name="use_shape" type="checkbox" checked /> Shape: two windows, two entries a window, three a day</label>
+            <small class="rule-pace">One entry and one retry after a stop in each window; never a retry after a win.</small>
           </div>
           <div class="rule">
             <span class="rule-name">Risk on one trade, at most ($)</span>
@@ -923,6 +939,9 @@
               <th data-sort="biggest_loser">Biggest loss</th>
               <th data-sort="months">Months to pass</th>
               <th data-sort="recent_30" title="The strategy run again each day with its filed inputs over the last 30 days, then the last 90 (owner, 2026-12-16). Holding up: both made money. Slipping: the 90 days did, the 30 did not. Failing: the 90 days lost.">Last 30 / 90 days</th>
+              <th data-sort="shape" title="The shape of the year's trades: at most two windows, two entries in a window on one day, three a day, no second entry in a window after its first trade won, no data hole inside the window. Passes, or the first rule it misses.">Shape</th>
+              <th data-sort="windows" title="When the script may enter, New York time: the windows its inputs declare, or the two halves of the trading day when it has no window inputs.">Windows</th>
+              <th data-sort="year_now" title="The weekly re-measure: the script run again on the newest year of bars with its filed values (owner, 2026-12-18). Win rate and net profit; under the bar when it no longer meets the boxes.">Year now</th>
               <th data-sort="added_at">Added</th>
               <th></th>
             </tr>
@@ -934,9 +953,13 @@
           <div>
             <h2>Not tested on the full dataset</h2>
             <p class="hint" id="untested-counts"></p>
-            <p class="role">Research measures the last year. Every number is the backtest as filed, on the chart it ran on, the way the TradingView Strategy Tester shows it; the list is ordered by net profit. A row stays here until you delete it. Months to pass is how long four scripts like this one, traded on micros, need to make the evaluation's $6,000; it is shown, and it is not a rule. Older notes: run the script on the signal chart, and place the orders on that many micros. The risk on one trade, the profit and the drawdown are at that size. Hover the profit to see the same run for one micro, and what the TradingView Strategy Tester shows for the script on the signal chart at one contract. Months to pass is how long a blend of four scripts like this one needs to reach the evaluation's profit target; it is shown, and it is not a rule. A row marked re-priced was measured in full-size dollars before the trades were counted on the micro: its dollars are a tenth of each move at the micro commission, and its profit factor, win rate and weeks are as first measured. A row on its own contract shows its own dollars. A run with more than 900 trades is never filed. The desk does not refuse a script like that: the chart researcher cuts its trades with daily loss and profit limits, a longer cooldown and most trades a day, and asks you when 12 cuts in a row are still over. It is not added to the list above until that full dataset is profitable. A hand-added script stays here too.</p>
+            <p class="role">Research measures the newest year. Every number is the backtest as filed, on the chart it ran on, the way the TradingView Strategy Tester shows it; the list is ordered win rate first, then more trades, time last. A row stays here until you delete it. Test on the full data set runs every row shown that has filed values on a 5m, 15m or 1h chart (a hand-added script and a row on a 2m chart are left out, and the status line counts them) on the bars research never saw, cold from each period's first bar: the year before the research year, the two years before that, and the older years; a row that passes every period moves to the library above, with the filing year's figures kept beside them. The per-period columns fill in row by row while the test runs. Months to pass is how long four scripts like this one, traded on micros, need to make the evaluation's $6,000; it is shown, and it is not a rule. Hover the profit to see the same run for one micro, and what the TradingView Strategy Tester shows for the script on the signal chart at one contract. A row marked re-priced was measured in full-size dollars before the trades were counted on the micro: its dollars are a tenth of each move at the micro commission, and its profit factor, win rate and weeks are as first measured. A row on its own contract shows its own dollars. A run with more than 900 trades is never filed. The desk does not refuse a script like that: the chart researcher cuts its trades with daily loss and profit limits, a longer cooldown and most trades a day, and asks you when 12 cuts in a row are still over. A hand-added script stays here too.</p>
+            <p class="hint" id="untested-full-status" aria-live="polite"></p>
           </div>
-          <button type="button" id="untested-add">Add strategy</button>
+          <div class="library-tools">
+            <button type="button" id="untested-full-test" title="Runs every row shown here with filed values on a 5m, 15m or 1h chart on the three periods of older bars research never saw; a row that passes each one moves to the library">Test on the full data set</button>
+            <button type="button" id="untested-add">Add strategy</button>
+          </div>
         </div>
         <table id="untested-table">
           <thead>
@@ -958,6 +981,12 @@
               <th data-sort="biggest_loser">Biggest loss</th>
               <th data-sort="months">Months to pass</th>
               <th data-sort="recent_30" title="The strategy run again each day with its filed inputs over the last 30 days, then the last 90 (owner, 2026-12-16). Holding up: both made money. Slipping: the 90 days did, the 30 did not. Failing: the 90 days lost.">Last 30 / 90 days</th>
+              <th data-sort="shape" title="The shape of the year's trades: at most two windows, two entries in a window on one day, three a day, no second entry in a window after its first trade won, no data hole inside the window. Passes, or the first rule it misses.">Shape</th>
+              <th data-sort="windows" title="When the script may enter, New York time: the windows its inputs declare, or the two halves of the trading day when it has no window inputs.">Windows</th>
+              <th data-sort="year_now" title="The weekly re-measure: the script run again on the newest year of bars with its filed values (owner, 2026-12-18). Win rate and net profit; under the bar when it no longer meets the boxes.">Year now</th>
+              <th data-sort="period_year_before" title="The full-data test on the year before the research year, cold from its first bar: win rate and net profit. Blank until the test is run.">Year before</th>
+              <th data-sort="period_two_years_before" title="The full-data test on the two years before that: win rate and net profit. Blank until the test is run.">Two years before</th>
+              <th data-sort="period_older_years" title="The full-data test on every older year the desk holds: win rate and net profit. Blank until the test is run.">Older years</th>
               <th data-sort="added_at">Added</th>
               <th></th>
             </tr>
@@ -965,6 +994,47 @@
           <tbody></tbody>
         </table>
         <p class="hint" id="untested-empty"></p>
+        <h3 class="library-subhead">When each instrument is busy</h3>
+        <p class="role">The volume clock: each instrument's share of a day's volume by the hour and the half hour over the newest year of 5-minute bars, measured ten minutes after the desk starts and once a week. The search keeps a window script's start inside these hours, and the developers pick their windows from them. Click any heading to sort by it; click again to reverse.</p>
+        <p class="hint" id="volume-clock-status"></p>
+        <div class="library-tools">
+          <button type="button" class="ghost" id="volume-clock-refresh">Measure again now</button>
+        </div>
+        <table id="volume-clock-table">
+          <thead>
+            <tr>
+              <th data-sort="root">Instrument</th>
+              <th data-sort="busiest_hour_share" title="The hour with the largest share of the day's volume, and that share">Busiest hour</th>
+              <th data-sort="second_hour_share">Second</th>
+              <th data-sort="third_hour_share">Third</th>
+              <th data-sort="busiest_half_hour_share">Busiest half hour</th>
+              <th data-sort="evening_share" title="The share of the day's volume from 18:00 to 01:00 New York">Evening 18:00-01:00</th>
+              <th data-sort="day_share" title="The share of the day's volume from 09:30 to 16:00 New York">Day 09:30-16:00</th>
+              <th data-sort="sessions">Sessions</th>
+              <th data-sort="measured_at">Measured</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <h3 class="library-subhead">Instruments</h3>
+        <p class="role">Every research instrument and where it stands: whether it has a strategy that passes the boxes, its best one, the weekly re-measure on the newest year, and how long it has waited for research. The creation team takes the instrument with no passing strategy first, then the one that has waited longest. Ordered win rate first, then more trades, waiting time last; click any heading to sort by it.</p>
+        <p class="hint" id="instruments-status"></p>
+        <table id="instruments-table">
+          <thead>
+            <tr>
+              <th data-sort="root">Instrument</th>
+              <th data-sort="has_passing" title="Whether a strategy on this instrument passes the acceptance boxes, on either list">Passing strategy</th>
+              <th data-sort="best_id" title="The best passing strategy on this instrument; click the row to open its script">Best</th>
+              <th data-sort="best_win_rate">Win rate</th>
+              <th data-sort="best_trades">Trades</th>
+              <th data-sort="under_bar_now" title="The best strategy no longer meets the boxes on the newest year, so its values are being searched again">Under the bar now</th>
+              <th data-sort="last_remeasured">Re-measured</th>
+              <th data-sort="last_touched" title="When a study or a draft for this instrument last started">Last studied</th>
+              <th data-sort="waiting_days" title="Days since a study or a draft for this instrument last started">Waiting</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
       </section>
       <section class="book" id="indicators" hidden>
         <div class="book-head">
@@ -1166,7 +1236,7 @@
     </div>
   </div>
   <div id="agent-tip" class="agent-tip" hidden></div>
-  <script type="module" src="/static/workflow.js?v=19"></script>
-  <script type="module" src="/static/app.js?v=223"></script>
+  <script type="module" src="/static/workflow.js?v=20"></script>
+  <script type="module" src="/static/app.js?v=224"></script>
 </body>
 </html>

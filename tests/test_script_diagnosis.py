@@ -901,9 +901,10 @@ class BriefTests(unittest.TestCase):
         self.assertIn("This script failed the 7-day stage.", text)
         self.assertIn("reads these inputs: tp_dollars", text)
         self.assertIn("Closed by: SL 5 trades", text)
-        # The full-size stop ladder: every dollar stop opens at $500 and rises to $5,000 (owner, 2026-11-13).
-        self.assertIn("On the full-size chart every dollar stop starts at $100", text)
-        self.assertIn("$100, $250, $500, $750, $1,000, $1,500, $2,000, $3,000, $4,000, and $5,000", text)
+        # The full-size stop ladder: a script's own pair is kept under the $1,000 cap, else the stop opens at $100 and the
+        # search walks the pairs of the ladder (owner, 2026-12-18).
+        self.assertIn("otherwise it opens at $100", text)
+        self.assertIn("$100, $250, $500, $750, and $1,000", text)
         self.assertNotIn("$6,000", text)
         self.assertNotIn("starts at $2,000", text)
         self.assertNotIn("starts at $1,000", text)
@@ -921,7 +922,7 @@ class BriefTests(unittest.TestCase):
         # The full-size ladder now opens at $500, so the $50 is matched as a whole number.
         self.assertNotRegex(sent["system"], r"stop of \$50(?![\d,])")
         self.assertNotRegex(sent["system"], r"starts at \$50(?![\d,])")
-        self.assertIn("On the full-size chart every dollar stop starts at $100", sent["system"])
+        self.assertIn("otherwise it opens at $100", sent["system"])
 
     def test_a_rewrite_is_written_in_a_second_pass(self):
         from futuresfund import attempt_reason

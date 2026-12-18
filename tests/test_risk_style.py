@@ -8,7 +8,7 @@ from unittest import mock
 
 from futuresfund.backtrader_engine import Bar
 from futuresfund.pine_runtime import compile_pine, run_pine, run_pine_live
-from futuresfund.risk_style import apply, deny, merge_risk, note_risk, suggestions
+from futuresfund.risk_style import RISK_DEFAULTS, apply, deny, merge_risk, note_risk, suggestions
 
 
 def _bars(closes, start=1_788_307_200):
@@ -54,7 +54,8 @@ class RiskStyleTests(unittest.TestCase):
         compile_pine(source)
         held = run_pine(source, _bars([100, 100, 100, 100]), merge_risk({}, "ES"), root="ES", timeframe="2m")
         self.assertEqual(held, [])
-        # The desk stop is $500 and the target $750 on the full-size chart (owner, 2026-11-13): 10 and 15 ES points from the fill.
+        # The desk stop is $500 and the target $1,000 on the full-size chart, a 2-to-1 bracket (owner, 2026-12-18):
+        # 10 and 20 ES points from the fill.
         stopped = run_pine(source, _bars([100, 100, 50, 50]), merge_risk({}, "ES"), root="ES", timeframe="2m")
         self.assertEqual(len(stopped), 1)
         self.assertGreater(stopped[0]["exit_price"], 89)
@@ -62,8 +63,8 @@ class RiskStyleTests(unittest.TestCase):
         self.assertEqual(stopped[0]["pnl"], -500.0)
         targeted = run_pine(source, _bars([100, 100, 200, 200]), merge_risk({}, "ES"), root="ES", timeframe="2m")
         self.assertEqual(len(targeted), 1)
-        self.assertGreater(targeted[0]["exit_price"], 114)
-        self.assertLess(targeted[0]["exit_price"], 116)
+        self.assertGreater(targeted[0]["exit_price"], 119)
+        self.assertLess(targeted[0]["exit_price"], 121)
 
     def test_a_script_without_the_block_still_gets_the_dollar_stop(self):
         source = HEADER + 'if bar_index == 1\n    strategy.entry("Long", strategy.long)\n'
@@ -110,22 +111,32 @@ class RiskStyleTests(unittest.TestCase):
         self.assertGreater(pending["stop"], 89)
         self.assertLess(pending["stop"], 91)
 
-    def test_a_stop_above_5000_is_capped_and_the_target_has_no_maximum(self):
+    def test_a_stop_above_1000_is_capped_and_the_target_has_no_maximum(self):
         from futuresfund.risk_style import merge_risk
 
+        # The desk's own defaults are a 2-to-1 bracket: a $500 stop with a $1,000 take profit, so a script given them
+        # opens the search on its own pair.
+        self.assertEqual((RISK_DEFAULTS["stop_dollars"], RISK_DEFAULTS["tp_dollars"]), (500.0, 1000.0))
+        filled = merge_risk({}, "ES")
+        self.assertEqual((filled["stop_dollars"], filled["tp_dollars"]), (500.0, 1000.0))
+        # The owner's cap (2026-12-18): $1,000 on one full-size contract, $100 on a micro, on every run.
         merged = merge_risk({"stop_dollars": 6400, "tp_dollars": 7000}, "ES")
-        self.assertEqual(merged["stop_dollars"], 5000)
+        self.assertEqual(merged["stop_dollars"], 1000)
         self.assertEqual(merged["tp_dollars"], 7000)
         kept = merge_risk({"stop_dollars": 600, "tp_dollars": 1200}, "NQ")
         self.assertEqual(kept["stop_dollars"], 600)
         self.assertEqual(kept["tp_dollars"], 1200)
-        # A percent stop is a share of the $50,000 account, capped at 10 percent. The target has no cap.
+        self.assertEqual(merge_risk({"stop_dollars": 600, "tp_dollars": 1200}, "MNQ")["stop_dollars"], 100)
+        # A percent stop is a share of the $50,000 account, capped at 2 percent. The target has no cap.
         typed = merge_risk({"stop_pct": 1.5, "tp_pct": 4}, "ES")
         self.assertEqual(typed["stop_dollars"], 750)
         self.assertEqual(typed["tp_dollars"], 2000)
         capped = merge_risk({"stop_pct": 12, "tp_pct": 13}, "ES")
-        self.assertEqual(capped["stop_dollars"], 5000)
+        self.assertEqual(capped["stop_dollars"], 1000)
         self.assertEqual(capped["tp_dollars"], 6500)
+        # On a micro chart a percent stop is held at the micro cap as well: 2 percent is $1,000, ten times the $100.
+        micro = merge_risk({"stop_pct": 2.0, "tp_pct": 4.0}, "MES")
+        self.assertEqual((micro["stop_dollars"], micro["stop_pct"], micro["tp_dollars"]), (100.0, 0.2, 2000.0))
 
     def test_the_most_common_problem_in_the_last_hour_is_the_suggestion(self):
         # One MES already risks more on a trade than the $500 limit, so no size fits the account.

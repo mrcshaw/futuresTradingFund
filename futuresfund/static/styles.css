@@ -499,6 +499,15 @@ button.chart-tab-close {
 #library { overflow-x: auto; }
 #library-table tbody tr, #untested-table tbody tr { cursor: pointer; }
 #library-table th, #untested-table th { cursor: pointer; }
+/* The library tables sort by every heading (owner, 2026-12-18): the sorted one shows its arrow like the other tables. */
+#library-table th[data-sort], #untested-table th[data-sort], #volume-clock-table th[data-sort], #instruments-table th[data-sort] { cursor: pointer; user-select: none; }
+#library-table th.sorted, #untested-table th.sorted, #volume-clock-table th.sorted, #instruments-table th.sorted { color: var(--text); }
+#library-table th.sorted[data-dir="asc"]::after, #untested-table th.sorted[data-dir="asc"]::after, #volume-clock-table th.sorted[data-dir="asc"]::after, #instruments-table th.sorted[data-dir="asc"]::after { content: " \25B2"; font-size: 0.75em; }
+#library-table th.sorted[data-dir="desc"]::after, #untested-table th.sorted[data-dir="desc"]::after, #volume-clock-table th.sorted[data-dir="desc"]::after, #instruments-table th.sorted[data-dir="desc"]::after { content: " \25BC"; font-size: 0.75em; }
+#volume-clock-table td small, #instruments-table td small { display: block; color: var(--muted); }
+#instruments-table tbody tr[data-library] { cursor: pointer; }
+.library-subhead { margin: 28px 0 4px; }
+.untested-head .library-tools { margin: 0; align-self: start; }
 #evals-table th[data-sort] { cursor: pointer; user-select: none; }
 #evals-table th.sorted { color: var(--text); }
 #evals-table th.sorted[data-dir="asc"]::after { content: " \25B2"; font-size: 0.75em; }

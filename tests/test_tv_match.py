@@ -45,7 +45,7 @@ class RiskInputTests(unittest.TestCase):
         # Research fills in the $500 stop on the full-size chart (owner, 2026-11-13); the traders' live copy keeps $700.
         self.assertEqual(merge_risk(None, "ES", "x = 1\n")["stop_dollars"], 500.0)
         self.assertEqual(merge_risk(None, "ES")["stop_dollars"], 500.0)
-        self.assertEqual(merge_risk(None, "ES")["tp_dollars"], 750.0)
+        self.assertEqual(merge_risk(None, "ES")["tp_dollars"], 1000.0)
         with live_copy():
             self.assertEqual(merge_risk(None, "ES", "x = 1\n")["stop_dollars"], 700.0)
             self.assertEqual(merge_risk(None, "ES")["stop_dollars"], 700.0)

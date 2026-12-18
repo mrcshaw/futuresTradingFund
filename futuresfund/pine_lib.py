@@ -1054,7 +1054,10 @@ def s_tostring(value, fmt=None):
         return "true" if value else "false"
     if isinstance(value, float) and fmt and isinstance(fmt, str) and "#" in fmt:
         places = len(fmt.split(".", 1)[1]) if "." in fmt else 0
-        text = f"{value:.{places}f}"
+        # TradingView rounds a half away from zero (56.5 -> "57"); Python's formatting rounds it to even ("56").
+        scale = 10 ** places
+        rounded = math.floor(abs(value) * scale + 0.5) / scale
+        text = f"{math.copysign(rounded, value) if rounded else 0.0:.{places}f}"
         return text.rstrip("0").rstrip(".") if places and "0" not in fmt.split(".", 1)[1] else text
     if isinstance(value, float) and value.is_integer():
         return str(int(value))

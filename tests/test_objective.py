@@ -437,10 +437,10 @@ class ResearcherTests(unittest.TestCase):
         limits = {"use_profit": True, "min_profit": 1000.0}
         with patch("futuresfund.book.strategy_acceptance", return_value=limits):
             plan = next_plan(
-                {"stop": 20, "zone": 1.5},
-                [{"params": {"stop": 20, "zone": 1.5}, "net_profit": 3500, "max_drawdown": 900, "trades": 10}],
+                {"stop_dollars": 20, "zone": 1.5},
+                [{"params": {"stop_dollars": 20, "zone": 1.5}, "net_profit": 3500, "max_drawdown": 900, "trades": 10}],
             )
-        self.assertEqual(plan["stop"], 20)
+        self.assertEqual(plan["stop_dollars"], 20)
         self.assertNotEqual(plan["zone"], 1.5)
 
     def test_more_profit_extends_a_change_even_with_a_deeper_drawdown(self):
@@ -616,8 +616,8 @@ class ScaleTests(unittest.TestCase):
         # its own contract, and the stop itself is the risk.
         from futuresfund import micro_account
 
-        origin = {"stop_dollars": 2000.0, "length": 10}
-        stops = [2000.0, 2400.0, 2800.0, 3200.0]
+        origin = {"stop_dollars": 100.0, "length": 10}
+        stops = [100.0, 250.0, 500.0, 750.0]
         profits = [-9845.0, -9000.0, -8000.0, -7000.0]
         trials = [
             {"params": {"stop_dollars": stop, "length": 10}, "net_profit": profit, "max_drawdown": 18000.0, "trades": 195, "days": 260, "instrument": "ES"}
@@ -626,22 +626,18 @@ class ScaleTests(unittest.TestCase):
         with mock.patch.object(micro_account, "COUNT_ON_MICRO", True):
             self.assertLess(walk_scale(trials, 50000), 0.2)
             plan = next_plan(origin, trials)
-        # The ladder runs to $5,000 now, so the losing stop that gains keeps walking: the next rung is $4,000.
-        self.assertEqual(plan["stop_dollars"], 4000.0)
+        # The ladder runs to the $1,000 cap (owner, 2026-12-18), so the losing stop that gains keeps walking: the next rung is $1,000.
+        self.assertEqual(plan["stop_dollars"], 1000.0)
         self.assertEqual(plan["length"], 10)
-        # At the top rung the stop stays and another input moves. $5,000 is $502 on one micro with the costs,
-        # so the risk cap is raised to $600 for the top rung to be a run the search keeps.
-        from futuresfund.book import save_strategy_acceptance
-
-        save_strategy_acceptance({"min_profit": 3000, "profit_factor": 1.1, "min_trades": 50, "risk_cap": 600})
-        stops = [2000.0, 3000.0, 4000.0, 5000.0]
+        # At the top rung the stop stays and another input moves.
+        stops = [100.0, 250.0, 500.0, 1000.0]
         trials = [
             {"params": {"stop_dollars": stop, "length": 10}, "net_profit": profit, "max_drawdown": 18000.0, "trades": 195, "days": 260, "instrument": "ES"}
             for stop, profit in zip(stops, profits)
         ]
         with mock.patch.object(micro_account, "COUNT_ON_MICRO", True):
             plan = next_plan(origin, trials)
-        self.assertEqual(plan["stop_dollars"], 5000.0)
+        self.assertEqual(plan["stop_dollars"], 1000.0)
         self.assertNotEqual(plan["length"], 10)
 
     @mock.patch("futuresfund.objective.scale_goal", return_value="win_rate")

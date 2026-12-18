@@ -1587,13 +1587,14 @@ def engine4_should_study_learning() -> bool:
 def _spare_charts() -> list[tuple[str, dict]]:
     """Every (instrument, chart) engine 4 may help with: each research instrument on each of RESEARCH_CHARTS.
 
-    An instrument in research_instruments() that has no chart engines of its own comes first, since
-    no other engine studies it. A chart desk outside RESEARCH_CHARTS is left out, so no other chart is studied.
+    The instruments come in the instrument round's order (instrument_round.order, 2026-12-18: no passing strategy
+    first, then the one that waited longest since a study or draft for it started, gold first on day one).
+    A chart desk outside RESEARCH_CHARTS is left out, so no other chart is studied.
     """
-    from futuresfund.roster import CHART_DESKS, ENGINE_ROOTS
+    from futuresfund.instrument_round import order
+    from futuresfund.roster import CHART_DESKS
 
-    roots = [str(root).upper() for root in research_instruments()]
-    ordered = [root for root in roots if root not in ENGINE_ROOTS] + [root for root in roots if root in ENGINE_ROOTS]
+    ordered = order([str(root).upper() for root in research_instruments()])
     return [(root, desk) for root in ordered for desk in CHART_DESKS if desk["timeframe"] in RESEARCH_CHARTS]
 
 
@@ -1908,9 +1909,11 @@ def _run_learning(board) -> None:
 
             if is_paused(home):
                 # The owner paused this engine's instrument: it studies the same chart of an instrument
-                # still in research, so the paused instrument's engines help the others.
+                # still in research, so the paused instrument's engines help the others, in the round's order.
+                from futuresfund.instrument_round import order as round_order
+
                 path = None
-                for other in research_instruments():
+                for other in round_order(research_instruments()):
                     path = take_job(other, timeframe)
                     if path is not None:
                         root = other
@@ -2303,30 +2306,22 @@ def _exit_is_profitable(row: dict) -> bool:
 
 
 def _lower_exit(anchor: dict, name: str, seen: set[str]) -> dict | None:
-    """Move one take profit down by $50. It stays one step above the stop."""
-    from futuresfund.research_rules import exit_step, hold_reward, reward_pair
+    """Move the pair's take profit down to the previous multiple of its stop (3.0 to 2.5, 2.5 to 2.0). It never
+    falls under 2.0 times the stop, and a take profit that is not the pair's does not move."""
+    from futuresfund.research_rules import _TARGET_MULT, _typed, hold_reward, pair_multiple, previous_multiple, reward_pair
 
-    if not _is_target_name(name):
-        return None
-    step = exit_step(name)
-    current = anchor.get(name)
-    if step is None or isinstance(current, bool) or not isinstance(current, (int, float)):
-        return None
-    nxt = float(current) - float(step)
     pair = reward_pair(anchor)
-    floor = float(step)
-    if pair and pair[1] == name:
-        floor = float(anchor[pair[0]]) + float(step)
-    if nxt < floor - 1e-9:
+    if not pair or pair[1] != name:
         return None
-    if isinstance(current, int) and not isinstance(current, bool) and float(step) >= 1:
-        nxt = int(round(nxt))
-    else:
-        nxt = round(nxt, 4)
-    if nxt == current or nxt <= 0:
+    current = anchor.get(name)
+    if isinstance(current, bool) or not isinstance(current, (int, float)):
+        return None
+    times = pair_multiple(anchor)
+    lower = previous_multiple(times) if times is not None else None
+    if lower is None:
         return None
     plan = dict(anchor)
-    plan[name] = nxt
+    plan[name] = float(lower) if name in _TARGET_MULT else _typed(current, float(anchor[pair[0]]) * lower)
     plan = hold_reward(plan)
     if plan is None or plan.get(name) == current or _key(plan) in seen or _dead_move(name, current, plan.get(name)):
         return None
@@ -2334,12 +2329,10 @@ def _lower_exit(anchor: dict, name: str, seen: set[str]) -> dict | None:
 
 
 def _lower_first_target(anchor: dict, seen: set[str], choices: dict | None, skip: set[str] | None = None) -> dict | None:
-    """The next take profit that can still fall by $50."""
-    from futuresfund.research_rules import exit_step
-
+    """The pair's take profit, one multiple lower."""
     skipped = skip or set()
     for name in _adjustment_order(anchor, choices):
-        if name in skipped or not _is_target_name(name) or exit_step(name) is None:
+        if name in skipped or not _is_target_name(name):
             continue
         plan = _lower_exit(anchor, name, seen)
         if plan:
@@ -2348,33 +2341,13 @@ def _lower_first_target(anchor: dict, seen: set[str], choices: dict | None, skip
 
 
 def _raise_exit(anchor: dict, name: str, seen: set[str]) -> dict | None:
-    """Move one stop up by $50. The take profit stays larger than the stop."""
-    from futuresfund.research_rules import exit_cap, exit_step, hold_reward
-
-    step = exit_step(name)
-    current = anchor.get(name)
-    if step is None or isinstance(current, bool) or not isinstance(current, (int, float)):
-        return None
-    nxt = float(current) + float(step)
-    cap = exit_cap(name)
-    if cap is not None and nxt > float(cap) + 1e-9:
-        return None
-    if isinstance(current, int) and not isinstance(current, bool) and float(step) >= 1:
-        nxt = int(round(nxt))
-    else:
-        nxt = round(nxt, 4)
-    if nxt == current:
-        return None
-    plan = dict(anchor)
-    plan[name] = nxt
-    plan = hold_reward(plan)
-    if plan is None or plan.get(name) == current or _key(plan) in seen or _dead_move(name, current, plan.get(name)):
-        return None
-    return plan
+    """Move one stop up to the next rung of its ladder; the pair's take profit follows at the pair's multiple
+    (_raise_stop_hundred). Never past the cap."""
+    return _raise_stop_hundred(anchor, name, seen, ACCOUNT_SIZE)
 
 
 def _raise_first_exit(anchor: dict, seen: set[str], choices: dict | None, skip: set[str] | None = None) -> dict | None:
-    """The next stop that can still rise by $50. A take profit is not raised."""
+    """The next stop that can still rise a rung. A take profit is not raised."""
     from futuresfund.research_rules import exit_step
 
     skipped = skip or set()
@@ -2391,20 +2364,23 @@ SWEEP_DOLLARS = 100.0
 
 
 def _meets_profit_acceptance(row: dict) -> bool:
-    """The profit asked for the row's own window (objective.stage_bars), met at the solved size.
+    """The opening run has what its window asks for, at the solved size.
 
-    The window is the row's proving stage, or the year for a row with none. The profit compared is the
-    account's, at the micros solved for the row (micro_account.account_dollars), not one micro's.
-    A smaller profit does not count, and neither does any profit while the profit box is off.
+    With the profit box on, that is the profit asked for the row's own window (objective.stage_bars): the
+    account's, at the micros solved for the row (micro_account.account_dollars), not one micro's, and a
+    smaller profit does not count. With the profit box off (the one-shot desk's default) it is the window's
+    pass itself (objective.acceptance_misses), so a passing opening keeps its stop and take profit instead
+    of spending the ladder. The window is the row's proving stage, or the year for a row with none.
     """
     from futuresfund.book import strategy_acceptance
     from futuresfund.micro_account import account_dollars
-    from futuresfund.objective import stage_bars
+    from futuresfund.objective import acceptance_misses, stage_bars
 
     limits = strategy_acceptance()
-    bars = stage_bars(row.get("stage_days") or None, limits)
+    days = row.get("stage_days") or None
+    bars = stage_bars(days, limits)
     if not bars.get("use_profit"):
-        return False
+        return not acceptance_misses(row, days=days, limits=limits)
     try:
         profit = float(account_dollars(row, "net_profit", limits))
         floor = float(bars.get("profit"))
@@ -2414,7 +2390,8 @@ def _meets_profit_acceptance(row: dict) -> bool:
 
 
 def _opening_is_best(trials: list[dict]) -> bool:
-    """The opening stop and take profit already make the profit asked for their window. That pair stays."""
+    """The opening stop and take profit already give what their window asks for: the profit box, or the pass when
+    that box is off (_meets_profit_acceptance). That pair stays."""
     if not trials or not _meets_profit_acceptance(trials[0]):
         return False
     params = trials[0].get("params") or {}
@@ -2449,25 +2426,24 @@ def _typed_exit(current, nxt: float, step: float):
 
 
 def _start_on_the_ladder(params: dict, account_size: float = ACCOUNT_SIZE) -> dict:
-    """Open every stop and take profit where research_rules.opening_stop_value puts it.
+    """Open the stop and take profit where research_rules.opening_pair puts them.
 
-    On a full-size chart a dollar stop opens at the first rung of the stop ladder, whatever the script
-    wrote, and a percent stop at the same dollars as a share of the account; a micro chart opens on
-    its own ladders. The rungs are research_rules'. The take profit stays larger than the stop.
+    A script keeps its own pair when its stop is at or under the cap and its take profit at least 2.0 times
+    the stop; any other pair opens at the first rung, $100 with a $200 take profit on a full-size chart and
+    $10 with $20 on a micro. A stop with no pair keeps its value under the cap. hold_reward then snaps the
+    pair's ratio to the nearest multiple (2.0, 2.5 or 3.0).
     """
-    from futuresfund.research_rules import hold_reward, opening_stop_value
+    from futuresfund.research_rules import hold_reward, opening_pair
 
-    updated = dict(params or {})
-    for name, value in list(updated.items()):
-        opened = opening_stop_value(name, value, account_size)
-        if opened != value:
-            updated[name] = opened
+    updated = opening_pair(dict(params or {}), account_size)
     return hold_reward(updated) or updated
 
 
 def _raise_stop_hundred(anchor: dict, name: str, seen: set[str], account_size: float) -> dict | None:
-    """Raise one stop to the next rung of its ladder (research_rules.next_rung), never past the stop cap."""
-    from futuresfund.research_rules import exit_cap, exit_step, hold_reward, next_rung
+    """Raise one stop to the next rung of its ladder (research_rules.next_rung), never past the cap. The pair's
+    take profit follows at the pair's multiple, so the pair stays a pair; a second window's stop (w2_stop_dollars)
+    rises alone under the shared multiple."""
+    from futuresfund.research_rules import _TARGET_MULT, _typed, exit_cap, exit_step, hold_reward, next_rung, pair_multiple, reward_pair
 
     if not _is_stop_name(name):
         return None
@@ -2488,6 +2464,11 @@ def _raise_stop_hundred(anchor: dict, name: str, seen: set[str], account_size: f
         return None
     plan = dict(anchor)
     plan[name] = nxt
+    pair = reward_pair(anchor)
+    if pair and pair[0] == name and pair[1] not in _TARGET_MULT:
+        times = pair_multiple(anchor)
+        if times is not None:
+            plan[pair[1]] = _typed(anchor[pair[1]], float(nxt) * times)
     plan = hold_reward(plan)
     if plan is None or plan.get(name) == current or _dead_move(name, current, plan.get(name)):
         return None
@@ -2497,28 +2478,28 @@ def _raise_stop_hundred(anchor: dict, name: str, seen: set[str], account_size: f
 
 
 def _raise_target_hundred(anchor: dict, name: str, seen: set[str], account_size: float) -> dict | None:
-    """Raise one take profit to the next rung of its ladder (research_rules.next_rung). It stays larger than the stop."""
-    from futuresfund.research_rules import exit_cap, exit_step, hold_reward, next_rung, reward_pair
+    """Raise the pair's take profit to the next multiple of its stop: 2.0 to 2.5 to 3.0, then nothing. A target_mult
+    script moves the multiple itself. A take profit past the session's reach is not tried. Only the pair's take
+    profit (research_rules.reward_pair) is walked: ev_target_mult and the like are left to the ordinary steps."""
+    from futuresfund.research_rules import _TARGET_MULT, _typed, exit_cap, hold_reward, next_multiple, pair_multiple, reward_pair
 
-    if not _is_target_name(name):
-        return None
-    step = exit_step(name, account_size)
-    current = anchor.get(name)
-    if step is None or isinstance(current, bool) or not isinstance(current, (int, float)):
-        return None
-    cap = exit_cap(name)
     pair = reward_pair(anchor)
-    base = float(current)
-    if pair and pair[1] == name:
-        base = max(base, float(anchor[pair[0]]))
-    nxt = next_rung(name, base, account_size)
-    if nxt is None:
+    if not pair or pair[1] != name:
         return None
-    if cap is not None and nxt > float(cap) + 1e-9:
-        if float(current) >= float(cap) - 1e-9:
+    current = anchor.get(name)
+    if isinstance(current, bool) or not isinstance(current, (int, float)):
+        return None
+    times = pair_multiple(anchor)
+    higher = next_multiple(times) if times is not None else None
+    if higher is None:
+        return None
+    if name in _TARGET_MULT:
+        nxt = float(higher)
+    else:
+        nxt = _typed(current, float(anchor[pair[0]]) * higher)
+        cap = exit_cap(name)
+        if cap is not None and float(nxt) > float(cap) + 1e-9:
             return None
-        nxt = float(cap)
-    nxt = _typed_exit(current, nxt, step)
     if nxt == current:
         return None
     plan = dict(anchor)
@@ -2531,18 +2512,63 @@ def _raise_target_hundred(anchor: dict, name: str, seen: set[str], account_size:
     return plan
 
 
-def _next_sweep(current: dict, seen: set[str], choices: dict | None, account_size: float) -> dict | None:
-    """Raise the stop one rung at a time up its ladder, then raise the take profit, up to how far an average session moves (research_rules.target_cap)."""
-    for name in _adjustment_order(current, choices):
-        if _is_stop_name(name):
-            plan = _raise_stop_hundred(current, name, seen, account_size)
-            if plan:
-                return plan
-    for name in _adjustment_order(current, choices):
-        if _is_target_name(name):
-            plan = _raise_target_hundred(current, name, seen, account_size)
-            if plan:
-                return plan
+def _next_sweep(current: dict, seen: set[str], choices: dict | None, account_size: float, best: dict | None = None, history: list[dict] | None = None) -> dict | None:
+    """The next pair of the ladder (research_rules.PAIR_LADDER) not yet measured, in ladder order: each stop rung
+    with the take profit at 2.0, 2.5 and 3.0 times it (target_mult on a template script). A pair the session cannot
+    reach, one hold_reward would change, is skipped. Then a second window's stop (w2_stop_dollars) walks the same
+    stop rungs on the best pair so far. A stop with no take profit of its own walks its rungs alone. None when
+    every pair is measured.
+
+    `history` is the settings of the runs so far: a pair or a second-window stop those already hold is measured,
+    whatever the other inputs were. `seen` holds the plans already tried or set aside."""
+    from futuresfund.research_rules import _SECOND_STOPS, _STOP_DOLLARS, _TARGET_MULT, TARGET_MULTIPLES, _typed, exit_cap, exit_ladder, hold_reward, reward_pair
+
+    rows = [dict(row or {}) for row in (history or [])] or [dict(current)]
+    pair = reward_pair(current)
+    if pair:
+        stop_name, target_name = pair
+        for stop in exit_ladder(stop_name, account_size):
+            for times in TARGET_MULTIPLES:
+                stop_value = _typed(current[stop_name], stop)
+                target_value = float(times) if target_name in _TARGET_MULT else _typed(current[target_name], stop * times)
+                # A rung written in the input's own type can round to nothing (a percent pair declared as input.int):
+                # no stop of 0 is measured. A multiple whose take profit the session cannot reach is not measured either
+                # (exit_cap with the dollar stop); hold_reward would hand back a different pair anyway.
+                if float(stop_value) <= 0 or float(target_value) <= 0:
+                    continue
+                if target_name in _TARGET_MULT and stop_name in _STOP_DOLLARS and float(times) > float(exit_cap(target_name, stop=stop)) + 1e-9:
+                    continue
+                if any(row.get(stop_name) == stop_value and row.get(target_name) == target_value for row in rows):
+                    continue
+                plan = dict(current)
+                plan[stop_name] = stop_value
+                plan[target_name] = target_value
+                held = hold_reward(plan)
+                if held is None or _key(held) in seen:
+                    continue
+                if held.get(stop_name) != stop_value or held.get(target_name) != target_value:
+                    continue
+                return held
+    else:
+        for name in _adjustment_order(current, choices):
+            if _is_stop_name(name) and name not in _SECOND_STOPS:
+                plan = _raise_stop_hundred(current, name, seen, account_size)
+                if plan:
+                    return plan
+    anchor = dict(best or current)
+    for name in _adjustment_order(anchor, choices):
+        if name not in _SECOND_STOPS or isinstance(anchor.get(name), bool) or not isinstance(anchor.get(name), (int, float)):
+            continue
+        for rung in exit_ladder(name, account_size):
+            value = _typed(anchor[name], rung)
+            if any(row.get(name) == value for row in rows):
+                continue
+            plan = dict(anchor)
+            plan[name] = value
+            held = hold_reward(plan)
+            if held is None or _key(held) in seen or held.get(name) != value:
+                continue
+            return held
     return None
 
 
@@ -2564,37 +2590,53 @@ def _indicator_from_best(trials: list[dict], seen: set[str], choices: dict | Non
 
 
 def _exit_phase_plan(trials: list[dict], seen: set[str], choices: dict | None, seeds: dict | None, account_size: float) -> dict | None:
-    """An open under the profit asked for its window walks the stop up its ladder, then the take profit.
+    """An open under the profit asked for its window measures every stop and take-profit pair of the ladder
+    (research_rules.PAIR_LADDER), the stop and the take profit set together.
 
-    Every rung is measured. The pair with the best profit / drawdown (_richest) is kept for the indicators.
+    The pair with the best profit / drawdown (_richest) is kept for the indicators, and a second window's stop
+    walks its rungs on that pair.
     """
     if not trials or _opening_is_best(trials) or _indicator_started(trials):
         return None
     current = dict((trials[-1].get("params") or {}))
     if not any(_is_exit_name(str(name)) for name in current):
         return None
-    plan = _next_sweep(current, seen, choices, account_size)
+    best = dict(_richest(trials).get("params") or {}) or None
+    history = [dict(row.get("params") or {}) for row in trials]
+    plan = _next_sweep(current, seen, choices, account_size, best=best, history=history)
     if plan is not None:
         return plan
     return _indicator_from_best(trials, seen, choices, seeds)
 
 
 def _exit_phase_reason(trials: list[dict], plan: dict) -> str:
-    """Why this attempt is the next stop, take profit, or indicator."""
-    current = dict((trials[-1].get("params") or {}) if trials else {})
-    changed = [key for key in plan if plan.get(key) != current.get(key)]
-    name = changed[0] if len(changed) == 1 else ""
-    if name and _is_stop_name(name):
-        from futuresfund.research_rules import dollar_list, stop_ladder
+    """Why this attempt is the next pair of the ladder, the next second-window stop, or an indicator."""
+    from futuresfund.research_rules import _SECOND_STOPS, _TARGET_MULT, dollar_list, focus_keys, pair_multiple, pair_values, reward_pair, stop_ladder, times_list
 
+    current = dict((trials[-1].get("params") or {}) if trials else {})
+    changed = focus_keys(current, plan)
+    pair = reward_pair(plan)
+    if pair and set(changed) & set(pair):
+        stop_name, target_name = pair
+        values = pair_values(plan)
+        times = pair_multiple(plan)
+        this_run = f"This run sets {stop_name} to {values[0]:g}" if values else f"This run moves {', '.join(changed)}"
+        if values and times is not None:
+            this_run += f" and {target_name} to {times:.1f} times the stop" + ("" if target_name in _TARGET_MULT else f" ({values[1]:g})")
         return (
-            f"The opening run is under the profit asked for this window. The stop rises through {dollar_list(stop_ladder())}. "
-            "The take profit stays larger than the stop."
+            "The opening run is under the profit asked for this window. The search measures every pair of the ladder: "
+            f"stops of {dollar_list(stop_ladder())}, each with the take profit at {times_list()} times it, no further than an "
+            f"average session moves. {this_run}. The pair with the highest profit / drawdown in this set is the one the indicators start from."
         )
-    if name and _is_target_name(name):
+    if changed and all(name in _SECOND_STOPS for name in changed):
         return (
-            "The stop is at the top of its ladder. The take profit keeps rising, no further than an average session moves. "
-            "The pair with the highest profit / drawdown in this set is the one the indicators start from."
+            f"The second window's stop walks the same rungs, {dollar_list(stop_ladder())}, on the best pair so far; "
+            f"this run sets {changed[0]} to {plan.get(changed[0])}."
+        )
+    if len(changed) == 1 and _is_stop_name(changed[0]):
+        return (
+            f"The opening run is under the profit asked for this window. The stop rises through {dollar_list(stop_ladder())}, "
+            "never more than its cap."
         )
     best = _richest(trials) if trials else {}
     params = best.get("params") or {}
@@ -2670,9 +2712,12 @@ def _plan_inside_trade_loss(trials: list[dict], seen: set[str], choices: dict | 
 
     The size is solved to stay inside the cap, so this happens only when one micro already risks more
     than the cap. A wider stop can raise the profit and still be unfileable. The next attempt
-    undoes that change instead of taking another step in the same direction.
+    undoes that change instead of taking another step in the same direction; failing that, the stop is
+    halved and the pair's take profit follows it at the pair's multiple (a target_mult script keeps its
+    multiple), so the bracket stays what it was.
     """
     from futuresfund.objective import trade_loss_ok
+    from futuresfund.research_rules import _TARGET_MULT, _typed, pair_multiple, reward_pair
 
     if not trials or trade_loss_ok(trials[-1]):
         return None
@@ -2688,6 +2733,7 @@ def _plan_inside_trade_loss(trials: list[dict], seen: set[str], choices: dict | 
             plan = _step_one(anchor, focus, old, new, -1, seen, choices, seeds)
             if plan:
                 return plan
+    pair = reward_pair(current)
     for name in _input_order(current, choices):
         if not _is_stop_name(name):
             continue
@@ -2696,7 +2742,13 @@ def _plan_inside_trade_loss(trials: list[dict], seen: set[str], choices: dict | 
             continue
         plan = dict(current)
         plan[name] = nxt
-        if _key(plan) not in seen and len(_changed_keys(current, plan)) == 1:
+        allowed = {name}
+        if pair and pair[0] == name:
+            allowed.add(pair[1])
+            times = pair_multiple(current)
+            if pair[1] not in _TARGET_MULT and times is not None:
+                plan[pair[1]] = _typed(current[pair[1]], float(nxt) * times)
+        if _key(plan) not in seen and set(_changed_keys(current, plan)) <= allowed:
             return plan
     return None
 
@@ -3788,6 +3840,11 @@ def _search_inputs_run(base, execute, account_size, limit, board, path, pause, f
             "sides": measured.get("sides") or {},
             # The market's state at each entry (loss_review.states), so the loss review can ask where the losses sit.
             "states": measured.get("states") or {},
+            # The shape of the trades (entries a day and a window, retries after a win) and the day sessions missing
+            # from the window tested, measured by the engine while it held the trade list (owner, 2026-12-18), so the
+            # one-shot rules of acceptance_misses can read them.
+            "shape": measured.get("shape") or {},
+            "holes": measured.get("holes") or 0,
         }
         # What the engine adds for a full-size chart whose trades are counted on its micro: the two
         # contracts, the one-micro risk, the solved size, the full-size figures and the ratio the search
@@ -5955,12 +6012,18 @@ def _study_chart(board, path: Path, frames: dict, pause, developer: str = "5 min
         if root not in pending:
             return
     else:
-        from futuresfund.delta_core import is_core_file, uncovered_first
+        from futuresfund.instrument_round import order as round_order
 
-        if is_core_file(path):
-            # An instrument that has no delta volume breakout result yet is tried first.
-            pending = uncovered_first(pending)
+        # The instrument round picks (2026-12-18): no passing strategy first, then the one that waited longest.
+        pending = round_order(pending) or pending
         root = pending[0]
+    # A study for this instrument starts now: the round reads the stamp to send research where it waited longest.
+    try:
+        from futuresfund.instrument_round import touch as round_touch
+
+        round_touch(root, f"engine {int(engine_slot) + 1}" if engine_slot is not None else developer)
+    except Exception:
+        pass
     label = chart_desk(timeframe)["label"]
     # Which chart a question to the owner comes from (questions.ask_owner reads it through _chart_context).
     _stage_end.chart = {**_chart_context(), "root": root, "timeframe": timeframe, "developer": developer, "researcher": researcher}
@@ -7254,6 +7317,11 @@ def _offer_library(board, facts: dict, path: Path, row: dict, developer: str = "
     entry.update({key: row[key] for key in micro_account.ROW_KEYS if key in row})
     if isinstance(row.get("weekly"), dict) and row["weekly"]:
         entry["weekly"] = row["weekly"]
+    # The shape of the trades and the data holes travel with the row (owner, 2026-12-18), so the library judges and shows them.
+    if isinstance(row.get("shape"), dict) and row["shape"]:
+        entry["shape"] = row["shape"]
+    if row.get("holes"):
+        entry["holes"] = row["holes"]
     if record_profitable(entry) and board is not None:
         _library_notice(board, facts, path, entry)
     from futuresfund.library import record_untested
@@ -8311,24 +8379,39 @@ def _tunable_value(value) -> bool:
 
 
 def _clamp(name: str, value: int) -> int:
+    """The hold a whole-number input gets from its name alone.
+
+    An HHMM clock (w1_start, w2_start, flat_at, *_hhmm) is held on its 5-minute grid, a window start inside the
+    instrument's busiest hours and flat_at inside 16:00 to 16:55 (research_rules.hold_clock); a window length
+    (w1_minutes, w2_minutes) on its 15-minute grid, w2_minutes down to 0 and any other length at least 15
+    (research_rules.hold_length), so a widened or forced value cannot leave the grid the steppers keep; an hour
+    input (*_hr, *hour*) inside 0 to 23; a minute-of-the-hour input (*_mn) inside 0 to 59. Any other length in
+    minutes (exit_minutes) is held only by its own minval and maxval, never at 59.
+    """
+    from futuresfund.research_rules import hold_clock, hold_length, is_clock_name, is_window_length
+
     lowered = name.lower()
+    if is_clock_name(name):
+        return hold_clock(name, value)
+    if is_window_length(name):
+        return hold_length(name, value)
     if "hour" in lowered or lowered.endswith("_hr"):
         return max(0, min(23, value))
-    if "minute" in lowered or lowered.endswith("_mn"):
+    if lowered.endswith("_mn"):
         return max(0, min(59, value))
     return value
 
 
 def _input_bounds(facts) -> dict:
     """Each input's min and max. A dollar stop or take profit may go down to $10, so a micro search is not pushed back up."""
-    from futuresfund.research_rules import SCRIPT_MINVAL, exit_step
+    from futuresfund.research_rules import SCRIPT_MINVAL, _is_percent, exit_step
 
     bounds = {}
     for item in (facts or {}).get("inputs") or []:
         if item.get("min") is not None or item.get("max") is not None:
             low = item.get("min")
             name = str(item["name"])
-            dollars = exit_step(name) is not None and not name.lower().endswith("pct") and "percent" not in name.lower()
+            dollars = exit_step(name) is not None and not _is_percent(name)
             if dollars and low is not None and float(low) > SCRIPT_MINVAL:
                 low = SCRIPT_MINVAL
             bounds[item["name"]] = (low, item.get("max"))
@@ -8343,7 +8426,11 @@ def _clamp_plan(plan: dict | None, bounds: dict) -> dict | None:
         limited[key] = _limit_value(key, value, bounds)
     from futuresfund.research_rules import hold_reward
 
-    return hold_reward(_order_ranges(limited))
+    ordered = _order_ranges(limited)
+    held = hold_reward(ordered)
+    # A plan hold_reward refuses (a stop of nothing) comes back as limited, so no caller is handed None where a
+    # plan is expected; the search's own movers never make one, and the opening rule puts such a stop on the ladder.
+    return held if held is not None else ordered
 
 
 def _range_role(name: str) -> tuple[str, str] | None:
@@ -8530,7 +8617,9 @@ def _lost_pace(previous: dict, row: dict) -> bool:
 
 
 def _is_stop_name(name: str) -> bool:
-    """A dollar stop. A point distance, a trail, and a mode choice are not one."""
+    """The pair's stop or a second window's stop, by exact name (research_rules._exit_kind). A point distance, a
+    trail, a mode choice, a multiple (ev_target_mult), a percent of the day's range (ev_stop_pct) and a stop
+    ceiling (ev_stop_ceiling) are not one."""
     from futuresfund.research_rules import _exit_kind
 
     return _exit_kind(name) == "stop"
@@ -8579,8 +8668,10 @@ def _best_money(trials: list[dict]) -> dict | None:
 
 
 def _is_target_name(name: str) -> bool:
-    lowered = (name or "").lower().replace("_", "")
-    return "takeprofit" in lowered or lowered.startswith("tp") or "target" in lowered
+    """The pair's take profit or the template's target_mult, by exact name (research_rules._exit_kind)."""
+    from futuresfund.research_rules import _exit_kind
+
+    return _exit_kind(name) == "target"
 
 
 def _is_exit_name(name: str) -> bool:
@@ -8737,7 +8828,14 @@ def _input_order(params: dict, choices: dict | None = None) -> list[str]:
 
 
 def _step_one(anchor: dict, name: str | None, old, new, direction: int, seen: set[str], choices: dict | None = None, seeds: dict | None = None, *, dramatic: bool = False, losing: bool = False, widen: bool = False) -> dict | None:
-    """Return a plan that differs in exactly one input."""
+    """Return a plan that differs in exactly one input, or in the pair's stop and the take profit that follows it.
+
+    A stop or take profit moves on its ladder (_pair_steps): the pair's stop to the next or the previous rung with
+    its take profit at the same multiple, the pair's take profit to the next or the previous multiple, a second
+    window's stop a rung alone. Everything else steps as before.
+    """
+    from futuresfund.research_rules import reward_pair
+
     if not name or name not in anchor:
         names = _input_order(anchor, choices)
         name = names[0] if names else None
@@ -8745,30 +8843,109 @@ def _step_one(anchor: dict, name: str | None, old, new, direction: int, seen: se
         return None
     current = anchor.get(name)
     candidates = []
-    if widen:
-        doubled = _scaled(current, 2)
-        if doubled is not None:
-            candidates.append(doubled)
-    elif direction > 0 and old is not None and new is not None:
-        nxt = _continue_step(name, old, new, choices, dramatic=dramatic)
-        if nxt is not None:
-            candidates.append(nxt)
-    if direction < 0 and old is not None and new is not None:
-        nxt = _reverse_step(name, old, new, choices)
-        if nxt is not None:
-            candidates.append(nxt)
     probe_drama = dramatic or widen or (losing and _is_stop_name(name) and old is None)
-    candidates.extend(_probe_steps(name, current, choices, seeds, dramatic=probe_drama))
+    ladder = None
+    if _is_exit_name(name) and isinstance(current, (int, float)) and not isinstance(current, bool):
+        up = None
+        if widen:
+            up = True
+        elif _tunable_value(old) and _tunable_value(new) and not isinstance(old, bool) and not isinstance(new, bool) and new != old:
+            up = (new > old) if direction > 0 else (new < old)
+        ladder = _pair_steps(anchor, name, current, dramatic=probe_drama, up=up)
+    if ladder is not None:
+        candidates = ladder
+    else:
+        if widen:
+            doubled = _scaled(current, 2)
+            if doubled is not None:
+                candidates.append(doubled)
+        elif direction > 0 and old is not None and new is not None:
+            nxt = _continue_step(name, old, new, choices, dramatic=dramatic)
+            if nxt is not None:
+                candidates.append(nxt)
+        if direction < 0 and old is not None and new is not None:
+            nxt = _reverse_step(name, old, new, choices)
+            if nxt is not None:
+                candidates.append(nxt)
+        candidates.extend(_probe_steps(name, current, choices, seeds, dramatic=probe_drama, anchor=anchor))
     if isinstance(current, bool) and direction > 0 and old is not None and current is True:
         candidates = [item for item in candidates if item is not False]
+    pair = reward_pair(anchor)
+    allowed = {name} | (set(pair) if pair else set())
     for nxt in candidates:
         plan = dict(anchor)
-        plan[name] = nxt
-        if plan[name] == current or _dead_move(name, current, nxt):
+        if isinstance(nxt, dict):
+            plan.update(nxt)
+        else:
+            plan[name] = nxt
+        if plan.get(name) == current or _dead_move(name, current, plan.get(name)):
             continue
-        if _key(plan) not in seen and len(_changed_keys(anchor, plan)) == 1:
+        changed = _changed_keys(anchor, plan)
+        if _key(plan) not in seen and changed and set(changed) <= allowed:
             return plan
     return None
+
+
+def _pair_steps(anchor: dict, name: str, value, *, dramatic: bool = False, up: bool | None = None) -> list | None:
+    """The ladder moves for a stop or take profit, each keeping the pair (research_rules).
+
+    The pair's stop moves to the next or the previous rung with its take profit following at the same multiple
+    (a two-key plan, given as a dict); the pair's take profit moves to the next or the previous multiple of the
+    stop (target_mult moves the multiple itself); a second window's stop, or a stop with no pair, moves a rung
+    alone. `up` puts a rise or a fall first; a larger move (dramatic) takes two rungs. None when the input has
+    no ladder, such as a point distance, so the caller steps it the ordinary way.
+    """
+    from futuresfund.research_rules import _STOP_DOLLARS, _TARGET_MULT, _typed, exit_cap, exit_ladder, next_multiple, pair_multiple, previous_multiple, reward_pair
+
+    try:
+        current = float(value)
+    except (TypeError, ValueError):
+        return None
+    pair = reward_pair(anchor)
+    if pair and name == pair[1]:
+        stop_name, target_name = pair
+        times = pair_multiple(anchor)
+        if times is None:
+            return None
+        order = (previous_multiple, next_multiple) if up is False else (next_multiple, previous_multiple)
+        moves = []
+        for step in order:
+            nxt = step(times)
+            if nxt is None:
+                continue
+            if target_name in _TARGET_MULT:
+                # A multiple whose take profit the session cannot reach is not offered (exit_cap with the dollar stop).
+                cap = exit_cap(name, stop=anchor[stop_name] if stop_name in _STOP_DOLLARS else None)
+                if cap is not None and float(nxt) > float(cap) + 1e-9:
+                    continue
+                moves.append(float(nxt))
+                continue
+            target = float(anchor[stop_name]) * nxt
+            cap = exit_cap(name)
+            if cap is not None and target > float(cap) + 1e-9:
+                continue
+            moves.append(_typed(value, target))
+        return moves
+    rungs = exit_ladder(name)
+    if not rungs:
+        return None
+    cap = exit_cap(name)
+    above = [rung for rung in rungs if rung > current + 1e-9 and (cap is None or rung <= float(cap) + 1e-9)]
+    below = [rung for rung in rungs if rung < current - 1e-9]
+    rise = above[1] if dramatic and len(above) > 1 else (above[0] if above else None)
+    fall = below[-2] if dramatic and len(below) > 1 else (below[-1] if below else None)
+    follows = pair and name == pair[0] and pair[1] not in _TARGET_MULT
+    times = pair_multiple(anchor) if follows else None
+    moves = []
+    for rung in ((fall, rise) if up is False else (rise, fall)):
+        if rung is None:
+            continue
+        stop = _typed(value, rung)
+        if follows and times is not None:
+            moves.append({name: stop, pair[1]: _typed(anchor[pair[1]], float(rung) * times)})
+        else:
+            moves.append(stop)
+    return moves
 
 
 def _impact(previous: dict | None, row: dict) -> str:
@@ -8806,35 +8983,28 @@ def _impact(previous: dict | None, row: dict) -> str:
     )
 
 
-def _probe_steps(name: str, value, choices: dict | None = None, seeds: dict | None = None, *, dramatic: bool = False):
-    from futuresfund.research_rules import daily_restore, exit_step
+def _probe_steps(name: str, value, choices: dict | None = None, seeds: dict | None = None, *, dramatic: bool = False, anchor: dict | None = None):
+    """The values to try next for one input, nearest first.
+
+    A daily limit that is off comes back at the script's own value. A stop or take profit moves on its ladder
+    (_pair_steps, with the pair read from `anchor`). An HHMM clock moves in 5-minute steps inside the clock's
+    hours (research_rules.clock_steps) and a window length in 15-minute steps (length_steps). A whole number
+    scales and nudges, a decimal scales, a choice lists the other options, a switch flips.
+    """
+    from futuresfund.research_rules import clock_steps, daily_restore, is_clock_name, is_window_length, length_steps
 
     restored = daily_restore(name, value, seeds)
     if restored is not None:
         return [restored]
-    dollar = exit_step(name)
-    if dollar is not None and isinstance(value, (int, float)) and not isinstance(value, bool):
-        from futuresfund.research_rules import next_rung
-
-        nxt = next_rung(name, value)
-        if _is_target_name(name):
-            rungs = []
-            try:
-                current = float(value)
-            except (TypeError, ValueError):
-                current = None
-            if current is not None:
-                from futuresfund.research_rules import exit_ladder
-
-                rungs = [rung for rung in exit_ladder(name) if rung < current - 1e-9]
-            nxt = rungs[-1] if rungs else None
-        if nxt is None:
-            return []
-        if isinstance(value, int) and not isinstance(value, bool) and float(nxt) >= 1:
-            nxt = int(round(float(nxt)))
-        else:
-            nxt = round(float(nxt), 4)
-        return _fresh_steps(name, value, [nxt])
+    if isinstance(value, int) and not isinstance(value, bool):
+        if is_clock_name(name):
+            return clock_steps(name, value, dramatic=dramatic)
+        if is_window_length(name):
+            return length_steps(name, value, dramatic=dramatic)
+    if _is_exit_name(name) and isinstance(value, (int, float)) and not isinstance(value, bool):
+        moves = _pair_steps(anchor if anchor is not None else {name: value}, name, value, dramatic=dramatic)
+        if moves is not None:
+            return moves
     if isinstance(value, str):
         return [option for option in (choices or {}).get(name) or [] if option != value]
     if isinstance(value, bool):
@@ -8875,14 +9045,43 @@ def _reverse_step(name: str, old, new, choices: dict | None = None):
     delta = new - old
     if delta == 0:
         return None
-    flipped = old - delta
-    if isinstance(old, int) and not isinstance(old, bool):
-        flipped = _clamp(name, int(round(flipped)))
+    if isinstance(old, int) and not isinstance(old, bool) and _clock_delta(name, old, new) is not None:
+        # A clock is read in minutes: 09:55 back by 10 minutes is 09:45, not 945.
+        flipped = _clock_step(name, old, -_clock_delta(name, old, new))
+    elif isinstance(old, int) and not isinstance(old, bool):
+        flipped = _clamp(name, int(round(old - delta)))
     else:
-        flipped = round(float(flipped), 4)
-    if flipped == old or flipped == new or flipped <= 0:
+        flipped = round(float(old - delta), 4)
+    if flipped == old or flipped == new or (flipped <= 0 and not _may_be_zero(name)):
         return None
     return flipped
+
+
+def _may_be_zero(name: str) -> bool:
+    """Window 2's length may be 0 (that turns the window off), and an HHMM clock may be 0 (midnight), so a step
+    that lands there is a step, not a refusal."""
+    from futuresfund.research_rules import is_clock_name
+
+    return (name or "").lower() == "w2_minutes" or is_clock_name(name)
+
+
+def _clock_delta(name: str, old, new):
+    """The move of an HHMM clock in minutes, or None for any other input."""
+    from futuresfund.research_rules import clock_minutes, is_clock_name
+
+    if not is_clock_name(name):
+        return None
+    try:
+        return clock_minutes(new) - clock_minutes(old)
+    except (TypeError, ValueError):
+        return None
+
+
+def _clock_step(name: str, value, minutes: int):
+    """An HHMM clock moved by this many minutes, held on its grid and inside its hours (_clamp)."""
+    from futuresfund.research_rules import clock_hhmm, clock_minutes
+
+    return _clamp(name, clock_hhmm(clock_minutes(value) + int(minutes)))
 
 
 def _continue_step(name: str, old, new, choices: dict | None = None, *, dramatic: bool = False):
@@ -8898,14 +9097,24 @@ def _continue_step(name: str, old, new, choices: dict | None = None, *, dramatic
     delta = new - old
     if delta == 0:
         return None
-    if dramatic:
+    from futuresfund.research_rules import LENGTH_STEP, is_window_length
+
+    if isinstance(old, int) and not isinstance(old, bool) and _clock_delta(name, old, new) is not None:
+        # A clock is read in minutes, and a larger move is half an hour on.
+        moved = _clock_delta(name, old, new)
+        nxt = _clock_step(name, new, (30 if moved > 0 else -30) if dramatic else moved)
+    elif isinstance(old, int) and not isinstance(old, bool) and is_window_length(name):
+        # A window length keeps its 15-minute grid; a larger move is an hour.
+        nxt = new + ((LENGTH_STEP * 4 if delta > 0 else -LENGTH_STEP * 4) if dramatic else delta)
+        if nxt < 0 or (nxt == 0 and not _may_be_zero(name)):
+            return None
+    elif dramatic:
         return _scaled(new, 2 if delta > 0 else 0.5)
-    nxt = new + delta
-    if isinstance(old, int) and not isinstance(old, bool):
-        nxt = _clamp(name, int(round(nxt)))
+    elif isinstance(old, int) and not isinstance(old, bool):
+        nxt = _clamp(name, int(round(new + delta)))
     else:
-        nxt = round(float(nxt), 4)
-    if nxt == new or nxt <= 0:
+        nxt = round(float(new + delta), 4)
+    if nxt == new or (nxt <= 0 and not _may_be_zero(name)):
         return None
     return nxt
 

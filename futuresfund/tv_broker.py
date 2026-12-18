@@ -8,6 +8,18 @@ the open, the other extreme, close. A stop or limit set while the trade is
 open is moved to the next tick away from the fill, so the offset is never
 shortened. A stop fills one slippage tick beyond its price, and a limit fills
 at its price. A gap through either level fills at the open.
+
+A stop or limit entry waits from the bar after it is placed and fills on the
+first point of that path to reach it: at its price, or at the open when the
+open is already past it. A stop entry takes a slippage tick in its direction,
+a limit entry none. On the fill bar only the rest of the path can reach the
+new trade's exits, so a stop entry can take its target on the move that filled
+it and is stopped only by a later move back or by the close, and a limit entry
+the mirror. An entry filled at the open keeps the whole bar. These are the
+PineTS desk patches "entry past the open" and "exit on the entry bar".
+On a bar where a trade is open and an opposite entry is waiting, the waiting
+orders are filled before the open trade's exits are walked, as PineTS does,
+where TradingView would take whichever level the path reaches first.
 """
 
 from __future__ import annotations
@@ -23,8 +35,26 @@ _REOPEN_MINUTE = 18 * 60
 
 
 def round_tick(price: float, tick: float = TICK) -> float:
-    """The nearest tick, ties up, like math.round_to_mintick."""
-    return math.floor(price / tick + 0.5 + 1e-9) * tick
+    """The nearest tick, ties up, like math.round_to_mintick.
+
+    The product is snapped to ten decimals: on a tick that is not a power of two
+    (0.1, 0.01, 0.005, 0.001, 0.0005, 0.025) it lands an ulp off a third of the
+    time, and a stop stored as 1500.1000000000001 misses a bar whose high is 1500.1.
+    """
+    return round(math.floor(price / tick + 0.5 + 1e-9) * tick, 10)
+
+
+def round_toward(price: float, up: bool, tick: float = TICK) -> float:
+    """The tick on one side of a price: up to the next tick, or down to the one before. An on-tick price stays.
+
+    A stop or limit entry is rounded in the order's direction, never across its level, as PineTS
+    fills them: a buy stop and a sell limit up, a sell stop and a buy limit down.
+    """
+    if tick <= 0:
+        return price
+    steps = price / tick
+    steps = math.ceil(steps - 1e-9) if up else math.floor(steps + 1e-9)
+    return round(steps * tick, 10)
 
 
 def round_away(entry: float, price: float, tick: float = TICK) -> float:
@@ -235,6 +265,10 @@ class Broker:
         self._open: dict | None = None
         self._exits: dict[str, dict] = {}
         self._queued: list[tuple] = []
+        # Stop and limit entries by id, waiting for their price. Each remembers the bar it was placed on,
+        # because TradingView first considers an order on the bar after the one that sent it.
+        self._waiting: dict[str, dict] = {}
+        self._bar = -1
         self._carry: dict | None = None
         self._carry_bar: int | None = None
         self._risk: dict | None = None
@@ -243,8 +277,42 @@ class Broker:
 
     # Orders the script sends while it runs on a bar.
 
-    def entry(self, entry_id: str, side: int, qty: int | None = None) -> None:
-        self._queued.append(("entry", entry_id, side, int(qty or self.qty)))
+    def entry(
+        self,
+        entry_id: str,
+        side: int,
+        qty: int | None = None,
+        *,
+        stop: float | None = None,
+        limit: float | None = None,
+        comment: str | None = None,
+    ) -> None:
+        """A market entry for the next fill, or a stop or limit entry that waits for its price.
+
+        A priced entry is first considered on the bar after this one and replaces a waiting
+        order with the same id, as TradingView modifies the pending order. A market entry
+        with that id drops the waiting one. The comment is the trade list's entry signal.
+        """
+        size = int(qty or self.qty)
+        if stop is None and limit is None:
+            self._waiting.pop(entry_id, None)
+            self._queued.append(("entry", entry_id, side, size, comment))
+            return
+        if stop is not None and limit is not None:
+            raise ValueError("A stop-limit entry is not supported.")
+        self._queued = [order for order in self._queued if not (order[0] == "entry" and order[1] == entry_id)]
+        sign = 1 if side > 0 else -1
+        # An off-tick level is rounded in the order's direction, so the fill is never across it:
+        # a buy stop and a sell limit up, a sell stop and a buy limit down.
+        self._waiting[entry_id] = {
+            "id": entry_id,
+            "side": sign,
+            "qty": size,
+            "stop": round_toward(float(stop), sign > 0, self.tick) if stop is not None else None,
+            "limit": round_toward(float(limit), sign < 0, self.tick) if limit is not None else None,
+            "placed": self._bar,
+            "comment": comment,
+        }
 
     def exit(
         self,
@@ -255,15 +323,21 @@ class Broker:
         profit: float | None = None,
         loss: float | None = None,
         label: str | None = None,
+        label_loss: str | None = None,
+        label_profit: str | None = None,
     ) -> None:
-        """Place or replace the exit for that entry. It waits until the entry fills. The label is the trade list's signal.
+        """Place or replace the exit for that entry. It waits until the entry fills. The labels are the trade list's signals.
 
         A new stop or limit replaces the old one, including a stop that moves farther away.
         na clears that price. A call with no stop and no limit removes the order, so a flat
-        bar does not leave the previous trade's exit armed for the next entry.
+        bar does not leave the previous trade's exit armed for the next entry. label_loss
+        names a stop fill and label_profit a target fill (comment_loss and comment_profit);
+        either falls back to the label, then to the exit id.
         """
         key = from_entry or "*"
-        entry = self.entry_price
+        # The prices are moved away from the fill only for the open trade's own exit; an exit
+        # waiting for another entry is rounded to the tick.
+        entry = self.entry_price if not from_entry or from_entry == self._open_id() else None
         new_stop = self._round_exit(entry, stop)
         new_limit = self._round_exit(entry, limit)
         if new_stop is None and new_limit is None and profit is None and loss is None:
@@ -272,6 +346,8 @@ class Broker:
         self._exits[key] = {
             "id": exit_id,
             "label": label or exit_id,
+            "label_loss": label_loss or label or exit_id,
+            "label_profit": label_profit or label or exit_id,
             "stop": new_stop,
             "limit": new_limit,
             "profit": profit,
@@ -280,7 +356,7 @@ class Broker:
 
     def close(self, entry_id: str, comment: str) -> None:
         """Close an entry that is already open. A close beside a new entry does not flatten that entry."""
-        if self.position != 0 and self._open and self._open["entry_signal"] == str(entry_id):
+        if self.position != 0 and self._open and self._open_id() == str(entry_id):
             self._queued.append(("close_id", entry_id, comment))
 
     def close_all(self, comment: str) -> None:
@@ -289,11 +365,14 @@ class Broker:
             self._queued.append(("close", comment))
 
     def cancel(self, order_id: str) -> None:
+        """Drop the order with that id: a waiting or queued entry, an exit, and the exit bound to that entry."""
         self._exits = {key: order for key, order in self._exits.items() if order["id"] != order_id and key != order_id}
         self._queued = [order for order in self._queued if not (order[0] == "entry" and order[1] == order_id)]
+        self._waiting.pop(order_id, None)
 
     def cancel_all(self) -> None:
         self._exits = {}
+        self._waiting = {}
         self._queued = [order for order in self._queued if order[0] != "entry"]
 
     def arm_risk(self, settings: dict) -> None:
@@ -334,16 +413,28 @@ class Broker:
         steps = math.ceil(steps - 1e-9) if side > 0 else math.floor(steps + 1e-9)
         return round(steps * tick, 10)
 
-    def _cap_fill(self, side: int, price: float, bar) -> tuple[float, str] | None:
+    def _cap_fill(self, side: int, price: float, at_open: bool) -> tuple[float, str] | None:
         if not self._cap or self._open is None or self._open.get("entry_price") is None or self.point <= 0:
             return None
         level = self._cap_level(float(self._open["entry_price"]), side)
-        hit = touch(level, None, side, price, price == bar.o, self.slip)
+        hit = touch(level, None, side, price, at_open, self.slip)
         return (hit[0], "Risk") if hit is not None else None
 
     @property
     def entry_id(self) -> str:
-        return self._open["entry_signal"] if self._open else ""
+        """The open trade's entry order id (strategy.position_entry_name), not its comment."""
+        return self._open_id()
+
+    def _open_id(self) -> str:
+        if not self._open:
+            return ""
+        return str(self._open.get("entry_id", self._open.get("entry_signal", "")))
+
+    def _exit_for_open(self) -> dict | None:
+        """The exit order bound to the open trade's entry id, else the one placed for any entry."""
+        if self._open is None:
+            return None
+        return self._exits.get(self._open_id()) or self._exits.get("*")
 
     @property
     def entry_price(self) -> float | None:
@@ -355,19 +446,29 @@ class Broker:
         return self._open
 
     def pending(self) -> dict:
-        """What the broker holds after the last bar: the open trade's exit prices and the orders waiting for the next open."""
+        """What the broker holds after the last bar.
+
+        "exit" is the open trade's stop and target, "queued" the market orders for the next fill,
+        and "waiting" the stop and limit entries still waiting for their price. The exit's "label"
+        is the order's own label; "label_loss" and "label_profit" are the trade list's signals for
+        a stop fill and a target fill, so a live caller can name the side that filled.
+        """
         levels = None
         if self._open is not None:
             side = 1 if self.position > 0 else -1
-            order = self._exits.get(self._open["entry_signal"]) or self._exits.get("*")
+            order = self._exit_for_open()
             if order:
                 stop, limit = self._levels(order, side)
-                levels = {"stop": stop, "limit": limit, "label": order.get("label") or order["id"]}
+                label = order.get("label") or order["id"]
+                levels = {
+                    "stop": stop, "limit": limit, "label": label,
+                    "label_loss": order.get("label_loss") or label, "label_profit": order.get("label_profit") or label,
+                }
             if self._cap:
-                held = levels or {"stop": None, "limit": None, "label": "Risk"}
+                held = levels or {"stop": None, "limit": None, "label": "Risk", "label_loss": "Risk", "label_profit": "Risk"}
                 capped = self.cap_stop(self._open["entry_price"], side, held["stop"])
                 if capped != held["stop"]:
-                    held = {**held, "stop": capped, "label": "Risk"}
+                    held = {**held, "stop": capped, "label": "Risk", "label_loss": "Risk"}
                 levels = held
         queued = []
         for order in self._queued:
@@ -377,7 +478,14 @@ class Broker:
                 queued.append({"kind": "close", "id": None, "comment": order[1]})
             else:
                 queued.append({"kind": "close", "id": order[1], "comment": order[2]})
-        return {"exit": levels, "queued": queued}
+        waiting = []
+        for order in self._waiting.values():
+            waiting.append({
+                "kind": "entry", "id": order["id"], "side": order["side"], "qty": order["qty"],
+                "stop": order["stop"], "limit": order["limit"],
+                "exit": self._exits.get(order["id"]) or self._exits.get("*"),
+            })
+        return {"exit": levels, "queued": queued, "waiting": waiting}
 
     def exit_levels(self, order: dict, side: int, entry: float | None) -> tuple[float | None, float | None]:
         """The stop and limit prices of an exit order for a trade filled at entry."""
@@ -423,11 +531,17 @@ class Broker:
     def start_bar(self, i: int) -> None:
         """Before the script runs on bar i: orders from the last bar fill at the open, then exits fill inside the bar.
 
+        Market orders fill at the open first, then the waiting stop and limit entries are checked
+        along the bar's path, then the open trade's exits are walked: the whole path for a trade
+        that was already open, the rest of the path for one a waiting entry just filled.
         The script closes the session when it calls strategy.close_all. The broker does not
         flatten at 16:45 on its own, because TradingView only fills the order the script sent.
         """
+        self._bar = i
         if not self.on_close and self._queued:
             self._fill_market(i, self.bars[i].o)
+        if self._waiting:
+            self._fill_waiting(i)
         if self.position == 0 or self._open is None or i < self._open["checks_from"]:
             if self.position == 0:
                 self._risk_peak = 0.0
@@ -463,18 +577,67 @@ class Broker:
                     side = 1 if self.position > 0 else -1
                     self._close(i, price - self.slip * side, order[1])
             elif kind == "close_id":
-                if self.position != 0 and self._open and self._open["entry_signal"] == order[1]:
+                if self.position != 0 and self._open and self._open_id() == str(order[1]):
                     side = 1 if self.position > 0 else -1
-                    self._close(i, price - self.slip * side, order[2])
+                    # strategy.close names the entry it closes, so that id is the exit order's id.
+                    self._close(i, price - self.slip * side, order[2], str(order[1]))
             elif kind == "entry":
                 entry_id, side, qty = order[1], order[2], order[3]
+                comment = order[4] if len(order) > 4 else None
                 if self._entry_is_shut(i):
                     continue
                 if self.position * side > 0:
                     continue
                 if self.position != 0:
-                    self._close(i, price + self.slip * side, entry_id)
-                self._open_trade(i, side, price + self.slip * side, entry_id, qty)
+                    self._close(i, price + self.slip * side, comment or entry_id, entry_id)
+                self._open_trade(i, side, price + self.slip * side, entry_id, qty, comment=comment)
+
+    def _fill_waiting(self, i: int) -> None:
+        """Fill the first waiting stop or limit entry the bar's path reaches. The others wait for the next bar.
+
+        An order placed on this bar is not looked at: TradingView first considers it on the next
+        bar. An order the open is already past fills at the open. Two orders reached on the same
+        move fill the one nearer the point the move started from. A fill reverses an opposite
+        position at its price; a same-side order is dropped, as pyramiding is off, and so is one
+        reached at or after the 16:45 session close, judged on the bar's start.
+        """
+        bar = self.bars[i]
+        live = [order for order in self._waiting.values() if order["placed"] < i]
+        if not live:
+            return
+        path = self._path(bar)
+        for k, price in enumerate(path):
+            reached = []
+            for order in live:
+                fill = self._reach(order, price, k == 0)
+                if fill is not None:
+                    reached.append((abs(fill - path[k - 1]) if k else 0.0, len(reached), order, fill))
+            for _, _, order, fill in sorted(reached):
+                self._waiting.pop(order["id"], None)
+                side = order["side"]
+                if self._entry_is_shut(i, at_close=False) or self.position * side > 0:
+                    continue
+                if self.position != 0:
+                    self._close(i, fill, order["comment"] or order["id"], order["id"])
+                self._open_trade(i, side, fill, order["id"], order["qty"], comment=order["comment"], checks_from=i, path_from=k)
+                return
+
+    def _reach(self, order: dict, price: float, at_open: bool) -> float | None:
+        """The entry fill when this point on the path reaches the order's stop or limit.
+
+        A stop fills at its price plus a slippage tick in the entry's direction, a limit at its
+        price with none; at the open, a level the open is already past fills at the open.
+        """
+        side = order["side"]
+        stop = order.get("stop")
+        if stop is not None:
+            if price >= stop if side > 0 else price <= stop:
+                return (price if at_open else stop) + self.slip * side
+            return None
+        limit = order.get("limit")
+        if limit is not None and (price <= limit if side > 0 else price >= limit):
+            return price if at_open else limit
+        return None
 
     def _flatten_session(self, i: int) -> None:
         """Close a trade that has reached 16:45 ET. A later bar does not get to exit it."""
@@ -500,12 +663,16 @@ class Broker:
         else:
             self._close(i - 1, self.bars[i - 1].c - self.slip * side, "Session")
 
-    def _entry_is_shut(self, i: int) -> bool:
-        """A fill at or after 16:45 ET is the session close, so it cannot open a trade."""
+    def _entry_is_shut(self, i: int, at_close: bool | None = None) -> bool:
+        """A fill at or after 16:45 ET is the session close, so it cannot open a trade.
+
+        A market fill is at the bar's close with process_orders_on_close; at_close says so for a
+        fill that is not a market fill, such as a stop entry reached inside the bar (False).
+        """
         when = self._when(self.bars[i])
         if when is None:
             return False
-        if self.on_close:
+        if self.on_close if at_close is None else at_close:
             when = when + timedelta(seconds=self._width(i))
         return past_session_close(when)
 
@@ -540,8 +707,8 @@ class Broker:
         side = 1 if self.position > 0 else -1
         stop = entry - (risk["stop_dollars"] / point) * side
         limit = entry + (risk["tp_dollars"] / point) * side if risk["tp_dollars"] > 0 else None
-        key = self._open["entry_signal"]
-        order = self._exits.get(key) or self._exits.get("*")
+        key = self._open_id()
+        order = self._exit_for_open()
         if order:
             existing_stop, existing_limit = self.exit_levels(order, side, entry)
             if existing_stop is not None and (existing_stop - stop) * side > 0:
@@ -557,7 +724,8 @@ class Broker:
                 stop = candidate
         label = (order or {}).get("label") or "Risk"
         exit_id = (order or {}).get("id") or "Risk"
-        self.exit(exit_id, key, stop=stop, limit=limit, label=label)
+        self.exit(exit_id, key, stop=stop, limit=limit, label=label,
+                  label_loss=(order or {}).get("label_loss"), label_profit=(order or {}).get("label_profit"))
 
     def _remember_peak(self, bar, side: int) -> None:
         if not self._risk or self._open is None:
@@ -573,20 +741,30 @@ class Broker:
         return self.exit_levels(order, side, self._open["entry_price"] if self._open else None)
 
     def _walk_stop(self, i: int) -> None:
-        """See whether this bar already traded through the stop. An ATR stop is capped first."""
-        order = self._exits.get(self._open["entry_signal"]) or self._exits.get("*")
+        """See whether this bar already traded through the stop. An ATR stop is capped first.
+
+        A trade a waiting entry filled on this bar is walked from the point that ended the move
+        that filled it: the open and an extreme that came before the entry never touch it.
+        """
+        order = self._exit_for_open()
         bar = self.bars[i]
         side = 1 if self.position > 0 else -1
-        for price in self._path(bar):
-            fill = self._trigger(order, side, price, bar) if order else None
+        start = int(self._open.get("path_from") or 0) if self._open.get("index") == i else 0
+        for k, price in enumerate(self._path(bar)):
+            if k < start:
+                continue
+            at_open = k == 0
+            fill = self._trigger(order, side, price, at_open) if order else None
+            exit_id = order["id"] if fill is not None else None
             if self._cap:
-                capped = self._cap_fill(side, price, bar)
+                capped = self._cap_fill(side, price, at_open)
                 # One point on the path can pass both: price reached the one nearer the entry first.
                 if capped is not None and (fill is None or (capped[0] - fill[0]) * side > 0):
                     fill = capped
+                    exit_id = "Risk"
             if fill is not None:
                 level, signal = fill
-                self._close(i, level, signal)
+                self._close(i, level, signal, exit_id)
                 return
             self._excursion(price)
         self._remember_peak(bar, side)
@@ -607,10 +785,10 @@ class Broker:
             room = risk["stop_dollars"]
         return entry - (room / self.point) * side
 
-    def _trigger(self, order: dict, side: int, price: float, bar) -> tuple[float, str] | None:
-        """The fill if this point on the path reaches the stop or the limit."""
+    def _trigger(self, order: dict, side: int, price: float, at_open: bool) -> tuple[float, str] | None:
+        """The fill if this point on the path reaches the stop or the limit, with the label of the side that filled."""
         stop, limit = self._levels(order, side)
-        fill = touch(stop, limit, side, price, price == bar.o, self.slip)
+        fill = touch(stop, limit, side, price, at_open, self.slip)
         if fill is None:
             return None
         level, kind = fill
@@ -618,7 +796,8 @@ class Broker:
             floor = self._loss_floor(side)
             if floor is not None and (level - floor) * side < 0:
                 level = floor
-        return level, order.get("label") or order["id"]
+        label = order.get("label_loss") if kind == "stop" else order.get("label_profit")
+        return level, label or order.get("label") or order["id"]
 
     def _fee(self, price: float, qty: int) -> float:
         if self.commission_type == "percent":
@@ -627,24 +806,44 @@ class Broker:
             return self.commission
         return self.commission * qty
 
-    def _open_trade(self, i: int, side: int, price: float, entry_id: str, qty: int) -> None:
+    def _open_trade(
+        self,
+        i: int,
+        side: int,
+        price: float,
+        entry_id: str,
+        qty: int,
+        comment: str | None = None,
+        checks_from: int | None = None,
+        path_from: int = 0,
+    ) -> None:
+        """Open the trade. checks_from is the first bar whose path tests its exits, path_from the first point on it.
+
+        A market fill at the close is tested from the next bar and one at the open from this bar's
+        start; a stop or limit entry filled inside the bar is tested from the point that filled it.
+        entry_signal is what TradingView's trade list shows: the comment when the order has one,
+        else the id. entry_id is always the order id.
+        """
         bar = self.bars[i]
         self.position = side * qty
         self._open = {
             "index": i,
-            "checks_from": i + 1 if self.on_close else i,
+            "checks_from": checks_from if checks_from is not None else (i + 1 if self.on_close else i),
+            "path_from": int(path_from or 0),
             "side": "long" if side > 0 else "short",
             "size": side * qty,
             "entry_time": bar.when.strftime("%Y-%m-%d %H:%M"),
             "entry_ms": bar.epoch * 1000,
             "entry_price": round(price, 2),
-            "entry_signal": entry_id,
+            "entry_id": entry_id,
+            "entry_signal": comment or entry_id,
             "entry_fee": self._fee(price, qty),
             "best": price,
             "worst": price,
         }
 
-    def _close(self, i: int, price: float, signal: str) -> None:
+    def _close(self, i: int, price: float, signal: str, exit_id: str | None = None) -> None:
+        """Close the open trade at price. signal is the trade list's exit signal, exit_id the order's id when it has one."""
         trade = self._open
         if trade is None:
             self.position = 0
@@ -659,6 +858,7 @@ class Broker:
             "exit_ms": self.bars[i].epoch * 1000,
             "exit_price": round(price, 2),
             "exit_signal": signal,
+            "exit_id": exit_id or signal,
             "exit_index": i,
             "commission": round(fees, 2),
             "pnl": round(points * self.point * qty - fees, 2),
@@ -666,7 +866,7 @@ class Broker:
             "adverse": round((trade["worst"] - trade["entry_price"]) * side * self.point * qty - trade["entry_fee"], 2),
         })
         self.trades.append(trade)
-        self._exits.pop(trade["entry_signal"], None)
+        self._exits.pop(self._open_id(), None)
         self._exits.pop("*", None)
         self._open = None
         self.position = 0

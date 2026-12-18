@@ -413,27 +413,27 @@ class MeasureTests(unittest.TestCase):
 
 class ExitsTests(unittest.TestCase):
     def test_each_stop_gets_the_targets_nearest_one_and_a_half_two_and_three_times_it(self):
+        # The desk's stop ladder ends at the owner's $1,000 cap (2026-12-18) and its take profit rungs are the pair targets.
         pairs = cs.exits_for("GC", reach=10050.0)
         self.assertEqual([target for stop, target in pairs if stop == 500.0], [750.0, 1000.0, 1500.0])
-        self.assertEqual([target for stop, target in pairs if stop == 2000.0], [3000.0, 4000.0, 5000.0])
+        self.assertEqual([target for stop, target in pairs if stop == 1000.0], [1500.0, 2000.0, 3000.0])
+        self.assertEqual(max(stop for stop, _target in pairs), 1000.0)
         # Every target is larger than its stop (owner, 2026-11-13) and no larger than the session's reach.
         self.assertTrue(all(stop < target <= 10050.0 for stop, target in pairs))
         self.assertEqual(len(pairs), len(set(pairs)))
 
     def test_no_target_is_larger_than_an_average_session_moves(self):
-        # Three times $3,000 is nearest the $10,000 rung, which NQ's session does not reach.
-        nasdaq, gold = cs.exits_for("NQ", reach=9500.0), cs.exits_for("GC", reach=10050.0)
-        self.assertEqual([target for stop, target in nasdaq if stop == 3000.0], [4000.0, 5000.0, 7500.0])
-        self.assertEqual([target for stop, target in gold if stop == 3000.0], [4000.0, 5000.0, 10000.0])
+        # Three times $1,000 is $3,000, which a $2,600 session does not reach: the nearest rung inside it is taken.
+        nasdaq, gold = cs.exits_for("NQ", reach=2600.0), cs.exits_for("GC", reach=2600.0)
+        self.assertEqual([target for stop, target in nasdaq if stop == 750.0], [1000.0, 1500.0, 2250.0])
+        self.assertEqual([target for stop, target in gold if stop == 1000.0], [1500.0, 2000.0, 2500.0])
 
     def test_a_stop_inside_one_bar_is_not_tried(self):
         # Without a floor given: four hundredths of the session's reach, about a five-minute bar.
-        self.assertEqual(sorted({stop for stop, _target in cs.exits_for("GC", reach=10050.0)}),
-                         [500.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 4000.0, 5000.0])
+        self.assertEqual(sorted({stop for stop, _target in cs.exits_for("GC", reach=10050.0)}), [500.0, 750.0, 1000.0])
         self.assertEqual(min(stop for stop, _target in cs.exits_for("ES", reach=4000.0)), 250.0)
-        # The chart's own typical bar as the floor: a 1-hour gold bar spans about $1,700.
-        self.assertEqual(sorted({stop for stop, _target in cs.exits_for("GC", floor=1710.0, reach=10050.0)}),
-                         [2000.0, 3000.0, 4000.0, 5000.0])
+        # The chart's own typical bar as the floor: a 15-minute gold bar spans about $600.
+        self.assertEqual(sorted({stop for stop, _target in cs.exits_for("GC", floor=600.0, reach=10050.0)}), [750.0, 1000.0])
 
     def test_the_sessions_reach_is_read_from_the_desk_when_it_is_not_given(self):
         with mock.patch("futuresfund.research_rules.target_cap", return_value=2900.0) as reach:

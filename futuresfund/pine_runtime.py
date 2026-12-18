@@ -20,7 +20,7 @@ import time
 from types import SimpleNamespace
 
 from futuresfund import pine_lib as L
-from futuresfund.tv_broker import Broker
+from futuresfund.tv_broker import Broker, round_tick as _round_tick
 
 PineError = L.PineError
 
@@ -1939,9 +1939,10 @@ class Runtime:
         return values[name]
 
     def round_tick(self, value):
+        """math.round_to_mintick: the broker's rounding, so a script's level lands on the tick the broker compares to."""
         if L.isna(value):
             return L.nan
-        return math.floor(value / self.mintick + 0.5 + 1e-9) * self.mintick
+        return _round_tick(float(value), self.mintick)
 
     # Time.
 
@@ -2214,12 +2215,15 @@ class Runtime:
                  comment=None, alert_message=None, disable_alert=None, when=True):
         if not L.t(when):
             return None
-        if (limit is not None and not L.isna(limit)) or (stop is not None and not L.isna(stop)):
-            raise PineUnsupported("strategy.entry with a limit or stop price is not supported yet.")
+        stop_price = None if stop is None or L.isna(stop) else float(stop)
+        limit_price = None if limit is None or L.isna(limit) else float(limit)
+        if stop_price is not None and limit_price is not None:
+            raise PineUnsupported("strategy.entry with both a stop and a limit price (a stop-limit) is not supported yet.")
         side = 1 if direction in ("long", 1, True) else -1
         if self.pyramiding > 1 and self.broker.position * side > 0:
             raise PineUnsupported("Adding to a position (pyramiding) is not supported yet.")
-        self.broker.entry(str(id), side, self._qty(qty))
+        label = None if comment is None or L.isna(comment) or str(comment) == "" else str(comment)
+        self.broker.entry(str(id), side, self._qty(qty), stop=stop_price, limit=limit_price, comment=label)
         return None
 
     def st_exit(self, id, from_entry="", qty=None, qty_percent=None, profit=None, limit=None, loss=None, stop=None,
@@ -2243,6 +2247,8 @@ class Runtime:
             profit=price(profit),
             loss=price(loss),
             label=str(comment) if comment and not L.isna(comment) else None,
+            label_loss=str(comment_loss) if comment_loss and not L.isna(comment_loss) else None,
+            label_profit=str(comment_profit) if comment_profit and not L.isna(comment_profit) else None,
         )
         return None
 
@@ -2278,8 +2284,10 @@ class Runtime:
         values = {
             "profit": trade["pnl"], "size": trade["size"], "entry_price": trade["entry_price"],
             "exit_price": trade["exit_price"], "entry_time": trade["entry_ms"], "exit_time": trade["exit_ms"],
-            "entry_bar_index": trade["index"], "exit_bar_index": trade["exit_index"], "entry_id": trade["entry_signal"],
-            "exit_id": trade["exit_signal"], "commission": trade.get("commission", 0.0),
+            "entry_bar_index": trade["index"], "exit_bar_index": trade["exit_index"],
+            # The ids are the order ids; the signals carry the comments when the orders had them.
+            "entry_id": trade.get("entry_id", trade["entry_signal"]),
+            "exit_id": trade.get("exit_id", trade["exit_signal"]), "commission": trade.get("commission", 0.0),
             "entry_comment": trade["entry_signal"], "exit_comment": trade["exit_signal"],
             "max_runup": trade.get("favorable", 0.0), "max_drawdown": -min(trade.get("adverse", 0.0), 0.0),
         }
@@ -2295,7 +2303,7 @@ class Runtime:
         close = self.C[min(i, self.n - 1)]
         side = 1 if trade["size"] > 0 else -1
         values = {
-            "entry_id": trade["entry_signal"], "entry_bar_index": trade["index"], "entry_price": trade["entry_price"],
+            "entry_id": trade.get("entry_id", trade["entry_signal"]), "entry_bar_index": trade["index"], "entry_price": trade["entry_price"],
             "entry_time": trade["entry_ms"], "size": trade["size"], "entry_comment": trade["entry_signal"],
             "profit": (close - trade["entry_price"]) * side * self.pointvalue * abs(trade["size"]) - trade["entry_fee"],
             "commission": trade["entry_fee"],

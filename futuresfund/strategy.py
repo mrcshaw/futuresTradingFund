@@ -517,53 +517,77 @@ def _read_pine(filename: str) -> str:
     return ""
 
 
-def lift_stop_maxval(text: str, root: str | None = None) -> str:
-    """Raise the maxval of the script's own dollar-stop input to risk_style.STOP_CAP when it is lower.
+def fit_stop_maxval(text: str, root: str | None = None) -> str:
+    """Hold the maxval of the script's own dollar-stop inputs to the cap (risk_style.stop_cap): a maxval above the cap
+    is lowered to it, a missing or lower one is raised to it.
 
-    Many scripts carry the desk's old maxval=700. The stop on the full-size chart may go up to
-    STOP_CAP, so the run copy's maxval is lifted: a setting above the old maxval is then not clamped
-    back, and the script that is handed out stays legal in TradingView. Only that one number changes.
-    The input is one of research_rules._STOP_DOLLARS. A name that does not say dollars (stop_loss,
-    fixed_stop) is lifted only when its title has a $ in it, and a maxval under $50 is a multiple or a
-    percent, not a dollar stop: both are left as written.
+    The owner's cap is $1,000 on one full-size contract and $100 on a micro, anywhere, so the run copy and the
+    script that is handed out can never set more; a maxval that was lower (the desk's old 700) is lifted so the
+    search can walk the whole ladder. A default above the cap (the leading number, or defval=) is lowered to it,
+    whether the maxval was lowered or written in, so the script stays legal in TradingView. The inputs are
+    research_rules._STOP_DOLLARS and a second window's stop (w2_stop_dollars). A
+    name that does not say dollars (stop_loss, fixed_stop) is touched only when its title has a $ in it, and a
+    maxval under $50 is a multiple or a percent, not a dollar stop: both are left as written. A take profit's
+    maxval under 3.0 times the cap is raised to that, so the take profit can follow the stop up the ladder; a
+    higher one stays.
     """
     from futuresfund.pine_report import input_calls
-    from futuresfund.research_rules import _STOP_DOLLARS, _TARGET_DOLLARS, EXIT_MINVAL
-    from futuresfund.risk_style import is_live, stop_cap
+    from futuresfund.research_rules import _SECOND_STOPS, _STOP_DOLLARS, _TARGET_DOLLARS, EXIT_MINVAL, MICRO_ROOTS, MICRO_SCALE, TARGET_MULTIPLES
+    from futuresfund.risk_style import STOP_CAP as FULL_CAP
 
-    if is_live():
-        return text
-    STOP_CAP = stop_cap(root)
-    # The take profit's maxval is lifted too (owner, 2026-11-13): a take profit held at its old maxval
-    # while the stop climbs past it would leave a stop larger than the take profit.
-    from futuresfund.research_rules import TARGET_LADDER
-
-    target_cap = max(2 * STOP_CAP, TARGET_LADDER[-1])
+    # The research cap, inside the live copy too: the trader runs the copy research proved, text for text
+    # (live_trading.live_script), and the live values are held by merge_risk, not by the input's maxval.
+    STOP_CAP = FULL_CAP * MICRO_SCALE if str(root or "").upper() in MICRO_ROOTS else FULL_CAP
+    target_cap = TARGET_MULTIPLES[-1] * STOP_CAP
+    stops = _STOP_DOLLARS + _SECOND_STOPS
     edits = []
     for call in input_calls(text or ""):
         name = call["name"].lower()
-        if call["kind"] not in {"int", "float"} or name not in _STOP_DOLLARS + _TARGET_DOLLARS:
+        if call["kind"] not in {"int", "float"} or name not in stops + _TARGET_DOLLARS:
             continue
         if "dollar" not in name and "$" not in call["body"]:
             continue
-        cap = STOP_CAP if name in _STOP_DOLLARS else target_cap
+        is_stop = name in stops
+        cap = STOP_CAP if is_stop else target_cap
         found = re.search(r"\bmaxval\s*=\s*(\d+(?:\.\d+)?)", call["body"])
-        if found is None or not EXIT_MINVAL <= float(found.group(1)) < cap:
+        # The default: the leading number, or the defval= keyword form.
+        default = re.match(r"\s*(?:defval\s*=\s*)?(\d+(?:\.\d+)?)", call["body"])
+        default_over = is_stop and default is not None and float(default.group(1)) > cap
+        if found is None:
+            if is_stop:
+                # No maxval to hold the stop: one is written before the call's closing parenthesis, and a default
+                # above the cap comes down to it, so the default never sits above the maxval.
+                edits.append((call["close"], call["close"], f", maxval={int(cap)}"))
+                if default_over:
+                    edits.append((call["number_at"] + default.start(1), call["number_at"] + default.end(1), str(int(cap))))
             continue
-        edits.append((call["number_at"] + found.start(1), call["number_at"] + found.end(1), cap))
-    for start, end, cap in reversed(edits):
-        text = text[:start] + str(int(cap)) + text[end:]
+        written = float(found.group(1))
+        if written < EXIT_MINVAL or abs(written - cap) < 1e-9 or (written > cap and not is_stop):
+            continue
+        edits.append((call["number_at"] + found.start(1), call["number_at"] + found.end(1), str(int(cap))))
+        if written > cap and default_over:
+            edits.append((call["number_at"] + default.start(1), call["number_at"] + default.end(1), str(int(cap))))
+    for start, end, shown in sorted(edits, reverse=True):
+        text = text[:start] + shown + text[end:]
     return text
+
+
+def lift_stop_maxval(text: str, root: str | None = None) -> str:
+    """The earlier name of fit_stop_maxval, kept for its callers."""
+    return fit_stop_maxval(text, root)
 
 
 def _keep_target_above_stop(text: str, params: dict) -> dict:
     """The settings with the stop below the take profit once each is held inside its own minval and maxval
     (owner, 2026-11-13: never a stop larger than the take profit). When the take profit is held at its
-    maxval under the stop, the stop comes down to three quarters of the take profit."""
-    from futuresfund.research_rules import reward_pair
+    maxval under the stop, the stop comes down to three quarters of the take profit. The values a run was
+    asked for are otherwise written as given: the search's own plans already hold the pair rule
+    (research_rules.hold_reward), and a script run as written keeps its own pair. A template script's
+    target_mult is a multiple, so there is nothing to hold."""
+    from futuresfund.research_rules import _TARGET_MULT, reward_pair
 
     pair = reward_pair(params or {})
-    if pair is None:
+    if pair is None or pair[1] in _TARGET_MULT:
         return params
     stop_name, target_name = pair
     stop = _clamp_default(text, stop_name, params[stop_name])
@@ -582,8 +606,9 @@ def _keep_target_above_stop(text: str, params: dict) -> dict:
 def _apply_inputs(text: str, params: dict) -> str:
     from futuresfund.pine_report import set_text_input
 
-    # Before any value is written, so a stop above the script's old maxval is not clamped back to it.
-    text = lift_stop_maxval(text)
+    # Before any value is written, so the stop's maxval is the cap: a stop above the script's old maxval is not
+    # clamped back to it, and one above the cap is clamped to the cap.
+    text = fit_stop_maxval(text)
     params = _keep_target_above_stop(text, params)
     for key, value in params.items():
         if isinstance(value, bool):

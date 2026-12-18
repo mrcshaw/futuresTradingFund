@@ -63,7 +63,7 @@ def check_all() -> list[dict]:
 def check_export(path: Path, source: str | None = None, title: str = "") -> dict:
     """Compare an export with the engine. source is the script when it is not in the strategy folders."""
     from futuresfund.backtrader_engine import _bars_from, compare, load_tv_trades, script_trades
-    from futuresfund.research_bars import contract_series, research_series
+    from futuresfund.research_bars import contract_series, full_series
     from futuresfund.script_backtest import Unsupported
     from futuresfund.tv_broker import tv_metrics
 
@@ -99,7 +99,8 @@ def check_export(path: Path, source: str | None = None, title: str = "") -> dict
             return report
         first_epoch, start = series[0]["t"], _et(series[0]["t"])
     else:
-        series = research_series(root, timeframe, include_live=False)
+        # The owner's export can be from any year, so the parity check reads the uncut chart, not research's year.
+        series = full_series(root, timeframe, include_live=False)
         first_epoch, start = _range_start(path, tv)
     bars = [bar for bar in _bars_from(series) if bar.epoch >= first_epoch]
     end = max(trade["exit_time"] for trade in tv)

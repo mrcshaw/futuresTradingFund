@@ -52,7 +52,10 @@ class LibraryTableTests(unittest.TestCase):
     def setUp(self):
         app = (STATIC / "app.js").read_text(encoding="utf-8")
         names = ("money", "atSize", "fullSize", "tradeAverages", "libraryExpectancy", "libraryRisk", "libraryExpectancyR", "rMultiple", "escapeHtml", "librarySortValue", "sortLibraryRows", "libraryRowTip", "recentCell", "libraryRow",
-                 "wholeDollars", "provingAttempts", "provingCell")
+                 "wholeDollars", "provingAttempts", "provingCell",
+                 # The one-shot 2-to-1 columns (owner, 2026-12-18): the shape, the windows, the year now and the full-data periods.
+                 "untestedRow", "libraryCells", "libraryTextKey", "compareLibraryValues", "shapeCaps", "periodNames", "minutesAsClock",
+                 "windowsText", "shapeVerdict", "shapeCell", "yearNowCell", "periodCell")
         self.code = "".join(_function(app, name) for name in names)
 
     def _rows(self, rows):
@@ -137,11 +140,14 @@ class LibraryTableTests(unittest.TestCase):
 
     def test_both_tables_have_one_header_cell_for_each_cell_of_a_row(self):
         page = (STATIC / "index.html").read_text(encoding="utf-8")
-        cells = self._rows([MICRO])[0].count("<td")
+        # The Not tested table adds the three periods of the full-data test (owner, 2026-12-18), so its rows are untestedRow.
+        cells = {"library-table": self._rows([MICRO])[0].count("<td"),
+                 "untested-table": _node(self.code + f"console.log(JSON.stringify({json.dumps([MICRO])}.map(untestedRow)));\n")[0].count("<td")}
+        self.assertEqual(cells["untested-table"], cells["library-table"] + 3)
         for table in ("library-table", "untested-table"):
             head = page[page.index(f'<table id="{table}">'):]
             head = head[:head.index("</thead>")]
-            self.assertEqual(len(re.findall(r"<th[ >]", head)), cells, table)
+            self.assertEqual(len(re.findall(r"<th[ >]", head)), cells[table], table)
 
     def test_the_lists_are_ordered_by_profit_over_drawdown_and_a_row_without_one_goes_last(self):
         rows = [dict(OLD), dict(MICRO), dict(OWN), dict(ADDED), {**MICRO, "id": "g", "ratio": -2.0}]
@@ -164,8 +170,9 @@ class LibraryTableTests(unittest.TestCase):
         # A text column still sorts by its words: "Crude", "Mine", "Old row" after the two named "Breakout".
         self.assertEqual(shown["name"][2:], ["c", "d", "b"])
         app = (STATIC / "app.js").read_text(encoding="utf-8")
-        self.assertIn('librarySort: { key: "full_profit", dir: "desc" }', app)
-        self.assertIn('untestedSort: { key: "full_profit", dir: "desc" }', app)
+        # The owner's table rule (2026-12-18): both lists open on the win rate, highest first.
+        self.assertIn('librarySort: { key: "win_rate", dir: "desc" }', app)
+        self.assertIn('untestedSort: { key: "win_rate", dir: "desc" }', app)
 
     def test_a_passed_stage_names_its_size_and_shows_dollars_at_that_size(self):
         passed = {"net_profit": 100.0, "max_drawdown": 40.0, "trades": 12, "trades_on": "MES", "micros": 3, "ratio": 2.5,
@@ -197,8 +204,9 @@ class AcceptanceFormTests(unittest.TestCase):
 
     def test_the_save_sends_the_seven_numbers_and_the_four_boxes(self):
         # The win rate is back on the form (owner, 2026-11-13).
-        self.assertIn('const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros"];', self.app)
-        self.assertIn('const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate"];', self.app)
+        # The bracket, the stop cap, the realised ratio and the shape box joined on 2026-12-18 (the one-shot 2-to-1 rules).
+        self.assertIn('const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros", "bracket", "stop_cap", "realised"];', self.app)
+        self.assertIn('const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate", "use_bracket", "use_stop_cap", "use_realised", "use_shape"];', self.app)
         page = (STATIC / "index.html").read_text(encoding="utf-8")
         self.assertIn('<input name="win_rate" type="number"', page)
         self.assertIn('<input name="use_win_rate" type="checkbox"', page)

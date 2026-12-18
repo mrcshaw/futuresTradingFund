@@ -19,18 +19,21 @@ from contextlib import contextmanager
 from pathlib import Path
 
 # Dollars on the full-size chart, where the script runs. The trades are counted on the micro, a tenth of them.
+# The take profit is 2.0 times the stop: a script given these opens on a 2-to-1 bracket, the floor of the pair
+# rule (research_rules.TARGET_MULTIPLES; owner, 2026-12-18), so the opening run keeps its own pair.
 RISK_DEFAULTS = {
     "stop_dollars": 500.0,
-    "tp_dollars": 750.0,
+    "tp_dollars": 1000.0,
     "use_trail": False,
     "trail_pct": 50.0,
     "trail_step_amt": 500.0,
     "trail_step_pct": 50.0,
     "trail_min_dollars": 1000.0,
 }
-STOP_PCT_CAP = 10.0   # STOP_CAP as a percent of the $50,000 account
-TP_PCT_CAP = float("inf")  # there is no maximum on the profit
-STOP_CAP = 5000.0   # the largest stop on the full-size chart (owner, 2026-11-12): $500 on one micro
+STOP_PCT_CAP = 2.0   # STOP_CAP as a percent of the $50,000 account
+TP_PCT_CAP = float("inf")  # the pair rule (research_rules.hold_reward) holds the take profit at 2.0 to 3.0 times the stop
+# The largest stop on one full-size contract, anywhere (owner, 2026-12-18: "stop should be no more than 1000"): $100 on one micro.
+STOP_CAP = 1000.0
 TP_CAP = float("inf")
 # The desk stop under every live trade, in dollars a contract. The traders still send full-size orders,
 # so it does not follow the research cap (owner, 2026-11-12).
@@ -59,13 +62,15 @@ def is_live() -> bool:
 
 
 def stop_cap(root: str | None = None) -> float:
-    """The largest dollar stop: STOP_CAP for research ($10,000 on CL, research_rules.WIDE_STOP_CAPS),
-    LIVE_STOP_CAP inside live_copy(). With no root, the contract of the search that is running."""
+    """The largest dollar stop on this chart: STOP_CAP on a full-size contract, a tenth of it on a micro, never more
+    on any instrument (the owner's cap, 2026-12-18); LIVE_STOP_CAP inside live_copy(). With no root, the contract
+    of the search that is running."""
     if _LIVE.get():
         return LIVE_STOP_CAP
-    from futuresfund.research_rules import wide_stop_cap
+    from futuresfund.research_rules import MICRO_SCALE, is_micro, wide_stop_cap
 
-    return wide_stop_cap(root) or STOP_CAP
+    cap = min(wide_stop_cap(root) or STOP_CAP, STOP_CAP)
+    return round(cap * MICRO_SCALE, 2) if is_micro(root) else cap
 
 
 def stop_pct_cap() -> float:
@@ -147,8 +152,13 @@ def merge_risk(inputs: dict | None, root: str, source: str | None = None) -> dic
         merged["tp_dollars"] = _account_size() * merged["tp_pct"] / 100.0
     stop = _number(merged.get("stop_dollars"))
     target = _number(merged.get("tp_dollars"))
-    if stop_pct is None and stop is not None and stop > stop_cap():
-        merged["stop_dollars"] = stop_cap()
+    # The cap of the chart the run is on: $1,000 full-size, $100 on a micro, whether the stop was given in dollars
+    # or as a percent of the account (2 percent is $1,000, ten times a micro's cap); the percent follows it down.
+    cap = stop_cap(root)
+    if stop is not None and stop > cap:
+        merged["stop_dollars"] = cap
+        if stop_pct is not None:
+            merged["stop_pct"] = round(cap / _account_size() * 100.0, 4)
     if target_pct is None and target is not None and target > TP_CAP:
         merged["tp_dollars"] = TP_CAP
     return merged

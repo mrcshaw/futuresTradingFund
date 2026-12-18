@@ -89,7 +89,11 @@ day-session hole inside the window tested).
 ```
 
 A trading day is the New York calendar date for entries from 09:30 to midnight; an entry between midnight and 09:30
-belongs to the previous calendar date (its evening). `measured["holes"]` is the number of day sessions missing
+belongs to the previous calendar date (its evening). A declared window instance belongs to the calendar date on which
+it opened (the date that holds its start minute), so a window that straddles 09:30 is one window: the per-window and
+retry rules key on (window open date, window); the template resets each window's counters on the window's first bar.
+A fill stamped at a window's end minute is inside the window (a market order signalled on the last in-window bar fills
+on the next bar), so the fill range is [start, end + bar width). `measured["holes"]` is the number of day sessions missing
 inside the tested window (`research_bars.day_session_holes`). `profit_ratio` (average win over average loss) already
 exists on the row and is the realised ratio. The bracket comes from the run's `params` through
 `research_rules.reward_pair`, extended to read `target_mult` (target = mult x stop) when a script has it.
@@ -123,6 +127,14 @@ open keeps the whole bar. That is PineTS desk patch "exit on the entry bar" (`pi
 entry patches, mirrored. `Runtime.st_entry` stops raising and passes stop/limit through; `_entry_is_shut` is judged on
 the bar's start. The crossed-at-the-close exit rule is out of scope (a separate commit later).
 
+Settled by the 18 December review: entry prices are rounded in the order's direction, never across the level (a buy
+stop and a sell limit up to the next tick, a sell stop and a buy limit down), and `round_tick` snaps so an on-tick
+price on a 0.1 or 0.01 tick is exact. When an open trade's exit and a waiting opposite entry are both reached on one
+bar, both engines fill the waiting entry first and then walk the open trade's exits (PineTS and the runtime agree;
+TradingView would take the nearer level first; no owner script reaches it, because the evening scripts cancel the
+other side on the fill bar). The live trader does not trade a script whose pending orders hold a waiting stop or limit
+entry: it posts once that the broker cannot rest the order yet and takes no action.
+
 **Tests** (`tests/test_pine_runtime.py`, a new class): the mirror of every CostTests stop/limit case in
 `tests/test_tv_match.py` with the same bars and expected prices; two waiting orders on one bar, the first on the path
 fills; cancel drops a waiting order; an exit placed before the fill applies from the fill bar; and the engine suite's
@@ -145,8 +157,9 @@ cut - 365d), ("the older years", series start, cut - 730d). The actual dates are
 `full_data_test.run(ids)`: for each id on the untested list, open the exact filed script
 (`library.library_script(id, contract)`), slice `full_series(root, timeframe)` to each period, run
 `backtrader_engine.execute_script(..., full=True)` cold from the period's first bar (no warm-up), store on the
-untested row `periods: {name: {from, to, trades, win_rate, net_profit, max_drawdown, profit_ratio, passed, misses}}`
-judged with `acceptance_misses(row)` (no pro-rating; the older-years period is held to the year's trade count, which
+untested row `periods: {name: {from, to, trades, win_rate, net_profit, max_drawdown, profit_ratio, days, shape, holes,
+passed, misses}}` judged with `acceptance_misses` on the engine row plus the row's own `params`, `instrument`,
+`contract` and `timeframe`, so the bracket rule applies (no pro-rating; the older-years period is held to the year's trade count, which
 is the conservative side), and when every period passes, move the row to the shelf with `full_dataset: True`,
 `window: "full dataset"`, keeping the filing year's figures as the headline and the periods beside them. It runs on
 engine slot 3's pool worker like `recheck_recent`, one row at a time, behind a lock; 2-minute rows are skipped with a
@@ -224,8 +237,11 @@ ladders.
   `W1` on `long_signal`/`short_signal` while `in_w1`, no trade open, no entry yet in window 1 today; `W1R` once, only
   after `W1` closed at a loss in the same window; `W2`/`W2R` the same in window 2 with `w2_stop_dollars`; every exit a
   dollar bracket: stop = the window's stop, target = `target_mult` x stop, placed with `strategy.exit`; no two trades
-  open at once; `strategy.close_all` at `flat_at` for a window-1 trade and at 17:00 for any trade; the retry counter and
-  the "entered today" flags reset on a new trading day (the day split at 09:30 as in 1.3); a label at a window's end
+  open at once; `strategy.close_all` at `flat_at` and at 17:00 for any trade, on the trading-day split bar for any trade
+  still open, and for a window-2 trade when window 1 opens; each window's own counters and loss flag reset on that
+  window's first bar (a window that straddles 09:30 is one window) and only the day count on the trading-day split (as
+  in 1.3); on a day-session market (live and feeder cattle) the flat time is the session end and `flat_at`'s bounds are
+  13:10 to 14:05; a label at a window's end
   when it took no trade: "No trade in window 1: " + (`why_no_trade` if set, else "no signal"). The template still
   compiles on `pine_runtime.compile_pine` (its probe found every needed construct supported) and on PineTS. The
   developers' fill stays `long_signal`/`short_signal` (plus optional `why_no_trade := ...`). Rule 5 of the prompt
@@ -259,10 +275,12 @@ and the chance list; `add_daily_close` with and without `flat_at`.
 - `library_week.remeasure_all()`: every shelf and untested row, exact values (`library.library_script`), on the newest
   `RESEARCH_DAYS` through `research_series` (already cut) with `execute_script` on the year (sessions None), stored in
   `researchNotes/library_year_now.json` as `{id|contract: {checked_at, trades, win_rate, net_profit, max_drawdown,
-  profit_ratio, passed, misses}}`; `under_bar` = `acceptance_misses(row_now)` not empty. It runs weekly on Saturday
+  profit_ratio, passed, misses}}`, judged with the row's own `params`; `under_bar` = `acceptance_misses(row_now)` not
+  empty. It runs weekly on Saturday
   from `supervise(board)` on engine slot 3's queue after the day's recent check, one row at a time, and on demand from
-  `POST /api/library/remeasure`. A row under the bar whose script is not already queued is copied to
-  `learningStrategies/` as `reopened_<slug>.txt` with a note file naming `reopened_from` (the old id) and put first
+  `POST /api/library/remeasure`. A row is re-opened only when it fell: its filed figures pass today's bar and its newest-year figures do not (a row filed
+  under an older bar is marked under the bar and left where it is); at most `library_week.REOPEN_WEEKLY_CAP` (5) rows per
+  run, the oldest filed first. Such a row is copied to `learningStrategies/` as `reopened_<slug>.txt` with a note file naming `reopened_from` (the old id) and put first
   in the learning queue, so the chart engines search its inputs (values only) on the newest year; when that search
   files a passing row, `library.record_untested` keeps the old row and files the new one beside it (the shelf key gets
   the `reopened_from` id), and `notifications.check_library` emails both ids in one message ("re-searched: old values
@@ -300,7 +318,7 @@ route payload shape.
 
 ## 9. The engine suite (engine-suite agent)
 
-- `tests/tv_cases/engine_golden/nq_5m_2026-08-11_to_2026-10-30.json`: NQ 5-minute bars for the 56 sessions from
+- `tests/tv_cases/engine_golden/nq_5m_2026-08-11_to_2026-10-30.json`: NQ 5-minute bars for the 58 Globex sessions from
   2026-08-11 18:00 to 2026-10-30 17:00 New York, as `[epoch, o, h, l, c, v]` rows, made by
   `tests/make_engine_golden.py` from the MAIN checkout's `research_bars.full_series("NQ", "5m")` (run it with
   `PYTHONPATH=C:/develop/Python_practice/futuresTradingFund`, the main checkout's own HOME, and `python -P`); the
@@ -316,8 +334,8 @@ route payload shape.
   pnl to the cent); the TradingView comparison counts are at least the stored ones; a stop-entry script on the
   runtime is skipped with the message "the runtime does not take stop entries yet" while `run_pine` raises
   `PineUnsupported` for it, and asserted once it runs; the whole module skips cleanly, with a message, when PineTS is
-  absent (`.tools/pinets/node_modules` missing). Keep the run under two minutes; mark the runtime half with
-  `FUTURES_FAST_TESTS=1` to skip.
+  absent (`.tools/pinets/node_modules` missing); the fixture checks and the runtime goldens are pure Python and run
+  everywhere. Keep the run under two minutes; mark the runtime half with `FUTURES_FAST_TESTS=1` to skip.
 - Repair `tests/test_pine_runtime.py` `TradingViewExportTests` to skip with a message when its CSV is missing instead
   of erroring.
 

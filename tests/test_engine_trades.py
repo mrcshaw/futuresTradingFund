@@ -35,7 +35,7 @@ class EngineTradeListTests(unittest.TestCase):
         self.assertGreaterEqual(len(paths), 1)
         seen = set()
         for path in paths:
-            with self.subTest(file=path.name), mock.patch.object(research_bars, "research_series", _recent_bars(path)):
+            with self.subTest(file=path.name), mock.patch.object(research_bars, "full_series", _recent_bars(path)):
                 report = check_export(path)
                 if str(report.get("error") or "").startswith("No Pine script in the strategy folders"):
                     self.skipTest(f"The script {path.name} was exported from is no longer in the strategy folders.")
@@ -49,8 +49,9 @@ class EngineTradeListTests(unittest.TestCase):
 
 
 def _recent_bars(path):
-    """The research bars, from WARM_DAYS before the last CHECKED_TRADES trades of this list that they reach."""
-    real = research_bars.research_series
+    """The uncut chart check_export reads (research_bars.full_series), from WARM_DAYS before the last CHECKED_TRADES
+    trades of this list that they reach."""
+    real = research_bars.full_series
     trades = sorted(load_tv_trades(path), key=lambda trade: trade["entry_time"])
 
     def series(root, timeframe, **kwargs):

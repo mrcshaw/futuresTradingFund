@@ -180,6 +180,9 @@ class EngineWatchTests(unittest.TestCase):
         previous = (learn._job_take, learn._job_release)
         learn._job_take = take
         learn._job_release = release
+        # The instrument round's order is its own test (test_instrument_round); here the research list is kept as it is.
+        kept_order = mock.patch("futuresfund.instrument_round.order", lambda roots, timeframe=None: list(roots))
+        kept_order.start()
         try:
             with mock.patch.object(learn, "_study", return_value="studied") as study:
                 found = learn.study_learning_on_engine_4(self.board, None)
@@ -196,6 +199,7 @@ class EngineWatchTests(unittest.TestCase):
             self.assertEqual(learn.study_learning_on_engine_4(self.board, None), "none")
             self.assertEqual(self.board.agent_status[CREATION_TESTER], "idle")
         finally:
+            kept_order.stop()
             learn._job_take, learn._job_release = previous
             finish_study(CREATION_ENGINE)
 
@@ -471,11 +475,12 @@ class EngineWatchTests(unittest.TestCase):
 
         self.assertTrue(engine_issue_asked("why isn't engine 3 running"))
         self.assertTrue(engine_issue_asked("why isn't engine 35 running?"))
-        # Engines 35-40 are LE and GF since 2026-11-30; 41 does not exist, so it is read as engines 4 and 1.
+        # Engines 41-49 are NG, LE and GF since 2026-12-18; 51 does not exist, so it is read as engines 5 and 1.
         self.assertTrue(engine_issue_asked("what wrong with engine 4"))
         self.assertTrue(engine_issue_asked("what's wrong with engine 4?"))
         self.assertEqual(_engine_ids("why isn't engine 35 running?"), [35])
-        self.assertEqual(_engine_ids("why isn't engine 41 running?"), [4, 1])
+        self.assertEqual(_engine_ids("why isn't engine 41 running?"), [41])
+        self.assertEqual(_engine_ids("why isn't engine 51 running?"), [5, 1])
         self.board.agent_tasks["15 min chart developer"] = (
             "The 15-minute chart has finished the learning folder and createdStrategies. "
             "The strategy team is not writing a new strategy."

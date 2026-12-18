@@ -93,6 +93,8 @@ class DefaultTests(_Isolated):
         self.assertEqual(objective.STAGE_TRADES_PER_WEEK, 0)
         expected = {
             "use_alert_bars": True, "live_refresh": 900, "compile_repair_tries": 3, "read_before_testing": True,
+            # The one-shot 2-to-1 desk (owner, 2026-12-18): research sees the newest 365 days, and no stop above $1,000.
+            "research_days": 365, "stop_cap": 1000,
             "response_sessions": 21, "empty_charts": 3, "allow_repair_rewrites": True, "stage_7_on": True,
             "stage_30_on": True, "stage_90_on": True, "stage_7_attempts": 100, "stage_30_attempts": 150,
             "stage_90_attempts": 200, "stage_patience": 25, "trade_cut_attempts": 12, "stage_trades_per_week": 0.0,
@@ -545,6 +547,9 @@ class _Study:
             mock.patch.object(learn, "_tell_administrator", mock.Mock()),
             mock.patch("futuresfund.strategy_team.atr_exit", lambda text: ""),
             mock.patch("futuresfund.delta_core.is_core_file", lambda path: False),
+            # The instrument round's stamp and order are their own tests (test_instrument_round); nothing is written here.
+            mock.patch("futuresfund.instrument_round.touch", lambda root, by="": {}),
+            mock.patch("futuresfund.instrument_round.order", lambda roots, timeframe=None: list(roots)),
             mock.patch("futuresfund.entry_rules.repair_dead_entry", lambda text: text),
             mock.patch("futuresfund.strategy_team.prepare_backtest", lambda text, root: text),
             mock.patch("futuresfund.backtrader_engine._bars_from", lambda bars: bars),

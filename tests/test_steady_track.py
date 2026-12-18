@@ -109,18 +109,19 @@ class OneRuleSetTests(unittest.TestCase):
 
 
 class OpeningStopTests(unittest.TestCase):
-    def test_a_full_contract_opens_at_500_and_the_ladder_ends_at_5000(self):
-        self.assertEqual(STOP_LADDER, (100.0, 250.0, 500.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 4000.0, 5000.0))
+    def test_a_full_contract_keeps_a_stop_inside_the_cap_and_the_ladder_ends_at_1000(self):
+        self.assertEqual(STOP_LADDER, (100.0, 250.0, 500.0, 750.0, 1000.0))
         with chart_root("ES"):
-            # Every dollar stop opens at the first rung, whether the script wrote less or more.
-            self.assertEqual(opening_stop_value("stop_dollars", 700), 100)
+            # A dollar stop inside the $1,000 cap stands; one above it opens at the first rung (owner, 2026-12-18).
+            self.assertEqual(opening_stop_value("stop_dollars", 700), 700)
             self.assertEqual(opening_stop_value("stop_dollars", 2400.0), 100.0)
-            self.assertEqual(opening_stop_value("stop_dollars", 250), 100)
+            self.assertEqual(opening_stop_value("stop_dollars", 250), 250)
             self.assertEqual(opening_stop_value("tp_dollars", 3000), 3000)
 
-    def test_a_micro_still_opens_at_50(self):
+    def test_a_micro_opens_at_10_above_its_100_cap(self):
         with chart_root("MNQ"):
             self.assertEqual(opening_stop_value("stop_dollars", 700), 10)
+            self.assertEqual(opening_stop_value("stop_dollars", 70), 70)
 
 
 if __name__ == "__main__":

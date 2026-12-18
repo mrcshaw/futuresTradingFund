@@ -72,6 +72,14 @@ KNOBS: tuple[dict, ...] = (
         low=60, high=3600, step=60, unit="seconds",
     ),
     _knob(
+        "research_days", "Days of bars research may see", "bars", _INT, "research_bars", "RESEARCH_DAYS",
+        "No research reader sees a bar older than this many days back from the newest bar it holds (owner, 2026-12-18: "
+        "the older bars are kept for the owner-run full-data test, so a strategy is judged on bars its search never "
+        "saw). The live desk, the TradingView checks and the chart view read the whole history. A study loads its bars "
+        "once, when it starts, so a change applies from the next study.",
+        low=90, high=365, unit="days",
+    ),
+    _knob(
         "compile_repair_tries", "Compile repairs before parking", "compile", _INT, "learn", "COMPILE_REPAIR_TRIES",
         "A script that does not compile goes to its developer for a repair, and the chart researcher emails the error "
         "while the repair runs. After this many repairs that still do not compile, the researcher asks the owner and the "
@@ -205,6 +213,14 @@ KNOBS: tuple[dict, ...] = (
         "impact_percent", "Profit / drawdown drop that ends a climb", "year", _FLOAT, "learn", "IMPACT_PERCENT",
         "When moving one input lowers the profit / drawdown by this share or more (0.05 is 5 percent), the search stops moving that input that way.",
         low=0.01, high=0.5, step=0.01, unit="share of profit / drawdown",
+    ),
+    _knob(
+        "stop_cap", "The stop cap, $", "copy,year", _INT, "risk_style", "STOP_CAP",
+        "The largest dollar stop research may set on one full-size contract; a micro chart takes a tenth. The working "
+        "copy's stop input gets this as its most, the search's stop ladder stops here, and a stop moved by the search "
+        "never goes above it (owner, 2026-12-18: no stop above $1,000, anywhere). The acceptance box on the strategy "
+        "library page judges the results; this caps what the search tries.",
+        low=100, high=1000, step=10, unit="dollars",
     ),
     _knob(
         "creation_attempts", "Draft search attempts", "engine4", _INT, "strategy_team", "CREATION_ATTEMPTS",

@@ -1,12 +1,13 @@
-"""An email when an opening-range strategy wins 70% or more of its trades (owner, 2026-12-15: "when a strategy gets
-over 70% in the opening range send an email, we really want 75 percent"), and when one reaches the opening
-researcher's goal: the take profit at least twice the stop with half or more of the trades won (creation_focus.GOAL).
+"""An email when a window strategy wins 70% or more of its trades (owner, 2026-12-15: "when a strategy gets over 70%
+in the opening range send an email, we really want 75 percent"), and when one reaches the creation team's goal
+(creation_focus.GOAL, 2026-12-18): a 2-to-1 bracket, the stop inside the ceiling, the one-shot shape kept, and
+GOAL_WIN percent or more of the trades won.
 
 Every engine attempt the desk counts (learn.py, beside consistency_track.record) is offered here. One is mailed when
-its script is an opening-range strategy (creation_focus.has_core, or the owner's own opening-range script), it took
-at least MIN_TRADES trades, it made money, and it won WIN_ALERT% or more, or it is two to one or better and won
-GOAL_WIN% or more. Each script on each chart is mailed once for each of the three, so a search that keeps finding the
-same result does not fill the inbox.
+its script is of the developers' focus (creation_focus.is_focus_file: the window skeleton's names, or one of the
+owner's own scripts), it took at least MIN_TRADES trades, it made money, and it won WIN_ALERT% or more, or it met the
+goal. Each script on each chart is mailed once for each of the three levels, so a search that keeps finding the same
+result does not fill the inbox.
 """
 
 from __future__ import annotations
@@ -28,40 +29,89 @@ def state_path() -> Path:
     return Path(__file__).resolve().parent / "researchNotes" / "opening_alerts.json"
 
 
-def _is_opening(file: str) -> bool:
-    from futuresfund.creation_focus import EXAMPLE_FILE, has_core
+def _is_focus(file: str) -> bool:
+    from futuresfund.creation_focus import is_focus_file
     from futuresfund.strategy import pine_text
 
-    if str(file or "").strip() == EXAMPLE_FILE:
-        return True
+    name = str(file or "").strip()
     try:
-        return has_core(pine_text(file) or "")
+        return is_focus_file(name, pine_text(name) or "")
     except Exception:
-        return False
+        return is_focus_file(name, "")
 
 
 def _number(value) -> float | None:
+    if isinstance(value, bool):
+        return None
     try:
         return float(value)
     except (TypeError, ValueError):
         return None
 
 
+def bracket_of(params: dict) -> tuple[float | None, float | None]:
+    """(stop, target) in dollars from a run's settings: the template's stop_dollars with target_mult, or stop_dollars
+    with tp_dollars for an older script. None for either that the settings do not name."""
+    stop = _number(params.get("stop_dollars"))
+    multiple = _number(params.get("target_mult"))
+    target = _number(params.get("tp_dollars"))
+    if stop is not None and multiple is not None:
+        return stop, stop * multiple
+    return stop, target
+
+
+def shape_misses(row: dict) -> list[str]:
+    """The one-shot shape rules this row breaks, read from row["shape"] (trade_shape.shape_of, judged as
+    objective.shape_misses does). A row without a shape, filed before the change, breaks none."""
+    shape = row.get("shape") if isinstance(row.get("shape"), dict) else None
+    if not shape:
+        return []
+    try:
+        from futuresfund.objective import PER_DAY_MAX, PER_WINDOW_MAX, WINDOWS_MAX
+    except ImportError:
+        WINDOWS_MAX, PER_WINDOW_MAX, PER_DAY_MAX = 2, 2, 3
+    missed = []
+    windows = shape.get("windows") if isinstance(shape.get("windows"), list) else []
+    if len(windows) > WINDOWS_MAX or (shape.get("declared") and (_number(shape.get("outside_window")) or 0) > 0):
+        missed.append("windows")
+    if (_number(shape.get("max_per_window")) or 0) > PER_WINDOW_MAX:
+        missed.append("per_window")
+    if (_number(shape.get("max_per_day")) or 0) > PER_DAY_MAX:
+        missed.append("per_day")
+    if (_number(shape.get("retries_after_win")) or 0) > 0:
+        missed.append("retry")
+    return missed
+
+
+def meets_goal(row: dict, root: str) -> bool:
+    """The creation team's goal, short of the win rate: a target at least GOAL_RATIO times the stop, both stops inside
+    the ceiling for this chart, and the one-shot shape kept."""
+    from futuresfund.creation_focus import GOAL_RATIO, stop_ceiling
+
+    params = row.get("params") if isinstance(row.get("params"), dict) else {}
+    stop, target = bracket_of(params)
+    if not stop or stop <= 0 or not target or target < GOAL_RATIO * stop - 1e-9:
+        return False
+    second = _number(params.get("w2_stop_dollars"))
+    ceiling = stop_ceiling(root)
+    if max(stop, second or 0) > ceiling + 1e-9:
+        return False
+    return not shape_misses(row)
+
+
 def check(row: dict, *, file: str, root: str, timeframe: str, stage_days: int | None = None, send=None) -> str | None:
-    """Mail this attempt when it is due. Returns "alert", "goal" or None. `send` stands in for the mailer in tests."""
+    """Mail this attempt when it is due. Returns "alert", "goal", "two to one" or None. `send` stands in for the mailer in tests."""
     if not isinstance(row, dict) or row.get("error"):
         return None
-    from futuresfund.creation_focus import GOAL_RATIO, GOAL_WIN
+    from futuresfund.creation_focus import GOAL_WIN
 
     win, trades, profit = _number(row.get("win_rate")), int(row.get("trades") or 0), _number(row.get("net_profit"))
-    params = row.get("params") or {}
-    stop, target = _number(params.get("stop_dollars")), _number(params.get("tp_dollars"))
-    two_to_one = bool(stop and target and stop > 0 and target >= GOAL_RATIO * stop)
     if win is None or trades < MIN_TRADES or profit is None or profit <= 0:
         return None
-    if win < WIN_ALERT and not (two_to_one and win >= GOAL_WIN):
+    goal_met = win >= GOAL_WIN and meets_goal(row, root)
+    if win < WIN_ALERT and not goal_met:
         return None
-    if not _is_opening(file):
+    if not _is_focus(file):
         return None
     level = "goal" if win >= WIN_GOAL else "alert" if win >= WIN_ALERT else "two to one"
     key = f"{file}|{root}|{timeframe}"
@@ -78,15 +128,16 @@ def check(row: dict, *, file: str, root: str, timeframe: str, stage_days: int | 
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(sent, indent=2), encoding="utf-8")
     span = f"the last {stage_days} days" if stage_days else "its test window"
+    stop, target = bracket_of(row.get("params") if isinstance(row.get("params"), dict) else {})
     if level == "goal":
         head = "reached the 75% goal"
     elif level == "alert":
         head = "won over 70%"
     else:
         head = f"met the goal: {target / stop:.1f} to 1 with {win:.0f}% won"
-    subject = f"Opening range: {file} {head} on {root} {timeframe}"
+    subject = f"Window strategy: {file} {head} on {root} {timeframe}"
     body = (
-        f"An opening-range strategy {head}.\n\n"
+        f"A window strategy {head}.\n\n"
         f"Script: {file}\nChart: {root} {timeframe}\nWindow: {span}\n"
         f"Won {win:.1f}% of {trades} trades, net profit ${profit:,.0f}, drawdown ${_number(row.get('max_drawdown')) or 0:,.0f}, "
         f"profit factor {row.get('profit_factor')}.\n"

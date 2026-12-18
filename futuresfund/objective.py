@@ -9,6 +9,9 @@ under risk_cap and the drawdown at or under max_fall, never more than max_micros
 A script passes when it clears the acceptance rules at that size (acceptance_misses): the profit asked
 for its window, the risk on one trade, the drawdown, the profit factor, enough trades, and on a year no
 more than 45 percent of its weeks losing money. The numbers are saved on the strategy library page.
+The one-shot rules (owner, 2026-12-18; shape_misses) hold a run to a target at least a bracket times its
+stop, a stop at or under a ceiling, an average win at least a realised ratio times the average loss, and
+the shape of its trades: at most two windows a day, two entries a window, three a day, no retry after a win.
 The proving stages use the same rules with the profit and the trade count pro-rated to their sessions
 (stage_bars): a 7-day test is 5 of the 260 sessions in a year.
 The search steers by one number, profit divided by drawdown (micro_account.ratio_of), and research_rank
@@ -45,6 +48,20 @@ FIRM_BUFFER = 10_000.0    # profit may be this much lower and still count
 PROFIT_DRAWDOWN_SHARE = 0.30  # past the profit target, the drawdown limit grows by this share of each dollar above it
 RATIO_FLOOR = 1 / PROFIT_DRAWDOWN_SHARE  # the same rule as profit over drawdown
 YEAR_DRAWDOWN_MULTIPLE = 3.0  # read by profit_covers_drawdown only; acceptance holds the drawdown to max_fall at the solved size
+
+# The one-shot shape (owner, 2026-12-18): at most two trading windows a day, two entries in a window (one and a
+# retry after a stop) and three entries a trading day. Constants, not boxes: the use_shape box turns them on and
+# off together. The engine measures a run's shape from its trades (trade_shape.shape_of) and stores it as row["shape"].
+WINDOWS_MAX = 2
+PER_WINDOW_MAX = 2
+PER_DAY_MAX = 3
+# The numbers the one-shot boxes fall back to when the saved limits do not carry them (book.ACCEPTANCE_DEFAULTS holds
+# the desk's): the target at least this many times the stop, the largest stop on one full-size contract (a tenth on a
+# micro chart), and the average win at least this many times the average loss.
+BRACKET_MIN = 2.0
+STOP_CEILING = 1000.0
+REALISED_MIN = 1.7
+MICRO_STOP_SHARE = 0.1    # a micro chart's stop ceiling is a tenth of the full-size one
 
 TIER_NONE = 0             # error, no trades, or nothing measured
 TIER_LOSING = 1           # lost money, crossed the trailing drawdown, or drew down past the limit
@@ -195,7 +212,9 @@ def stage_bars(days: int | None = None, limits: dict | None = None) -> dict:
     not scaled either. Every dollar is at the solved size, never more than max_micros. goal_ratio is the
     profit / drawdown a year needs for four scripts to pass the evaluation in a month; it is shown and
     passes or fails nothing. STAGE_TRADES_PER_WEEK, when it is above 0, is an extra floor of that many
-    trades for every five sessions.
+    trades for every five sessions. The one-shot boxes (owner, 2026-12-18: use_bracket and bracket, use_stop_cap
+    and stop_cap, use_realised and realised, use_shape) pass through unchanged on every window, with the shape
+    caps (windows_max, per_window_max, per_day_max) beside them.
     The keys of the rules that are no longer checked stay for older readers and decide nothing: max_trades
     is None, the old drawdown numbers hold the flat limit (drawdown_start is max_fall and it never grows),
     trade_loss is risk_cap, and use_win_rate, under_drawdown, and growth are False.
@@ -237,6 +256,11 @@ def stage_bars(days: int | None = None, limits: dict | None = None) -> dict:
         rate = float(limits.get("win_rate"))
     except (TypeError, ValueError):
         rate = WIN_RATE_GOAL
+    # The one-shot boxes pass through unchanged (owner, 2026-12-18): a bracket, a stop ceiling and a realised ratio are
+    # the same on every window, and the shape caps are constants.
+    bracket = _box_number(limits, "bracket", BRACKET_MIN)
+    stop_cap = _box_number(limits, "stop_cap", STOP_CEILING)
+    realised = _box_number(limits, "realised", REALISED_MIN)
     return {
         "days": 365 if days is None else int(days),
         "name": stage_name(days),
@@ -273,9 +297,28 @@ def stage_bars(days: int | None = None, limits: dict | None = None) -> dict:
         "profit_factor": factor,
         "use_win_rate": bool(limits.get("use_win_rate")),
         "win_rate": rate,
+        "use_bracket": bool(limits.get("use_bracket")),
+        "bracket": bracket,
+        "use_stop_cap": bool(limits.get("use_stop_cap")),
+        "stop_cap": stop_cap,
+        "use_realised": bool(limits.get("use_realised")),
+        "realised": realised,
+        "use_shape": bool(limits.get("use_shape")),
+        "windows_max": WINDOWS_MAX,
+        "per_window_max": PER_WINDOW_MAX,
+        "per_day_max": PER_DAY_MAX,
         "under_drawdown": False,
         "growth": False,
     }
+
+
+def _box_number(limits: dict, key: str, fallback: float) -> float:
+    """A box's number from the saved limits, or the code's fallback when it is missing or not a number."""
+    try:
+        value = limits.get(key)
+        return float(value) if value is not None and not isinstance(value, bool) else float(fallback)
+    except (TypeError, ValueError):
+        return float(fallback)
 
 
 def weekly_trade_floor(limits: dict | None = None) -> float:
@@ -309,10 +352,31 @@ def stage_bars_text(days: int | None = None, limits: dict | None = None) -> str:
         parts.append(f"a profit factor above {bars['profit_factor']:g}")
     if bars["use_win_rate"]:
         parts.append(f"at least {bars['win_rate']:g} percent of the trades winning")
+    parts.extend(_shape_bar_words(bars))
     text = f"{where} needs " + _joined(parts) + ", and a biggest loss no bigger than its biggest win."
     if bars["year"]:
         text += " " + weekly_rule_text().strip()
     return text
+
+
+def _shape_bar_words(bars: dict) -> list[str]:
+    """The one-shot boxes that are on, each as a clause for stage_bars_text and acceptance_line (owner, 2026-12-18)."""
+    parts = []
+    if bars.get("use_bracket"):
+        parts.append(f"a target at least {bars['bracket']:g} times the stop")
+    if bars.get("use_stop_cap"):
+        parts.append(
+            f"a stop at or under ${bars['stop_cap']:,.0f} on one full-size contract "
+            f"(${bars['stop_cap'] * MICRO_STOP_SHARE:,.0f} on a micro chart)"
+        )
+    if bars.get("use_realised"):
+        parts.append(f"an average win at least {bars['realised']:g} times the average loss")
+    if bars.get("use_shape"):
+        parts.append(
+            f"at most {WINDOWS_MAX} trading windows a day, {PER_WINDOW_MAX} entries in a window, "
+            f"{PER_DAY_MAX} a day and no retry after a win"
+        )
+    return parts
 
 
 def _micro_year(limits: dict | None) -> float:
@@ -860,6 +924,7 @@ def acceptance_line() -> str:
         parts.append(f"at least {float(limits.get('win_rate') or 0):g} percent of the trades win")
     if limits.get("use_trades"):
         parts.append(f"the run has at least {bars['year_trades']} trades")
+    parts.extend(_shape_bar_words(bars))
     floor = float(STAGE_TRADES_PER_WEEK or 0)
     pace_scale = scale_text(limits) if bars["use_profit"] else ""
     pace = f"It must also trade at least {floor:g} times a week. " if floor > 0 else ""
@@ -1410,6 +1475,111 @@ def stop_setting(row: dict | None) -> float | None:
     return None
 
 
+def largest_stop(row: dict | None) -> float | None:
+    """The largest dollar stop a run was set to, in the chart's own dollars, for the stop ceiling: the stop it
+    recorded, the stop_dollars of its settings as written and, for a two-window script, its w2_stop_dollars.
+
+    The settings are read raw, never through stop_setting's clamp at today's cap: a row filed without a recorded
+    stop ran under the cap of its day, so a $2,000 setting was a $2,000 stop, and the owner's ceiling holds
+    anywhere, ever (docs/one_shot_2to1_implementation_spec.md, 0).
+    """
+    if not isinstance(row, dict):
+        return None
+    params = row.get("params") if isinstance(row.get("params"), dict) else {}
+    found = [stop for stop in (_number_or_none(row.get("stop_dollars")), _number_or_none(params.get("stop_dollars")),
+                               _number_or_none(params.get("w2_stop_dollars"))) if stop is not None]
+    return max(found) if found else None
+
+
+def stop_ceiling(row: dict | None, bars: dict) -> float:
+    """The largest stop this run's chart may set: the stop_cap box on a full-size chart, a tenth of it on a micro chart."""
+    from futuresfund.research_rules import is_micro
+
+    row = row if isinstance(row, dict) else {}
+    cap = float(bars.get("stop_cap", STOP_CEILING))
+    chart = str(row.get("signals_on") or row.get("instrument") or row.get("contract") or "")
+    return round(cap * MICRO_STOP_SHARE, 2) if chart and is_micro(chart) else cap
+
+
+def bracket_ratio(params: dict | None) -> float | None:
+    """The target over the stop a run was set to, read from its settings: the smallest bracket the script declares.
+
+    A target multiple (target_mult in the template, ev_target_mult in the evening half of the combined script)
+    is the ratio itself. A stop and a target in the same unit (research_rules.reward_pair: dollars with dollars,
+    points with points) give target / stop. None when the settings name no bracket, so a script without one is
+    not judged on it.
+    """
+    if not isinstance(params, dict) or not params:
+        return None
+    from futuresfund.research_rules import reward_pair
+
+    ratios = []
+    for name, value in params.items():
+        if str(name).endswith("target_mult"):
+            mult = _number_or_none(value)
+            if mult is not None and mult > 0:
+                ratios.append(mult)
+    pair = reward_pair(params)
+    if pair and not str(pair[1]).endswith("target_mult"):
+        stop, target = _number_or_none(params.get(pair[0])), _number_or_none(params.get(pair[1]))
+        if stop is not None and stop > 0 and target is not None:
+            ratios.append(target / stop)
+    return min(ratios) if ratios else None
+
+
+def shape_misses(row: dict | None, bars: dict) -> dict:
+    """The one-shot rules (owner, 2026-12-18), each with its number when missed. Every box is read from bars.
+
+      bracket     (bracket box on) the target is under `bracket` times the stop, read from the run's settings
+      stop_cap    (stop ceiling box on) the stop is above `stop_cap` on one full-size contract, a tenth on a micro
+      realised    (realised box on) the average win is under `realised` times the average loss (profit_ratio)
+      windows     (shape box on) more than WINDOWS_MAX windows, or an entry outside the declared windows
+      per_window  (shape box on) more than PER_WINDOW_MAX entries in one window on one trading day
+      per_day     (shape box on) more than PER_DAY_MAX entries on one trading day
+      retry       (shape box on) a second entry in a window on a day after that window's first trade won
+      holes       day sessions missing from the bars of the window tested (always on)
+
+    The shape rules read row["shape"], measured by the engine from the trade list (trade_shape.shape_of).
+    A row without one, filed before the change or made by hand, misses none of them. A row whose settings
+    name no bracket, or that has no realised ratio, is not judged on that rule either.
+    """
+    if not isinstance(row, dict):
+        return {}
+    missed: dict = {}
+    params = row.get("params") if isinstance(row.get("params"), dict) else {}
+    if bars.get("use_bracket"):
+        ratio = bracket_ratio(params)
+        if ratio is not None and ratio < float(bars["bracket"]) - 1e-9:
+            missed["bracket"] = round(ratio, 2)
+    if bars.get("use_stop_cap"):
+        stop = largest_stop(row)
+        if stop is not None and stop > stop_ceiling(row, bars) + 1e-9:
+            missed["stop_cap"] = stop
+    if bars.get("use_realised"):
+        realised = _number_or_none(row.get("profit_ratio"))
+        if realised is not None and realised < float(bars["realised"]) - 1e-9:
+            missed["realised"] = round(realised, 2)
+    shape = row.get("shape") if isinstance(row.get("shape"), dict) else {}
+    if bars.get("use_shape") and shape:
+        windows = shape.get("windows") if isinstance(shape.get("windows"), list) else []
+        outside = int(_number_or_none(shape.get("outside_window")) or 0)
+        if len(windows) > WINDOWS_MAX or (shape.get("declared") and outside > 0):
+            missed["windows"] = outside if outside > 0 else len(windows)
+        per_window = int(_number_or_none(shape.get("max_per_window")) or 0)
+        if per_window > PER_WINDOW_MAX:
+            missed["per_window"] = per_window
+        per_day = int(_number_or_none(shape.get("max_per_day")) or 0)
+        if per_day > PER_DAY_MAX:
+            missed["per_day"] = per_day
+        retries = int(_number_or_none(shape.get("retries_after_win")) or 0)
+        if retries > 0:
+            missed["retry"] = retries
+    holes = _number_or_none(row.get("holes"))
+    if holes is not None and holes > 0:
+        missed["holes"] = int(holes)
+    return missed
+
+
 def trade_loss_ok(row: dict | None, cap: float | None = None, limits: dict | None = None) -> bool:
     """The risk on one trade at the solved size (trade_risk) is at or under cap: the saved risk_cap, $500, by default.
 
@@ -1467,7 +1637,13 @@ def acceptance_misses(row: dict | None, *, days: int | None = None, limits: dict
       trades      fewer trades than the window needs: the library trade count, never fewer than four
                   on a year, plus the optional STAGE_TRADES_PER_WEEK floor when it is above 0
       factor      (profit factor box on) the profit factor is not above the box
-      weeks_up    a year of 26 weeks or more: more than 45 percent of the weeks lost money
+      win_rate    (win rate box on, or under the profit box on the sliding scale) too few of the trades won
+      loss_win    the biggest losing trade is bigger than the biggest winning trade
+      months_up   a year of 26 weeks or more: under 60 percent of the months made money
+      drawdown_times  a year whose profit is under drawdown_times its drawdown
+      bracket, stop_cap, realised, windows, per_window, per_day, retry, holes
+                  the one-shot rules (owner, 2026-12-18), read from the run's settings, its realised ratio
+                  and the shape the engine measured from its trades: see shape_misses
 
     days is a proving stage on that many days. stage_bars(days) pro-rates the profit and the trade
     numbers to it, and the weekly rule waits for the full result because a few weeks cannot show
@@ -1537,6 +1713,8 @@ def acceptance_misses(row: dict | None, *, days: int | None = None, limits: dict
     loser, winner = _number_or_none(row.get("biggest_loser")), _number_or_none(row.get("biggest_winner"))
     if loser is not None and loser < 0 and (winner is None or -loser > max(winner, 0.0) + 1e-9):
         missed["loss_win"] = loser
+    # The one-shot rules (owner, 2026-12-18): the bracket, the stop ceiling, the realised ratio, the shape and the holes.
+    missed.update(shape_misses(row, bars))
     if not days:
         missed.update(monthly_misses(row))
         # The year's profit at least drawdown_times its drawdown (owner, 2026-11-13).
@@ -1761,6 +1939,9 @@ def acceptance_reason(row: dict | None, days: int | None = None, *, misses: dict
         return f"The library keeps a profit factor above {bars['profit_factor']:g}. This run's profit factor is {shown if shown is not None else 'not measured'}."
     if "win_rate" in missed:
         return f"{_win_rate_miss(missed, best, bars, limits)}, so it was not filed."
+    shape = _shape_lines(missed, best, bars)
+    if shape:
+        return shape[0]
     weekly = _weekly_lines(missed, best)
     if weekly:
         return weekly[0]
@@ -1915,7 +2096,63 @@ def _stage_lines(missed: dict, best: dict, bars: dict, limits: dict | None = Non
         lines.append(f"The {name} needs a profit factor above {bars['profit_factor']:g}{same}. This run's profit factor is {shown if shown is not None else 'not measured'}.")
     if "win_rate" in missed:
         lines.append(f"{_win_rate_miss(missed, best, bars, limits)}.")
+    lines.extend(_shape_lines(missed, best, bars))
     lines.extend(_weekly_lines(missed, best))
+    return lines
+
+
+def _shape_lines(missed: dict, best: dict, bars: dict) -> list[str]:
+    """The one-shot rules a window missed (shape_misses), one sentence each with the bar it was held to."""
+    from futuresfund.trade_shape import window_text
+
+    ending = "so it was not filed." if bars.get("year", True) else f"so it did not pass the {bars['name']}."
+    shape = best.get("shape") if isinstance(best.get("shape"), dict) else {}
+    lines = []
+    if "bracket" in missed:
+        lines.append(
+            f"The library keeps a target at least {bars['bracket']:g} times the stop. "
+            f"This run's target is {float(missed['bracket']):g} times its stop, {ending}"
+        )
+    if "stop_cap" in missed:
+        cap = stop_ceiling(best, bars)
+        micro = " on this micro chart" if cap < float(bars["stop_cap"]) - 1e-9 else " on one contract"
+        lines.append(f"The stop may not be above {_dollars(cap)}{micro}. This run's stop is {_dollars(missed['stop_cap'])}, {ending}")
+    if "realised" in missed:
+        lines.append(
+            f"The library keeps an average win at least {bars['realised']:g} times the average loss. "
+            f"This run's average win is {float(missed['realised']):g} times its average loss, {ending}"
+        )
+    if "windows" in missed:
+        windows = shape.get("windows") if isinstance(shape.get("windows"), list) else []
+        outside = int(_number_or_none(shape.get("outside_window")) or 0)
+        if outside > 0:
+            lines.append(
+                f"This run entered {outside} time{'' if outside == 1 else 's'} outside its windows ({window_text(windows)} New York), {ending}"
+            )
+        else:
+            lines.append(f"The library keeps at most {WINDOWS_MAX} trading windows a day. This run declares {len(windows)}, {ending}")
+    if "per_window" in missed:
+        lines.append(
+            f"The library keeps at most {PER_WINDOW_MAX} entries in a window on one day (one, and a retry after a stop). "
+            f"This run took {int(missed['per_window'])} in one window, {ending}"
+        )
+    if "per_day" in missed:
+        lines.append(f"The library keeps at most {PER_DAY_MAX} entries on one trading day. This run took {int(missed['per_day'])}, {ending}")
+    if "retry" in missed:
+        count = int(missed["retry"])
+        lines.append(
+            f"The library keeps a strategy that does not enter a window again after its trade there won. "
+            f"This run did {count} time{'' if count == 1 else 's'}, {ending}"
+        )
+    if "holes" in missed:
+        count = int(missed["holes"])
+        # The chart is named, so the owner knows which export fills the hole (NQ 2m, GC 1m).
+        chart = " ".join(part for part in (str(best.get("instrument") or best.get("contract") or "").upper(),
+                                           str(best.get("timeframe") or "")) if part)
+        lines.append(
+            f"The {chart + ' ' if chart else ''}bars of the window tested are missing {count} day session{'' if count == 1 else 's'}, "
+            f"and a run across a hole is not the whole story, {ending}"
+        )
     return lines
 
 # The label of each miss key. The keys of the rules acceptance no longer checks keep their labels,
@@ -1937,6 +2174,15 @@ MISS_NAMES = {
     "drawdown_times": "profit too small for its drawdown",
     "best_weeks": "profit from the best five weeks",
     "worst_week": "worst week",
+    # The one-shot rules (owner, 2026-12-18).
+    "bracket": "target too small for the stop",
+    "stop_cap": "stop over the ceiling",
+    "realised": "average win too small for the average loss",
+    "windows": "entries outside the windows",
+    "per_window": "too many entries in a window",
+    "per_day": "too many entries in a day",
+    "retry": "a retry after a win",
+    "holes": "a data hole in the window",
 }
 
 

@@ -242,10 +242,11 @@ def _research_history(root: str, frame: str) -> list[dict]:
     with the TradingView exports over it. YM, MNQ, MES, M2K and the rest have no other chart file."""
     if not root:
         return []
-    from futuresfund.research_bars import research_series
+    # A view, not research: the page reads the uncut chart so the owner can still see the older history.
+    from futuresfund.research_bars import full_series
 
     try:
-        rows = research_series(root, frame, include_live=False)
+        rows = full_series(root, frame, include_live=False)
     except (OSError, ValueError):
         return []
     if not rows:

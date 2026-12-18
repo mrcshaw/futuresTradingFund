@@ -124,7 +124,7 @@ class ChartPayloadTest(unittest.TestCase):
         def series(root, frame, include_live=True):
             return rows if frame == "1h" else five
 
-        with mock.patch("futuresfund.research_bars.research_series", side_effect=series), \
+        with mock.patch("futuresfund.research_bars.full_series", side_effect=series), \
              mock.patch("futuresfund.chart_feed.live_bars", return_value=[]), \
              mock.patch("futuresfund.chart_feed.archived_bars", return_value=[]):
             payload = chart_view.chart_payload("YM1!", "5m", 100)

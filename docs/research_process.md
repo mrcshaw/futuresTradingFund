@@ -1440,6 +1440,22 @@ drawdown are the result's one-micro dollars times the micros `micro_account.size
 dollars before 12 November 2026 is judged the same way. A result on a contract with no micro is
 judged in its own dollars at its own size.
 
+**The one-shot profile (18 December 2026).** The code defaults are now the owner's one-shot 2-to-1
+rules: the win-rate box on at 43 percent (`win_rate`, `use_win_rate`), 150 trades (`min_trades`), the
+profit and profit-factor boxes off (`use_profit`, `use_factor`; their numbers stay behind the boxes), a
+target at least 2.0 times the stop (`bracket`, `use_bracket`, read from the run's settings through
+`research_rules.reward_pair` or a `target_mult` input), a stop at or under $1,000 on one full-size
+contract and $100 on a micro chart (`stop_cap`, `use_stop_cap`), an average win at least 1.7 times the
+average loss (`realised`, `use_realised`, the row's `profit_ratio`), and the shape of the trades
+(`use_shape`): at most 2 windows a trading day, 2 entries in a window, 3 a day and no second entry in a
+window after its first trade won (`objective.WINDOWS_MAX`, `PER_WINDOW_MAX`, `PER_DAY_MAX`, constants). The
+engine measures the shape from the trade list (`trade_shape.shape_of`) and stores it on the row as `shape`,
+with `holes`, the day sessions missing from the bars tested; a row without a `shape` is not judged on the
+shape rules. The miss keys are `bracket`, `stop_cap`, `realised`, `windows`, `per_window`, `per_day`, `retry`
+and `holes`. A trading day runs from 09:30 New York to 09:30 the next morning, so an evening entry after
+midnight belongs to the day before. These boxes pass through `stage_bars` unchanged on every window. The
+table below keeps the earlier numbers as an example of the pro-rating.
+
 The profit, trades, profit factor and drawdown boxes can each be turned off on the Strategy
 library page. These always apply: no error, profit above $0, the risk on one trade, at least 4
 trades on a year (two or three is not a strategy), and on a year the losing-weeks rule.

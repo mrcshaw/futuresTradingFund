@@ -11,13 +11,18 @@ alert candles carry the chart forward to the last closed bar.
 Without that download, the TradingView export for the timeframe is used.
 Outside it, bars are folded from 1-minute candles, and a bar is built only
 when every minute of it is there. Yahoo is not used.
+
+The quarantine (owner, 2026-12-17): research never sees a bar older than RESEARCH_DAYS before the newest
+bar a chart holds. research_series is cut to that year; full_series is the one uncut read, for live trading,
+the TradingView parity check, the chart page and the owner's full-data test (full_data_test), and nothing else.
 """
 
 from __future__ import annotations
 
 import threading
 import time
-from datetime import datetime
+from bisect import bisect_left, bisect_right
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 _WIDTH = {"1m": 60, "2m": 120, "3m": 180, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600}
@@ -40,6 +45,13 @@ _FOLDED_FROM = {"1h": "15m"}
 # would fill at the first price after it, past its stop and the session close. On 2026-11-04 a 23-hour hole
 # gave YM trades about $8,600 and ES trades about $6,500 that could not have happened.
 HOLE_MINUTES = 30
+# Research never sees a bar older than this many days before the newest bar a chart holds (research_series).
+# The older bars stay on disk and full_series is the one uncut read: live trading, the TradingView parity check,
+# the chart page and the owner's full-data test. The cut is counted from the newest bar, not from today, so a
+# stalled feed still gives a full year.
+RESEARCH_DAYS = 365
+# The day session the hole count looks at when a market has no DAY_SESSION of its own: 09:30 to 16:00 New York.
+_DAY_SESSION_DEFAULT = (9 * 60 + 30, 16 * 60)
 
 
 def _sources(root: str, timeframe: str) -> tuple:
@@ -62,8 +74,26 @@ def _sources(root: str, timeframe: str) -> tuple:
 
 
 def research_series(root: str, timeframe: str, *, include_live: bool = True, until_hole: bool = False) -> list[dict]:
-    """Bars for one chart, oldest first, as {t, o, h, l, c, v, source} with t in epoch seconds.
+    """Bars for one chart as research sees them: full_series cut to the last RESEARCH_DAYS days.
 
+    The cut is counted back from the newest bar the series holds, history and alert tail together, so a
+    stalled feed still gives a full year and a chart shorter than a year is returned whole. Every research
+    reader (the chart engines, the creation engine, the blends and studies, the library re-runs, the
+    request.security lead) calls this; only the exempt callers named at full_series read the older bars.
+    The cache keeps the whole series, so the two reads share it. Same keywords as full_series.
+    """
+    rows = full_series(root, timeframe, include_live=include_live, until_hole=until_hole)
+    if not rows:
+        return rows
+    return rows[bisect_left(rows, _cut_of(rows), key=lambda row: int(row["t"])):]
+
+
+def full_series(root: str, timeframe: str, *, include_live: bool = True, until_hole: bool = False) -> list[dict]:
+    """Every bar for one chart, oldest first, as {t, o, h, l, c, v, source} with t in epoch seconds.
+
+    This is the uncut read, from the first bar on disk. Only live trading (live_trading._downloaded),
+    the TradingView parity check (tv_checks.check_export), the chart page (chart_view._research_history)
+    and the owner's full-data test (full_data_test) call it; research calls research_series.
     include_live adds the alert candles after a TradingView export. A Strategy
     Tester comparison leaves them out, because those minutes are not the chart
     the backtest ran on. until_hole stops the alert candles at the first hole in the
@@ -129,6 +159,118 @@ def _with_live_tail(root: str, timeframe: str, width: int, rows: list[dict], unt
     if until_hole and kept[2] is not None:
         tail = [bar for bar in tail if int(bar["t"]) < kept[2]]
     return list(rows) + list(tail)
+
+
+def _cut_of(rows: list[dict]) -> int:
+    """The quarantine epoch of a series: RESEARCH_DAYS before its newest bar. Bars at or after it are research's."""
+    return int(rows[-1]["t"]) - RESEARCH_DAYS * 86400
+
+
+def quarantine_cut(root: str, timeframe: str, *, include_live: bool = True, until_hole: bool = False, rows: list[dict] | None = None) -> int | None:
+    """The epoch where research's year starts on one chart: RESEARCH_DAYS before the chart's newest bar.
+
+    Pass rows to measure a series already in hand (the same keywords as full_series otherwise). None when the
+    chart has no bars.
+    """
+    if rows is None:
+        rows = full_series(root, timeframe, include_live=include_live, until_hole=until_hole)
+    if not rows:
+        return None
+    return _cut_of(rows)
+
+
+def full_periods(root: str, timeframe: str, *, include_live: bool = True, until_hole: bool = False, rows: list[dict] | None = None) -> list[tuple[str, int, int]]:
+    """The three quarantined periods the owner's full-data test runs, as (name, start_epoch, end_epoch), end excluded.
+
+    With cut = the chart's newest bar less RESEARCH_DAYS: "the year before" is cut - 365 days to cut, "two years
+    before" is cut - 730 days to cut - 365 days, and "the older years" run from the first bar on disk to cut - 730
+    days (an empty span when the chart is younger than that). The actual dates are stored on the row the test
+    writes, because they move with the newest bar. Pass rows to use a series already in hand. Empty without bars.
+    """
+    if rows is None:
+        rows = full_series(root, timeframe, include_live=include_live, until_hole=until_hole)
+    if not rows:
+        return []
+    cut = _cut_of(rows)
+    year = 365 * 86400
+    first = int(rows[0]["t"])
+    return [
+        ("the year before", cut - year, cut),
+        ("two years before", cut - 2 * year, cut - year),
+        ("the older years", min(first, cut - 2 * year), cut - 2 * year),
+    ]
+
+
+def _epoch_of(bar) -> int:
+    """A bar's start as an epoch: a research row's t, an engine Bar's epoch, or the number itself."""
+    if isinstance(bar, dict):
+        return int(bar["t"])
+    epoch = getattr(bar, "epoch", None)
+    return int(bar if epoch is None else epoch)
+
+
+def day_session_holes(bars, root: str | None = None) -> int:
+    """How many weekday day sessions between the first and the last bar have no bar at all: the data holes.
+
+    The day session is 09:30 to 16:00 New York, or a day-session market's own hours (contracts.DAY_SESSION).
+    A weekday counts when its session starts inside the bars' span and no bar starts inside the session.
+    The desk keeps no holiday calendar, so it tells a closure from a hole the way _is_hole does: one missing
+    weekday whose gap ends exactly at the session reopen (18:00, or the day-session open) is an exchange
+    closure such as Christmas or Good Friday, not a hole; two or more missing weekdays in a row are a hole
+    whatever ends them, because the exchange shuts for one weekday at a time. The NQ hole of 2026-10-23 to
+    2026-11-10 was 13 such sessions. Bars may be research rows, engine bars or epochs, in any order.
+    """
+    epochs = sorted(_epoch_of(bar) for bar in bars or [])
+    if len(epochs) < 2:
+        return 0
+    own = _day_session(root)
+    session = own or _DAY_SESSION_DEFAULT
+    reopen = own[0] if own else 18 * 60
+    offsets: dict[int, int] = {}
+
+    def local_seconds(epoch: int) -> int:
+        # New York's offset from UTC changes only at the clock change, so one conversion an hour serves every bar.
+        hour = epoch // 3600
+        offset = offsets.get(hour)
+        if offset is None:
+            offset = int(datetime.fromtimestamp(hour * 3600, _NEW_YORK).utcoffset().total_seconds())
+            offsets[hour] = offset
+        return epoch + offset
+
+    def session_start(day: int) -> int:
+        # The epoch of the day session's open on this local day (days since 1970-01-01, New York).
+        when = date(1970, 1, 1) + timedelta(days=day)
+        return int(datetime(when.year, when.month, when.day, session[0] // 60, session[0] % 60, tzinfo=_NEW_YORK).timestamp())
+
+    with_session_bar: set[int] = set()
+    for epoch in epochs:
+        local = local_seconds(epoch)
+        if session[0] <= (local % 86400) // 60 < session[1]:
+            with_session_bar.add(local // 86400)
+    first, last = epochs[0], epochs[-1]
+    missing = [
+        day for day in range(local_seconds(first) // 86400, local_seconds(last) // 86400 + 1)
+        # Unix day 0 was a Thursday, so Saturday and Sunday are 5 and 6 here.
+        if (day + 3) % 7 < 5 and day not in with_session_bar and first <= session_start(day) <= last
+    ]
+    if not missing:
+        return 0
+    runs: list[list[int]] = []
+    for day in missing:
+        # Consecutive weekdays: the next day, or Monday after a missing Friday.
+        if runs and day - runs[-1][-1] <= 3 and all((step + 3) % 7 >= 5 for step in range(runs[-1][-1] + 1, day)):
+            runs[-1].append(day)
+        else:
+            runs.append([day])
+    holes = 0
+    for run in runs:
+        if len(run) > 1:
+            holes += len(run)
+            continue
+        index = bisect_right(epochs, session_start(run[0]))
+        if index >= len(epochs) or (local_seconds(epochs[index]) % 86400) // 60 != reopen:
+            holes += 1
+    return holes
 
 
 def _day_session(root: str | None) -> tuple[int, int] | None:

@@ -157,6 +157,12 @@ def _engine_process(number: int, inbound: mp.Queue, outbound: mp.Queue, stop) ->
             cached.move_to_end(key)
             while len(cached) > CHARTS_PER_WORKER:
                 cached.popitem(last=False)
+            if job.get("research_days") is not None:
+                # The desk's quarantine knob, so the request.security lead this process builds (pinets_engine._lead_for)
+                # takes the same cut as the bars it was sent.
+                from futuresfund import research_bars
+
+                research_bars.RESEARCH_DAYS = int(job["research_days"])
             from futuresfund.backtrader_engine import execute_script
 
             result = execute_script(
@@ -540,6 +546,8 @@ class EngineDesk:
 
     def _payload(self, slot: int, job: dict) -> dict:
         """What the worker needs, without the bars. A chart engine's run sends only the window it uses."""
+        from futuresfund import research_bars
+
         payload = {
             "id": job["id"],
             "op": job.get("op") or "run",
@@ -552,6 +560,9 @@ class EngineDesk:
             "seconds": job.get("seconds") or 0,
             "full": bool(job.get("full")),
             "sessions": job.get("sessions"),
+            # The quarantine knob as the desk has it now (research_bars.RESEARCH_DAYS, set by the owner on the workflow
+            # page): a worker is its own process, so each job tells it the cut before the run.
+            "research_days": research_bars.RESEARCH_DAYS,
         }
         if payload["op"] == "run":
             bars = job.get("bars") or []

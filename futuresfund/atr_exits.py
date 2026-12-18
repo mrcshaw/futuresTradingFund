@@ -653,7 +653,14 @@ def drop_dead(text: str, candidates: set[str]) -> tuple[str, list[str], list[str
     A name goes only when nothing else in the script reads it. A multiplier input that a label
     still reads becomes a fixed value, so the search does not measure it as a dollar stop.
     """
-    from futuresfund.research_rules import _exit_kind, exit_step
+    def _exit_like(name: str) -> bool:
+        """A multiplier or level input named like an exit. The search itself knows an exit only by its exact name
+        (research_rules, 2026-12-18), but a label that still reads 'atr_stop_mult' must not keep a dollar-looking
+        input alive, so the old substring test lives on here."""
+        compact = re.sub(r"[^a-z]", "", str(name).lower())
+        if "trail" in compact or "mode" in compact:
+            return False
+        return "stop" in compact or "takeprofit" in compact or "target" in compact or compact.startswith(("tp", "sl")) or compact.endswith("sl")
 
     removed: list[str] = []
     fixed: list[str] = []
@@ -678,7 +685,7 @@ def drop_dead(text: str, candidates: set[str]) -> tuple[str, list[str], list[str
             removed.append(name)
             pending |= {other for other in names_in(row["rhs"]) if other not in DESK_NAMES and other != name}
             continue
-        if row["input"] and (_exit_kind(name) is not None or exit_step(name) is not None):
+        if row["input"] and _exit_like(name):
             value = _input_default(row)
             if value is None:
                 continue

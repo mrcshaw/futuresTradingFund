@@ -66,7 +66,7 @@ class MesTests(unittest.TestCase):
 
         # A script is written for the full-size chart with its point value; MES is where its trades are counted.
         line = _roots_line()
-        self.assertIn("The instrument roots are ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, HG, MBT, PA, and PL.", line)
+        self.assertIn("The instrument roots are ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, HG, MBT, PA, PL, NG, LE, and GF.", line)
         self.assertIn("ES is $50 a point.", line)
         self.assertIn("YM is $5 a point.", line)
         self.assertIn("MES is $5 a point.", line)

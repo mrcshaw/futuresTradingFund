@@ -734,7 +734,13 @@ def _arm_levels(book: dict) -> None:
 
 
 ACCEPTANCE_GOALS = ("win_rate", "profit_factor", "min_profit", "min_trades")
-ACCEPTANCE_FLAGS = ("use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate")
+ACCEPTANCE_FLAGS = ("use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate",
+                    "use_bracket", "use_stop_cap", "use_realised", "use_shape")
+# The one-shot boxes (owner, 2026-12-18). A save that leaves one of these out keeps its saved state, the way the
+# win-rate box does, so an older page that sends only the five boxes above does not switch them off.
+SHAPE_FLAGS = ("use_bracket", "use_stop_cap", "use_realised", "use_shape")
+# Their numbers, each with the lowest and highest value a save may set.
+SHAPE_NUMBERS = {"bracket": (1.0, 100.0), "stop_cap": (1.0, 100_000.0), "realised": (0.0, 100.0)}
 _GOAL_FLAG = {
     "win_rate": "use_win_rate",
     "profit_factor": "use_factor",
@@ -747,19 +753,39 @@ ACCEPTANCE_SIZING = ("micro_commission", "risk_cap", "max_fall", "max_micros", "
 # that size ($250 a month). The win rate and the scale goal are not rules. Their keys stay for readers
 # that still ask for them: the win rate at 0, its box off, and the goal on the profit.
 MICRO_PROFIT_SHARE = 0.1
-# The owner's criteria from the strategy library page are the defaults too (owner, 2026-11-26).
+# The profile the saved acceptance box was last moved to. A box the page saved before 18 December 2026 carries no
+# stamp: the desk moves it to this profile once at startup (acceptance_guard.supervise, migrate_strategy_acceptance)
+# and says so on the board; a page save stamps it, because the owner saw the boxes. A later profile gets a new name
+# and its own PROFILE_KEYS, and an older stamp is moved the same way.
+ACCEPTANCE_PROFILE = "one-shot-2to1"
+# The keys the one-shot profile changed (owner, 2026-12-18). The move writes their defaults over the saved box and
+# keeps every other saved number (min_profit, profit_factor, risk_cap, max_fall, drawdown_times ...) as the owner set it.
+PROFILE_KEYS = ("use_profit", "use_factor", "min_trades", "win_rate", "use_win_rate",
+                "bracket", "use_bracket", "stop_cap", "use_stop_cap", "realised", "use_realised", "use_shape")
+# The owner's criteria from the strategy library page are the defaults too (owner, 2026-11-26). The one-shot
+# profile (owner, 2026-12-18): 43 percent of the trades winning on a 2-to-1 bracket, 150 trades, the profit and
+# the profit factor boxes off (their numbers stay behind the boxes), a $1,000 stop ceiling, an average win at
+# least 1.7 times the average loss, and the shape of the trades (objective.WINDOWS_MAX, PER_WINDOW_MAX, PER_DAY_MAX).
 ACCEPTANCE_DEFAULTS = {
+    "profile": ACCEPTANCE_PROFILE,   # the defaults are the current profile; a saved box reads its own stamp, or None
     "min_profit": 100_000.0,
     "profit_factor": 1.3,
-    "win_rate": 40.0,
-    "min_trades": 100,
+    "win_rate": 43.0,
+    "min_trades": 150,
     "drawdown_pct": 1.5,
     "goal": "min_profit",
     "use_drawdown": True,
     "use_trades": True,
-    "use_profit": True,
-    "use_factor": True,
+    "use_profit": False,
+    "use_factor": False,
     "use_win_rate": True,
+    "bracket": 2.0,            # the target at least this many times the stop
+    "use_bracket": True,
+    "stop_cap": 1000.0,        # the largest stop on one full-size contract; a micro chart takes a tenth
+    "use_stop_cap": True,
+    "realised": 1.7,           # the average win at least this many times the average loss
+    "use_realised": True,
+    "use_shape": True,         # at most two windows, two entries a window, three a day, no retry after a win
     "micro_commission": 1.0,   # dollars a side for one micro
     "risk_cap": 5000.0,        # the most one trade may be set to lose, at the solved size
     "max_fall": 25000.0,       # the deepest drawdown a result may have, at the solved size
@@ -840,10 +866,12 @@ def _acceptance_of(book) -> dict:
     saved = book.get("strategy_acceptance") if isinstance(book, dict) else None
     limits = dict(ACCEPTANCE_DEFAULTS)
     if isinstance(saved, dict):
+        # The stamp is the saved box's own: None for a box saved before the profile, never the defaults' name.
+        limits["profile"] = str(saved["profile"]) if saved.get("profile") else None
         for key, value in saved.items():
             if key not in limits or value is None:
                 continue
-            if key == "goal":
+            if key in ("goal", "profile"):
                 continue
             if key in ACCEPTANCE_FLAGS:
                 limits[key] = _as_flag(value, bool(ACCEPTANCE_DEFAULTS[key]))
@@ -918,6 +946,10 @@ def acceptance_view(book: dict | None = None) -> dict:
             "micro_commission": sizing["micro_commission"],
             "goal_ratio": micro_account.goal_ratio(limits),
             "weeks_down_max": first.get("weeks_down_max", round(100.0 - objective.WEEKLY_UP_MIN, 2)),
+            # The shape caps (owner, 2026-12-18) are constants, so the page shows them beside the use_shape box.
+            "windows_max": objective.WINDOWS_MAX,
+            "per_window_max": objective.PER_WINDOW_MAX,
+            "per_day_max": objective.PER_DAY_MAX,
         }
     except Exception:
         stages, rules = [], {}
@@ -930,6 +962,7 @@ def save_strategy_acceptance(row: dict) -> dict:
     Profit, the profit factor, and the trade count are needed. A sizing number (risk_cap, max_fall,
     micro_commission, max_micros) or a drawdown percent that is left out keeps the value already saved.
     The win rate is a rule when its box is on; a win rate or its box left out keeps the value already saved.
+    The one-shot numbers (bracket, stop_cap, realised) and boxes (SHAPE_FLAGS) left out keep the saved ones too.
     The scale goal is not a rule: what is sent for it is not kept.
     """
     try:
@@ -967,6 +1000,19 @@ def save_strategy_acceptance(row: dict) -> dict:
         if times != times or times < 0 or times > 100:
             raise ValueError("Profit over the drawdown is from 0 (off) to 100.")
         sent["drawdown_times"] = times
+    for key, (lowest, highest) in SHAPE_NUMBERS.items():
+        if row.get(key) is None:
+            continue
+        try:
+            number = float(row.get(key))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("The bracket, the stop ceiling, and the realised ratio must be numbers.") from exc
+        if isinstance(row.get(key), bool) or number != number or number < lowest or number > highest:
+            raise ValueError(
+                "The bracket is from 1 to 100 times the stop. The stop ceiling is from $1 to $100,000. "
+                "The realised ratio is from 0 to 100."
+            )
+        sent[key] = number
     saved = {
         "min_profit": profit,
         "profit_factor": factor,
@@ -992,10 +1038,15 @@ def save_strategy_acceptance(row: dict) -> dict:
         saved["win_rate"] = rate
         if "use_win_rate" not in row:
             saved["use_win_rate"] = bool(before["use_win_rate"])
-        for key in ("drawdown_pct", "drawdown_times", *ACCEPTANCE_SIZING):
+        for name in SHAPE_FLAGS:
+            if name not in row:
+                saved[name] = bool(before[name])
+        for key in ("drawdown_pct", "drawdown_times", *ACCEPTANCE_SIZING, *SHAPE_NUMBERS):
             saved[key] = sent.get(key, before[key])
         # The micro box follows the full-size one: a tenth of it (owner, 2026-11-17).
         saved["min_profit_micro"] = round(profit * MICRO_PROFIT_SHARE, 2)
+        # The page shows the current profile's boxes, so a save from it is on that profile: the startup move leaves it.
+        saved["profile"] = ACCEPTANCE_PROFILE
         book["strategy_acceptance"] = saved
         from futuresfund import acceptance_guard
 
@@ -1003,6 +1054,45 @@ def save_strategy_acceptance(row: dict) -> dict:
             save(book)
         acceptance_guard.pin(saved, before)
     return saved
+
+
+def acceptance_profile_move(saved) -> dict | None:
+    """What moving a saved acceptance box to the current profile does, without doing it: None when nothing is
+    saved or the box carries the stamp already; else "before" (the box as saved), "after" (the box with the
+    profile's keys from ACCEPTANCE_DEFAULTS written over it, every other saved number kept, and the stamp) and
+    "changed" (the keys whose value in effect moves, each with its old and new value)."""
+    if not isinstance(saved, dict) or saved.get("profile") == ACCEPTANCE_PROFILE:
+        return None
+    after = dict(saved)
+    for key in PROFILE_KEYS:
+        after[key] = ACCEPTANCE_DEFAULTS[key]
+    after["profile"] = ACCEPTANCE_PROFILE
+    before_limits = _acceptance_of({"strategy_acceptance": saved})
+    after_limits = _acceptance_of({"strategy_acceptance": after})
+    changed = {key: (before_limits[key], after_limits[key]) for key in PROFILE_KEYS if before_limits[key] != after_limits[key]}
+    return {"before": saved, "after": after, "changed": changed}
+
+
+def migrate_strategy_acceptance() -> dict | None:
+    """Move the saved acceptance box to the current profile, once: the box the page saved before the profile
+    (no stamp) gets the profile's keys from the defaults over it, keeps every other saved number, and is saved
+    the way the page saves (acceptance_guard.page_save and pin), so the guard keeps the moved numbers. Returns
+    acceptance_profile_move's answer, or None when there was nothing to move (nothing saved, or stamped already).
+    The board line is the guard's (acceptance_guard.move_to_profile)."""
+    from futuresfund import acceptance_guard
+
+    with BOOK_LOCK:
+        book = load()
+        move = acceptance_profile_move(book.get("strategy_acceptance"))
+        if move is None:
+            return None
+        before = strategy_acceptance(book)
+        book["strategy_acceptance"] = dict(move["after"])
+        with acceptance_guard.page_save():
+            save(book)
+        acceptance_guard.pin(dict(move["after"]), before, by="the move to the " + ACCEPTANCE_PROFILE + " profile",
+                             kind="moved to the " + ACCEPTANCE_PROFILE + " profile")
+    return move
 
 
 def save_account_rules(row: dict) -> dict:

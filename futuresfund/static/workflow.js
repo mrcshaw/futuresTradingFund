@@ -51,7 +51,7 @@ const ENGINE_TIMEFRAMES = ["5m", "15m"];
 // A chart added later has its own block after engine 15 (roster.ENGINE_LATER_TIMEFRAMES): 16-22 are the 1h charts.
 const ENGINE_LATER_TIMEFRAMES = ["1h"];
 // SI, CL and NG (2026-11-17): each has its 5m, 15m and 1h engines together after engine 22 (23-31).
-const ENGINE_ADDED_ROOTS = ["SI", "CL", "HG", "MBT", "PA", "PL"];
+const ENGINE_ADDED_ROOTS = ["SI", "CL", "HG", "MBT", "PA", "PL", "NG", "LE", "GF"];
 const ENGINE_COUNT = (ENGINE_ROOTS.length + ENGINE_ADDED_ROOTS.length) * (ENGINE_TIMEFRAMES.length + ENGINE_LATER_TIMEFRAMES.length) + 1;
 // Engine chips on one card before the rest fold into "+N".
 const CARD_CHIPS = 6;
@@ -76,6 +76,15 @@ const MISS_TEXT = {
   loss_win: "Biggest loss bigger than the biggest win",
   drawdown_times: "Profit too small for its drawdown",
   weeks_up: "Too many losing weeks",
+  // The one-shot 2-to-1 rules (owner, 2026-12-18).
+  bracket: "Target under the bracket times the stop",
+  stop_cap: "Stop above the cap",
+  realised: "Average win too small for the average loss",
+  windows: "More windows than allowed, or an entry outside them",
+  per_window: "Too many entries in one window",
+  per_day: "Too many entries in one day",
+  retry: "A retry after a win",
+  holes: "A data hole inside the window",
   error: "Error",
   // Rules acceptance no longer checks. A row judged before 2026-11-12 can still carry them.
   pace: "Over 600 trades a year (old rule)",
@@ -98,6 +107,8 @@ const FALLBACK_KNOBS = [
     "On: a study adds the TradingView alert candles that came in after the last Databento download, so the 7-day stage tests the latest week. Off: a study uses only the downloaded and exported bars."],
   ["live_refresh", "Read the alert bars again every", "bars", "int", 60, 3600, 60, "seconds", 900,
     "How often the alert candles after the download are read again. A study loads its bars once, when it starts, so a refresh never changes the bars under a search that is running."],
+  ["research_days", "Days of bars research may see", "bars", "int", 90, 365, 1, "days", 365,
+    "No research reader sees a bar older than this many days back from the newest bar it holds; the older bars are kept for the owner-run full-data test. A change applies from the next study."],
   ["compile_repair_tries", "Compile repairs before parking", "compile", "int", 0, 10, 1, "repairs", 3,
     "A script that does not compile goes to its developer for a repair, and the chart researcher emails the error while the repair runs. After this many repairs that still do not compile, the researcher asks the owner and the script waits in awaitingAnswerStrategies. 0 asks at once."],
   ["read_before_testing", "Read the script before testing", "read", "bool", null, null, null, "", true,
@@ -142,6 +153,8 @@ const FALLBACK_KNOBS = [
     "A chart engine leaves the script when its best one-year result is still a loss after this many different results."],
   ["impact_percent", "Profit / drawdown drop that ends a climb", "year", "float", 0.01, 0.5, 0.01, "share of profit / drawdown", 0.05,
     "When moving one input lowers the profit by this share or more (0.05 is 5 percent), the search stops moving that input that way."],
+  ["stop_cap", "The stop cap, $", "copy,year", "int", 100, 1000, 10, "dollars", 1000,
+    "The largest dollar stop research may set on one full-size contract; a micro chart takes a tenth. The working copy's stop input gets this as its most, the search's stop ladder stops here, and a stop moved by the search never goes above it."],
   ["creation_attempts", "Draft search attempts", "engine4", "int", 10, 1000, 1, "results", 100,
     "The most different results engine 4 tries on one new draft. It stops sooner at the first accepted run."],
   ["flat_runs", "No-trade runs before asking the owner", "zero", "int", 3, 100, 1, "runs", 20,

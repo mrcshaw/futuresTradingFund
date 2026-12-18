@@ -44,20 +44,26 @@ class MeasureTests(unittest.TestCase):
 class CapTests(unittest.TestCase):
     def test_the_search_never_tries_a_take_profit_past_the_session_reach(self):
         with mock.patch("futuresfund.session_reach.session_reach", return_value=7500.0), chart_root("SI"):
+            # The pair rule holds first: a $1,000 stop (the cap) takes at most a $3,000 take profit, inside the reach.
             plan = hold_reward({"stop_dollars": 2000.0, "tp_dollars": 43000.0})
-            self.assertEqual(plan["tp_dollars"], 7500.0)
-            self.assertEqual(exit_cap("tp_dollars"), 7500.0)
-            self.assertEqual(hold_reward({"stop_dollars": 2000.0, "tp_dollars": 5000.0})["tp_dollars"], 5000.0)
+            self.assertEqual((plan["stop_dollars"], plan["tp_dollars"]), (1000.0, 3000.0))
+            self.assertEqual(exit_cap("tp_dollars"), 3000.0)
+        with mock.patch("futuresfund.session_reach.session_reach", return_value=1200.0), chart_root("SI"):
+            # A pair past the reach: the multiple comes down first, 3.0 to 2.0.
+            self.assertEqual(hold_reward({"stop_dollars": 500.0, "tp_dollars": 1500.0}), {"stop_dollars": 500.0, "tp_dollars": 1000.0})
+            self.assertEqual(exit_cap("tp_dollars"), 1200.0)
 
-    def test_the_take_profit_still_stays_above_a_stop_past_the_reach(self):
+    def test_the_stop_comes_down_when_even_two_to_one_is_past_the_reach(self):
         with mock.patch("futuresfund.session_reach.session_reach", return_value=1000.0), chart_root("YM"):
             plan = hold_reward({"stop_dollars": 1500.0, "tp_dollars": 4000.0})
-        self.assertGreater(plan["tp_dollars"], 1500.0)
+        # The highest rung whose 2.0 pair the session can reach: $500 with a $1,000 take profit.
+        self.assertEqual((plan["stop_dollars"], plan["tp_dollars"]), (500.0, 1000.0))
+        self.assertGreater(plan["tp_dollars"], plan["stop_dollars"])
 
-    def test_no_chart_keeps_the_old_behavior(self):
+    def test_no_chart_reads_no_reach(self):
         with mock.patch("futuresfund.session_reach.session_reach", return_value=7500.0) as reach:
             plan = hold_reward({"stop_dollars": 2000.0, "tp_dollars": 43000.0})
-        self.assertEqual(plan["tp_dollars"], 43000.0)
+        self.assertEqual((plan["stop_dollars"], plan["tp_dollars"]), (1000.0, 3000.0))
         reach.assert_not_called()
 
 

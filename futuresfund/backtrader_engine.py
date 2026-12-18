@@ -1272,6 +1272,15 @@ def execute_script(source: str, bars: list[dict], timeframe: str, inputs: dict |
 
     # Profit by the half hour each trade entered, so a researcher can find the time of day that keeps losing.
     measured["clock"] = clock(trades)
+    from futuresfund.trade_shape import shape_of, window_inputs
+
+    # The shape of the trades for the one-shot pass (owner, 2026-12-18): entries a trading day and a window, retries
+    # after a win, entries outside the windows. The windows are the run copy's w1_*/w2_* inputs when it has them, else
+    # the day and night halves. Measured here because nothing downstream keeps the trade list. The bar width goes
+    # with it: an entry signalled on a window's last bar is stamped with the next bar, and is inside the window.
+    measured["shape"] = shape_of(trades, window_inputs(as_run), root, bar_seconds=_bar_seconds(timeframe, chart.epochs))
+    # Day sessions missing from the bars of the window tested: a hole is a reason not to trust the trades through it.
+    measured["holes"] = _day_session_holes(series, root, logs)
     # What the market was doing at each entry (the bigger trend, the trend right now, the VWMA, chop, a loss just
     # before), so a researcher can ask where the losses sit and what would have kept the script out (owner, 2026-12-07).
     try:
@@ -1327,6 +1336,41 @@ def execute_script(source: str, bars: list[dict], timeframe: str, inputs: dict |
     measured["tested_from"] = start
     measured["logs"] = logs
     return measured
+
+
+def _bar_seconds(timeframe: str, epochs) -> int:
+    """One bar of this chart in seconds: from the timeframe the desk names ("5m", "1h"), else the smallest step
+    between the chart's first bars, else 0 (a window then ends where it says)."""
+    try:
+        from futuresfund.timeframe import bar_minutes
+
+        return int(bar_minutes(timeframe)) * 60
+    except (ImportError, ValueError, KeyError, TypeError):
+        pass
+    try:
+        head = list(epochs[:200])
+    except TypeError:
+        return 0
+    steps = [int(later - earlier) for earlier, later in zip(head, head[1:]) if later > earlier]
+    return min(steps) if steps else 0
+
+
+def _day_session_holes(series, root: str, logs: list[str]) -> int:
+    """How many day sessions the bars of the tested window are missing (research_bars.day_session_holes).
+
+    0, with a note in the run's logs, while that function is not there or cannot read these bars: a run is
+    never lost to the hole count.
+    """
+    try:
+        from futuresfund.research_bars import day_session_holes
+    except ImportError:
+        logs.append("NOTE   holes   research_bars.day_session_holes is not available, so the holes are counted as 0")
+        return 0
+    try:
+        return int(day_session_holes(series, root) or 0)
+    except Exception as exc:  # the count is extra: a run is never lost to it
+        logs.append(f"NOTE   holes   day_session_holes could not read the window ({exc}), so the holes are counted as 0")
+        return 0
 
 
 def tester_range(today=None, last_epoch: int | None = None) -> tuple[int, str]:

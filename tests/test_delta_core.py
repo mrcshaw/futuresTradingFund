@@ -99,12 +99,14 @@ class CoverageTests(unittest.TestCase):
         self.assertNotIn("MGC", lines[1])
         self.assertEqual(lines[0], "ES: none yet.")
 
-    def test_the_three_developers_start_on_different_instruments_and_take_turns(self):
-        self._script(self.learned, "dvb.pine", CORE, {"GC": {"5m": [PASSING]}})
-        delta_core.coverage(fresh=True)
-        self.assertEqual([delta_core.next_target("2m") for _ in range(4)], ["ES", "NQ", "MES", "ES"])
-        self.assertEqual(delta_core.next_target("5m"), "NQ")
-        self.assertEqual(delta_core.next_target("15m"), "MES")
+    def test_the_developers_take_the_instrument_round_s_pick(self):
+        # Since 2026-12-18 (the one-shot plan) the instrument round decides (instrument_round.next_root): no passing
+        # strategy first, then the one that waited longest, gold first on day one. The delta-coverage pool and the
+        # per-chart turns are gone; next_target only hands the chart's timeframe through.
+        with mock.patch("futuresfund.instrument_round.next_root", side_effect=lambda timeframe=None, **kwargs: f"PICK {timeframe}") as pick:
+            self.assertEqual(delta_core.next_target("5m"), "PICK 5m")
+            self.assertEqual(delta_core.next_target("15m"), "PICK 15m")
+        self.assertEqual(pick.call_count, 2)
 
     def test_delta_volume_breakout_scripts_are_studied_first(self):
         from futuresfund import learn

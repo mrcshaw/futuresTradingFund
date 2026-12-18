@@ -17,7 +17,7 @@ class ResearchHistoryTest(unittest.TestCase):
         rows = [{"t": 1793577000 + 300 * index, "o": 52000.0 + index, "h": 52010.0 + index, "l": 51990.0 + index,
                  "c": 52005.0 + index, "v": 10.0, "source": "databento"} for index in range(5)]
         chart_view._RESEARCH.clear()
-        with mock.patch("futuresfund.research_bars.research_series", return_value=rows) as series, \
+        with mock.patch("futuresfund.research_bars.full_series", return_value=rows) as series, \
              mock.patch("futuresfund.chart_feed.live_bars", return_value=[]),              mock.patch("futuresfund.chart_feed.archived_bars", return_value=[]):
             payload = chart_view.chart_payload("YM1!", "5m", 100)
         series.assert_any_call("YM", "5m", include_live=False)  # the 1-hour key levels read "1h" too
@@ -28,7 +28,7 @@ class ResearchHistoryTest(unittest.TestCase):
 
     def test_no_bars_says_where_the_file_goes(self):
         chart_view._RESEARCH.clear()
-        with mock.patch("futuresfund.research_bars.research_series", return_value=[]), \
+        with mock.patch("futuresfund.research_bars.full_series", return_value=[]), \
              mock.patch("futuresfund.chart_feed.live_bars", return_value=[]),              mock.patch("futuresfund.chart_feed.archived_bars", return_value=[]):
             payload = chart_view.chart_payload("YM1!", "5m", 100)
         self.assertIn("chartData/ym", payload["note"])
@@ -44,7 +44,7 @@ class ResearchHistoryTest(unittest.TestCase):
         live = [dict(archived[-1], c=51600.0)]
         chart_view._RESEARCH.clear()
         chart_view._ARCHIVE.clear()
-        with mock.patch("futuresfund.research_bars.research_series", return_value=rows),              mock.patch("futuresfund.chart_feed.live_bars", return_value=live),              mock.patch("futuresfund.chart_feed.archived_bars", return_value=archived):
+        with mock.patch("futuresfund.research_bars.full_series", return_value=rows),              mock.patch("futuresfund.chart_feed.live_bars", return_value=live),              mock.patch("futuresfund.chart_feed.archived_bars", return_value=archived):
             payload = chart_view.chart_payload("YM1!", "5m", 100)
         self.assertGreater(len(payload["candles"]), 2)
         self.assertEqual(payload["candles"][0]["c"], 52005.0)

@@ -54,6 +54,8 @@ _LEGACY_RESUME_REASONS = (
 _LOCK = threading.Lock()
 _METRICS = (
     "net_profit", "max_drawdown", "trades", "win_rate", "profit_factor", "biggest_loser", "held_loser", "stop_dollars", "spans",
+    # The realised ratio, the shape of the trades and the data holes (owner, 2026-12-18), so a resumed pass is judged on them.
+    "profit_ratio", "shape", "holes",
     # The attempts the stage used, the attempts it had, and which attempt was its best pass.
     "attempts_used", "attempt_budget", "best_attempt",
     # The contract the trades are counted on, the solved size, the risk at that size and the ratio, so a

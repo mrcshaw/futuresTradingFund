@@ -165,25 +165,17 @@ def uncovered_first(roots: list[str]) -> list[str]:
 
 
 def next_target(timeframe: str) -> str:
-    """The instrument this chart's strategy developer writes for next.
+    """The instrument this chart's strategy developer writes for next: the instrument round's pick.
 
-    The developers take turns over the instruments that still need a result, and the two
-    charts start on different ones. When every instrument has one, they go round all of them.
+    Since 2026-12-18 (the owner's one-shot 2-to-1 plan) the round in instrument_round decides: an instrument with
+    no passing strategy first, then the one that waited longest since a study or draft for it started, gold first
+    on day one. The delta-coverage pool, the per-chart turn counter and the every-other-turn trending pick are
+    gone; the trend researcher runs on its own. Kept as a name for older callers; strategy_team.handoff calls
+    instrument_round.next_root itself.
     """
-    from futuresfund.learn import research_instruments
+    from futuresfund.instrument_round import next_root
 
-    pool = uncovered() or [str(name).upper() for name in research_instruments()]
-    if not pool:
-        return "ES"
-    with _rounds_lock:
-        turn = _rounds.get(timeframe, 0)
-        _rounds[timeframe] = turn + 1
-    # Every other turn goes to an instrument that is trending now (owner, 2026-12-03: start researching strategies for
-    # the markets that are trending), so the trend blends get new scripts while the trend lasts.
-    trending = [root for root in (str(name).upper() for name in research_instruments()) if root in _trending()]
-    if trending and turn % 2 == 0:
-        return trending[(turn // 2 + _CHART_OFFSET.get(timeframe, 0)) % len(trending)]
-    return pool[(turn + _CHART_OFFSET.get(timeframe, 0)) % len(pool)]
+    return next_root(timeframe)
 
 
 def _trending() -> dict[str, str]:

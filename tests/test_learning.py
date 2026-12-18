@@ -288,23 +288,21 @@ class CandidateTests(unittest.TestCase):
         _full_size_book(self)
         # Runs on the ES chart counted on one MES, as the engine returns them: the stop is in ES dollars.
         micro = {"instrument": "ES", "trades_on": "MES"}
-        origin = {"stop_dollars": 2500.0, "length": 10}
+        origin = {"stop_dollars": 500.0, "length": 10}
         first_row = {"params": dict(origin), "net_profit": -149580.0, "max_drawdown": 185091.0, "trades": 5640, "days": 260, **micro}
-        wider_row = {"params": {"stop_dollars": 3000.0, "length": 10}, "net_profit": -120000.0, "max_drawdown": 160000.0, "trades": 5400, "days": 260, **micro}
+        wider_row = {"params": {"stop_dollars": 750.0, "length": 10}, "net_profit": -120000.0, "max_drawdown": 160000.0, "trades": 5400, "days": 260, **micro}
         first = next_plan(origin, [first_row])
-        self.assertEqual(first["stop_dollars"], 3000.0)
+        self.assertEqual(first["stop_dollars"], 750.0)
         self.assertEqual(first["length"], 10)
         self.assertEqual(scale_move(first_row, wider_row, 50000), "closer")
         further = next_plan(origin, [first_row, wider_row])
-        # Still closer, so the stop keeps walking the ladder to its next rung.
-        self.assertEqual(further["stop_dollars"], 4000.0)
+        # Still closer, so the stop keeps walking the ladder to its next rung, the $1,000 cap.
+        self.assertEqual(further["stop_dollars"], 1000.0)
         self.assertEqual(further["length"], 10)
-        rows = [first_row, wider_row]
-        for stop, profit, drawdown in ((4000.0, -100000.0, 140000.0), (5000.0, -80000.0, 120000.0)):
-            rows.append({"params": {"stop_dollars": stop, "length": 10}, "net_profit": profit, "max_drawdown": drawdown, "trades": 5400, "days": 260, **micro})
+        rows = [first_row, wider_row, {"params": {"stop_dollars": 1000.0, "length": 10}, "net_profit": -100000.0, "max_drawdown": 140000.0, "trades": 5400, "days": 260, **micro}]
         at_cap = next_plan(origin, rows)
-        # The stop is at its $5,000 cap and this script has no target, so an indicator moves next.
-        self.assertEqual(at_cap["stop_dollars"], 5000.0)
+        # The stop is at its $1,000 cap and this script has no target, so an indicator moves next.
+        self.assertEqual(at_cap["stop_dollars"], 1000.0)
         self.assertNotEqual(at_cap["length"], 10)
 
     def test_a_wider_stop_that_loses_more_than_1800_on_one_trade_is_reversed(self):
@@ -348,37 +346,42 @@ class CandidateTests(unittest.TestCase):
 
         _full_size_book(self)
         micro = {"instrument": "ES", "trades_on": "MES"}
-        origin = {"stop_dollars": 2000.0, "tp_dollars": 3000.0, "length": 10}
-        better = {"stop_dollars": 2000.0, "tp_dollars": 3000.0, "length": 10}
-        worse = {"stop_dollars": 5600.0, "tp_dollars": 6800.0, "length": 10}
+        origin = {"stop_dollars": 500.0, "tp_dollars": 1000.0, "length": 10}
+        better = {"stop_dollars": 500.0, "tp_dollars": 1000.0, "length": 10}
+        worse = {"stop_dollars": 750.0, "tp_dollars": 1500.0, "length": 10}
         plan = next_plan(origin, [
             {"params": better, "net_profit": -100000.0, "max_drawdown": 120000.0, "trades": 5000, "days": 260, **micro},
             {"params": worse, "net_profit": -140000.0, "max_drawdown": 160000.0, "trades": 5000, "days": 260, **micro},
         ])
-        # The ladder still measures the next rung, held at the $5,000 cap. The best pair is kept when the indicators start.
-        self.assertEqual(plan["stop_dollars"], 5000.0)
-        self.assertEqual(plan["tp_dollars"], 7500.0)
+        # The ladder still measures every pair, in its order: the next unmeasured one is $100 at 2.0. The best pair
+        # is kept when the indicators start.
+        self.assertEqual(plan["stop_dollars"], 100.0)
+        self.assertEqual(plan["tp_dollars"], 200.0)
         self.assertEqual(plan["length"], 10)
 
     def test_a_flat_stop_moves_to_the_target_then_the_script_then_back(self):
         from futuresfund.learn import next_plan
+        from futuresfund.research_rules import PAIR_LADDER
 
         _full_size_book(self)
-        origin = {"stop_dollars": 2000.0, "tp_dollars": 3000.0, "length": 10}
+        origin = {"stop_dollars": 500.0, "tp_dollars": 1000.0, "length": 10}
         same = {"net_profit": -50000.0, "max_drawdown": 60000.0, "trades": 4000, "days": 260, "instrument": "ES", "trades_on": "MES"}
-        held = {"stop_dollars": 5000.0, "tp_dollars": 6000.0, "length": 10}
+        held = {"stop_dollars": 750.0, "tp_dollars": 1500.0, "length": 10}
         rows = [
             {"params": dict(origin), **same},
             {"params": dict(held), **same},
         ]
         flat_stop = next_plan(origin, rows)
-        self.assertEqual(flat_stop["stop_dollars"], 5000.0)
-        self.assertEqual(flat_stop["tp_dollars"], 7500.0)
+        # A pair that changed nothing does not end the walk: the next unmeasured pair of the ladder is measured.
+        self.assertEqual(flat_stop["stop_dollars"], 100.0)
+        self.assertEqual(flat_stop["tp_dollars"], 200.0)
         self.assertEqual(flat_stop["length"], 10)
-        capped = next_plan(origin, rows + [{"params": dict(flat_stop), **same}])
-        self.assertEqual(capped["stop_dollars"], 5000.0)
-        self.assertEqual(capped["tp_dollars"], 10000.0)
-        self.assertEqual(capped["length"], 10)
+        # Every pair measured: the indicators start from the best pair, the first of the equal ones.
+        every = [{"params": {"stop_dollars": stop, "tp_dollars": stop * times, "length": 10}, **same} for stop, times in PAIR_LADDER]
+        capped = next_plan(origin, rows + every)
+        self.assertEqual(capped["stop_dollars"], 500.0)
+        self.assertEqual(capped["tp_dollars"], 1000.0)
+        self.assertNotEqual(capped["length"], 10)
 
     def test_a_flat_profit_takes_a_step_twice_as_large(self):
         from futuresfund.learn import next_plan

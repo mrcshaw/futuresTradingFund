@@ -371,7 +371,9 @@ class LibraryPageTests(unittest.TestCase):
             self.assertNotIn(gone, js)
         form = html[html.index('id="acceptance-rules"'):html.index('id="acceptance-stages"')]
         for name in ("min_profit", "profit_factor", "min_trades", "risk_cap", "max_fall", "micro_commission", "max_micros",
-                     "use_profit", "use_factor", "use_trades", "use_drawdown", "win_rate", "use_win_rate"):
+                     "use_profit", "use_factor", "use_trades", "use_drawdown", "win_rate", "use_win_rate",
+                     # The one-shot 2-to-1 rules (owner, 2026-12-18), named exactly as the book's keys.
+                     "bracket", "use_bracket", "stop_cap", "use_stop_cap", "realised", "use_realised", "use_shape"):
             self.assertIn(f'name="{name}"', form)
         for name in ("goal", "drawdown_pct"):
             self.assertNotIn(f'name="{name}"', form)

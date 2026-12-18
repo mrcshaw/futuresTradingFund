@@ -2,9 +2,11 @@
 
 The team is trained on strategies this desk has already backtested. It is not trained on
 the scripts it wrote. Each chart has its own strategy developer, and those developers are
-the only ones who write a new Pine script. Every new script is a delta volume breakout,
-the golden strategy's core, written for an instrument that has no delta volume breakout
-result yet that clears the acceptance (delta_core.py). It waits in draftStrategies while
+the only ones who write a new Pine script. Every new script is written into the desk's
+template (creation_template): since 2026-12-18 a one-shot 2-to-1 window strategy
+(creation_focus), before that an opening-range strategy and, first, a delta volume
+breakout (delta_core.py). The live developer prompt is creation_template.fill_prompt;
+prompt_for below is the old whole-script prompt, kept for its tests. It waits in draftStrategies while
 engine 4 develops it on the last year of that instrument's chart. It enters
 createdStrategies only after one run clears the acceptance; a draft that never does is kept
 in unprovenStrategies and is not tested again. Engine 4 does not file a result. The
@@ -1259,10 +1261,11 @@ def prepare_backtest(source: str, root: str) -> str:
     converted, _note = convert_atr_exit(ensure_session(ensure_costs(as_version_5(source))), point, root=root)
     prepared = ensure_risk_management(converted, point)
     fixed, _notes = repair_for_pine(prepared)
-    # A dollar stop written with a lower maxval (the desk's old $700) may go up to risk_style.STOP_CAP.
-    from futuresfund.strategy import lift_stop_maxval
+    # The dollar stops' maxval is fitted to the cap (strategy.fit_stop_maxval: lowered to it, or raised from the desk's old
+    # $700), so no run copy carries a stop above $1,000 on one full-size contract ($100 on a micro).
+    from futuresfund.strategy import fit_stop_maxval
 
-    fixed = lift_stop_maxval(fixed, root)
+    fixed = fit_stop_maxval(fixed, root)
     # The contract count is an input. On a full-size chart counted on its micro it stays at what the script
     # wrote (contract_size.contract_limit): the size is solved in micros, not searched.
     from futuresfund.contract_size import promote_contracts
@@ -1303,13 +1306,37 @@ DAILY_CLOSE = "\n".join([
 ])
 
 
+# A window script (creation_template, 2026-12-18) names its own close as the input flat_at, 16:00 to 16:55 HHMM: the
+# desk flattens it from that time to 18:00 instead of the fixed 16:00 (the owner's 18 December decision), so a
+# Flat by later than 16:00 can be measured. Every other script keeps the 16:00 close above.
+WINDOW_CLOSE_MARKER = "// ===== DESK DAILY CLOSE: flat from the script's Flat by time (flat_at) to 18:00 New York ====="
+WINDOW_CLOSE = "\n".join([
+    WINDOW_CLOSE_MARKER,
+    'desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")',
+    "desk_closed = desk_close_t >= flat_at and desk_close_t < 1800",
+    "if desk_closed",
+    "    strategy.cancel_all()",
+    "    if strategy.position_size != 0",
+    '        strategy.close_all(comment="Desk close (Flat by)", immediately=true)',
+])
+_DESK_CLOSE_PREFIX = "// ===== DESK DAILY CLOSE:"
+_FLAT_AT_INPUT = re.compile(r"(?m)^[ \t]*flat_at[ \t]*=[ \t]*input(?:\.int)?[ \t]*\(")
+
+
+def has_flat_at(source: str) -> bool:
+    """Whether a script declares the window template's Flat by input, flat_at."""
+    return _FLAT_AT_INPUT.search(source or "") is not None
+
+
 def add_daily_close(source: str) -> str:
-    """Append the desk's daily close to a strategy script once. A script with no orders is left as it is."""
+    """Append the desk's daily close to a strategy script once: from flat_at for a script that declares it, else from
+    16:00. A script with no orders is left as it is."""
     text = source or ""
-    if DAILY_CLOSE_MARKER in text or ("strategy.entry" not in text and "strategy.order" not in text):
+    if _DESK_CLOSE_PREFIX in text or ("strategy.entry" not in text and "strategy.order" not in text):
         return text
+    block = WINDOW_CLOSE if has_flat_at(text) else DAILY_CLOSE
     newline = "\r\n" if "\r\n" in text else "\n"
-    return text.rstrip() + newline + DAILY_CLOSE.replace("\n", newline) + newline
+    return text.rstrip() + newline + block.replace("\n", newline) + newline
 
 
 # The desk's own trade limits, written only into a script that went over the trade cap.
@@ -1468,6 +1495,35 @@ def has_stop(source: str) -> bool:
     return False
 
 
+def _second_stop_problems(source: str) -> list[str]:
+    """The window template's second stop, w2_stop_dollars, under the rules research_rules.risk_problems holds stop_dollars
+    to: the default inside its own minval, at least one tick on the chart it is checked on, and never above the ceiling
+    ($1,000 on one full-size contract, $100 on a micro chart). A script without the input has no problem here."""
+    from futuresfund.contracts import TICK_SIZE
+    from futuresfund.creation_focus import stop_ceiling
+    from futuresfund.research_rules import MICRO_SCALE, _chart_root, _float_inputs, _point_value, is_micro
+
+    inputs = _float_inputs(source or "")
+    found = inputs.get("w2_stop_dollars")
+    if found is None:
+        return []
+    default, low, _high = found
+    problems = []
+    if low is not None and default + 1e-9 < float(low):
+        problems.append(f"w2_stop_dollars is {default}, below its own minimum of {low}. The default has to sit inside minval and maxval.")
+    point = _point_value(inputs)
+    if point is not None:
+        tick_dollars = point * TICK_SIZE.get(_chart_root.get() or "", 0.25) * (MICRO_SCALE if is_micro() else 1.0)
+        if default + 1e-9 < tick_dollars:
+            problems.append(
+                f"w2_stop_dollars is ${default}, smaller than one tick (${tick_dollars:g} at this point value). Each stop has to be at least one tick."
+            )
+    ceiling = stop_ceiling()
+    if default > ceiling + 1e-9:
+        problems.append(f"w2_stop_dollars is ${default:g}, above the ${ceiling:g} ceiling on one contract of this chart.")
+    return problems
+
+
 def pine_problems(source: str) -> list[str]:
     """What is missing before a new script can reach the engine. The engine has to be able to run every line."""
     text = source or ""
@@ -1494,6 +1550,7 @@ def pine_problems(source: str) -> list[str]:
     from futuresfund.research_rules import risk_problems
 
     problems.extend(risk_problems(text))
+    problems.extend(_second_stop_problems(text))
     if re.search(r"ta\.valuewhen\(\s*[A-Za-z_]\w*\s*=", text):
         problems.append(
             "ta.valuewhen was given an assignment. The first argument is a condition, such as not na(pivot_high), then the price, then the occurrence."
@@ -1811,7 +1868,7 @@ def prompt_for(cards: list[dict], lessons: list[dict] | None = None, *, brief_li
         f"The instrument roots are {roots}. "
         + " ".join(f"{root} is ${POINT_VALUE[root]:g} a point." for root in ENGINE_ROOTS) + " Gold is GC. GOLD is not a root. "
         f"The search may move that stop. On the full-size chart it measures stops of {dollar_list(STOP_LADDER)}. "
-        "CL is $1,000 a point, so on CL alone the stop may go up to $10,000 (10 points) and the search also measures $6,000, $7,000, $8,000, $9,000, and $10,000. "
+        "The stop never goes above $1,000 on any chart, crude included; the take profit is 2, 2.5 or 3 times the stop. "
         "The take profit is points times the point value, larger than the stop, and a distance one session can reach before the trade is closed at the session end. "
         "Do not write a stop of a fraction of a cent or a take profit of many hundreds of points on one contract.",
         "4. Every entry has strategy.exit(\"...\", from_entry=\"...\", stop=<price>, limit=<price>). "
@@ -2236,21 +2293,23 @@ def run_chart_creation(board, pause, desk: dict) -> None:
 
 def handoff(board, cards: list[dict], source_name: str, desk: dict, library_note: str = "", target: str | None = None,
             revise: dict | None = None) -> str:
-    """Write one script of the developers' focus (creation_focus: an opening-range strategy since 2026-12-15) for one
-    instrument and queue it for engine 4.
+    """Write one script of the developers' focus (creation_focus: a one-shot 2-to-1 window strategy since 2026-12-18, an
+    opening-range strategy before that) for one instrument and queue it for engine 4.
 
     The chart engines study it only after one of engine 4's runs clears the acceptance. With revise (a draft the
     loss review sent back), the developer adds the guard to that draft's own part and the revision goes to the
     front of engine 4's queue.
     """
     from futuresfund.creation_focus import CORE_NAMES, CORE_TEXT, LABEL, has_core
-    from futuresfund.delta_core import next_target
+    from futuresfund.instrument_round import next_root, touch
     from futuresfund.learn import file_indicators, pine_facts
 
     developer = desk["strategy_developer"]
     label = desk["label"]
     timeframe = str(desk.get("timeframe") or CREATION_CHART)
-    root = (target or next_target(timeframe)).upper()
+    # The instrument round picks the root (instrument_round, 2026-12-18). The stamp that a draft started for it is
+    # written where the draft is queued below, so a reply sent back or a stopped desk does not count as a turn.
+    root = (target or next_root(timeframe, stamp=False)).upper()
     # The developer fills in the desk's template from the strategy library's scripts (owner, 2026-12-04):
     # the version line, strategy(), the stop, the session, and the entries and exits are the desk's.
     # A reply that cannot be used is sent back once with the reason before it counts as sent back.
@@ -2283,7 +2342,12 @@ def handoff(board, cards: list[dict], source_name: str, desk: dict, library_note
                 # Checked on the chart it is written for: a micro's $10 stop is one micro's tick, not the full size's.
                 problems = pine_problems(source)
             if not problems and not has_core(source):
-                problems = [f"It is not {LABEL}. Every new script keeps {CORE_TEXT}. {CORE_NAMES}"]
+                # The template writes the window block, so a built script lacks it only when the fill broke it.
+                problems = [
+                    "The desk's window block is missing from the built script (the inputs w1_start, w1_minutes, w2_start, "
+                    "w2_minutes, flat_at, stop_dollars, w2_stop_dollars and target_mult, and the W1 and W1R entries). "
+                    f"It is not {LABEL}; every new script keeps {CORE_TEXT}. {CORE_NAMES} Reply with YOUR PART only."
+                ]
         if not problems:
             break
         problems_text = " ".join(problems)
@@ -2318,6 +2382,11 @@ def handoff(board, cards: list[dict], source_name: str, desk: dict, library_note
     name = _store_created(title, source)
     enqueue_script(name, target={"root": root, "timeframe": timeframe, "revision_of": (revise or {}).get("name") or ""},
                    front=bool(revise))
+    # The draft is queued: the round stamps that a draft for this instrument started, so the next writer moves on.
+    try:
+        touch(root, f"writer {timeframe}")
+    except Exception:
+        pass
     facts = pine_facts(source) if source else {}
     from futuresfund.exemplars import indicator_names
 

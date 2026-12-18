@@ -104,7 +104,7 @@ class ReplyTests(unittest.TestCase):
             written = attempt_reason._write_redesign(OLD, "Use an EMA cross.", "The idea loses.")
         self.assertIn("strategy.position_avg_price - stop_dollars / pv", written)
         self.assertIn("strategy.close_all", written)
-        self.assertIn("maxval=5000", written)
+        self.assertIn("maxval=1000", written)
 
     def test_a_placeholder_is_sent_back_and_then_dropped(self):
         bad = NEW + "// the rest of the script is omitted\n"

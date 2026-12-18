@@ -398,12 +398,15 @@ def _roots_line() -> str:
 
 def _ladder_line() -> str:
     """Where the stop opens on the full-size chart and the stops the search measures, in one sentence."""
-    from futuresfund.research_rules import STOP_LADDER, dollar_list
+    from futuresfund.research_rules import STOP_LADDER, TARGET_MULTIPLES, dollar_list
     from futuresfund.risk_style import STOP_CAP
 
+    multiples = ", ".join(f"{m:g}" for m in TARGET_MULTIPLES[:-1]) + f" and {TARGET_MULTIPLES[-1]:g}"
     return (
-        f"On the full-size chart every dollar stop starts at ${STOP_LADDER[0]:,.0f}, whatever the script wrote. "
-        f"The stop rises through {dollar_list(STOP_LADDER)}, the largest stop (maxval={STOP_CAP:.0f}), then the take profit rises, no further than an average session moves on the chart. "
+        f"On the full-size chart a dollar stop opens at the script's own value when it is at or under ${STOP_CAP:,.0f} and the take profit is at least "
+        f"{TARGET_MULTIPLES[0]:g} times it; otherwise it opens at ${STOP_LADDER[0]:,.0f}. "
+        f"The search measures the pairs of the ladder: stops of {dollar_list(STOP_LADDER)}, the largest stop (maxval={STOP_CAP:.0f}), each with a take profit "
+        f"of {multiples} times the stop, and a take profit never goes further than an average session moves on the chart. "
         f"The trades are counted on the micro, so those stops are {dollar_list([rung / 10 for rung in STOP_LADDER])} on one micro, plus the commission. "
     )
 

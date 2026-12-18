@@ -212,9 +212,9 @@ ROSTER = [
         "id": "developer_2",
         "name": "5 min chart developer",
         "team": "Technology & Operations",
-        "role": "Runs the 5-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE and GF, on engines 1, 3, 6, 8, 10, 12, 14, 23, 26, 29, 32, 35 and 38, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
+        "role": "Runs the 5-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, HG, MBT, PA, PL, NG, LE and GF, on engines 1, 3, 6, 8, 10, 12, 14, 23, 26, 29, 32, 35, 38, 41, 44 and 47, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
         "responsibilities": [
-            "Runs the 5-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE and GF, on engines 1, 3, 6, 8, 10, 12, 14, 23, 26, 29, 32, 35 and 38",
+            "Runs the 5-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, HG, MBT, PA, PL, NG, LE and GF, on engines 1, 3, 6, 8, 10, 12, 14, 23, 26, 29, 32, 35, 38, 41, 44 and 47",
             "Looks for the highest profit / drawdown, with the trades counted on the micro",
             "Adds a script's entry rule when that rule is missing",
         ],
@@ -225,9 +225,9 @@ ROSTER = [
         "id": "developer_15",
         "name": "15 min chart developer",
         "team": "Technology & Operations",
-        "role": "Runs the 15-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE and GF, on engines 2, 5, 7, 9, 11, 13, 15, 24, 27, 30, 33, 36 and 39, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
+        "role": "Runs the 15-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, HG, MBT, PA, PL, NG, LE and GF, on engines 2, 5, 7, 9, 11, 13, 15, 24, 27, 30, 33, 36, 39, 42, 45 and 48, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
         "responsibilities": [
-            "Runs the 15-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE and GF, on engines 2, 5, 7, 9, 11, 13, 15, 24, 27, 30, 33, 36 and 39",
+            "Runs the 15-minute chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, HG, MBT, PA, PL, NG, LE and GF, on engines 2, 5, 7, 9, 11, 13, 15, 24, 27, 30, 33, 36, 39, 42, 45 and 48",
             "Looks for the highest profit / drawdown, with the trades counted on the micro",
             "Adds a script's entry rule when that rule is missing",
         ],
@@ -238,9 +238,9 @@ ROSTER = [
         "id": "developer_1h",
         "name": "1 hour chart developer",
         "team": "Technology & Operations",
-        "role": "Runs the 1-hour chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE and GF, on engines 16 to 22, 25, 28, 31, 34, 37 and 40, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
+        "role": "Runs the 1-hour chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, HG, MBT, PA, PL, NG, LE and GF, on engines 16 to 22, 25, 28, 31, 34, 37, 40, 43, 46 and 49, looking for the highest profit / drawdown with the trades counted on the micro. Adds a script's entry rule to the engine when that rule is missing.",
         "responsibilities": [
-            "Runs the 1-hour chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, NG, MBT, LE and GF, on engines 16 to 22, 25, 28, 31, 34, 37 and 40",
+            "Runs the 1-hour chart of ES, GC, NQ, YM, MNQ, MES, M2K, SI, CL, HG, MBT, PA, PL, NG, LE and GF, on engines 16 to 22, 25, 28, 31, 34, 37, 40, 43, 46 and 49",
             "Looks for the highest profit / drawdown, with the trades counted on the micro",
             "Adds a script's entry rule when that rule is missing",
         ],
@@ -389,7 +389,10 @@ ENGINE_FIRST_ROOTS = ("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K")
 # 2026-11-30 (owner: "add LE and GF to the desk") with engines 35-37 and 38-40. On 2026-12-02 (owner: "remove cattle,
 # feeder cattle and natural gas. our scripts do not work on them") copper (HG) took natural gas's engines 29-31,
 # palladium (PA) live cattle's 35-37 and platinum (PL) feeder cattle's 38-40, so no other engine number shifts.
-ENGINE_ADDED_ROOTS = ("SI", "CL", "HG", "MBT", "PA", "PL")
+# On 2026-12-18 the owner's one-shot 2-to-1 plan put every chartData root back in the instrument round
+# (instrument_round): natural gas (NG) returned with engines 41-43, live cattle (LE) 44-46 and feeder cattle (GF)
+# 47-49, after the last number, so every engine in use keeps its number.
+ENGINE_ADDED_ROOTS = ("SI", "CL", "HG", "MBT", "PA", "PL", "NG", "LE", "GF")
 ENGINE_ROOTS = ENGINE_FIRST_ROOTS + ENGINE_ADDED_ROOTS
 # The 5- and 15-minute engines alternate per instrument (1-15); a chart added later gets its own block after
 # them (ENGINE_LATER_TIMEFRAMES: the 1-hour chart on 16-22), so no engine number in use ever shifts.

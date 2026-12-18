@@ -372,8 +372,8 @@ class ResultTextTests(_Desk):
         self.assertIn("Place the orders on 4 MES (micros), not on ES.", text)
         self.assertIn("on the chart it trades 1 ES contract", text)
         self.assertLess(text.index("Place the orders on 4 MES"), text.index("----- Pine script start -----"))
-        # The script itself is the one for the signal chart, with the run's inputs.
-        self.assertIn('stop_dollars = input.int(1000, "Stop ($)")', text)
+        # The script itself is the one for the signal chart, with the run's inputs, and the stop's maxval at the owner's cap.
+        self.assertIn('stop_dollars = input.int(1000, "Stop ($)", maxval=1000)', text)
 
 
 class SameResultTests(_Desk):

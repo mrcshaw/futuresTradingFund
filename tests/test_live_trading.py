@@ -273,7 +273,10 @@ class ScriptRiskTests(unittest.TestCase):
         for value in ("1500", "736"):
             with self.subTest(stop=value):
                 source = OWN_STOP.replace("input.float(250,", f"input.float({value},")
-                self.assertIn(f"input.float({value},", live.live_script(source, "ES"))
+                # The run copy holds a dollar stop's maxval at the $1,000 cap and lowers a default above it with it
+                # (strategy.fit_stop_maxval, owner 2026-12-18); the trader runs that same copy, held at $700 live.
+                declared = "1000" if float(value) > 1000 else value
+                self.assertIn(f"input.float({declared},", live.live_script(source, "ES"))
                 state = self._run(source)
                 # Research loses its own stop, rounded out to the tick; live is held at the cap.
                 self.assertAlmostEqual(self._loss(state), min(self._research_loss(source), 700.0))
@@ -505,7 +508,7 @@ class DeskTests(unittest.TestCase):
         historical = [{"t": 1000, "o": 1.0, "h": 1.0, "l": 1.0, "c": 1.0, "v": 1, "source": "databento"}]
         minutes = {1200 + i * 60: (100.0, 101.0, 99.0, 101.0, 1) for i in range(5)}
         minutes[1500] = (101.0, 102.0, 100.0, 102.0, 1)
-        with mock.patch("futuresfund.research_bars.research_series", return_value=historical), \
+        with mock.patch("futuresfund.research_bars.full_series", return_value=historical), \
              mock.patch("futuresfund.research_bars._live", return_value=minutes):
             series = live._execution_series("ES", "5m")
         self.assertEqual([row["t"] for row in series], [1000, 1200])
@@ -845,6 +848,121 @@ class NinjaDeskTests(unittest.TestCase):
             })
         position = book_module.load()["positions"]["paper|ES1!|card-2"]
         self.assertEqual((position["mode"], position["trader"], position["average_price"]), ("paper", "Quantitative Trader", 101.25))
+
+
+RESTING = '''//@version=5
+strategy("Resting", overlay=true, process_orders_on_close=true, slippage=1, commission_type=strategy.commission.cash_per_contract, commission_value=5.5)
+if strategy.position_size == 0
+    strategy.entry("PL", strategy.long, stop=high + 10)
+    strategy.exit("XPL", "PL", stop=close - 5, limit=close + 10, comment_loss="Stop", comment_profit="Target")
+'''
+
+
+class RestingOrderTests(unittest.TestCase):
+    """A script that rests a stop or limit entry at the broker is not traded: the trader cannot place that order yet.
+
+    Without the rule the trader learned of a stop entry only when the engine showed the fill after the bar
+    closed, and booked it at the bar's end instead of at the trigger.
+    """
+
+    def setUp(self):
+        live._resting.clear()
+        self.folder = tempfile.TemporaryDirectory()
+        self.patches = [
+            mock.patch.object(book_module, "BOOK_PATH", Path(self.folder.name) / "book.json"),
+            mock.patch.object(live, "_queue", lambda board, slot_id: None),
+            mock.patch("futuresfund.crosstrade._post", side_effect=AssertionError("no order may reach CrossTrade in a test")),
+            mock.patch.object(live, "_email", lambda *args, **kwargs: None),
+            mock.patch.object(live, "_minutes", lambda root, after: []),
+        ]
+        for patch in self.patches:
+            patch.start()
+        self.board = Board()
+        self.board.kinds = []
+        self.board.post = lambda author, text, kind="report", channel=None: (self.board.posts.append((author, text)), self.board.kinds.append((author, kind, channel)))
+        book = book_module.load()
+        book["active_strategies"] = [
+            {"id": "card-1", "account": "paper", "instrument": "ES1!", "timeframe": "5m", "order_instrument": "", "title": "Resting", "text": RESTING, "locked": False},
+        ]
+        book_module.save(book)
+
+    def tearDown(self):
+        for patch in reversed(self.patches):
+            patch.stop()
+        self.folder.cleanup()
+        live._resting.clear()
+
+    @staticmethod
+    def state(waiting, engine_open=None, exit_levels=None):
+        return {
+            "trades": [],
+            "open": engine_open,
+            "pending": {"exit": exit_levels, "queued": [], "waiting": waiting},
+            "on_close": True,
+            "slip": 0.25,
+            "broker": None,
+        }
+
+    def test_a_script_with_a_waiting_stop_entry_is_not_entered(self):
+        series = bars()
+        end = series[-1].epoch
+        fresh = {"entry_ms": end * 1000, "size": 1, "entry_signal": "PL", "entry_id": "PL", "entry_price": 101.25, "entry_fee": 0.0}
+        waiting = [{"kind": "entry", "id": "PS", "side": -1, "qty": 1, "stop": 95.0, "limit": None, "exit": None}]
+        taken = live.decide(slot(), None, self.state([], fresh), series, [], 300)
+        self.assertEqual([action["do"] for action in taken], ["enter"])
+        self.assertEqual(live.decide(slot(), None, self.state(waiting, fresh), series, [], 300), [])
+        # A script seen resting an order on an earlier bar is not entered once its list is empty either:
+        # on the fill bar the script may have cancelled its other side.
+        self.assertEqual(live.decide(slot(), None, self.state([], fresh), series, [], 300, resting=True), [])
+
+    def test_a_held_trade_is_still_seen_to_its_exit_while_the_script_rests_an_order(self):
+        series = bars()
+        end = series[-1].epoch + 300
+        held = {"contracts": 1, "average_price": 101.25, "entry_ms": series[-1].epoch * 1000, "stop": 99.0, "take_profit": 105.0}
+        engine_open = {"entry_ms": series[-1].epoch * 1000, "size": 1, "entry_signal": "Long", "entry_id": "Long", "entry_price": 101.25, "entry_fee": 0.0}
+        waiting = [{"kind": "entry", "id": "PS", "side": -1, "qty": 1, "stop": 95.0, "limit": None, "exit": None}]
+        exit_levels = {"stop": 99.0, "limit": 105.0, "label": "XL", "label_loss": "Stop", "label_profit": "Target"}
+        falling = [(end, 101.0, 101.5, 100.5, 101.0), (end + 60, 100.5, 100.75, 98.5, 99.0)]
+        actions = live.decide(slot(), held, self.state(waiting, engine_open, exit_levels), series, falling, 300)
+        self.assertEqual([action["do"] for action in actions], ["exit"])
+        self.assertEqual((actions[0]["price"], actions[0]["time"], actions[0]["signal"]), (98.75, end + 60, "Stop"))
+
+    def test_the_exit_signal_is_the_stop_or_target_label_the_engine_lists(self):
+        series = bars()
+        end = series[-1].epoch + 300
+        held = {"contracts": 1, "average_price": 101.25, "entry_ms": series[-1].epoch * 1000, "stop": 99.0, "take_profit": 105.0}
+        engine_open = {"entry_ms": series[-1].epoch * 1000, "size": 1, "entry_signal": "PL", "entry_id": "PL", "entry_price": 101.25, "entry_fee": 0.0}
+        labels = {"stop": 99.0, "limit": 105.0, "label": "XPL", "label_loss": "Stop", "label_profit": "Target"}
+        rising = [(end, 101.0, 105.5, 100.75, 105.0)]
+        actions = live.decide(slot(), held, self.state([], engine_open, labels), series, rising, 300)
+        self.assertEqual((actions[0]["do"], actions[0]["price"], actions[0]["signal"]), ("exit", 105.0, "Target"))
+        falling = [(end, 101.0, 101.5, 98.5, 99.0)]
+        actions = live.decide(slot(), held, self.state([], engine_open, labels), series, falling, 300)
+        self.assertEqual((actions[0]["price"], actions[0]["signal"]), (98.75, "Stop"))
+        # An exit that names no side keeps its own label.
+        plain = {"stop": 99.0, "limit": 105.0, "label": "XPL"}
+        actions = live.decide(slot(), held, self.state([], engine_open, plain), series, falling, 300)
+        self.assertEqual(actions[0]["signal"], "XPL")
+
+    def test_the_desk_posts_once_that_a_resting_script_is_not_traded(self):
+        from futuresfund import trading_engine
+
+        live.start(self.board, "card-1")
+        series = bars()
+        state = run_pine_live(RESTING, series, root="ES", timeframe="5m")
+        state.pop("broker")
+        self.assertEqual([order["id"] for order in state["pending"]["waiting"]], ["PL"])
+        last = series[-1]
+        run = {"count": len(series), "last": (last.epoch, last.o, last.h, last.l, last.c, last.v), "state": state}
+        with mock.patch.object(trading_engine, "run_for_trader", return_value=run):
+            self.assertEqual(live.evaluate(self.board, "card-1"), [])
+            self.assertEqual(live.evaluate(self.board, "card-1"), [])
+        posts = [(author, text) for author, text in self.board.posts if author == "Systems Administrator"]
+        self.assertEqual(posts, [("Systems Administrator", "Resting places stop or limit entries; the live trader cannot rest them at the broker yet, so it is not traded live")])
+        self.assertEqual([kind for author, kind, channel in self.board.kinds if author == "Systems Administrator"], ["error"])
+        book = book_module.load()
+        self.assertIn("not traded live", live._slot(book, "card-1")["note"])
+        self.assertEqual(book.get("positions") or {}, {})
 
 
 if __name__ == "__main__":

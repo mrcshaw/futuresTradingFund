@@ -240,10 +240,21 @@ _leads: "OrderedDict[str, list[dict]]" = OrderedDict()
 
 
 def _lead_for(bars, root: str, timeframe: str, key: str | None) -> list[dict]:
-    """The chart's candles in the LEAD_DAYS before the first bar of the window. Empty when there are none."""
+    """The chart's candles in the LEAD_DAYS before the first bar of the window, none older than the run's own cut.
+
+    The cut is research_bars.RESEARCH_DAYS before the window's newest bar, the same count the engine's bars were
+    cut with. Empty when there are none.
+    """
     if not bars:
         return []
-    cache = f"{root}|{timeframe}|{int(bars[0].epoch)}|{key or ''}"
+    from futuresfund import research_bars
+
+    first = int(bars[0].epoch)
+    # RESEARCH_DAYS is read here, when the run asks, so the value a worker is sent with each job (engine_workers)
+    # and the owner's knob both apply. The cut is part of the cache key: two windows that start on the same bar
+    # but end on different ones have different cuts.
+    cut = int(bars[-1].epoch) - int(research_bars.RESEARCH_DAYS) * 86400
+    cache = f"{root}|{timeframe}|{first}|{cut}|{key or ''}"
     with _built_lock:
         found = _leads.get(cache)
         if found is not None:
@@ -253,13 +264,20 @@ def _lead_for(bars, root: str, timeframe: str, key: str | None) -> list[dict]:
 
     from futuresfund.research_bars import research_series
 
-    first = int(bars[0].epoch)
+    # The lead is research, so it reads the cut series: the year window's higher timeframe starts cold, because no
+    # bar older than the cut may reach a research engine; the proving stages keep their lead inside the year. That
+    # series leaves the alert tail out, so its own cut sits RESEARCH_DAYS before the download's last bar, months
+    # before the engine's when the download is old (2026-12-18: 76 days); the run's own cut below bounds the lead
+    # whatever the series holds.
     try:
         rows = research_series(root, timeframe, include_live=False)
     except Exception:  # noqa: BLE001 - without the lead the higher timeframe starts at the window, as before
         rows = []
     end = bisect_left(rows, first, key=lambda row: int(row["t"]))
-    begin = bisect_left(rows, first - LEAD_DAYS * 86400, key=lambda row: int(row["t"]))
+    begin = max(
+        bisect_left(rows, first - LEAD_DAYS * 86400, key=lambda row: int(row["t"])),
+        bisect_left(rows, cut, key=lambda row: int(row["t"])),
+    )
     found = [
         {
             "open": float(row["o"]),

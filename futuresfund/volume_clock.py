@@ -25,7 +25,18 @@ from zoneinfo import ZoneInfo
 
 NY = ZoneInfo("America/New_York")
 SLOT = 5                       # minutes a slot
-RESEARCH_DAYS = 365            # the clock, like research, sees the last year only
+RESEARCH_DAYS = 365            # the clock, like research, sees the last year only; research_bars.RESEARCH_DAYS wins when set
+
+
+def _days() -> int:
+    """The research window in days: research_bars.RESEARCH_DAYS (the desk's one setting, a knob on the workflow tab),
+    or this module's own when that cannot be read."""
+    try:
+        from futuresfund import research_bars
+
+        return int(getattr(research_bars, "RESEARCH_DAYS", RESEARCH_DAYS) or RESEARCH_DAYS)
+    except Exception:  # noqa: BLE001
+        return RESEARCH_DAYS
 MIN_DAYS_SHARE = 0.4           # a slot counts when it traded on at least this share of the sessions seen
 WINDOWS = (30, 60)             # the window lengths measured, in minutes
 TOP = 4                        # busiest windows kept per length
@@ -44,7 +55,7 @@ def path() -> Path:
 def _slot_averages(bars, now: float) -> tuple[dict[int, float], int]:
     """Average volume by 5-minute slot of the day (minutes from midnight New York) over the weekday bars of the last
     RESEARCH_DAYS days, and how many sessions (dates) were seen. A slot counts only when it traded on MIN_DAYS_SHARE of them."""
-    since = now - RESEARCH_DAYS * 86400
+    since = now - _days() * 86400
     volume: dict[int, float] = defaultdict(float)
     days: dict[int, set] = defaultdict(set)
     dates: set = set()
@@ -104,7 +115,7 @@ def measure(root: str, bars=None, now: float | None = None, timeframe: str = "5m
     return {
         "root": str(root).upper(),
         "measured_at": int(now),
-        "days": RESEARCH_DAYS,
+        "days": _days(),
         "sessions": sessions,
         "slots": len(averages),
         "busiest": {str(minutes): _busiest(averages, minutes, total) for minutes in WINDOWS},

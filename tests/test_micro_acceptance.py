@@ -197,9 +197,10 @@ class StoredRowTests(unittest.TestCase):
     def test_the_same_numbers_on_a_contract_with_no_micro_are_its_own_dollars(self):
         gas = legacy(instrument="NG", contract="NG1!")
         self.assertEqual(misses(gas), {"trade_loss": 700.0, "drawdown": 6000.0})
-        # Crude may risk up to $10,000 on one trade (owner, 2026-11-18: $1,000 a point), so its $700 stop fits.
+        # Crude once had a wider cap ($10,000 a trade, owner 2026-11-18); since 2026-12-18 no stop is above $1,000 on any
+        # chart, so its $700 stop breaks the $500 fixture cap like every other full-size chart's.
         crude = legacy(instrument="CL", contract="CL1!")
-        self.assertEqual(misses(crude), {"drawdown": 6000.0})
+        self.assertEqual(misses(crude), {"trade_loss": 700.0, "drawdown": 6000.0})
 
     def test_a_row_on_a_micro_chart_is_judged_on_its_own_dollars(self):
         row = own()

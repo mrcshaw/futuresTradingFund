@@ -46,6 +46,11 @@ class DefaultTests(_TempBook):
             "goal": "min_profit",
             "use_drawdown": True, "use_trades": True, "use_profit": True, "use_factor": True, "use_win_rate": False,
             **SIZING, "min_profit_micro": 300.0, "drawdown_times": 0.0,
+            # The one-shot boxes (owner, 2026-12-18) are off in the tests' fixture (tests/__init__.py); their numbers are the desk's.
+            "bracket": 2.0, "use_bracket": False, "stop_cap": 1000.0, "use_stop_cap": False, "realised": 1.7, "use_realised": False,
+            "use_shape": False,
+            # Nothing saved reads the defaults, and the defaults are the current profile (book.ACCEPTANCE_PROFILE).
+            "profile": "one-shot-2to1",
         })
         self.assertFalse(self.path.exists())
 
@@ -166,9 +171,11 @@ class SaveTests(_TempBook):
 
     def test_the_boxes_are_saved_as_sent_and_default_to_on_when_none_is_sent(self):
         saved = book.save_strategy_acceptance(dict(NEEDED))
+        # The one-shot boxes left out keep their saved state (the fixture's defaults: off), like the win-rate box.
         self.assertEqual(
             {name: saved[name] for name in book.ACCEPTANCE_FLAGS},
-            {"use_drawdown": True, "use_trades": True, "use_profit": True, "use_factor": True, "use_win_rate": False},
+            {"use_drawdown": True, "use_trades": True, "use_profit": True, "use_factor": True, "use_win_rate": False,
+             "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False},
         )
         saved = book.save_strategy_acceptance({**NEEDED, "use_drawdown": False, "use_trades": True, "use_profit": False, "use_factor": True})
         self.assertEqual((saved["use_drawdown"], saved["use_trades"], saved["use_profit"], saved["use_factor"]), (False, True, False, True))
@@ -315,7 +322,8 @@ class RouteTests(_TempBook):
         saved = self.post(dict(NEEDED))
         self.assertEqual(
             {name: saved[name] for name in book.ACCEPTANCE_FLAGS},
-            {"use_drawdown": True, "use_trades": True, "use_profit": True, "use_factor": True, "use_win_rate": False},
+            {"use_drawdown": True, "use_trades": True, "use_profit": True, "use_factor": True, "use_win_rate": False,
+             "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False},
         )
 
     def test_a_bad_number_is_answered_with_400_and_the_sentence(self):

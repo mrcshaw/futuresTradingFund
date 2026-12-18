@@ -78,8 +78,9 @@ class BacktraderEngineTests(unittest.TestCase):
         # SI, CL and NG since 2026-11-17: engines 23-31.
         self.assertEqual(slot_for("5m", "SI"), 22)
         self.assertEqual(slot_for("1h", "HG"), 30)
-        self.assertEqual(_ENGINE_SLOTS, 40)
-        self.assertEqual(_SLOTS, 40)
+        # 49 since 2026-12-18: NG, LE and GF came back into the instrument round with engines 41-49.
+        self.assertEqual(_ENGINE_SLOTS, 49)
+        self.assertEqual(_SLOTS, 49)
         # PA and PL since 2026-12-02 on the old LE and GF engines 35-37 and 38-40; HG on NG's 29-31.
         self.assertEqual(slot_for("5m", "PA"), 34)
         self.assertEqual(slot_for("1h", "PL"), 39)
@@ -87,17 +88,17 @@ class BacktraderEngineTests(unittest.TestCase):
         self.assertEqual(slot_for("1h", "MBT"), 33)
         self.assertFalse(hasattr(roster, "EXTRA_CHART_ENGINES"))
         rows = engine_status()
-        self.assertEqual(len(rows), 40)
-        self.assertEqual([row["id"] for row in rows], list(range(1, 41)))
+        self.assertEqual(len(rows), 49)
+        self.assertEqual([row["id"] for row in rows], list(range(1, 50)))
         creation = [row for row in rows if row["creation"]]
         self.assertEqual([row["id"] for row in creation], [4])
         self.assertEqual(creation[0]["developer"], "Creation tester")
         self.assertEqual(creation[0]["root"], "")
         charts = [row for row in rows if not row["creation"]]
-        self.assertEqual(roster.ENGINE_ROOTS, ("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K", "SI", "CL", "HG", "MBT", "PA", "PL"))
+        self.assertEqual(roster.ENGINE_ROOTS, ("ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K", "SI", "CL", "HG", "MBT", "PA", "PL", "NG", "LE", "GF"))
         expected = [(root, timeframe) for root in roster.ENGINE_FIRST_ROOTS for timeframe in ("5m", "15m")]
         expected += [(root, "1h") for root in roster.ENGINE_FIRST_ROOTS]
-        expected += [(root, timeframe) for root in ("SI", "CL", "HG", "MBT", "PA", "PL") for timeframe in ("5m", "15m", "1h")]
+        expected += [(root, timeframe) for root in ("SI", "CL", "HG", "MBT", "PA", "PL", "NG", "LE", "GF") for timeframe in ("5m", "15m", "1h")]
         self.assertEqual([(row["root"], row["timeframe"]) for row in charts], expected)
         self.assertEqual([(row["id"], row["root"], row["timeframe"]) for row in charts], [
             (1, "ES", "5m"), (2, "ES", "15m"), (3, "GC", "5m"), (5, "GC", "15m"),
@@ -109,14 +110,16 @@ class BacktraderEngineTests(unittest.TestCase):
              (29, "HG", "5m"), (30, "HG", "15m"), (31, "HG", "1h"),
              (32, "MBT", "5m"), (33, "MBT", "15m"), (34, "MBT", "1h"),
              (35, "PA", "5m"), (36, "PA", "15m"), (37, "PA", "1h"), (38, "PL", "5m"), (39, "PL", "15m"), (40, "PL", "1h"),
+             (41, "NG", "5m"), (42, "NG", "15m"), (43, "NG", "1h"), (44, "LE", "5m"), (45, "LE", "15m"), (46, "LE", "1h"),
+             (47, "GF", "5m"), (48, "GF", "15m"), (49, "GF", "1h"),
         ])
         developers = {"5m": "5 min chart developer", "15m": "15 min chart developer", "1h": "1 hour chart developer"}
         for row in charts:
             self.assertEqual(row["developer"], developers[row["timeframe"]])
             self.assertEqual(row["instrument"], row["root"])
-        # Each developer owns seven engines, one per instrument.
-        self.assertEqual(roster.engines_of("5 min chart developer"), [1, 3, 6, 8, 10, 12, 14, 23, 26, 29, 32, 35, 38])
-        self.assertEqual(roster.engines_of("15 min chart developer"), [2, 5, 7, 9, 11, 13, 15, 24, 27, 30, 33, 36, 39])
+        # Each developer owns one engine per instrument.
+        self.assertEqual(roster.engines_of("5 min chart developer"), [1, 3, 6, 8, 10, 12, 14, 23, 26, 29, 32, 35, 38, 41, 44, 47])
+        self.assertEqual(roster.engines_of("15 min chart developer"), [2, 5, 7, 9, 11, 13, 15, 24, 27, 30, 33, 36, 39, 42, 45, 48])
         self.assertEqual(roster.chart_engine(7)["root"], "NQ")
         self.assertIsNone(roster.chart_engine(4))
 
@@ -129,7 +132,7 @@ class BacktraderEngineTests(unittest.TestCase):
                 desk = engine_for(root, timeframe)
                 self.assertIsNotNone(desk, (root, timeframe))
                 self.assertEqual(engine.slot_for(timeframe, root), desk["engine"] - 1)
-        self.assertEqual(len(ENGINE_DESKS), 39)
+        self.assertEqual(len(ENGINE_DESKS), 48)
         index = engine.slot_for("5m", "YM")
         engine._acquire_engine("run.pine", "5m", "YM", index)
         self.assertEqual(engine.engine_status()[index]["instrument"], "YM")
