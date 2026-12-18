@@ -118,11 +118,11 @@ def _with_live_tail(root: str, timeframe: str, width: int, rows: list[dict], unt
             if epoch + width <= now
         ]
         # A Yahoo 5-minute bar stands in for the alert minutes a hole lost (yahoo_bars), so a filled hole is no hole.
+        # The minutes Yahoo covers are counted from its own 5-minute bars, whatever the chart width: an hour bar the
+        # alert feed built from its last twenty minutes keeps its place, and the forty minutes before them count as
+        # covered when Yahoo has them, the way the 15-minute chart already sees them.
         tail = _with_yahoo(root, width, tail, after=after, before=now)
-        covered = set(minutes)
-        for bar in tail:
-            if bar["source"] == "yahoo":
-                covered.update(range(int(bar["t"]), int(bar["t"]) + width, 60))
+        covered = set(minutes) | _yahoo_minutes(root, after, now)
         kept = (bucket, tail, _hole_at(after, sorted(covered), root))
         _LIVE_TAIL[key] = kept
     tail = kept[1]
@@ -207,19 +207,35 @@ def _databento_series(root: str, timeframe: str, width: int, historical: dict[in
     return _with_yahoo(root, width, rows, before=rows[-1]["t"] + width if rows else None)
 
 
+def _yahoo_minutes(root: str, after: int, before: float) -> set[int]:
+    """The minutes from `after` to `before` that Yahoo's stored 5-minute bars cover (yahoo_bars), for the hole check."""
+    from futuresfund import yahoo_bars
+
+    try:
+        bars = yahoo_bars.stored(root)
+    except Exception:  # noqa: BLE001 - a damaged fill file covers nothing
+        return set()
+    covered: set[int] = set()
+    for epoch in bars:
+        if after <= epoch < before:
+            covered.update(range(int(epoch), int(epoch) + yahoo_bars.WIDTH, 60))
+    return covered
+
+
 def _with_yahoo(root: str, width: int, rows: list[dict], after: int | None = None, before: float | None = None) -> list[dict]:
     """The rows plus Yahoo's stored 5-minute bars (yahoo_bars) where the series has no bar and the market was open.
 
-    Only the 5-minute and 15-minute charts are filled. after and before bound the slots looked at (epochs at or after
-    `after`, before `before`), so a download's own span is filled inside _databento_series and the stretch after it
-    inside the live tail, and a Yahoo bar never sits beyond the newest bar the desk has. The desk's own bars always win.
+    The 5-minute, 15-minute and 1-hour charts are filled (the research charts; a 1- or 2-minute chart cannot be built
+    from 5-minute bars). after and before bound the slots looked at (epochs at or after `after`, before `before`), so a
+    download's own span is filled inside _databento_series and the stretch after it inside the live tail, and a Yahoo
+    bar never sits beyond the newest bar the desk has. The desk's own bars always win.
     """
-    if width not in (300, 900):
+    if width not in (300, 900, 3600):
         return rows
     from futuresfund import yahoo_bars
 
     try:
-        extra = yahoo_bars.folded(root, width)
+        extra = yahoo_bars.folded(root, width, offset=_open_offset(root, width))
     except Exception:  # noqa: BLE001 - a damaged fill file leaves the series as it was
         return rows
     if not extra:

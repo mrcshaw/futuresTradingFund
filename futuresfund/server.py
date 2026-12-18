@@ -1681,6 +1681,14 @@ def _startup():
         notifications.supervise()
     except Exception as exc:
         board.post("Systems Administrator", f"The notification emails could not start: {exc}", kind="error", channel="Systems Administrator")
+    try:
+        from futuresfund import yahoo_bars
+
+        # Yahoo's 5-minute bars for every instrument, four times a day, so a hole in the alert feed is covered while
+        # Yahoo still has those days (owner, 2026-12-17: "can we fill this data hole").
+        yahoo_bars.supervise(board)
+    except Exception as exc:
+        board.post("Systems Administrator", f"The Yahoo bar pull could not start: {exc}", kind="error", channel="Systems Administrator")
     if load_hold():
         board.set_hold_new(True)
     start_engines()

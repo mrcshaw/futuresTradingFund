@@ -3,7 +3,9 @@
 Plan, 17 December 2026. Revised the same day for flexible trading windows, and again on the owner's notes:
 43% not 45%, the last 365 days only with the older years quarantined, windows as long as the instrument needs,
 the close hour to 16:55 as a choice, and the three blockers (the compiler, the data hole, the shared Ollama) dealt
-with before anything else. Section 0 says where those three stand. Nothing else in this document is built yet.
+with before anything else. Revised 18 December with the owner's six decisions (section 7): the search picks the
+windows, no stop over $1,000, every instrument searched with gold first and never-ending re-optimization, every
+researcher running at all times, a retry only after a stop. Section 0 says where the three blockers stand.
 
 The owner's words: "finding strategies that trade once or twice with a retry plus maybe an attempt during
 the evening session for a 2 to one profit ratio with at least a 45% win ratio ... focus on the market open
@@ -80,10 +82,11 @@ tick, fees per account on the Trades page):
 
 | Rule | Number | Why this number |
 |---|---|---|
-| Windows | at most 2 a trading day, each declared as inputs: start hour, start minute, length | "once or twice ... plus maybe an attempt" in a second session |
+| Windows | at most 2 a trading day, each declared as inputs: start hour, start minute, length; the search picks them | the owner: "the researchers should research this and find the most fitting while meeting the criteria" |
 | Window length | the instrument's and the strategy's own, an input the search moves; no fixed cap | the owner: "this should be determined by the instrument and part of the inputs backtested" |
-| Entries a window | at most 2: one entry, one retry after a stop | "once or twice with a retry" |
-| Entries a trading day | at most 3 across both windows | one window with its retry, plus one attempt in the other |
+| Entries a window | at most 2: one entry, and one retry only after a stop; a trade that won ends the window | the owner: "only after a stop, if the trade won do not retry" |
+| Entries a trading day | at most 3 across both windows; after a won day trade the next trade is the evening window | the owner: "next trade should be at the evening session after a successful day trade" |
+| Stop | never more than $1,000 on one full-size contract ($100 on a micro), in any window on any instrument | the owner: "stop should be no more than 1000" |
 | Bracket | target at least 2.0 times the stop, both fixed when the order is placed | 2-to-1 |
 | Realised ratio | average win at least 1.7 times average loss | time exits and slippage erode a 2-to-1 bracket; the Final realises 1.6 to 1.75 |
 | Win rate | at least 43% | at 2-to-1 the break-even is 33.3%; 43% is an edge of about 0.29 R a trade |
@@ -179,9 +182,10 @@ page, so researchers and developers read it instead of assuming 09:30. It reads 
 4. `book.ACCEPTANCE_DEFAULTS` gets the new profile: win rate 43 on, bracket 2.0 on, window caps on, profit
    factor box off (the win rate and bracket already imply it), the $100,000 profit box off, trades 150. The
    library page shows the new boxes, and the acceptance guard keeps them editable only there, as now.
-5. `research_rules`: the stop and target ladders become one ladder of pairs. The search walks the stop, and the
-   target is 2.0, 2.5 and 3.0 times it, never anything else. `learn._next_sweep` and `_raise_target_hundred`
-   follow. The micro tenth scaling stays.
+5. `research_rules`: the stop and target ladders become one ladder of pairs. The search walks the stop up to
+   $1,000 and no further (the owner's cap; $100 on a micro), and the target is 2.0, 2.5 and 3.0 times it, never
+   anything else. A script whose stop input allows more is given maxval 1000 at preparation. `learn._next_sweep`
+   and `_raise_target_hundred` follow. The micro tenth scaling stays.
 6. The search may move a window: its start by 5-minute steps and its length by 15-minute steps, inside the busiest
    three hours the volume clock gives for that instrument plus the evening, and the "Flat by" time between 16:00
    and 16:55 by 5-minute steps. A window never moves into an hour outside the clock's list, so the search cannot
@@ -213,8 +217,10 @@ page, so researchers and developers read it instead of assuming 09:30. It reads 
 2. `creation_template`: the shared entries-and-exits block gets the two-window skeleton from the combined
    script, made general: inputs `w1_start_hr`, `w1_start_mn`, `w1_minutes`, `w2_start_hr`, `w2_start_mn`,
    `w2_minutes` (window 2 off when its minutes are 0), `flat_hr`, `flat_mn` (16:00 by default, up to 16:55);
-   entry ids W1, W1R, W2, W2R; a 2-to-1 bracket in each window with its own stop ceiling; the one-retry rule;
-   the "no two trades open at once" rule; the flat across 17:00; the "why no trade" label for each window.
+   entry ids W1, W1R, W2, W2R; a 2-to-1 bracket in each window with its own stop ceiling, never above $1,000;
+   the retry rule (W1R only after W1 was stopped, never after a win or a time exit at a profit; the same in
+   window 2); the "no two trades open at once" rule; the flat across 17:00; the "why no trade" label for each
+   window.
    Developers fill only the signal part, as now, and choose the windows from the volume clock they are given.
 3. FAMILIES: keep the nine opening families as signals that can run in any window, not only 09:30. Add the
    evening family that held every year (pull to the day's high or low), the settlement-hour family for crude and
@@ -247,11 +253,14 @@ the quarantined years. Nothing from the older years is shown to the researchers 
 search runs on NQ 5m first, then NQ 1m, then MNQ for sizing. `response_surface` and `input_effects` already exist
 for this; they only need the new pass.
 
-### Phase E. Move the other researchers out of the way (half a day)
+### Phase E. Every researcher keeps running
 
-Weekly blends, trend blends, confluence, streaks, chart patterns, account mix and evaluation blends keep their
-code and their tables, but get one Hold switch each on the Research workflow Design tab, default on, so engine
-time and the Ollama queue go to Phases C and D. The tables stay readable. Nothing is deleted.
+The owner's decision: "all researchers should be running at all times." Weekly blends, trend blends, confluence,
+streaks, chart patterns, the account and evaluation mixes and the chart engines all keep their schedules. The new
+work joins them: the creation team writes to the new focus, the chart engines judge with the new pass, and the
+shape search of Phase D runs as one more study in the research queue. Nothing is held and nothing is deleted. The
+one thing that changes for all of them is the quarantine (Phase A item 2): none of them reads a bar older than
+365 days.
 
 ### Phase F. Show it (1 day)
 
@@ -265,49 +274,76 @@ time and the Ollama queue go to Phases C and D. The tables stay readable. Nothin
   folder does now.
 - Scripts handed out print in full with a link, as now.
 
-### Phase G. Which windows to search, by instrument
+### Phase G. Every instrument, gold first
 
-In the order of the evidence the desk already has, then the volume clock:
+The owner's decision: "we have a strategy already for NQ, we want all of them searched but GC is a good starting
+point." So the search covers every instrument the desk has bars for, in a round that never ends (Phase H), and
+the first round starts with gold. The windows inside each instrument come from the volume clock and the search,
+not from this list; the list is what the desk already knows, so no researcher starts from nothing:
 
-1. NQ 09:30 (the Final's and the Broad script's inputs, Phase D) and NQ 18:00 (the evening pull: raise the win
-   rate through the trigger distance, the room rule, Monday to Thursday only, the stop ceiling), each with
-   "Flat by" tried at 16:00 and at 16:55 so the last hour is in or out by measurement, and the time left
-   adjustable if neither helps.
-2. NQ 10:30 to 11:30, the second busiest hour: the strong-morning entry and the Final's signals moved there.
-3. Gold 09:30 and 08:20: both windows, the Final's logic scaled by the first-hour range was positive in the
-   last year from 08:20; never tried from 09:30 with the window as an input. Gold's evening (20% of volume)
-   with the pull to the day's high or low, never tried.
-4. ES 09:30 on 1m: 41% won last year, too many losing runs for a large account.
-5. Crude 13:35 to 14:35 and natural gas 08:55 to 09:55 and 13:35 to 14:35: the settlement hours, never studied.
-6. The index close, 15:05 to 16:55, on NQ and ES: never studied as a window.
-7. RTY full size at the open: small profit.
+1. **Gold** 09:30 and 08:20: both windows; the Final's logic scaled by the first-hour range was positive in the
+   last year from 08:20; never tried from 09:30 with the window as an input. Gold's evening (20% of volume) with
+   the pull to the day's high or low, never tried.
+2. **NQ**: the Final's and the Broad script's inputs (Phase D) and the evening pull (the trigger distance, the
+   room rule, Monday to Thursday only, the stop ceiling), each with "Flat by" tried at 16:00 and at 16:55 so the
+   last hour is in or out by measurement, and the time left adjustable if neither helps. Then 10:30 to 11:30, the
+   second busiest hour.
+3. **ES**: 09:30 on 1m won 41% last year with too many losing runs; the close, 15:05 to 16:55, never studied.
+4. **Crude** 13:35 to 14:35 and **natural gas** 08:55 to 09:55 and 13:35 to 14:35: the settlement hours, never
+   studied.
+5. **Silver, platinum, copper**: the same two morning windows as gold and the same evening share; never studied.
+6. **YM, M2K / RTY, cattle, bitcoin**: the open, and for cattle the 13:05 close hour. YM at the open and M2K
+   lost before; they are searched again only because the owner wants every instrument covered, and their rows
+   say so.
 
-Not worth a second look: YM at the open, M2K (costs), anything in the list of chance results in Phase C.
+Not worth repeating anywhere: the list of chance results in Phase C.
+
+### Phase H. Never finished: a strategy for each instrument, then kept current
+
+The owner's decision: "ultimately we want continuous testing of them all until we have a strategy for each and
+then ongoing optimization as market conditions change we will need to update the strategies."
+
+1. **The round.** The creation engine and the chart engines take the instruments in turn, always starting with
+   the instrument that has no passing strategy yet and has waited longest (gold first on day one). An instrument
+   with a passing strategy on the Not tested list is not finished: it comes round again after the others, with a
+   different family, until the owner's full-data test has moved one of its strategies into the library.
+2. **Keeping them current.** Every strategy in the library and on the Not tested list is re-measured every week
+   on the newest 365 days, exact values, no search (the week's bars enter, the oldest week leaves). The row
+   carries its current year beside the year it was filed on. When a row falls under the bar (43%, profit above
+   zero, the shape), the desk re-opens the search on that script's inputs, values only, on the newest 365 days,
+   and files the new values as a new row on the Not tested list beside the old one; the owner is emailed with
+   both. The old values are never overwritten and the owner chooses on TradingView, as now.
+3. **What the owner sees.** The library page gets an "instruments" table: for each instrument, whether it has a
+   passing strategy, which one, when it was last re-measured, and whether it is under the bar now.
+4. **The limit.** Re-measuring is one run per strategy per week; it runs after the proving stages in the engine
+   queue so it never starves new research. With 60 strategies and twelve instruments that is a few hours a week.
 
 ## 6. Order of work and what each step needs
 
 | Step | Needs | Done when |
 |---|---|---|
-| Restart the desk so the engine fix, the fee fix, the compiler fix and the Yahoo fill are live | the owner's word | the Trades page matches NinjaTrader; the three scripts pass the gate on the desk; the NQ 5m year has no hole |
+| Restart the desk so the engine fix, the fee fix, the compiler fix and the Yahoo fill are live | the owner's word (given 18 Dec) | the Trades page matches NinjaTrader; the three scripts pass the gate on the desk; the NQ 5m year has no hole |
 | The NQ and GC 1-minute exports from TradingView, imported on the Weekly strategies tab | the owner | the 1-minute year has no day-session hole |
 | Phase A | nothing else | stop entries run on the runtime against the evening's 77 TradingView trades; no research caller sees a bar older than 365 days; the library page shows the new boxes; the tests pass |
 | Phase B | A | the clock table is on the page; the full-data test button runs on the Not tested list |
-| Phase E | nothing | the other researchers are held |
 | Phase C | A, B | the first developer draft arrives with the two-window skeleton and is judged on the year |
 | Phase D | A | the Final's and the Broad script's input searches have run on NQ 5m on the year, with a table of what passed and is filed |
 | Phase F | A, B | the owner reads the year's results and the window figures on the library page |
-| Phase G | D | gold's two windows, NQ 10:30, the settlement hours and the close have been searched under the new pass |
+| Phase G | C, D | gold's two windows have been searched under the new pass, then the round moves on |
+| Phase H | B, G | every instrument is in the round; the weekly re-measure runs; the instruments table is on the page |
 
-## 7. What only the owner can decide
+## 7. The owner's decisions (18 December)
 
-1. Windows chosen by the search inside the volume clock's busiest hours (the plan), or set by hand per
-   instrument.
-2. The stop ceiling in dollars per window and instrument. The Final uses $1,000 on NQ, the evening $800.
-3. Which instruments first: NQ, then gold, then the rest of Phase G.
-4. Whether the other researchers are held (Phase E) or keep running alongside.
-5. Whether "a retry" means only a re-entry after a stop, or also a second entry after a target. The plan reads
-   it as after a stop only.
-6. The desk restart, and the TradingView 1-minute exports for the hole.
+1. **Windows:** the search picks them. "The researchers should research this and find the most fitting while
+   meeting the criteria."
+2. **Stop:** never more than $1,000 on one full-size contract. The Final's $1,000 and the evening's $800 both
+   fit; nothing may go above.
+3. **Instruments:** all of them, gold first, in a round that never ends, with re-optimization as the market
+   changes (Phase H).
+4. **Researchers:** all running at all times. Nothing is held (Phase E).
+5. **Retry:** only after a stop. A trade that won ends its window; after a won day trade the next trade is the
+   evening.
+6. **The desk restart:** done 18 December. The 1-minute hole still waits on the TradingView exports.
 
 ## 8. Risks
 

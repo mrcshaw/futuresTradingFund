@@ -105,20 +105,72 @@ def update(root: str, base: Path | None = None, symbol: str | None = None) -> di
     return {"root": str(root).upper(), "symbol": name, "yahoo": len(fresh), "added": len(added), "stored": len(have)}
 
 
-def folded(root: str, width: int, base: Path | None = None) -> dict[int: tuple]:
-    """The stored bars at a chart width: the 5-minute bars as they are, 15-minute bars from three whole 5-minute ones.
+REFRESH_SECONDS = 6 * 3600   # Yahoo's 60-day window moves a day a day; four pulls a day keep every hole covered
+FIRST_PULL_SECONDS = 180     # let the desk finish starting before the first pull
+
+
+def refresh_all(roots=None, base: Path | None = None) -> list[dict]:
+    """Pull Yahoo's bars for every instrument with a chart folder (or the roots given). One instrument's fault
+    never stops the others; its row carries the error."""
+    if roots is None:
+        from futuresfund.charts import chart_roots
+
+        roots = chart_roots()
+    out = []
+    for root in roots:
+        try:
+            out.append(update(root, base))
+        except Exception as exc:  # noqa: BLE001 - keep pulling the other instruments
+            out.append({"root": str(root).upper(), "symbol": "", "yahoo": 0, "added": 0, "stored": 0, "error": str(exc)})
+    return out
+
+
+def supervise(board=None) -> threading.Thread:
+    """Pull the bars for every instrument shortly after the desk starts and every REFRESH_SECONDS after that, so a
+    hole in the alert feed is covered while Yahoo still has those days. Posts the counts when something was added."""
+    import time
+
+    def loop() -> None:
+        time.sleep(FIRST_PULL_SECONDS)
+        while True:
+            try:
+                rows = refresh_all()
+                added = [f"{row['root']} {row['added']}" for row in rows if row.get("added")]
+                failed = [row["root"] for row in rows if row.get("error") or not row.get("symbol")]
+                if board is not None and (added or failed):
+                    text = "Yahoo 5-minute bars pulled" + (": " + ", ".join(added) if added else "") + (
+                        "; nothing came back for " + ", ".join(failed) if failed else "") + "."
+                    board.post("Systems Administrator", text, kind="info", channel="Systems Administrator")
+            except Exception as exc:  # noqa: BLE001 - the next pull tries again
+                if board is not None:
+                    try:
+                        board.post("Systems Administrator", f"The Yahoo bar pull failed: {exc}", kind="error", channel="Systems Administrator")
+                    except Exception:  # noqa: BLE001
+                        pass
+            time.sleep(REFRESH_SECONDS)
+
+    thread = threading.Thread(target=loop, daemon=True, name="yahoo-bars")
+    thread.start()
+    return thread
+
+
+def folded(root: str, width: int, base: Path | None = None, offset: int = 0) -> dict[int, tuple]:
+    """The stored bars at a chart width: the 5-minute bars as they are; 15-minute and 1-hour bars only from a whole
+    set of 5-minute ones (three, or twelve), so a bar Yahoo itself has a gap in is not built. offset is where the
+    chart's bars start past the even clock step (research_bars._open_offset: the cattle hour runs from 09:30).
     Any other width gets nothing."""
     bars = stored(root, base)
     if not bars or width == WIDTH:
         return dict(bars)
-    if width != 3 * WIDTH:
+    if width % WIDTH or width not in (3 * WIDTH, 12 * WIDTH):
         return {}
+    need = width // WIDTH
     groups: dict[int, list[int]] = {}
     for epoch in bars:
-        groups.setdefault(epoch - epoch % width, []).append(epoch)
+        groups.setdefault(epoch - (epoch - offset) % width, []).append(epoch)
     out = {}
     for bucket, stamps in groups.items():
-        if len(stamps) < 3:
+        if len(stamps) < need:
             continue
         stamps.sort()
         parts = [bars[stamp] for stamp in stamps]

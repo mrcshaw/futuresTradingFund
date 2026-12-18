@@ -47,6 +47,33 @@ class YahooBarsTests(unittest.TestCase):
         folded = yahoo_bars.folded("NQ", 900, self.base)
         self.assertEqual(folded, {_epoch("2026-11-04 09:30"): (1.0, 3.0, 0.25, 0.5, 33.0)})
         self.assertEqual(yahoo_bars.folded("NQ", 3600, self.base), {})
+        self.assertEqual(yahoo_bars.folded("NQ", 120, self.base), {})
+
+    def test_an_hour_bar_needs_twelve_five_minute_bars_and_follows_the_charts_offset(self):
+        bars = {_epoch("2026-11-04 10:00") + 300 * k: (10.0 + k, 11.0 + k, 9.0 + k, 10.5 + k, 1.0) for k in range(12)}
+        self._store(bars)
+        self.assertEqual(yahoo_bars.folded("NQ", 3600, self.base), {_epoch("2026-11-04 10:00"): (10.0, 22.0, 9.0, 21.5, 12.0)})
+        # cattle hours run from 09:30 (offset 1800): these twelve bars straddle two of them, so none is whole
+        self.assertEqual(yahoo_bars.folded("NQ", 3600, self.base, offset=1800), {})
+        del bars[_epoch("2026-11-04 10:55")]
+        self._store(bars)
+        self.assertEqual(yahoo_bars.folded("NQ", 3600, self.base), {})
+
+    def test_refresh_all_pulls_every_instrument_and_one_fault_does_not_stop_the_rest(self):
+        calls = []
+
+        def fake_update(root, base=None, symbol=None):
+            calls.append(root)
+            if root == "PA":
+                raise OSError("no answer")
+            return {"root": root, "symbol": f"{root}=F", "yahoo": 3, "added": 1, "stored": 3}
+
+        with mock.patch.object(yahoo_bars, "update", side_effect=fake_update):
+            rows = yahoo_bars.refresh_all(["NQ", "PA", "GC"], self.base)
+        self.assertEqual(calls, ["NQ", "PA", "GC"])
+        self.assertEqual([row["root"] for row in rows], ["NQ", "PA", "GC"])
+        self.assertIn("no answer", rows[1]["error"])
+        self.assertEqual(rows[2]["added"], 1)
 
     def test_the_series_takes_a_yahoo_bar_only_where_it_has_none_and_the_market_is_open(self):
         self._store({
