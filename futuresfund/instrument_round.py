@@ -203,9 +203,13 @@ def has_passing(root: str) -> bool:
 # --------------------------------------------------------------------------- the order
 
 def _key(root: str, passing: dict, stamped: dict) -> tuple:
-    """No passing strategy first, then the oldest stamp (never stamped first), then SEED, then the name."""
+    """No passing strategy first; a SEED root (gold, the owner's starting point) leads until the round itself has
+    started it once (a stamp seeded from the proving ledger does not count); then the oldest stamp (never stamped
+    first), then the name."""
     entry = stamped.get(root) or {}
-    return (1 if passing.get(root, {}).get("passing") else 0, str(entry.get("last_started") or ""), 0 if root in SEED else 1, root)
+    has_passing = bool(passing.get(root, {}).get("passing"))
+    untouched = not int(entry.get("count") or 0)
+    return (1 if has_passing else 0, 0 if root in SEED and untouched else 1, str(entry.get("last_started") or ""), 0 if root in SEED else 1, root)
 
 
 def order(roots, timeframe: str | None = None) -> list[str]:
@@ -222,8 +226,14 @@ def order(roots, timeframe: str | None = None) -> list[str]:
     ordered = sorted(dict.fromkeys(listed), key=lambda root: _key(root, passing, stamped))
     turn = CHART_TURN.get(str(timeframe or ""), 0)
     if turn and len(ordered) > 1:
-        head = _key(ordered[0], passing, stamped)[:2]
-        tied = [root for root in ordered if _key(root, passing, stamped)[:2] == head]
+        # Nothing separates roots with the same pass state and the same stamp; the seed's place in that group only
+        # says who the first writer takes, the next writer takes the next name.
+        def group(root: str) -> tuple:
+            key = _key(root, passing, stamped)
+            return (key[0], key[2])   # the pass state and the stamp; the seed ranks (key[1], key[3]) only order inside the group
+
+        head = group(ordered[0])
+        tied = [root for root in ordered if group(root) == head]
         if len(tied) > 1:
             pick = tied[turn % len(tied)]
             ordered.remove(pick)

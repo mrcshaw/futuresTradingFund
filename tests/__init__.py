@@ -25,10 +25,14 @@ atexit.register(shutil.rmtree, _HOME, True)
 # desk's own defaults and tests/test_acceptance_pass.py turns the one-shot boxes on for its own rows.
 from futuresfund import book as _book  # noqa: E402
 from futuresfund import instrument_round as _instrument_round  # noqa: E402
+from futuresfund import yahoo_bars as _yahoo_bars  # noqa: E402
 
 # The instrument round stamps every study start into researchNotes/instrument_round.json; a test run must not write
 # the desk's notes, so the stamps go to the test home (a test that patches learn.NOTES still sees its own folder first).
 _instrument_round.STAMP_DIR = _HOME
+# The Yahoo 5-minute fill lives in chartData/<root>/yahoo_5m.json on the desk; a test's synthetic series must not be
+# filled from it, so the store is read from the test home (empty) unless a test passes its own base folder.
+_yahoo_bars.BASE_DIR = _HOME   # a str; yahoo_bars.path wraps it in a Path
 
 PRODUCTION_DEFAULTS = dict(_book.ACCEPTANCE_DEFAULTS)
 _book.ACCEPTANCE_DEFAULTS.update({

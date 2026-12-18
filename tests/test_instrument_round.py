@@ -241,3 +241,18 @@ class HandoffStampTests(_Fixture):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SeedTests(_Fixture):
+    def test_gold_leads_once_even_with_a_stamp_seeded_from_the_proving_ledger(self):
+        # The desk seeds the stamps from the proving ledger (count 0, last_by "proving ledger"), so on day one gold has a
+        # stamp although the round never started it: it still goes first (owner, 2026-12-18: "GC is a good starting
+        # point"), the next writer takes the next name, and after gold's own first start the longest wait rules.
+        (self.notes / "instrument_round.json").write_text(json.dumps({
+            "GC": {"last_started": "2026-12-15 10:00:00", "last_by": "proving ledger", "count": 0},
+            "ES": {"last_started": "2026-12-01 10:00:00", "last_by": "proving ledger", "count": 0},
+        }), encoding="utf-8")
+        self.assertEqual(ir.order(ROOTS), ["GC", "MNQ", "NQ", "ES"])
+        self.assertEqual(ir.order(ROOTS, "15m")[0], "GC", "the seed is its own group: nothing shares its stamp")
+        self.assertEqual(ir.next_root("5m"), "GC")
+        self.assertEqual(ir.order(ROOTS), ["MNQ", "NQ", "ES", "GC"])

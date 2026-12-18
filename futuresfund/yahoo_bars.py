@@ -26,12 +26,15 @@ _LOCK = threading.Lock()
 _CACHE: dict[tuple, tuple] = {}
 
 
+BASE_DIR: Path | None = None   # tests point the store at a folder of their own (tests/__init__.py), never the desk's chart data
+
+
 def path(root: str, base: Path | None = None) -> Path:
-    """chartData/<root>/yahoo_5m.json, beside the root's TradingView exports."""
+    """chartData/<root>/yahoo_5m.json, beside the root's TradingView exports (or under base, or BASE_DIR when a test set one)."""
     from futuresfund.charts import ROOT
     from futuresfund.contracts import product_root
 
-    folder = (base or ROOT / "chartData") / (product_root(root).lower() or str(root).lower())
+    folder = Path(base or BASE_DIR or ROOT / "chartData") / (product_root(root).lower() or str(root).lower())
     return folder / "yahoo_5m.json"
 
 
