@@ -394,6 +394,34 @@ class DayCloseTest(ScriptTradesTest):
         self.assertEqual(funds["start_of_day"], 200780.76)
         self.assertEqual(funds["realized"], 100.0)
 
+    def test_the_money_figures_are_after_the_fees_entered_for_the_account(self):
+        # Owner, 2026-12-17: NinjaTrader's cash value is after commissions and its database holds none, so the
+        # fee per contract (in and out) is entered with the account. 5 MNQ at $1.88 is $9.40 off a $100 trade.
+        with mock.patch.object(script_trades, "_now", lambda: START - timedelta(hours=1)):
+            script_trades.add_account("APEX4415870000061", 50000, fee=5.74, fee_micro=1.88)
+            script_trades.add_account("PAAPEX4415870000007", 50000)
+        script_trades.record(ALERT, START)
+        self.price[0] = 20010.0
+        open_view = script_trades.view(START + timedelta(minutes=1))
+        held = next(r for r in open_view["accounts"] if r["account"] == "APEX4415870000061")
+        self.assertEqual(held["open_pnl"], 100.0)
+        self.assertEqual(held["open_fees"], 4.7)
+        self.assertEqual(held["equity"], 50095.3)
+        self.assertEqual(open_view["funds"]["start_of_day"], 100000.0)
+        script_trades.record(alert("sell", "flat", "long"), START + timedelta(minutes=5))
+        seen = script_trades.view(START + timedelta(minutes=6))
+        row = next(r for r in seen["accounts"] if r["account"] == "APEX4415870000061")
+        self.assertEqual((row["since_pnl"], row["day_pnl"], row["day_fees"], row["equity"]), (90.6, 90.6, 9.4, 50090.6))
+        other = next(r for r in seen["accounts"] if r["account"] == "PAAPEX4415870000007")
+        self.assertEqual((other["since_pnl"], other["equity"]), (100.0, 50100.0))
+        self.assertEqual([t["pnl"] for t in seen["trades"]], [100.0, 100.0])  # each trade's own P&L stays gross
+        funds = seen["funds"]
+        self.assertEqual((funds["now"], funds["closed_today"], funds["fees_today"], funds["start_of_day"]), (100190.6, 190.6, 9.4, 100000.0))
+        # Saving only the fees keeps the balance.
+        script_trades.add_account("APEX4415870000061", fee_micro=1.5)
+        kept = next(r for r in script_trades.view(START + timedelta(minutes=7))["accounts"] if r["account"] == "APEX4415870000061")
+        self.assertEqual((kept["balance"], kept["fee"], kept["fee_micro"]), (50000.0, 5.74, 1.5))
+
     def test_profit_counts_only_trades_after_the_balance(self):
         script_trades.record(ALERT, START)
         self.price[0] = 20010.0

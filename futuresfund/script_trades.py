@@ -515,14 +515,30 @@ def not_traded(account: dict | None, root: str = "") -> set[str]:
     return out
 
 
-def add_account(name, balance=None, scripts: str = "") -> dict:
-    """Track an account. Saving it again changes its balance and scripts and keeps its trades."""
+def _fee_value(value, what: str):
+    if value in (None, ""):
+        return None
+    number = _number(value)
+    if number is None or number < 0 or number > 100:
+        raise ValueError(f"The {what} must be the dollars a contract pays for a round trip, 0 to 100.")
+    return number
+
+
+def add_account(name, balance=None, scripts: str = "", fee=None, fee_micro=None) -> dict:
+    """Track an account. Saving it again changes its balance and scripts and keeps its trades.
+
+    fee and fee_micro are what the account pays a contract for a round trip (in and out), on a full-size and on a
+    micro contract. NinjaTrader's database holds no commissions, so the owner enters them (owner, 2026-12-17:
+    TOF $5.74 an NQ and $1.88 an MNQ, Take Profit $1.50 an MNQ). Left empty, the saved figure stays.
+    """
     account = _account_name(name)
     number = None
     if balance not in (None, ""):
         number = _number(balance)
         if number is None or number < 0:
             raise ValueError("The balance must be a number of dollars.")
+    full_fee = _fee_value(fee, "fee")
+    micro_fee = _fee_value(fee_micro, "micro fee")
     note = " ".join(str(scripts or "").split())[:300]
     with _LOCK:
         data = _load()
@@ -531,7 +547,15 @@ def add_account(name, balance=None, scripts: str = "") -> dict:
             # The balance the owner reads off the account already holds every trade before now, so the
             # account's profit counts only trades closed after it (owner, 2026-11-18).
             kept["balance_set"] = _now().isoformat()
+        if number is None and (full_fee is not None or micro_fee is not None):
+            # Saving only the fees keeps the balance and scripts already entered.
+            number = kept.get("balance")
+            note = note or kept.get("scripts") or ""
         kept.update({"balance": number, "scripts": note})
+        if full_fee is not None:
+            kept["fee"] = full_fee
+        if micro_fee is not None:
+            kept["fee_micro"] = micro_fee
         data["accounts"][account] = kept
         # The combined numbers cover a different set of accounts now: measure them again.
         data["combined"] = {"peak": 0.0, "max_drawdown": 0.0}
@@ -723,37 +747,56 @@ def view(moment: datetime | None = None) -> dict:
             "account": name, "open": 0, "open_pnl": 0.0, "day_pnl": 0.0, "day_trades": 0,
             "total_pnl": 0.0, "trades": 0, "wins": 0, "win_rate": None, "last_trade": None,
             "listed": name in listed, "balance": None, "scripts": "", "since_pnl": 0.0,
+            "fee": None, "fee_micro": None, "day_fees": 0.0, "since_fees": 0.0, "open_fees": 0.0,
         })
 
     for name, kept in listed.items():
         stats = account_row(name)
         stats["balance"] = kept.get("balance")
         stats["scripts"] = kept.get("scripts") or ""
+        stats["fee"] = kept.get("fee")
+        stats["fee_micro"] = kept.get("fee_micro")
+
+    def fees(account: str, root: str, qty) -> float:
+        """The round-trip fees of a trade on this account, from the fees the owner entered for it."""
+        from futuresfund.research_rules import is_micro
+
+        kept = listed.get(account) or {}
+        rate = kept.get("fee_micro") if is_micro(root) else kept.get("fee")
+        return round(float(rate or 0.0) * abs(float(qty or 1)), 2)
 
     for row in positions:
         stats = account_row(row["account"])
         stats["open"] += 1
         stats["open_pnl"] = round(stats["open_pnl"] + (row["pnl"] or 0.0), 2)
+        # The way in is paid when the position opens: half the round trip comes off the money already.
+        stats["open_fees"] = round(stats["open_fees"] + fees(row["account"], row["root"], row["qty"]) / 2, 2)
     since = {name: _millis(kept.get("balance_set")) for name, kept in listed.items()}
     for trade in data["trades"]:
         stats = account_row(trade["account"])
-        pnl = trade.get("pnl")
+        gross = trade.get("pnl")
+        # The money figures are after fees, as NinjaTrader's cash value is (owner, 2026-12-17). The trade's own
+        # P&L stays gross, as NinjaTrader's Gross realized PnL shows it.
+        cost = fees(trade["account"], trade.get("root") or root_of(trade.get("instrument") or ""), trade.get("qty")) if gross is not None else 0.0
+        pnl = None if gross is None else round(gross - cost, 2)
         set_at = since.get(trade["account"])
         if pnl is not None and (set_at is None or (_millis(trade.get("closed")) or 0) >= set_at):
             stats["since_pnl"] = round(stats["since_pnl"] + pnl, 2)
+            stats["since_fees"] = round(stats["since_fees"] + cost, 2)
         stats["trades"] += 1
         if pnl is not None:
             stats["total_pnl"] = round(stats["total_pnl"] + pnl, 2)
-            if pnl > 0:
+            if gross > 0:
                 stats["wins"] += 1
         if trade.get("day") == today:
             stats["day_trades"] += 1
             stats["day_pnl"] = round(stats["day_pnl"] + (pnl or 0.0), 2)
+            stats["day_fees"] = round(stats["day_fees"] + cost, 2)
         stats["last_trade"] = trade.get("closed")
     for stats in accounts.values():
         stats["win_rate"] = round(100.0 * stats["wins"] / stats["trades"], 1) if stats["trades"] else None
         # What the tracked trades made since the balance was entered: closed after it, and open.
-        stats["profit"] = round(stats["since_pnl"] + stats["open_pnl"], 2)
+        stats["profit"] = round(stats["since_pnl"] + stats["open_pnl"] - stats["open_fees"], 2)
         # The balance the owner entered plus that profit.
         stats["equity"] = round(stats["balance"] + stats["profit"], 2) if stats["balance"] is not None else None
     funds = _funds(list(accounts.values()))
@@ -866,7 +909,8 @@ def _from_ninjatrader(data: dict) -> dict:
 def _funds(accounts: list[dict]) -> dict:
     """Every tracked account added together, for the Total funds under management panel (owner, 2026-12-16).
 
-    Now is each balance plus what its trades made since it was entered, open included. The start of the day is
+    Now is each balance plus what its trades made since it was entered, open included, after the fees the owner
+    entered for each account (a fee the owner has not entered counts as nothing). The start of the day is
     Now less today's closed and open P&L, which holds whether the balance was entered before today or during it.
     Realized is every closed trade the page tracks on these accounts. An account with no balance adds its P&L
     but no money, and is counted in without_balance.
@@ -874,7 +918,7 @@ def _funds(accounts: list[dict]) -> dict:
     tracked = [row for row in accounts if row.get("listed")] or list(accounts)
     priced = [row for row in tracked if row.get("equity") is not None]
     now = sum(row["equity"] for row in priced)
-    start = sum(row["equity"] - row["day_pnl"] - row["open_pnl"] for row in priced)
+    start = sum(row["equity"] - row["day_pnl"] - row["open_pnl"] + row.get("open_fees", 0.0) for row in priced)
     return {
         "accounts": len(tracked),
         "without_balance": len(tracked) - len(priced),
@@ -883,6 +927,7 @@ def _funds(accounts: list[dict]) -> dict:
         "open_pnl": round(sum(row["open_pnl"] for row in tracked), 2),
         "now": round(now, 2) if priced else None,
         "realized": round(sum(row["total_pnl"] for row in tracked), 2),
+        "fees_today": round(sum(row.get("day_fees", 0.0) for row in tracked), 2),
     }
 
 

@@ -1333,6 +1333,8 @@ class TrackedAccount(BaseModel):
     account: str
     balance: float | None = None
     scripts: str = ""
+    fee: float | None = None
+    fee_micro: float | None = None
 
 
 @app.post("/api/script-trades/accounts")
@@ -1341,7 +1343,7 @@ def script_trades_add_account(row: TrackedAccount):
     from futuresfund import script_trades
 
     try:
-        saved = script_trades.add_account(row.account, row.balance, row.scripts)
+        saved = script_trades.add_account(row.account, row.balance, row.scripts, row.fee, row.fee_micro)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"account": saved, "view": script_trades.view()}

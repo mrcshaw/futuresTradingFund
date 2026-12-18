@@ -130,6 +130,32 @@ const DESK_PATCHES = [
     to: '(f===1&&s<=u.limit-c||f===-1&&n>=u.limit+c)&&(p=!0,h=f===1?Math.min(r,u.limit):Math.max(r,u.limit))}break;case"stop":if(u.stop!==void 0){const f=Kt(u.direction);(f===1&&n>=u.stop||f===-1&&s<=u.stop)&&(p=!0,h=f===1?Math.max(r,u.stop):Math.min(r,u.stop))}break;',
   },
   {
+    // On the bar where a stop or limit entry fills part-way through, only the rest of the bar
+    // can reach that trade's stop or target. PineTS read the whole bar: a long whose bar opened
+    // under its stop, before the entry, was stopped at that open. NQ Evening Pull 5m bought at
+    // 29863.25 at 19:25 on 2026-07-14 and was booked out at 29803, the bar's open, where the
+    // 1-minute bars show the trade reaching its target at 20:20. (PineTS made this exception for
+    // shorts only, and then dropped the stop for the whole bar.)
+    // TradingView's path through a bar is Open, the nearer extreme, the other extreme, Close.
+    // A stop entry fills while price moves the trade's way: the target can be reached on that
+    // same move, and the stop only on a later move back, or by the close when the adverse
+    // extreme came before the entry. A limit entry fills while price moves against the trade:
+    // the stop comes first, and the target on a later move back or by the close. Both fill at
+    // their own price, never at the open. An entry filled at the open keeps the whole bar.
+    name: "exit on the entry bar",
+    from:
+      'const se=$!==void 0&&(e==="open"?w?r>=$:r<=$:w?n>=$+u:s<=$-u),Te=V!==void 0&&(e==="open"?w?r<=V:r>=V:w?s<=V:n>=V);let ve=null;',
+    to:
+      'let se=$!==void 0&&(e==="open"?w?r>=$:r<=$:w?n>=$+u:s<=$-u),Te=V!==void 0&&(e==="open"?w?r<=V:r>=V:w?s<=V:n>=V);' +
+      'if(e==="intrabar"&&A.entry_bar_index===t.idx){const __p=A.entry_price,__k=w?(__p>Jr(t,1,r)?1:__p<r?2:0):(__p<Jr(t,-1,r)?1:__p>r?2:0);' +
+      "if(__k){" +
+      "if(__k===1){const __t=$!==void 0&&(w?n>=$+u:s<=$-u),__s=V!==void 0&&(T?(w?s<=V:n>=V):(w?a<=V:a>=V));" +
+      '__t?F.push({qty:M,price:$,kind:"profit",tradeId:A.id}):__s&&O.push({qty:M,price:V,kind:"loss",tradeId:A.id})}' +
+      "else{const __s=V!==void 0&&(w?s<=V:n>=V),__t=$!==void 0&&(T?(w?a>=$+u:a<=$-u):(w?n>=$+u:s<=$-u));" +
+      '__s?O.push({qty:M,price:V,kind:"loss",tradeId:A.id}):__t&&F.push({qty:M,price:$,kind:"profit",tradeId:A.id})}' +
+      "se=Te=!1}}let ve=null;",
+  },
+  {
     // A heartbeat from the bar loop, so the desk stops a backtest only when it stops moving,
     // not when a long one is still working through its bars. __deskBeat is set by --serve.
     name: "bar heartbeat",
@@ -137,7 +163,7 @@ const DESK_PATCHES = [
     to: "for(let a=r;a<n;a++){if((a&1023)===0&&globalThis.__deskBeat&&globalThis.__deskBeat(a,n),e.idx=a,",
   },
 ];
-const DESK_VERSION = 8;
+const DESK_VERSION = 9;
 
 function deskBundle(original) {
   const patched = path.join(path.dirname(original), `pinets.desk${DESK_VERSION}.es.js`);

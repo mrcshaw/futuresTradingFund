@@ -279,6 +279,8 @@
           <label>Account <input name="account" type="text" maxlength="64" required placeholder="APEX4415870000062" /></label>
           <label>Balance ($) <input name="balance" type="number" min="0" step="0.01" placeholder="50000" /></label>
           <label class="trades-scripts">Scripts on it <input name="scripts" type="text" maxlength="300" placeholder="NQ 2 min EMA VWMA Cross" /></label>
+          <label>Fee per contract, full size ($ in and out) <input name="fee" type="number" min="0" max="100" step="0.01" placeholder="5.74" /></label>
+          <label>Fee per contract, micro ($ in and out) <input name="fee_micro" type="number" min="0" max="100" step="0.01" placeholder="1.88" /></label>
           <button type="submit">Add account</button>
         </form>
         <p class="hint" id="trades-account-note"></p>
@@ -1165,6 +1167,6 @@
   </div>
   <div id="agent-tip" class="agent-tip" hidden></div>
   <script type="module" src="/static/workflow.js?v=19"></script>
-  <script type="module" src="/static/app.js?v=222"></script>
+  <script type="module" src="/static/app.js?v=223"></script>
 </body>
 </html>

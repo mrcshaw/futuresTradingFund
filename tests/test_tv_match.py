@@ -178,6 +178,90 @@ class CostTests(unittest.TestCase):
         self.assertEqual(self._entry_past("strategy.short", "limit", 97), 102)
         self.assertEqual(self._entry_past("strategy.long", "limit", 97), 97)
 
+    ENTRY_BAR = (
+        '//@version=5\n'
+        'strategy("Entry bar", overlay=true, process_orders_on_close=true, default_qty_type=strategy.fixed, default_qty_value=1{extra})\n'
+        'if bar_index == 1\n'
+        '    strategy.entry("E", {side}, {kind}={price})\n'
+        '    strategy.exit("X", "E", stop={stop}, limit={limit})\n'
+        'if bar_index == 4\n'
+        '    strategy.close_all(comment="Done")\n'
+    )
+
+    def _entry_bar(self, side, kind, price, stop, limit, entry_bar, extra=""):
+        # The entry and its stop and target go in at bar 1's close of 100. Bar 2 is the bar the entry fills in.
+        # Bars 3 to 5 sit at bar 2's close, and a trade still open is closed on bar 4's close.
+        last = entry_bar[3]
+        bars = [Bar(1_788_307_200, 100, 101, 99, 100, 10), Bar(1_788_307_500, 100, 101, 99, 100, 10), Bar(1_788_307_800, *entry_bar, 10)]
+        bars += [Bar(1_788_308_100 + 300 * k, last, last + 0.5, last - 0.5, last, 10) for k in range(3)]
+        source = self.ENTRY_BAR.format(side=side, kind=kind, price=price, stop=stop, limit=limit, extra=extra)
+        trades = script_trades(source, bars, None, "ES", "5m", as_written=True)
+        self.assertEqual(len(trades), 1)
+        times = [bar.when.strftime("%Y-%m-%d %H:%M") for bar in bars]
+        self.assertEqual(trades[0]["entry_time"], times[2])
+        return trades[0], times
+
+    def test_a_stop_entry_is_not_stopped_by_prices_from_before_it_filled(self):
+        # Buy stop 104, stop 101, target 110. The bar opens at 100.5, under the stop, dips to 100, then runs up
+        # through the entry and closes at 104.5. The open and the low came before the trade, so it is still open
+        # (NQ Evening Pull 5m, 19:25 on 2026-07-14, was booked out at that bar's open).
+        trade, times = self._entry_bar("strategy.long", "stop", 104, 101, 110, (100.5, 105, 100, 104.5))
+        self.assertEqual(trade["entry_price"], 104)
+        self.assertEqual((trade["exit_time"], trade["exit_price"]), (times[4], 104.5))
+        # The same with a tick of slippage on the entry.
+        trade, times = self._entry_bar("strategy.long", "stop", 104, 101, 110, (100.5, 105, 100, 104.5), extra=", slippage=1")
+        self.assertEqual(trade["entry_price"], 104.25)
+        self.assertEqual(trade["exit_time"], times[4])
+        # A sell stop at 96 with its stop at 99: the bar opens over the stop, goes up first, then down through 96.
+        trade, times = self._entry_bar("strategy.short", "stop", 96, 99, 90, (99.5, 100, 95, 95.5))
+        self.assertEqual((trade["exit_time"], trade["exit_price"]), (times[4], 95.5))
+
+    def test_a_stop_entry_that_comes_back_through_its_stop_is_stopped_at_the_stop(self):
+        # The low came first, so after the entry only the close is left, and 100.8 is under the stop at 101.
+        # The stop fills at its own price, not at the open of 100.5.
+        trade, times = self._entry_bar("strategy.long", "stop", 104, 101, 110, (100.5, 105, 100, 100.8))
+        self.assertEqual((trade["exit_time"], trade["exit_price"]), (times[2], 101))
+        # The high came first, so the low of 100 came after the entry.
+        trade, times = self._entry_bar("strategy.long", "stop", 104, 101, 110, (103, 105, 100, 102))
+        self.assertEqual((trade["exit_time"], trade["exit_price"]), (times[2], 101))
+        # A short whose bar opens over its stop, falls through the entry first and then rallies to 105.
+        trade, times = self._entry_bar("strategy.short", "stop", 96, 99, 90, (99.5, 105, 95, 104))
+        self.assertEqual((trade["exit_time"], trade["exit_price"]), (times[2], 99))
+
+    def test_a_stop_entry_takes_its_target_on_the_move_that_filled_it(self):
+        # The bar opens under the stop, dips, then runs through the entry at 104 and the target at 110.
+        trade, times = self._entry_bar("strategy.long", "stop", 104, 101, 110, (100.5, 111, 100, 110.5))
+        self.assertEqual((trade["exit_time"], trade["exit_price"]), (times[2], 110))
+
+    def test_a_limit_entry_does_not_take_a_target_reached_before_it_filled(self):
+        # Buy limit 97, stop 94, target 103. The bar goes up to 103.5 first, then down through 97, and closes at 98.
+        trade, times = self._entry_bar("strategy.long", "limit", 97, 94, 103, (100, 103.5, 96, 98))
+        self.assertEqual(trade["entry_price"], 97)
+        self.assertEqual((trade["exit_time"], trade["exit_price"]), (times[4], 98))
+        # Down first: the entry fills on the way to 96, and the rally to 104 reaches the target.
+        trade, times = self._entry_bar("strategy.long", "limit", 97, 94, 103, (100, 104, 96, 98))
+        self.assertEqual((trade["exit_time"], trade["exit_price"]), (times[2], 103))
+        # Down first and through the stop at 94 before any rally.
+        trade, times = self._entry_bar("strategy.long", "limit", 97, 94, 103, (100, 104, 93, 98))
+        self.assertEqual((trade["exit_time"], trade["exit_price"]), (times[2], 94))
+
+    def test_an_entry_at_the_open_still_reads_the_whole_bar(self):
+        # A market order from the bar before fills at the open of 100, a tick higher. The dip to 97 comes after it,
+        # so the stop at 99 is taken, a tick lower.
+        source = (
+            '//@version=5\n'
+            'strategy("At the open", overlay=true, default_qty_type=strategy.fixed, default_qty_value=1, slippage=1)\n'
+            'if bar_index == 1\n'
+            '    strategy.entry("E", strategy.long)\n'
+            '    strategy.exit("X", "E", stop=99, limit=110)\n'
+        )
+        bars = [Bar(1_788_307_200, 100, 101, 99.5, 100, 10), Bar(1_788_307_500, 100, 101, 99.5, 100, 10)]
+        bars += [Bar(1_788_307_800, 100, 101, 97, 100.5, 10), Bar(1_788_308_100, 100.5, 101, 100, 100.5, 10)]
+        trades = script_trades(source, bars, None, "ES", "5m", as_written=True)
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0]["entry_price"], 100.25)
+        self.assertEqual((trades[0]["exit_time"], trades[0]["exit_price"]), (bars[2].when.strftime("%Y-%m-%d %H:%M"), 98.75))
+
     def test_the_script_s_own_commission_and_slippage_are_charged(self):
         source = ONE_TRADE.replace(
             "default_qty_value=1)",

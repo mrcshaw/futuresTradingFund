@@ -2,25 +2,27 @@
 // Built from: "Log Regression Oscillator Channel [BigBeluga]", (c) BigBeluga, licensed Creative Commons
 // Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
 // This strategy is a derivative under the same licence.
-// The channel is the indicator's: a straight-line fit to the logarithm of the last "Lookback Period" closes, with
-// an upper and a lower line "Channel Width" standard deviations of the close away from it. The strategy reads the
-// channel where the indicator draws its right-hand end, on every candle (ta.linreg of log(close) gives the same
-// fit as the indicator's loop). The oscillator is the indicator's too (RSI, Stochastic, Stochastic RSI or MFI),
-// with its signal line.
-// Top:    the candle reaches the upper line while the oscillator is at or above the scale (70): sell.
-// Bottom: the candle reaches the lower line while the oscillator is at or below 100 - scale (30): buy.
-// "Entry" picks when: at the touch itself, on a rejection candle (it reaches the line, closes back inside and
-//         closes against the move), or when the oscillator then turns through its signal line.
-// "Which ends" keeps all of them, only the ends of trends (the top of a rising channel, the bottom of a falling
-//         one), or only the pullbacks (the bottom of a rising channel, the top of a falling one).
+// The chart shows what the indicator shows: the straight regression channel over the last "Lookback Period" candles
+// and the oscillator (RSI by default) drawn inside it, with the bottom line of the channel as 30 and the top line
+// as 70. When the oscillator line pokes out under the channel the RSI is below 30; out over the top it is above 70.
+// Entry "RSI spike off the open" (owner, 2026-12-16): in the first minutes after the 09:30 open, the RSI spikes
+//         outside the channel and turns back. A spike under the channel that turns up buys; a spike over the
+//         channel that turns down sells. The turn is the first candle whose RSI is back the other way after a
+//         candle that closed with the RSI outside. Only the first spike of the day counts.
+// The other entries read price against the channel's right-hand end: "Touch" (price at the line with the RSI at
+//         its extreme), "Rejection candle" (it reaches the line and closes back inside, against the move) and
+//         "Oscillator turn" (after a touch, the RSI crosses its signal line). "Which ends" applies to those three.
 // One trade at a time. A tight stop and a take profit, a fixed number of dollars from the entry. Entries are
 // decided on finished candles only.
-strategy("ES Log Regression Channel Tops and Bottoms", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)
+// Desk check on ES 5-minute candles, 2026-12-16, buying the low spike in the first 60 minutes with a $250 stop: price
+// ran 5 points in our favour before going 5 against in 56%, 56% and 50% of the trades of the last three years, 10
+// points in 43%, 41% and 35%, 15 points in 33%, 33% and 29%. With a $750 target: +$2,804, +$5,080, +$493.
+strategy("ES Log Regression Channel RSI Spike", overlay=true, max_bars_back=500, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)
 trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
 // ===== RISK =====
 pv           = input.float(50, "Point Value ($)")
 stop_dollars = input.int(250, "Stop ($)", minval=10, maxval=5000)
-tp_dollars   = input.int(500, "Take Profit ($)", minval=10)
+tp_dollars   = input.int(750, "Take Profit ($)", minval=10)
 // ===== SESSION =====
 use_session   = input.bool(true, "Use Session Filter")
 sess_start_hr = input.int(18, "Session Start Hour (ET)")
@@ -37,24 +39,40 @@ if not in_session
     strategy.close_all(comment="Session")
 
 // ===== CHANNEL (the indicator's inputs) =====
-length        = input.int(150, "Lookback Period", minval=10)
-channel_width = input.float(1.5, "Channel Width", step=0.1)
+length        = input.int(150, "Lookback Period", minval=10, maxval=400, group="Channel")
+channel_width = input.float(1.5, "Channel Width", step=0.1, group="Channel")
+mid_disp      = input.bool(true, "Mid Line", inline="s", group="Channel")
+fill_band     = input.bool(true, "Fill Background", inline="s", group="Channel")
+col_up        = input.color(#a7abb9, "Channel Lines Color: Upper", group="Channel", inline="Col")
+col_mid       = input.color(color.gray, "Mid", group="Channel", inline="Col")
+col_low       = input.color(#a7abb9, "Lower", group="Channel", inline="Col")
 // ===== OSCILLATOR =====
-osc             = input.string("RSI", "Oscillator", options=["RSI", "STOCHASTIC", "STOCHASTIC RSI", "MFI"])
-lengtht         = input.int(14, "Oscillator length", minval=1)
-upper_threshold = input.int(70, "Scale: top at or above this, bottom at or below 100 minus this", minval=50, maxval=100)
-length_sig      = input.int(14, "Signal line length", minval=1)
+osc             = input.string("RSI", "Type:", options=["RSI", "STOCHASTIC", "STOCHASTIC RSI", "MFI"], group="Oscillator", inline="osc")
+lengtht         = input.int(14, "", group="Oscillator", inline="osc")
+osc_col         = input.color(#7e57c2, "", group="Oscillator", inline="osc")
+upper_threshold = input.int(70, "Scale", minval=50, maxval=100, group="Oscillator", inline="osc1")
+sig_disp        = input.bool(true, "Signal Line", inline="sig")
+length_sig      = input.int(14, "", inline="sig")
+sig_line        = input.color(color.yellow, "", inline="sig")
 // ===== ENTRY =====
-entry_mode = input.string("Rejection candle", "Entry", options=["Touch", "Rejection candle", "Oscillator turn"])
-turn_bars  = input.int(5, "Oscillator turn: within this many candles of the touch", minval=1)
-ends_mode  = input.string("Both", "Which ends", options=["Both", "Ends of trends only", "Pullbacks only"])
+entry_mode    = input.string("RSI spike off the open", "Entry", options=["RSI spike off the open", "Touch", "Rejection candle", "Oscillator turn"], group="Entry")
+open_hr       = input.int(9, "RSI spike: session open (hour, New York)", group="Entry")
+open_mn       = input.int(30, "RSI spike: session open (minute)", group="Entry")
+spike_minutes = input.int(60, "RSI spike: the turn must come within this many minutes of the open", minval=1, group="Entry")
+spike_side    = input.string("Low spikes (buy)", "RSI spike: which spikes to trade", options=["Low spikes (buy)", "High spikes (sell)", "Both"], group="Entry")
+turn_bars     = input.int(5, "Oscillator turn: within this many candles of the touch", minval=1, group="Entry")
+ends_mode     = input.string("Both", "Touch / Rejection / Turn: which ends", options=["Both", "Ends of trends only", "Pullbacks only"], group="Entry")
 
-// ===== the channel at its right-hand end =====
+// ===== the channel: a straight-line fit to log(close), as in the indicator =====
+// ta.linreg of log(close) is the same fit as the indicator's loop: offset -1 is where the indicator ends its lines
+// (reg_end) and offset length - 1 where it starts them (reg_start).
 float log_close = math.log(close)
 float reg_end = math.exp(ta.linreg(log_close, length, -1))
 float reg_start = math.exp(ta.linreg(log_close, length, length - 1))
 float deviation = ta.stdev(close, length)
+float upper_start = reg_start + deviation * channel_width
 float upper_end = reg_end + deviation * channel_width
+float lower_start = reg_start - deviation * channel_width
 float lower_end = reg_end - deviation * channel_width
 bool up_channel = reg_end > reg_start
 
@@ -67,7 +85,21 @@ float osc_v = osc == "RSI" ? rsi_v : osc == "MFI" ? mfi_v : osc == "STOCHASTIC" 
 float sma_osc = ta.sma(osc_v, length_sig)
 int lower_threshold = 100 - upper_threshold
 
-// ===== tops and bottoms =====
+// ===== RSI spike off the open: the oscillator closed outside the channel, and this candle turns it back =====
+int bar_min = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+int open_min = open_hr * 60 + open_mn
+bool spike_window = bar_min >= open_min and bar_min < open_min + spike_minutes
+int day_key = year(time, "America/New_York") * 10000 + month(time, "America/New_York") * 100 + dayofmonth(time, "America/New_York")
+bool low_turn = not na(osc_v[1]) and osc_v[1] < lower_threshold and osc_v > osc_v[1]
+bool high_turn = not na(osc_v[1]) and osc_v[1] > upper_threshold and osc_v < osc_v[1]
+var int spike_day = 0
+bool first_spike = barstate.isconfirmed and spike_window and (low_turn or high_turn) and spike_day != day_key
+if first_spike
+    spike_day := day_key
+bool spike_buy = first_spike and low_turn and spike_side != "High spikes (sell)"
+bool spike_sell = first_spike and high_turn and not low_turn and spike_side != "Low spikes (buy)"
+
+// ===== price at the channel's right-hand end (the other three entries) =====
 bool top_touch = not na(upper_end) and high >= upper_end and osc_v >= upper_threshold
 bool btm_touch = not na(lower_end) and low <= lower_end and osc_v <= lower_threshold
 var int since_top = 100000
@@ -78,11 +110,12 @@ bool top_reject = not na(upper_end) and high >= upper_end and close < upper_end 
 bool btm_reject = not na(lower_end) and low <= lower_end and close > lower_end and close > open and math.min(osc_v, nz(osc_v[1], 100)) <= lower_threshold
 bool top_turn = ta.crossunder(osc_v, sma_osc) and since_top <= turn_bars
 bool btm_turn = ta.crossover(osc_v, sma_osc) and since_btm <= turn_bars
-bool sell_sig = entry_mode == "Touch" ? top_touch : entry_mode == "Rejection candle" ? top_reject : top_turn
-bool buy_sig = entry_mode == "Touch" ? btm_touch : entry_mode == "Rejection candle" ? btm_reject : btm_turn
 // the top of a rising channel and the bottom of a falling one are the ends of trends
 bool sell_ok = ends_mode == "Both" or (ends_mode == "Ends of trends only" ? up_channel : not up_channel)
 bool buy_ok = ends_mode == "Both" or (ends_mode == "Ends of trends only" ? not up_channel : up_channel)
+bool is_spike = entry_mode == "RSI spike off the open"
+bool sell_sig = is_spike ? spike_sell : (entry_mode == "Touch" ? top_touch : entry_mode == "Rejection candle" ? top_reject : top_turn) and sell_ok
+bool buy_sig = is_spike ? spike_buy : (entry_mode == "Touch" ? btm_touch : entry_mode == "Rejection candle" ? btm_reject : btm_turn) and buy_ok
 
 // ===== entries: one trade at a time =====
 float long_stop = close - stop_dollars / pv
@@ -90,20 +123,66 @@ float long_limit = close + tp_dollars / pv
 float short_stop = close + stop_dollars / pv
 float short_limit = close - tp_dollars / pv
 if strategy.position_size == 0 and in_session and barstate.isconfirmed
-    if sell_sig and sell_ok and not buy_sig
-        strategy.entry("S", strategy.short, comment="Top of " + (up_channel ? "rising" : "falling") + " channel")
+    if sell_sig and not buy_sig
+        strategy.entry("S", strategy.short, comment=is_spike ? "RSI spike over the channel" : "Top of " + (up_channel ? "rising" : "falling") + " channel")
         strategy.exit("XS", "S", stop=short_stop, limit=short_limit, comment="SL/TP")
-    else if buy_sig and buy_ok and not sell_sig
-        strategy.entry("L", strategy.long, comment="Bottom of " + (up_channel ? "rising" : "falling") + " channel")
+    else if buy_sig and not sell_sig
+        strategy.entry("L", strategy.long, comment=is_spike ? "RSI spike under the channel" : "Bottom of " + (up_channel ? "rising" : "falling") + " channel")
         strategy.exit("XL", "L", stop=long_stop, limit=long_limit, comment="SL/TP")
 
 if strategy.position_size != 0 and not na(stop_dollars)
     if strategy.openprofit <= -stop_dollars
         strategy.close_all(comment="Open P&L > SL Risk")
 
-plot(upper_end, "Channel upper", color=#a7abb9)
-plot(reg_end, "Channel middle", color=color.gray)
-plot(lower_end, "Channel lower", color=#a7abb9)
+// ===== DRAWING: the indicator's picture (straight channel, oscillator and signal line inside it) =====
+var line mid_line = na
+var line upper_line = na
+var line lower_line = na
+var linefill band_fill = na
+var polyline osc_poly = na
+var polyline sig_poly = na
+var label osc_lbl = na
+var label lo_lbl = na
+var label hi_lbl = na
+if barstate.islast and not na(reg_start) and not na(osc_v[length - 1])
+    if na(upper_line)
+        upper_line := line.new(bar_index - length, upper_start, bar_index, upper_end, width=2, color=col_up)
+        lower_line := line.new(bar_index - length, lower_start, bar_index, lower_end, width=2, color=col_low)
+        if mid_disp
+            mid_line := line.new(bar_index - length, reg_start, bar_index, reg_end, color=col_mid, style=line.style_dashed)
+        if fill_band
+            band_fill := linefill.new(upper_line, lower_line, color.new(osc_col, 90))
+    else
+        line.set_xy1(upper_line, bar_index - length, upper_start)
+        line.set_xy2(upper_line, bar_index, upper_end)
+        line.set_xy1(lower_line, bar_index - length, lower_start)
+        line.set_xy2(lower_line, bar_index, lower_end)
+        if mid_disp
+            line.set_xy1(mid_line, bar_index - length, reg_start)
+            line.set_xy2(mid_line, bar_index, reg_end)
+    // the oscillator inside the channel: the lower line is 100 - scale (30), the upper line is the scale (70)
+    float slope_ = (reg_start - reg_end) / length
+    float step = (upper_end - lower_end) / (upper_threshold - lower_threshold)
+    chart.point[] osc_pts = array.new<chart.point>()
+    chart.point[] sig_pts = array.new<chart.point>()
+    for i = 0 to length - 1
+        float base = lower_end + slope_ * i
+        array.push(osc_pts, chart.point.from_index(bar_index - i, base + step * (osc_v[i] - lower_threshold)))
+        if not na(sma_osc[i])
+            array.push(sig_pts, chart.point.from_index(bar_index - i, base + step * (sma_osc[i] - lower_threshold)))
+    polyline.delete(osc_poly)
+    osc_poly := polyline.new(osc_pts, line_color=osc_col, closed=false, line_width=2)
+    polyline.delete(sig_poly)
+    if sig_disp
+        sig_poly := polyline.new(sig_pts, line_color=sig_line, closed=false, line_width=1)
+    label.delete(osc_lbl)
+    label.delete(lo_lbl)
+    label.delete(hi_lbl)
+    osc_lbl := label.new(bar_index, lower_end + step * (osc_v - lower_threshold), osc + str.tostring(osc_v, ":  ##.#"), style=label.style_label_left, color=color(na), textcolor=chart.fg_color)
+    lo_lbl := label.new(bar_index, lower_end, str.tostring(lower_threshold, " ##.#"), style=label.style_label_left, color=color(na), textcolor=chart.fg_color)
+    hi_lbl := label.new(bar_index, upper_end, str.tostring(upper_threshold, " ##.#"), style=label.style_label_left, color=color(na), textcolor=chart.fg_color)
+plotshape(spike_buy, "RSI spike under the channel, turning up", shape.triangleup, location.belowbar, color.teal, size=size.tiny)
+plotshape(spike_sell, "RSI spike over the channel, turning down", shape.triangledown, location.abovebar, color.red, size=size.tiny)
 // ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
 desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
 desk_closed = desk_close_t >= 1600 and desk_close_t < 1800

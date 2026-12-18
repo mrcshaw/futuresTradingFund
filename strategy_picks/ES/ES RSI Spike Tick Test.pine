@@ -1,0 +1,173 @@
+//@version=5
+// ES RSI Spike Tick Test (owner, 2026-12-16): a measuring tool, not a strategy to trade as it is.
+// It answers: after the RSI spike off the open, how many ticks does price go our way before it goes against us?
+// The signal is the one in "ES Log Regression Channel RSI Spike": in the first minutes after the 09:30 open, the RSI
+// of the 5-minute candles closes below 30 (under the channel) and the next 5-minute candle turns it up: buy at that
+// candle's close. Above 70 and turning down sells. Only the first spike of the day counts.
+// The RSI is built here from the chart's own candles in 5-minute steps, so the script gives the same signals on a
+// 5-minute chart and on any shorter chart that divides into 5 minutes (1 minute, 30, 15, 10, 5 or 1 seconds).
+// Two measurements:
+//   1. The trade itself: take profit and stop in TICKS from the entry. The Strategy Tester's "Percent profitable"
+//      is then how often the target came before the stop. Costs are set to zero here so a 1-tick win counts as a win.
+//      TradingView decides which came first from its data inside each candle: keep "Bar detalization" on High in
+//      the strategy's Properties, or run the script on a seconds chart.
+//   2. The table (top right): for every signal, whether price reached +1, +2, +3 ... ticks before it went the
+//      "Table: ticks against" number of ticks against us. It reads the chart's own candles, so on a 1-second chart
+//      it is close to tick by tick. "Sure" counts a target only when no candle up to then touched the stop; "at
+//      best" also counts a candle that touched both. The true figure lies between the two.
+strategy("ES RSI Spike Tick Test", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=0, slippage=0)
+// ===== THE TRADE: exits in ticks =====
+tp_ticks = input.int(1, "Take profit (ticks from the entry)", minval=1, group="Trade")
+sl_ticks = input.int(1, "Stop (ticks against the entry)", minval=1, group="Trade")
+out_hr   = input.int(15, "Close the trade at (hour, New York)", group="Trade")
+out_mn   = input.int(55, "Close the trade at (minute)", group="Trade")
+// ===== THE SIGNAL =====
+sig_minutes   = input.int(5, "Signal candle (minutes): the RSI is worked out on candles this long", minval=1, maxval=60, group="Signal")
+rsi_len       = input.int(14, "RSI length", minval=2, group="Signal")
+upper_level   = input.int(70, "RSI level: a spike is above this, or below 100 minus this", minval=50, maxval=100, group="Signal")
+open_hr       = input.int(9, "Session open (hour, New York)", group="Signal")
+open_mn       = input.int(30, "Session open (minute)", group="Signal")
+spike_minutes = input.int(60, "The turn must come within this many minutes of the open", minval=1, group="Signal")
+spike_side    = input.string("Low spikes (buy)", "Which spikes", options=["Low spikes (buy)", "High spikes (sell)", "Both"], group="Signal")
+// ===== THE TABLE =====
+show_table = input.bool(true, "Show the table", group="Table")
+tbl_against = input.int(1, "Table: ticks against that end a signal's count", minval=1, group="Table")
+
+// ===== RSI of the signal candles, built from the chart's candles (Wilder's average, as ta.rsi) =====
+float sig_ms = sig_minutes * 60000.0
+bool sig_ends = barstate.isconfirmed and time_close % sig_ms == 0
+var float prev_close = na
+var float sum_gain = 0.0
+var float sum_loss = 0.0
+var float avg_gain = na
+var float avg_loss = na
+var int changes = 0
+var float rsi_now = na
+var float rsi_prev = na
+if sig_ends
+    if not na(prev_close)
+        float chg = close - prev_close
+        float gain = math.max(chg, 0.0)
+        float loss = math.max(-chg, 0.0)
+        changes += 1
+        if changes <= rsi_len
+            sum_gain += gain
+            sum_loss += loss
+            if changes == rsi_len
+                avg_gain := sum_gain / rsi_len
+                avg_loss := sum_loss / rsi_len
+        else
+            avg_gain := (avg_gain * (rsi_len - 1) + gain) / rsi_len
+            avg_loss := (avg_loss * (rsi_len - 1) + loss) / rsi_len
+        rsi_prev := rsi_now
+        if not na(avg_gain)
+            rsi_now := avg_loss == 0 ? 100.0 : 100.0 - 100.0 / (1.0 + avg_gain / avg_loss)
+    prev_close := close
+
+// ===== the spike: the last signal candle closed with the RSI outside, this one turns it back =====
+int lower_level = 100 - upper_level
+int close_min = hour(time_close, "America/New_York") * 60 + minute(time_close, "America/New_York")
+int candle_start_min = close_min - sig_minutes
+int open_min = open_hr * 60 + open_mn
+bool in_window = candle_start_min >= open_min and candle_start_min < open_min + spike_minutes
+int day_key = year(time_close, "America/New_York") * 10000 + month(time_close, "America/New_York") * 100 + dayofmonth(time_close, "America/New_York")
+bool have_rsi = not na(rsi_now) and not na(rsi_prev)
+bool low_turn = sig_ends and have_rsi and rsi_prev < lower_level and rsi_now > rsi_prev
+bool high_turn = sig_ends and have_rsi and rsi_prev > upper_level and rsi_now < rsi_prev
+var int spike_day = 0
+bool first_spike = in_window and (low_turn or high_turn) and spike_day != day_key
+if first_spike
+    spike_day := day_key
+bool spike_buy = first_spike and low_turn and spike_side != "High spikes (sell)"
+bool spike_sell = first_spike and high_turn and not low_turn and spike_side != "Low spikes (buy)"
+
+// ===== 2. the table: how many ticks our way before "tbl_against" ticks against, read from the chart's candles =====
+var int[] ladder = array.new_int(0)
+var int[] sure_cnt = array.new_int(0)
+var int[] best_cnt = array.new_int(0)
+var bool[] got_sure = array.new_bool(0)
+var bool[] got_best = array.new_bool(0)
+if array.size(ladder) == 0
+    array.push(ladder, 1)
+    array.push(ladder, 2)
+    array.push(ladder, 3)
+    array.push(ladder, 4)
+    array.push(ladder, 6)
+    array.push(ladder, 8)
+    array.push(ladder, 12)
+    array.push(ladder, 16)
+    array.push(ladder, 20)
+    array.push(ladder, 40)
+    for i = 0 to array.size(ladder) - 1
+        array.push(sure_cnt, 0)
+        array.push(best_cnt, 0)
+        array.push(got_sure, false)
+        array.push(got_best, false)
+var bool v_on = false
+var int v_dir = 0
+var float v_entry = na
+var int v_day = 0
+var int signals = 0
+int clock_close = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+bool closing_time = clock_close >= out_hr * 100 + out_mn and clock_close < 1800
+if v_on and barstate.isconfirmed
+    float fav_t = (v_dir > 0 ? high - v_entry : v_entry - low) / syminfo.mintick
+    float adv_t = (v_dir > 0 ? v_entry - low : high - v_entry) / syminfo.mintick
+    bool stopped = adv_t >= tbl_against - 0.001
+    for i = 0 to array.size(ladder) - 1
+        if fav_t >= array.get(ladder, i) - 0.001
+            array.set(got_best, i, true)
+            if not stopped
+                array.set(got_sure, i, true)
+    if stopped or closing_time or day_key != v_day
+        for i = 0 to array.size(ladder) - 1
+            if array.get(got_sure, i)
+                array.set(sure_cnt, i, array.get(sure_cnt, i) + 1)
+            if array.get(got_best, i)
+                array.set(best_cnt, i, array.get(best_cnt, i) + 1)
+        v_on := false
+if (spike_buy or spike_sell) and not v_on and not closing_time
+    v_on := true
+    v_dir := spike_buy ? 1 : -1
+    v_entry := close
+    v_day := day_key
+    signals += 1
+    for i = 0 to array.size(ladder) - 1
+        array.set(got_sure, i, false)
+        array.set(got_best, i, false)
+
+// ===== 1. the trade: target and stop in ticks, one trade at a time =====
+if strategy.position_size == 0 and not closing_time
+    if spike_buy
+        strategy.entry("L", strategy.long, comment="RSI spike under " + str.tostring(lower_level))
+        strategy.exit("XL", "L", profit=tp_ticks, loss=sl_ticks, comment_profit="Target", comment_loss="Stop")
+    else if spike_sell
+        strategy.entry("S", strategy.short, comment="RSI spike over " + str.tostring(upper_level))
+        strategy.exit("XS", "S", profit=tp_ticks, loss=sl_ticks, comment_profit="Target", comment_loss="Stop")
+if strategy.position_size != 0 and closing_time
+    strategy.close_all(comment="Out at 15:55")
+
+plotshape(spike_buy, "RSI spike under the level, turning up", shape.triangleup, location.belowbar, color.teal, size=size.tiny)
+plotshape(spike_sell, "RSI spike over the level, turning down", shape.triangledown, location.abovebar, color.red, size=size.tiny)
+
+var table tbl = table.new(position.top_right, 3, 12, bgcolor=color.new(color.black, 20), border_width=1)
+if show_table and barstate.islast
+    table.cell(tbl, 0, 0, "Before " + str.tostring(tbl_against) + " tick" + (tbl_against == 1 ? "" : "s") + " against", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 1, 0, "sure", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 2, 0, "at best", text_color=color.white, text_size=size.small)
+    for i = 0 to array.size(ladder) - 1
+        float sure_pct = signals > 0 ? 100.0 * array.get(sure_cnt, i) / signals : 0.0
+        float best_pct = signals > 0 ? 100.0 * array.get(best_cnt, i) / signals : 0.0
+        table.cell(tbl, 0, i + 1, "+" + str.tostring(array.get(ladder, i)) + " ticks", text_color=color.white, text_size=size.small)
+        table.cell(tbl, 1, i + 1, str.tostring(sure_pct, "#") + "%", text_color=color.white, text_size=size.small)
+        table.cell(tbl, 2, i + 1, str.tostring(best_pct, "#") + "%", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 0, 11, str.tostring(signals) + " signals", text_color=color.gray, text_size=size.small)
+    table.cell(tbl, 1, 11, "", text_color=color.gray, text_size=size.small)
+    table.cell(tbl, 2, 11, v_on ? "1 still open" : "", text_color=color.gray, text_size=size.small)
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

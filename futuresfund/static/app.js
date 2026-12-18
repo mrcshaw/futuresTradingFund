@@ -1183,11 +1183,12 @@ function fundsFromAccounts(accounts) {
   return {
     accounts: tracked.length,
     without_balance: tracked.length - priced.length,
-    start_of_day: priced.length ? sum(priced, (row) => row.equity - row.day_pnl - row.open_pnl) : null,
+    start_of_day: priced.length ? sum(priced, (row) => row.equity - row.day_pnl - row.open_pnl + Number(row.open_fees || 0)) : null,
     closed_today: sum(tracked, (row) => row.day_pnl),
     open_pnl: sum(tracked, (row) => row.open_pnl),
     now: priced.length ? sum(priced, (row) => row.equity) : null,
     realized: sum(tracked, (row) => row.total_pnl),
+    fees_today: sum(tracked, (row) => row.day_fees),
   };
 }
 
@@ -1231,7 +1232,7 @@ function renderAccounts() {
         ${figure("Now", plain(funds?.now))}
         ${figure("Realized", signed(funds?.realized), pnlClass(funds?.realized))}
       </div>
-      <p class="open-trade">${escapeHtml(count)} · Realized is every closed trade tracked on them</p>
+      <p class="open-trade">${escapeHtml(count)} · After fees${funds?.fees_today ? ` (${money(funds.fees_today)} today)` : ""} · Realized is every closed trade tracked on them</p>
     </article>`;
 }
 
@@ -4680,8 +4681,10 @@ function renderTrades() {
   const remove = (row) => (row.listed ? `<td><button type="button" class="ghost trades-remove" data-remove-account="${escapeHtml(row.account)}" aria-label="Stop tracking ${escapeHtml(row.account)}">Delete</button></td>` : "<td>not listed</td>");
   // Owner, 2026-11-26: the account, its balance, and its open and closed P&L. Closed P&L counts the trades closed
   // since the balance was entered, so balance + closed + open is the account now.
-  table("#trades-accounts", ["Account", "Balance", "Open P&L", "Closed P&L", ""],
-    (data.accounts || []).map((row) => `<tr>${cell(row.account)}${cell(row.balance == null ? "—" : money(row.balance))}${cell(signedMoney(row.open_pnl), pnlClass(row.open_pnl))}${cell(signedMoney(row.since_pnl), pnlClass(row.since_pnl))}${remove(row)}</tr>`),
+  // Owner, 2026-12-17: Closed P&L is after the fees entered for the account, as NinjaTrader's cash value is.
+  const feeText = (row) => (row.fee == null && row.fee_micro == null ? "not entered" : `${row.fee == null ? "—" : money(row.fee)} / ${row.fee_micro == null ? "—" : money(row.fee_micro)}`);
+  table("#trades-accounts", ["Account", "Balance", "Open P&L", "Closed P&L (after fees)", "Fees full / micro", "Now", ""],
+    (data.accounts || []).map((row) => `<tr>${cell(row.account)}${cell(row.balance == null ? "—" : money(row.balance))}${cell(signedMoney(row.open_pnl), pnlClass(row.open_pnl))}${cell(signedMoney(row.since_pnl), pnlClass(row.since_pnl))}${cell(feeText(row))}${cell(row.equity == null ? "—" : money(row.equity))}${remove(row)}</tr>`),
     "No account is tracked yet. Add one above.");
   // Owner, 2026-11-26: each contract with its open P&L, and under it the accounts holding it.
   const byContract = {};
@@ -4875,7 +4878,9 @@ document.querySelector("#trades-account-form")?.addEventListener("submit", async
   const form = event.target;
   const account = form.account.value.trim();
   const balance = form.balance.value === "" ? null : Number(form.balance.value);
-  const saved = await tradesAccountCall("/api/script-trades/accounts", { account, balance, scripts: form.scripts.value.trim() });
+  const fee = form.fee && form.fee.value !== "" ? Number(form.fee.value) : null;
+  const fee_micro = form.fee_micro && form.fee_micro.value !== "" ? Number(form.fee_micro.value) : null;
+  const saved = await tradesAccountCall("/api/script-trades/accounts", { account, balance, scripts: form.scripts.value.trim(), fee, fee_micro });
   if (saved) {
     form.reset();
     const note = document.querySelector("#trades-account-note");
