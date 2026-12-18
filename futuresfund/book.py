@@ -735,12 +735,12 @@ def _arm_levels(book: dict) -> None:
 
 ACCEPTANCE_GOALS = ("win_rate", "profit_factor", "min_profit", "min_trades")
 ACCEPTANCE_FLAGS = ("use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate",
-                    "use_bracket", "use_stop_cap", "use_realised", "use_shape")
+                    "use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days")
 # The one-shot boxes (owner, 2026-12-18). A save that leaves one of these out keeps its saved state, the way the
 # win-rate box does, so an older page that sends only the five boxes above does not switch them off.
-SHAPE_FLAGS = ("use_bracket", "use_stop_cap", "use_realised", "use_shape")
+SHAPE_FLAGS = ("use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days")
 # Their numbers, each with the lowest and highest value a save may set.
-SHAPE_NUMBERS = {"bracket": (1.0, 100.0), "stop_cap": (1.0, 100_000.0), "realised": (0.0, 100.0)}
+SHAPE_NUMBERS = {"bracket": (1.0, 100.0), "stop_cap": (1.0, 100_000.0), "realised": (0.0, 100.0), "active_days": (0.0, 100.0)}
 _GOAL_FLAG = {
     "win_rate": "use_win_rate",
     "profit_factor": "use_factor",
@@ -786,6 +786,9 @@ ACCEPTANCE_DEFAULTS = {
     "realised": 1.7,           # the average win at least this many times the average loss
     "use_realised": True,
     "use_shape": True,         # at most two windows, two entries a window, three a day, no retry after a win
+    # Trades on at least this percent of the trading days (owner, 2026-12-18: "at least 2 out of 5 days a week").
+    "active_days": 40.0,
+    "use_active_days": True,
     "micro_commission": 1.0,   # dollars a side for one micro
     "risk_cap": 5000.0,        # the most one trade may be set to lose, at the solved size
     "max_fall": 25000.0,       # the deepest drawdown a result may have, at the solved size

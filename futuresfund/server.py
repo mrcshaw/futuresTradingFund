@@ -335,6 +335,9 @@ class StrategyAcceptance(BaseModel):
     realised: float | None = None
     use_realised: bool | None = None
     use_shape: bool | None = None
+    # Trades on at least this percent of the trading days (owner, 2026-12-18: at least 2 of every 5).
+    active_days: float | None = None
+    use_active_days: bool | None = None
 
 
 @app.post("/api/strategy-acceptance")

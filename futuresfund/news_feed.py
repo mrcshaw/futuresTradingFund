@@ -14,8 +14,14 @@ Every poll:
 - The desk's own 1-minute alert candles give the move in NQ, ES and GC 5, 15 and 30 minutes after each story, as points
   and as a multiple of a normal 15-minute move. A 5-minute move four times the normal size is a big move, with the
   stories from the 15 minutes before it.
-- High-impact stories, big moves, and the 15 minutes before a high-impact US calendar event are posted to headquarters
-  and emailed to the Market news addresses on the Notifications page.
+- Only what really moved the market is posted to headquarters and emailed to the Market news addresses on the
+  Notifications page (owner, 2026-12-18: "there are way too many ... only really large moves, not every move", and news
+  "when the news affects the market in a large way, not every small news"): a move at least EMAIL_MOVE_SHARE of that
+  market's normal day range and EMAIL_MOVE_X times a normal 5-minute move, moves in NQ, ES and gold within 15 minutes of
+  each other as one email; and a story whose market moved at least EMAIL_NEWS_SHARE of a normal day range within 30
+  minutes of it. At most EMAILS_A_DAY of each a day. The page still lists every story, move and calendar event, and the
+  15 minutes before a high-impact US calendar event are posted to headquarters, not emailed. On 15 to 18 December 2026
+  the old rule (every move four times the normal 5-minute size) sent 152 move emails; this one sends 6.
 Nothing here places an order.
 """
 
@@ -43,6 +49,14 @@ ALERT_SCORE = 8.0              # a story at or above this is posted and emailed 
 FRESH_SECONDS = 20 * 60        # and only while it is news: published in the last 20 minutes
 BIG_MOVE = 4.0                 # a 5-minute move this many times the normal size is a big move
 CALENDAR_WARN_SECONDS = 15 * 60
+EMAIL_MOVE_X = 8.0             # an emailed move is at least this many times a normal 5-minute move
+EMAIL_MOVE_SHARE = 0.35        # and at least this share of the market's normal day-session range
+EMAIL_NEWS_SCORE = 6.0         # a story worth watching for its reaction (the page still scores every story)
+EMAIL_NEWS_SHARE = 0.25        # an emailed story moved its market at least this share of a normal day range in 30 minutes
+EMAIL_NEWS_WAIT = 60 * 60      # a story is emailed only within this long of its first appearance
+EMAILS_A_DAY = 2               # at most this many move emails and this many news emails a New York day
+GROUP_SECONDS = 15 * 60        # moves in several markets this close together are one email
+DAY_RANGE_SESSIONS = 20        # the normal day range is the median of this many day sessions
 SAME_STORY = 0.5               # word overlap at which two headlines are one story
 _GOOGLE = "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q="
 
@@ -363,33 +377,127 @@ def _move_words(moves: dict) -> str:
     return "; ".join(parts)
 
 
-def alerts(state: dict, now: float, board=None) -> list[str]:
-    """Post and email what has not been sent yet: stories at or above ALERT_SCORE, big moves, and the 15 minutes
-    before a high-impact US event. Returns the subjects sent."""
+def day_range(rows: list, until: float | None = None) -> float | None:
+    """The normal day-session range of a market: the median high-to-low of its last DAY_RANGE_SESSIONS day sessions
+    (09:30 to 16:00 New York) in the 1-minute candles, before `until`. None with fewer than five sessions."""
+    highs: dict = {}
+    for stamp, high, low, _close in rows:
+        if until is not None and stamp >= until:
+            break
+        when = datetime.fromtimestamp(stamp, ET)
+        minute = when.hour * 60 + when.minute
+        if when.weekday() >= 5 or not (570 <= minute < 960):
+            continue
+        day = when.date()
+        top, bottom = highs.get(day, (high, low))
+        highs[day] = (max(top, high), min(bottom, low))
+    ranges = [top - bottom for _day, (top, bottom) in sorted(highs.items())[-DAY_RANGE_SESSIONS:] if top > bottom]
+    return statistics.median(ranges) if len(ranges) >= 5 else None
+
+
+def _day_key(stamp: float) -> str:
+    return datetime.fromtimestamp(stamp, ET).strftime("%Y-%m-%d")
+
+
+def _room(state: dict, kind: str, now: float) -> bool:
+    """Whether another email of this kind may go out today (EMAILS_A_DAY)."""
+    count = (state.get("emailed") or {}).get(_day_key(now), {}).get(kind, 0)
+    return count < EMAILS_A_DAY
+
+
+def _count(state: dict, kind: str, now: float) -> None:
+    emailed = state.get("emailed") or {}
+    today = _day_key(now)
+    emailed = {day: kinds for day, kinds in emailed.items() if day >= _day_key(now - 7 * 86400)}
+    emailed.setdefault(today, {})
+    emailed[today][kind] = emailed[today].get(kind, 0) + 1
+    state["emailed"] = emailed
+
+
+def large_move(move: dict, ranges: dict) -> bool:
+    """A move worth an email: EMAIL_MOVE_X times a normal 5-minute move and EMAIL_MOVE_SHARE of a normal day range."""
+    normal = ranges.get(move.get("root"))
+    return bool(normal) and float(move.get("x") or 0) >= EMAIL_MOVE_X and abs(float(move.get("points") or 0)) >= EMAIL_MOVE_SHARE * normal
+
+
+def news_moved(story: dict, ranges: dict) -> list[str]:
+    """The markets a story moved at least EMAIL_NEWS_SHARE of a normal day range within 30 minutes, with the move."""
+    out = []
+    for root in ROOTS:
+        normal = ranges.get(root)
+        after = (story.get("moves") or {}).get(root) or {}
+        if not normal:
+            continue
+        biggest = max((abs(float((after.get(span) or {}).get("points") or 0)), span) for span in ("5", "15", "30"))
+        if biggest[0] >= EMAIL_NEWS_SHARE * normal:
+            point = after[biggest[1]]["points"]
+            out.append(f"{root} {point:+.2f} in {biggest[1]} min ({biggest[0] / normal:.0%} of a normal day)")
+    return out
+
+
+def alerts(state: dict, now: float, board=None, rows: dict | None = None) -> list[str]:
+    """Post and email only what really moved the market: large moves (one email for moves in several markets at once)
+    and stories the market moved a large way on, at most EMAILS_A_DAY of each a day. The 15 minutes before a
+    high-impact US event are posted to headquarters, not emailed. Returns the subjects sent."""
     sent = set(state.get("alerted") or [])
     subjects = []
+    if rows is None:
+        rows = {root: candles(root) for root in ROOTS}
+    ranges = {root: day_range(rows.get(root) or [], now) for root in ROOTS}
+    # Large moves, oldest first, grouped when they start within GROUP_SECONDS of each other.
+    fresh = [m for m in state.get("moves") or [] if f"move:{m['root']}:{int(m['start'])}" not in sent and now - float(m["end"]) <= 1800]
+    groups: list[list[dict]] = []
+    for move in sorted(fresh, key=lambda m: float(m["start"])):
+        if not large_move(move, ranges):
+            continue
+        if groups and float(move["start"]) - float(groups[-1][0]["start"]) <= GROUP_SECONDS:
+            groups[-1].append(move)
+        else:
+            groups.append([move])
+    for group in groups:
+        keys = [f"move:{m['root']}:{int(m['start'])}" for m in group]
+        # A market that joins a move already emailed in the last GROUP_SECONDS is part of that email.
+        recent = [k for k in sent if k.startswith("move:") and 0 <= float(group[0]["start"]) - int(k.rsplit(":", 1)[1]) <= GROUP_SECONDS]
+        sent.update(keys)
+        if recent or not _room(state, "move", now):
+            continue
+        lead = max(group, key=lambda m: abs(float(m["points"])) / (ranges.get(m["root"]) or 1))
+        stories = []
+        for m in group:
+            for story in m.get("stories") or []:
+                if story["title"] not in [s["title"] for s in stories]:
+                    stories.append(story)
+        news = "; ".join(f"{s['title']} ({', '.join(s['sources'])})" for s in stories[:5]) or "no story found in the 15 minutes before it"
+        parts = [f"{m['root']} {float(m['points']):+.2f} points ({abs(float(m['points'])) / ranges[m['root']]:.0%} of a normal day, {m['x']}x a normal 5 minutes)" for m in group]
+        subject = f"Large move: {lead['root']} {float(lead['points']):+.2f} points ({abs(float(lead['points'])) / ranges[lead['root']]:.0%} of a normal day)"
+        body = (f"From {_et(min(float(m['start']) for m in group))} to {_et(max(float(m['end']) for m in group))}: " + "; ".join(parts)
+                + f".\n\nNews before it: {news}")
+        _post(board, f"{subject}. {'; '.join(parts)}. News before it: {news}")
+        _email(subject, body)
+        _count(state, "move", now)
+        subjects.append(subject)
+    # News the market moved on.
     for story in state.get("stories") or []:
         key = f"story:{story['id']}"
-        if story.get("score", 0) < ALERT_SCORE or key in sent or now - float(story["first"]) > FRESH_SECONDS:
+        first = float(story["first"])
+        if key in sent or story.get("score", 0) < EMAIL_NEWS_SCORE or now - first > EMAIL_NEWS_WAIT:
+            continue
+        moved = news_moved(story, ranges)
+        if not moved:
             continue
         sent.add(key)
-        subject = f"Market news {story['score']}/10 ({', '.join(story['markets']) or 'markets'}): {story['title'][:90]}"
-        body = (f"{story['title']}\n\n{_et(float(story['first']))} · {', '.join(story['sources'])} · topics: {', '.join(story['topics'])}\n"
-                f"{story.get('link') or ''}\n\nThe Market news page shows the move in NQ, ES and GC after it.")
-        _post(board, f"Market news, impact {story['score']}/10 for {', '.join(story['markets'])}: {story['title']} ({', '.join(story['sources'])})")
-        _email(subject, body)
-        subjects.append(subject)
-    for move in state.get("moves") or []:
-        key = f"move:{move['root']}:{int(move['start'])}"
-        if key in sent or now - float(move["end"]) > 1800:
+        # A large move already emailed from the 15 minutes before the story to 45 minutes after it carries the story.
+        covered = any(k.startswith("move:") and -GROUP_SECONDS <= int(k.rsplit(":", 1)[1]) - first <= 45 * 60 for k in sent)
+        if covered or not _room(state, "news", now):
             continue
-        sent.add(key)
-        news = "; ".join(f"{s['title']} ({', '.join(s['sources'])})" for s in move.get("stories") or []) or "no story found in the 15 minutes before it"
-        subject = f"Big move: {move['root']} {move['points']:+.2f} points in 5 minutes ({move['x']}x normal)"
-        body = f"{move['root']} moved {move['points']:+.2f} points from {_et(move['start'])} to {_et(move['end'])}, {move['x']} times a normal 5-minute move.\n\nNews before it: {news}"
-        _post(board, f"{subject}. News before it: {news}")
+        subject = f"News moved the market: {story['title'][:90]}"
+        body = (f"{story['title']}\n\n{_et(first)} · {', '.join(story['sources'])} · topics: {', '.join(story['topics'])}\n"
+                f"{story.get('link') or ''}\n\nAfter it: {'; '.join(moved)}.")
+        _post(board, f"News moved the market: {story['title']} ({', '.join(story['sources'])}). After it: {'; '.join(moved)}.")
         _email(subject, body)
+        _count(state, "news", now)
         subjects.append(subject)
+    # Coming high-impact US events: a headquarters post only.
     for event in state.get("calendar") or []:
         when = event.get("time")
         key = f"event:{event['title']}:{when}"
@@ -397,10 +505,7 @@ def alerts(state: dict, now: float, board=None) -> list[str]:
             continue
         sent.add(key)
         detail = ", ".join(f"{k} {event[k]}" for k in ("forecast", "previous") if event.get(k))
-        subject = f"In {int((when - now) // 60)} minutes: {event['title']} ({_et(when)})"
-        _post(board, f"High-impact US event {subject}{'; ' + detail if detail else ''}. Expect a fast move in NQ, ES and GC.")
-        _email(subject, f"{event['title']} at {_et(when)}.{' ' + detail + '.' if detail else ''}\n\nExpect a fast move in NQ, ES and GC.")
-        subjects.append(subject)
+        _post(board, f"High-impact US event in {int((when - now) // 60)} minutes: {event['title']} ({_et(when)}){'; ' + detail if detail else ''}. Expect a fast move in NQ, ES and GC.")
     state["alerted"] = sorted(sent)[-3000:]
     return subjects
 
@@ -461,7 +566,7 @@ def poll(board=None, get=None, now: float | None = None) -> dict:
                 moves.append(move)
         state["moves"] = sorted(moves, key=lambda m: -float(m["start"]))[:200]
         state["polled_at"] = now
-        alerts(state, now, board)
+        alerts(state, now, board, rows)
         _save(state)
         return state
 

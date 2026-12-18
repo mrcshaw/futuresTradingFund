@@ -80,6 +80,7 @@ const MISS_TEXT = {
   bracket: "Target under the bracket times the stop",
   stop_cap: "Stop above the cap",
   realised: "Average win too small for the average loss",
+  active_days: "Trades on too few days",
   windows: "More windows than allowed, or an entry outside them",
   per_window: "Too many entries in one window",
   per_day: "Too many entries in one day",

@@ -47,7 +47,8 @@ GOAL = (
     "The goal on the last 365 days: at most two windows a day with at most two entries each (one entry, one retry only "
     "after a stop) and three a day; the stop never above $1,000 on one full-size contract ($100 on a micro); the target at "
     "least 2.0 times the stop, both fixed when the order is placed; the average win at least 1.7 times the average loss; "
-    "at least 43% of trades won (break-even at 2-to-1 is 33%); profit above zero; at least 150 trades a year. The "
+    "at least 43% of trades won (break-even at 2-to-1 is 33%); profit above zero; at least 150 trades a year, with a "
+    "trade on at least 2 of every 5 trading days (a strategy that waits for a rare setup does not pass). The "
     "owner's Final (09:30, NQ 5-minute chart) makes 44% and about +$50k a year; the Final plus the 18:00 evening pull 45% "
     "and about +$70k."
 )

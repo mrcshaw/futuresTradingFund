@@ -286,7 +286,7 @@ class PageTextTests(unittest.TestCase):
         self.assertIn("#library-table th.sorted", self.css)
         self.assertIn("#untested-table th.sorted", self.css)
         self.assertIn("styles.css?v=101", self.html)
-        self.assertIn("app.js?v=224", self.html)
+        self.assertIn("app.js?v=225", self.html)
         self.assertIn("workflow.js?v=20", self.html)
 
     def test_the_page_fetches_the_new_routes_and_marks_the_sorted_heading(self):

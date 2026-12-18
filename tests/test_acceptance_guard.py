@@ -84,14 +84,14 @@ class DefaultTests(unittest.TestCase):
         self.assertEqual({k: found[k] for k in ("min_profit", "min_profit_micro", "profit_factor", "win_rate", "use_win_rate",
                                                  "min_trades", "risk_cap", "max_fall", "drawdown_times", "use_profit", "use_factor",
                                                  "bracket", "use_bracket", "stop_cap", "use_stop_cap", "realised", "use_realised",
-                                                 "use_shape")},
+                                                 "use_shape", "active_days", "use_active_days")},
                          {"min_profit": 100000.0, "min_profit_micro": 10000.0, "profit_factor": 1.3, "win_rate": 43.0,
                           "use_win_rate": True, "min_trades": 150, "risk_cap": 5000.0, "max_fall": 25000.0,
                           "drawdown_times": 4.0, "use_profit": False, "use_factor": False,
                           "bracket": 2.0, "use_bracket": True, "stop_cap": 1000.0, "use_stop_cap": True,
-                          "realised": 1.7, "use_realised": True, "use_shape": True})
+                          "realised": 1.7, "use_realised": True, "use_shape": True, "active_days": 40.0, "use_active_days": True})
         self.assertEqual(book.ACCEPTANCE_FLAGS, ("use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate",
-                                                 "use_bracket", "use_stop_cap", "use_realised", "use_shape"))
+                                                 "use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days"))
 
     def test_the_guard_names_the_one_shot_boxes_when_it_puts_them_back(self):
         words = guard._words({**OWNER, "bracket": 2.0, "use_bracket": True, "stop_cap": 1000.0, "use_stop_cap": True,

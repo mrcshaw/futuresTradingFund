@@ -39,5 +39,5 @@ _book.ACCEPTANCE_DEFAULTS.update({
     "min_profit": 3_000.0, "profit_factor": 1.1, "win_rate": 0.0, "min_trades": 50, "use_win_rate": False,
     "use_profit": True, "use_factor": True,
     "risk_cap": 500.0, "max_fall": 1000.0, "min_profit_micro": 300.0, "drawdown_times": 0.0,
-    "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False,
+    "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False, "use_active_days": False,
 })

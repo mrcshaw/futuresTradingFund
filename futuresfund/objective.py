@@ -61,6 +61,9 @@ PER_DAY_MAX = 3
 BRACKET_MIN = 2.0
 STOP_CEILING = 1000.0
 REALISED_MIN = 1.7
+# The share of the window's sessions with at least one entry (owner, 2026-12-18: 'there needs to be trades made daily or
+# close to it ... at least 2 out of 5 days a week on average'), as a percent.
+ACTIVE_DAYS_MIN = 40.0
 MICRO_STOP_SHARE = 0.1    # a micro chart's stop ceiling is a tenth of the full-size one
 
 TIER_NONE = 0             # error, no trades, or nothing measured
@@ -261,6 +264,7 @@ def stage_bars(days: int | None = None, limits: dict | None = None) -> dict:
     bracket = _box_number(limits, "bracket", BRACKET_MIN)
     stop_cap = _box_number(limits, "stop_cap", STOP_CEILING)
     realised = _box_number(limits, "realised", REALISED_MIN)
+    active_days = _box_number(limits, "active_days", ACTIVE_DAYS_MIN)
     return {
         "days": 365 if days is None else int(days),
         "name": stage_name(days),
@@ -304,6 +308,8 @@ def stage_bars(days: int | None = None, limits: dict | None = None) -> dict:
         "use_realised": bool(limits.get("use_realised")),
         "realised": realised,
         "use_shape": bool(limits.get("use_shape")),
+        "use_active_days": bool(limits.get("use_active_days")),
+        "active_days": active_days,
         "windows_max": WINDOWS_MAX,
         "per_window_max": PER_WINDOW_MAX,
         "per_day_max": PER_DAY_MAX,
@@ -371,6 +377,8 @@ def _shape_bar_words(bars: dict) -> list[str]:
         )
     if bars.get("use_realised"):
         parts.append(f"an average win at least {bars['realised']:g} times the average loss")
+    if bars.get("use_active_days"):
+        parts.append(f"trades on at least {bars['active_days']:g} percent of the trading days (2 of 5 days is 40)")
     if bars.get("use_shape"):
         parts.append(
             f"at most {WINDOWS_MAX} trading windows a day, {PER_WINDOW_MAX} entries in a window, "
@@ -1537,6 +1545,7 @@ def shape_misses(row: dict | None, bars: dict) -> dict:
       per_window  (shape box on) more than PER_WINDOW_MAX entries in one window on one trading day
       per_day     (shape box on) more than PER_DAY_MAX entries on one trading day
       retry       (shape box on) a second entry in a window on a day after that window's first trade won
+      active_days (trading days box on) entries on fewer than `active_days` percent of the window's sessions
       holes       day sessions missing from the bars of the window tested (always on)
 
     The shape rules read row["shape"], measured by the engine from the trade list (trade_shape.shape_of).
@@ -1574,10 +1583,26 @@ def shape_misses(row: dict | None, bars: dict) -> dict:
         retries = int(_number_or_none(shape.get("retries_after_win")) or 0)
         if retries > 0:
             missed["retry"] = retries
+    share = active_share(row)
+    if bars.get("use_active_days") and share is not None and share < float(bars["active_days"]) - 1e-9:
+        missed["active_days"] = round(share, 1)
     holes = _number_or_none(row.get("holes"))
     if holes is not None and holes > 0:
         missed["holes"] = int(holes)
     return missed
+
+
+def active_share(row: dict | None) -> float | None:
+    """The percent of the window's sessions on which the run entered at least once: the shape's trading days over the
+    sessions the run covered (row["days"]). None when either is missing, so an older row is not judged on it."""
+    if not isinstance(row, dict):
+        return None
+    shape = row.get("shape") if isinstance(row.get("shape"), dict) else {}
+    traded = _number_or_none(shape.get("days"))
+    sessions = _number_or_none(row.get("days"))
+    if traded is None or not sessions or sessions <= 0:
+        return None
+    return min(100.0, 100.0 * float(traded) / float(sessions))
 
 
 def trade_loss_ok(row: dict | None, cap: float | None = None, limits: dict | None = None) -> bool:
@@ -2122,6 +2147,11 @@ def _shape_lines(missed: dict, best: dict, bars: dict) -> list[str]:
             f"The library keeps an average win at least {bars['realised']:g} times the average loss. "
             f"This run's average win is {float(missed['realised']):g} times its average loss, {ending}"
         )
+    if "active_days" in missed:
+        lines.append(
+            f"The library keeps strategies that trade on at least {bars['active_days']:g} percent of the trading days "
+            f"(2 of every 5). This run traded on {float(missed['active_days']):g} percent of them, {ending}"
+        )
     if "windows" in missed:
         windows = shape.get("windows") if isinstance(shape.get("windows"), list) else []
         outside = int(_number_or_none(shape.get("outside_window")) or 0)
@@ -2183,6 +2213,7 @@ MISS_NAMES = {
     "per_day": "too many entries in a day",
     "retry": "a retry after a win",
     "holes": "a data hole in the window",
+    "active_days": "trades on too few days",
 }
 
 

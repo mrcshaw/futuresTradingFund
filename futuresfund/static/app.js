@@ -1810,8 +1810,8 @@ function renderAccountRules() {
 
 // The numbers and the boxes of the acceptance form, in the names book.strategy_acceptance saves them under.
 // The bracket, the stop cap, the realised ratio and the shape box are the one-shot 2-to-1 rules (owner, 2026-12-18).
-const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros", "bracket", "stop_cap", "realised"];
-const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate", "use_bracket", "use_stop_cap", "use_realised", "use_shape"];
+const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros", "bracket", "stop_cap", "realised", "active_days"];
+const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate", "use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days"];
 
 function acceptanceStamp(rules) {
   return [...ACCEPTANCE_NUMBERS, ...ACCEPTANCE_BOXES].map((name) => rules[name]).join("|");
@@ -1939,6 +1939,7 @@ function renderAcceptancePace(form) {
     ["Bracket", same(form.use_bracket?.checked ? `the target at least ${Number.isFinite(Number(form.bracket?.value)) ? Number(form.bracket.value) : "—"} times the stop, both fixed when the order is placed` : "Box off")],
     ["Stop cap", same(form.use_stop_cap?.checked ? `no stop above ${Number.isFinite(Number(form.stop_cap?.value)) ? wholeDollars(form.stop_cap.value) : "—"} on one full-size contract, a tenth on a micro` : "Box off")],
     ["Realised ratio", same(form.use_realised?.checked ? `the average win at least ${Number.isFinite(Number(form.realised?.value)) ? Number(form.realised.value) : "—"} times the average loss` : "Box off")],
+    ["Trading days", same(form.use_active_days?.checked ? `entries on at least ${Number.isFinite(Number(form.active_days?.value)) ? Number(form.active_days.value) : "—"}% of the trading days (40 is 2 of every 5)` : "Box off")],
     ["Shape", same(form.use_shape?.checked ? "at most two windows, two entries in a window on one day, three a day, no second entry in a window after its first trade won, no data hole inside the window" : "Box off")],
   ];
   if (Number.isFinite(weeksDown) && weeksDown > 0) {
@@ -3823,6 +3824,7 @@ function acceptanceSaved(rules) {
   if (rules.use_bracket && rules.bracket != null) on.push(`its target is at least ${rules.bracket} times its stop`);
   if (rules.use_stop_cap && rules.stop_cap != null) on.push(`no stop is above ${wholeDollars(rules.stop_cap)} on a full-size contract`);
   if (rules.use_realised && rules.realised != null) on.push(`its average win is at least ${rules.realised} times its average loss`);
+  if (rules.use_active_days && rules.active_days != null) on.push(`it trades on at least ${rules.active_days}% of the trading days`);
   if (rules.use_shape) on.push("it keeps the shape: at most two windows, two entries a window, three a day, no retry after a win");
   const size = rules.max_micros != null
     ? ` The dollars are at the solved size, at most ${rules.max_micros} micros${rules.micro_commission == null ? "" : ` at ${money(rules.micro_commission)} a side`}.`

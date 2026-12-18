@@ -304,9 +304,9 @@ class BookTests(unittest.TestCase):
     def test_a_book_saved_before_the_change_reads_the_new_keys_from_the_defaults(self):
         limits = book.strategy_acceptance({"strategy_acceptance": {"min_profit": 6000.0, "profit_factor": 1.1, "min_trades": 50}})
         self.assertEqual((limits["bracket"], limits["stop_cap"], limits["realised"]), (2.0, 1000.0, 1.7))
-        for name in ("use_bracket", "use_stop_cap", "use_realised", "use_shape"):
+        for name in ("use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days"):
             self.assertIs(limits[name], bool(book.ACCEPTANCE_DEFAULTS[name]))
-        self.assertEqual(book.SHAPE_FLAGS, ("use_bracket", "use_stop_cap", "use_realised", "use_shape"))
+        self.assertEqual(book.SHAPE_FLAGS, ("use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days"))
         for name in book.SHAPE_FLAGS:
             self.assertIn(name, book.ACCEPTANCE_FLAGS)
 
@@ -315,7 +315,7 @@ class BookTests(unittest.TestCase):
 
         sent = {**NEEDED, "win_rate": 43, "use_win_rate": True, "use_drawdown": True, "use_trades": True, "use_profit": False,
                 "use_factor": False, "bracket": 2.5, "use_bracket": True, "stop_cap": 800, "use_stop_cap": True, "realised": 2.0,
-                "use_realised": True, "use_shape": True}
+                "use_realised": True, "use_shape": True, "use_active_days": True}
         saved = book.save_strategy_acceptance(sent)
         self.assertEqual((saved["bracket"], saved["stop_cap"], saved["realised"]), (2.5, 800.0, 2.0))
         self.assertEqual({name: saved[name] for name in book.SHAPE_FLAGS}, {name: True for name in book.SHAPE_FLAGS})
@@ -330,8 +330,8 @@ class BookTests(unittest.TestCase):
 
     def test_a_save_that_leaves_the_new_keys_out_keeps_the_saved_ones(self):
         book.save_strategy_acceptance({**NEEDED, "bracket": 2.5, "stop_cap": 800, "realised": 2.0, "use_bracket": True, "use_stop_cap": True,
-                                       "use_realised": True, "use_shape": True, "use_drawdown": True, "use_trades": True, "use_profit": True,
-                                       "use_factor": True})
+                                       "use_realised": True, "use_shape": True, "use_active_days": True, "use_drawdown": True,
+                                       "use_trades": True, "use_profit": True, "use_factor": True})
         # Only the three needed numbers: everything of the one-shot profile stays.
         saved = book.save_strategy_acceptance(dict(NEEDED))
         self.assertEqual((saved["bracket"], saved["stop_cap"], saved["realised"]), (2.5, 800.0, 2.0))

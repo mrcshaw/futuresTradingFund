@@ -148,7 +148,8 @@ def _words(values: dict | None) -> str:
     keys = ("min_profit", "use_profit", "profit_factor", "use_factor", "win_rate", "use_win_rate", "min_trades", "risk_cap",
             "max_fall", "drawdown_times",
             # The one-shot boxes (owner, 2026-12-18).
-            "bracket", "use_bracket", "stop_cap", "use_stop_cap", "realised", "use_realised", "use_shape")
+            "bracket", "use_bracket", "stop_cap", "use_stop_cap", "realised", "use_realised", "use_shape",
+            "active_days", "use_active_days")
     return ", ".join(f"{k} {values.get(k)}" for k in keys)
 
 

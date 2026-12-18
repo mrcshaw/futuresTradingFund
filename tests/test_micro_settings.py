@@ -48,7 +48,7 @@ class DefaultTests(_TempBook):
             **SIZING, "min_profit_micro": 300.0, "drawdown_times": 0.0,
             # The one-shot boxes (owner, 2026-12-18) are off in the tests' fixture (tests/__init__.py); their numbers are the desk's.
             "bracket": 2.0, "use_bracket": False, "stop_cap": 1000.0, "use_stop_cap": False, "realised": 1.7, "use_realised": False,
-            "use_shape": False,
+            "use_shape": False, "active_days": 40.0, "use_active_days": False,
             # Nothing saved reads the defaults, and the defaults are the current profile (book.ACCEPTANCE_PROFILE).
             "profile": "one-shot-2to1",
         })
@@ -175,7 +175,7 @@ class SaveTests(_TempBook):
         self.assertEqual(
             {name: saved[name] for name in book.ACCEPTANCE_FLAGS},
             {"use_drawdown": True, "use_trades": True, "use_profit": True, "use_factor": True, "use_win_rate": False,
-             "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False},
+             "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False, "use_active_days": False},
         )
         saved = book.save_strategy_acceptance({**NEEDED, "use_drawdown": False, "use_trades": True, "use_profit": False, "use_factor": True})
         self.assertEqual((saved["use_drawdown"], saved["use_trades"], saved["use_profit"], saved["use_factor"]), (False, True, False, True))
@@ -323,7 +323,7 @@ class RouteTests(_TempBook):
         self.assertEqual(
             {name: saved[name] for name in book.ACCEPTANCE_FLAGS},
             {"use_drawdown": True, "use_trades": True, "use_profit": True, "use_factor": True, "use_win_rate": False,
-             "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False},
+             "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False, "use_active_days": False},
         )
 
     def test_a_bad_number_is_answered_with_400_and_the_sentence(self):

@@ -878,6 +878,10 @@
             <input name="realised" type="number" min="0.1" max="10" step="any" value="1.7" required aria-label="The average win at least this many times the average loss" />
           </div>
           <div class="rule">
+            <label class="rule-name" title="The share of the trading days with at least one entry: 40 is 2 of every 5 days"><input name="use_active_days" type="checkbox" checked /> Trades on at least this % of the days</label>
+            <input name="active_days" type="number" min="0" max="100" step="5" value="40" required aria-label="The percent of the trading days with at least one entry" />
+          </div>
+          <div class="rule">
             <label class="rule-name" title="At most two windows a day, two entries in a window, three a day, no second entry in a window on a day after its first trade won, and no data hole inside the window tested"><input name="use_shape" type="checkbox" checked /> Shape: two windows, two entries a window, three a day</label>
             <small class="rule-pace">One entry and one retry after a stop in each window; never a retry after a win.</small>
           </div>
@@ -1237,6 +1241,6 @@
   </div>
   <div id="agent-tip" class="agent-tip" hidden></div>
   <script type="module" src="/static/workflow.js?v=20"></script>
-  <script type="module" src="/static/app.js?v=224"></script>
+  <script type="module" src="/static/app.js?v=225"></script>
 </body>
 </html>

@@ -205,8 +205,8 @@ class AcceptanceFormTests(unittest.TestCase):
     def test_the_save_sends_the_seven_numbers_and_the_four_boxes(self):
         # The win rate is back on the form (owner, 2026-11-13).
         # The bracket, the stop cap, the realised ratio and the shape box joined on 2026-12-18 (the one-shot 2-to-1 rules).
-        self.assertIn('const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros", "bracket", "stop_cap", "realised"];', self.app)
-        self.assertIn('const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate", "use_bracket", "use_stop_cap", "use_realised", "use_shape"];', self.app)
+        self.assertIn('const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros", "bracket", "stop_cap", "realised", "active_days"];', self.app)
+        self.assertIn('const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate", "use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days"];', self.app)
         page = (STATIC / "index.html").read_text(encoding="utf-8")
         self.assertIn('<input name="win_rate" type="number"', page)
         self.assertIn('<input name="use_win_rate" type="checkbox"', page)

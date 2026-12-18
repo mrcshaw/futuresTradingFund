@@ -82,22 +82,75 @@ class NewsFeedTests(unittest.TestCase):
         self.assertLess(moves[0]["points"], -100)
         self.assertIsNone(nf.reaction(FOMC + 10 * 86400, rows))                 # no candle then
 
-    def test_alerts_go_once_for_a_story_a_move_and_a_coming_event(self):
+    # Normal day ranges for the alert tests: the test passes them as one-number "rows" and day_range reads them back.
+    RANGES = {"NQ": [400.0], "ES": [80.0], "GC": [100.0]}
+
+    def _alerts(self, state, now, board=None):
         sent = []
-        state = {
-            "stories": [{"id": "a", "title": "Fed hikes rates", "first": FOMC, "sources": ["Reuters"], "topics": ["Fed"],
-                         "markets": ["NQ", "ES", "GC"], "score": 8.5}],
-            "moves": [{"root": "NQ", "start": FOMC + 60, "end": FOMC + 360, "points": -150.0, "x": 9.0, "stories": []}],
-            "calendar": [{"title": "CPI m/m", "impact": "High", "time": FOMC + 600}],
-        }
-        with mock.patch.object(nf, "_email", lambda subject, body: sent.append(subject)):
-            first = nf.alerts(state, FOMC + 400)
-            again = nf.alerts(state, FOMC + 450)
-        self.assertEqual(len(first), 3)
-        self.assertEqual(again, [])
-        self.assertTrue(any(s.startswith("Market news 8.5/10") for s in sent))
-        self.assertTrue(any(s.startswith("Big move: NQ -150.00") for s in sent))
-        self.assertTrue(any(s.startswith("In 3 minutes: CPI m/m") for s in sent))
+        with mock.patch.object(nf, "_email", lambda subject, body: sent.append((subject, body))), \
+                mock.patch.object(nf, "day_range", lambda rows, until=None: rows[0] if rows else None):
+            subjects = nf.alerts(state, now, board, rows=self.RANGES)
+        return subjects, sent
+
+    def test_only_a_really_large_move_is_emailed_and_markets_at_once_are_one_email(self):
+        # Owner, 2026-12-18: "way too many ... there should be few, for only really large moves, not every move".
+        state = {"moves": [
+            {"root": "NQ", "start": FOMC + 60, "end": FOMC + 360, "points": -150.0, "x": 9.0, "stories": []},    # 38% of a day
+            {"root": "ES", "start": FOMC + 120, "end": FOMC + 420, "points": -30.0, "x": 9.5, "stories": []},     # 38%, same event
+            {"root": "GC", "start": FOMC + 60, "end": FOMC + 360, "points": 20.0, "x": 12.0, "stories": []},     # 20%: not large
+            {"root": "NQ", "start": FOMC + 3000, "end": FOMC + 3300, "points": -80.0, "x": 6.0, "stories": []},  # the old rule's kind
+        ]}
+        subjects, sent = self._alerts(state, FOMC + 500)
+        self.assertEqual(len(sent), 1)
+        self.assertTrue(subjects[0].startswith("Large move: NQ -150.00 points (38% of a normal day)"))
+        self.assertIn("ES -30.00 points", sent[0][1])
+        self.assertNotIn("GC", sent[0][1])
+        self.assertEqual(self._alerts(state, FOMC + 3400)[1], [], "a move is emailed once, and the small one never")
+
+    def test_at_most_two_move_emails_a_day(self):
+        state = {"moves": [{"root": "NQ", "start": FOMC + k * 3600, "end": FOMC + k * 3600 + 300, "points": -200.0, "x": 10.0,
+                            "stories": []} for k in range(3)]}
+        sent = []
+        for k in range(3):
+            sent += self._alerts(state, FOMC + k * 3600 + 400)[1]
+        self.assertEqual(len(sent), 2)
+
+    def test_news_is_emailed_only_when_the_market_moved_a_large_way(self):
+        # Owner, 2026-12-18: "I should get an email when the news affects the market in a large way, not every small news".
+        state = {"stories": [
+            {"id": "big", "title": "Fed hikes rates", "first": FOMC, "sources": ["Reuters"], "topics": ["Fed"], "markets": ["NQ"],
+             "score": 7.0, "moves": {"NQ": {"5": {"points": -40.0}, "15": {"points": -120.0}}}},                    # 30% of a day
+            {"id": "small", "title": "Fed speaker repeats the outlook", "first": FOMC, "sources": ["Reuters"], "topics": ["Fed"],
+             "markets": ["NQ"], "score": 8.5, "moves": {"NQ": {"15": {"points": -30.0}, "30": {"points": -20.0}}}},  # 8%
+        ], "calendar": [{"title": "CPI m/m", "impact": "High", "time": FOMC + 2000}]}
+        board = mock.Mock()
+        subjects, sent = self._alerts(state, FOMC + 1900, board)
+        self.assertEqual([s for s, _b in sent], ["News moved the market: Fed hikes rates"])
+        self.assertIn("NQ -120.00 in 15 min (30% of a normal day)", sent[0][1])
+        posts = [call.args[1] for call in board.post.call_args_list]
+        self.assertTrue(any(text.startswith("High-impact US event in 1 minutes: CPI m/m") for text in posts), "the warning is posted")
+        self.assertEqual(len(sent), 1, "the calendar warning is not emailed")
+
+    def test_a_story_behind_an_emailed_move_is_not_emailed_again(self):
+        state = {"moves": [{"root": "NQ", "start": FOMC + 60, "end": FOMC + 360, "points": -150.0, "x": 9.0,
+                            "stories": [{"title": "Fed hikes rates", "sources": ["Reuters"], "score": 7.0}]}],
+                 "stories": [{"id": "big", "title": "Fed hikes rates", "first": FOMC, "sources": ["Reuters"], "topics": ["Fed"],
+                              "markets": ["NQ"], "score": 7.0, "moves": {"NQ": {"15": {"points": -150.0}}}}]}
+        subjects, sent = self._alerts(state, FOMC + 900)
+        self.assertEqual(len(sent), 1)
+        self.assertTrue(subjects[0].startswith("Large move: NQ"))
+        self.assertIn("Fed hikes rates", sent[0][1])
+
+    def test_the_normal_day_range_is_the_median_day_session(self):
+        rows = []
+        day = 1796308200.0   # 2026-12-03 09:30 ET, a Thursday
+        for d, width in enumerate((100, 200, 300, 400, 500, 600, 700, 800, 900)):
+            start = day + d * 86400
+            for i in range(390):
+                rows.append((start + 60 * i, 25000.0 + width / 2 if i == 10 else 25000.0, 25000.0 - width / 2 if i == 20 else 25000.0, 25000.0))
+        # Saturday and Sunday (300 and 400) are skipped: the weekdays are 100, 200, 500, 600, 700, 800 and 900.
+        self.assertEqual(nf.day_range(rows), 600.0)
+        self.assertIsNone(nf.day_range(rows[:390 * 2]), "fewer than five sessions")
 
     def test_a_poll_reads_due_feeds_backs_off_a_refusal_and_saves(self):
         calls = []
