@@ -1790,7 +1790,7 @@ def _number_or_none(value):
         return None
 
 
-PROFIT_FLOOR_SHARE = 0.75   # $90,000 of the $120,000 box: under it no win rate is enough (owner, 2026-11-13)
+PROFIT_FLOOR_SHARE = 0.75   # three quarters of the profit box: under it no win rate is enough (owner, 2026-11-13)
 SCALE_TOP_WIN = 65.0        # the win rate a run at that floor needs
 
 

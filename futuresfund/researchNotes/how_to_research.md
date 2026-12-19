@@ -1,18 +1,16 @@
 This file is futuresfund/researchNotes/how_to_research.md.
 
-What a strategy must make (owner, 2026-11-12)
+What a strategy must make (owner, 2026-11-12; rewritten 2026-12-19)
 
 - Every number is in the dollars of the chart the script runs on, the way the TradingView Strategy Tester shows it. The owner converts a strategy to the micro himself.
-- A full-size chart (ES, NQ, YM, GC) needs at least $120,000 profit in one year, with at least 60 percent of the year's months making money (8 of 12 is 67 percent).
-- A micro chart (MES, MNQ, MYM, MGC, M2K) needs at least $12,000 profit in one year.
-- A sliding scale (owner, 2026-11-13): under that profit a strategy still passes with a higher win rate. At $120,000 it needs 47 percent winning trades; the lower the profit, the higher the win rate needed, up to 65 percent at $90,000. Under $90,000 ($9,000 on a micro chart) nothing passes.
-- The best run is the most profit with the lowest drawdown: runs are ranked by the profit less four times the drawdown, times the profit factor (owner, 2026-11-13): of two runs with the same profit, the one with the higher profit factor and the lower drawdown is better. Start from the stop with the best profit for its drawdown and keep raising the take profit while the profit grows; a $2,000 stop with a $12,500 take profit beat a $5,000 stop with a $10,000 take profit. The take profit climbs to $25,000 or how far an average session moves on the chart, whichever is lower. Do not simply push the stop and the take profit to their largest values to raise the profit; a big profit that comes with big losses is not as good. Push for consistency (at least 60 percent of the months making money) and a high win rate (at least 47 percent). Keep it simple.
-- The year's profit must be at least four times its drawdown, or it is not filed.
+- **The figures live in one place: the boxes on the strategy library page.** They are not written down here and they are not written down anywhere else. The owner types them on that page, `book.strategy_acceptance` reads them, `objective.stage_bars` pro-rates them to each window, and `objective.acceptance_misses` is the single check every table, filing, email and count reads its pass or fail from. `objective.acceptance_line` and `objective.stage_bars_text` write the current figures out as a sentence whenever a researcher or a post needs to state them. The page's own "What each test needs" table shows what the 7, 30 and 90-day tests need beside the year.
+- A figure typed into this file would be a second copy that drifts. This section used to carry one, and it said $120,000 a year, a profit factor above 1.6, 47 percent of the trades winning and a stop up to $5,000, while the boxes said something else entirely. If you want to know what a strategy must make, read the page or call `objective.acceptance_line()`. Nothing here overrides it.
+- The best run is the most profit with the lowest drawdown: runs are ranked by the profit less four times the drawdown, times the profit factor (owner, 2026-11-13): of two runs with the same profit, the one with the higher profit factor and the lower drawdown is better. Start from the stop with the best profit for its drawdown and keep raising the take profit while the profit grows; a $2,000 stop with a $12,500 take profit beat a $5,000 stop with a $10,000 take profit. The take profit climbs to how far an average session moves on the chart. Do not simply push the stop and the take profit to their largest values to raise the profit; a big profit that comes with big losses is not as good. Push for consistency and a high win rate. Keep it simple.
 
 Limit risk
 
 - The session is 18:00 to 16:00 New York. Flat the trade when the session ends.
-- Every trade has a dollar stop. On a full-size chart it starts at $500 with a $750 take profit, and the search works it up through $750, $1,000, $1,500, $2,000, $3,000 and $4,000 to $5,000 ($500 on one micro). It is never more than $5,000. The take profit always stays larger than the stop (owner, 2026-11-13): never try a stop bigger than the take profit. Even with a losing percentage, larger take profits make up for the losses. The take profit is never larger than how far an average session moves on the chart, the median high-to-low of a trading day over the last year (owner, 2026-12-14: a $39,000 take profit on SI never happens in a session and leaves the trade open to the close). Trades should finish inside the session.
+- Every trade has a dollar stop. On a full-size chart it starts at $500 with a $750 take profit and the search works it up, never past the stop ceiling box on the strategy library page ($1,000 on a full-size contract, $100 on a micro, as `objective.stage_bars` reports it). The take profit always stays larger than the stop (owner, 2026-11-13): never try a stop bigger than the take profit. Even with a losing percentage, larger take profits make up for the losses. The take profit is never larger than how far an average session moves on the chart, the median high-to-low of a trading day over the last year (owner, 2026-12-14: a $39,000 take profit on SI never happens in a session and leaves the trade open to the close). Trades should finish inside the session.
 - The open loss closes the trade when it reaches stop_dollars. No ATR stop.
 - A created script waits in draftStrategies while engine 4 develops it on the last year of the instrument and chart it was written for. It enters createdStrategies only after one run clears the acceptance. Only then does another chart use it.
 - A draft that never has a run clear the acceptance moves to unprovenStrategies. It is kept, and it is not tested again.
@@ -20,15 +18,14 @@ Limit risk
 
 What a result must show (one acceptance check, objective.acceptance_misses)
 
-- a profit above $120,000 a year on a full-size chart, or above $12,000 a year on a micro chart, pro-rated on the 7, 30 and 90-day tests;
-- on the year, at least 60 percent of the months making money;
-- a profit factor above 1.6;
-- on the year, a profit at least four times the drawdown;
-- at least 47 percent of the trades winning at $120,000, rising to 65 percent at $90,000 (the sliding scale);
-- at least the trades the window needs (the trade count box, pro-rated);
-- a stop on one trade at or under $5,000.
-- the biggest losing trade no bigger than the biggest winning trade.
-Every table, filing, email and count reads pass or fail from that one check.
+Every rule and every figure comes from the boxes on the strategy library page, pro-rated to the window by
+`objective.stage_bars`. Call `objective.acceptance_line()` to read today's, or look at that page. The rules it
+checks are: the profit, the fewest trades, the win rate, the profit factor, the drawdown, the risk on one trade,
+the bracket (the target against the stop), the stop ceiling, the realised ratio (the average win against the
+average loss), the share of days traded, the one-shot shape, and on a year the months that made money and the
+profit against the drawdown. The biggest losing trade must be no bigger than the biggest winning trade.
+
+Every table, filing, email and count reads pass or fail from that one check. Do not restate its figures here.
 
 Delta volume breakout first
 

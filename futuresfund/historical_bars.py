@@ -12,6 +12,11 @@ volume is not used, because that winner is not known until the session ends
 and it switches one session before TradingView.
 Quiet minutes are absent from the file. A higher timeframe bar is built from
 the minutes that did trade.
+
+An equities batch (XNAS.ITCH ohlcv-1m, QQQ and TQQQ) keeps every symbol in one
+file. A stock has no expiration, so there is nothing to roll: each instrument is
+stored in its own folder, chartData/qqq and chartData/tqqq, and that folder's
+series is that symbol's minutes. organize_stocks files such a download.
 """
 
 from __future__ import annotations
@@ -35,6 +40,20 @@ def product_of(symbol: str) -> str | None:
     head = str(symbol or "").split("-", 1)[0].strip().upper()
     match = _SYMBOL.match(head)
     return match.group(1) if match else None
+
+
+def belongs_to(symbol: str, root: str) -> bool:
+    """Is this symbol part of the root's series?
+
+    A futures outright belongs to its product: ESH2 to ES. A stock is its own
+    root and has no expiration: QQQ belongs to QQQ, TQQQ to TQQQ. The folders
+    chartData/qqq and chartData/tqqq each hold one instrument, so a stock root
+    has one symbol and its series is that symbol's minutes.
+    """
+    head = str(symbol or "").split("-", 1)[0].strip().upper()
+    target = str(root or "").strip().upper()
+    product = product_of(head)
+    return product == target if product else head == target
 
 
 def expiry_key(symbol: str) -> tuple[int, int]:
@@ -72,6 +91,55 @@ def organize() -> dict[str, int]:
         if target.exists():
             continue
         path.replace(target)
+    return counts
+
+
+def organize_stocks(folder: Path, symbols: tuple[str, ...] = ()) -> dict[str, int]:
+    """Split an equities one-minute download into one folder an instrument.
+
+    A Databento XNAS batch keeps every symbol in one file and names each row's
+    symbol. The desk stores one instrument a folder, as it does for futures, so
+    each symbol's rows are written to chartData/<symbol>/ under the download's
+    own name. Pass symbols to file only those; leave it empty to file every
+    symbol the file carries. Returns the rows written for each symbol.
+    """
+    folder = Path(folder)
+    wanted = {str(item).strip().upper() for item in symbols}
+    counts: dict[str, int] = {}
+    for source in sorted(folder.glob("*.ohlcv-1m.csv")):
+        handles: dict[str, object] = {}
+        writers: dict[str, object] = {}
+        try:
+            with source.open(encoding="utf-8", newline="") as handle:
+                reader = csv.reader(handle)
+                header = next(reader, None)
+                if not header or "symbol" not in header:
+                    continue
+                index = header.index("symbol")
+                for row in reader:
+                    if len(row) <= index:
+                        continue
+                    symbol = row[index].strip().upper()
+                    if not symbol or "-" in symbol or (wanted and symbol not in wanted):
+                        continue
+                    writer = writers.get(symbol)
+                    if writer is None:
+                        target = CHARTS / symbol.lower()
+                        target.mkdir(parents=True, exist_ok=True)
+                        opened = (target / source.name).open("w", encoding="utf-8", newline="")
+                        handles[symbol] = opened
+                        writer = csv.writer(opened)
+                        writer.writerow(header)
+                        writers[symbol] = writer
+                        counts.setdefault(symbol, 0)
+                    writer.writerow(row)
+                    counts[symbol] += 1
+        finally:
+            for opened in handles.values():
+                opened.close()
+    for symbol in counts:
+        _CACHE.pop(symbol, None)
+        build_continuous(symbol)
     return counts
 
 
@@ -172,7 +240,7 @@ def build_continuous(root: str) -> Path:
     totals: dict[tuple, float] = {}
     for path in files:
         for epoch, _o, _h, _l, _c, volume, symbol in _read_csv(path):
-            if product_of(symbol) != root:
+            if not belongs_to(symbol, root):
                 continue
             totals[_session_day(epoch), symbol] = totals.get((_session_day(epoch), symbol), 0.0) + volume
     by_day: dict = {}
@@ -187,7 +255,7 @@ def build_continuous(root: str) -> Path:
     seen = set()
     for path in files:
         for epoch, opened, high, low, close, volume, symbol in _read_csv(path):
-            if product_of(symbol) != root or chosen.get(_session_day(epoch)) != symbol or epoch in seen:
+            if not belongs_to(symbol, root) or chosen.get(_session_day(epoch)) != symbol or epoch in seen:
                 continue
             seen.add(epoch)
             series.append((epoch, opened, high, low, close, volume))

@@ -29,6 +29,84 @@ def run(win, trades=40, profit=1200.0, **params):
             "params": params or {"w1_start": 930}}
 
 
+
+# The owner's own boxes, read from the desk on 2026-12-19: the profit box reads $30,000 a year and is ticked,
+# which pro-rates to $577, $2,423 and $7,385 on the three windows, as the library page's own table shows.
+BOXES = {"min_profit": 30000.0, "min_profit_micro": 3000.0, "use_profit": True,
+         "min_trades": 150, "use_trades": True, "win_rate": 43.0, "use_win_rate": True}
+
+
+class WindowProfitTests(unittest.TestCase):
+    """The profit an email needs (owner, 2026-12-19: "i shouldnt get emails unless the script also meets the
+    profit portion of the acceptance criteria"). A CL 5-minute window that won 58.1% of 31 trades for $2,539
+    was mailed because the only profit bar here was "above $0". It comes from the profit box on the strategy
+    library page and from nowhere else."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.patches = [
+            mock.patch.object(opening_alert, "state_path", lambda: Path(self.tmp.name) / "opening_alerts.json"),
+            mock.patch("futuresfund.strategy.pine_text", lambda name: WINDOW if name.startswith("Window") else "x = 1\n"),
+            mock.patch("futuresfund.book.strategy_acceptance", lambda: dict(BOXES)),
+        ]
+        for patch in self.patches:
+            patch.start()
+        self.sent = []
+
+    def tearDown(self):
+        for patch in self.patches:
+            patch.stop()
+        self.tmp.cleanup()
+
+    def check(self, row, file="Window Test.txt", root="NQ", timeframe="5m", stage_days=90):
+        return opening_alert.check(row, file=file, root=root, timeframe=timeframe, stage_days=stage_days,
+                                   send=lambda body, subject: self.sent.append(subject))
+
+    def test_the_bar_is_the_figures_the_library_page_shows(self):
+        # The page's own "What each test needs" row, with the box at $30,000 a year.
+        self.assertEqual(round(opening_alert.window_profit({}, 7)), 577)
+        self.assertEqual(round(opening_alert.window_profit({}, 30)), 2423)
+        self.assertEqual(round(opening_alert.window_profit({}, 90)), 7385)
+        self.assertEqual(round(opening_alert.window_profit({}, None)), 30000)
+
+    def test_it_is_the_same_bar_acceptance_uses(self):
+        from futuresfund.objective import stage_bars
+
+        for days in (7, 30, 90, None):
+            self.assertAlmostEqual(opening_alert.window_profit({}, days),
+                                   stage_bars(days, dict(BOXES))["profit"], places=2)
+
+    def test_a_micro_chart_is_held_to_the_micro_box(self):
+        self.assertEqual(round(opening_alert.window_profit({"instrument": "MNQ1!"}, 90)), 738)
+        self.assertEqual(round(opening_alert.window_profit({"instrument": "NQ1!"}, 90)), 7385)
+
+    def test_an_unticked_or_empty_box_leaves_the_old_bar(self):
+        # The profit comes from that box, its tick included: untick it and the email is back to a profit above $0.
+        self.assertEqual(opening_alert.window_profit({}, 90, {**BOXES, "use_profit": False}), 0.0)
+        self.assertEqual(opening_alert.window_profit({}, 90, {**BOXES, "min_profit": 0.0}), 0.0)
+
+    def test_a_winner_under_the_window_profit_is_not_mailed(self):
+        bar = opening_alert.window_profit({}, 90)
+        self.assertIsNone(self.check(run(76.0, profit=bar - 1)))
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.check(run(76.0, profit=bar + 1)), "goal")
+        self.assertEqual(len(self.sent), 1)
+
+    def test_the_email_the_owner_should_not_have_had(self):
+        # The one that arrived on 2026-12-18: CL 5m, the last 90 days, 31 trades, 58.1% won, $2,539 of profit,
+        # a 2-to-1 bracket. It met the win rate and the bracket and is held on the profit, under the $7,385.
+        arrived = run(58.1, trades=31, profit=2539.0, stop_dollars=500, tp_dollars=1000, w1_start=930)
+        self.assertIsNone(self.check(arrived, root="CL"))
+        self.assertEqual(self.sent, [])
+        # the same shape with the window's profit behind it is still mailed
+        self.assertIsNotNone(self.check(run(58.1, trades=31, profit=30000.0, stop_dollars=500, tp_dollars=1000,
+                                            w1_start=930), root="CL"))
+
+    def test_a_loss_is_still_held_whatever_the_box(self):
+        self.assertIsNone(self.check(run(80.0, profit=-5.0)))
+        self.assertIsNone(self.check(run(80.0, profit=0.0)))
+
+
 class OpeningAlertTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

@@ -1,0 +1,154 @@
+//@version=5
+// QQQ / TQQQ: the 5-minute open, no stop, ride the move to the close.
+// Owner, 2026-12-18: "i want to backtest the strategy of our 5 min candle open where there will be no stop we will
+// ride the move for the day. I want to see the result of doing so."
+//
+// The rule, as simple as the owner put it:
+//   At the close of the first 5-minute candle of the regular session (09:30 to 09:35 New York), buy if that candle
+//   closed green and sell if it closed red. No stop and no target. The trade is held through everything the day
+//   does and closed on the last candle of the session (16:00 New York). One trade a day.
+//
+// Shares are sized as a percentage of the account, the way a stock account is sized, not in contracts.
+//
+// ---------------------------------------------- WHAT IT MEASURED ----------------------------------------------
+// Desk harness, Databento XNAS one-minute bars folded to 5 minutes, 2021-12-20 to 2026-12-17 (1,254 day sessions,
+// an 09:30 candle on every one), one cent a side for the spread and no commission. Each day's result is the move
+// as a percentage of the entry, so the numbers below are percentage points summed over one trade a day.
+//
+//   QQQ,  with the candle, every day:  1,250 trades, 53.4% won, +14.6% summed (+6.0% compounded),
+//                                      deepest fall 29.0 points, profit factor 1.03, worst day -5.11%.
+//   TQQQ, with the candle, every day:  1,239 trades, 52.1% won, -28.2% summed (-65.7% compounded),
+//                                      deepest fall 118.0 points, profit factor 0.98, worst day -14.46%.
+//   QQQ,  against the candle:          46.2% won, -26.4% summed.  TQQQ against: 46.7% won, -80.4% summed.
+//
+// By calendar year on QQQ with the candle: 2022 -5.2%, 2023 -6.5%, 2024 +4.7%, 2025 +9.3%, 2026 +14.8%.
+// On TQQQ: 2022 -39.3%, 2023 -27.9%, 2024 +11.6%, 2025 +4.1%, 2026 +29.7%.
+//
+// WHAT THE NUMBERS SAY. The opening candle calls the rest of the day 53.4% of the time on QQQ and 52.1% on TQQQ,
+// which is a coin toss. Splitting the sides shows where even that comes from: on QQQ the 630 long days won 56.8%
+// and made +18.9%, while the 620 short days won 50.0% and lost -4.2%. The lean is the market's own drift, not the
+// candle. Over the same five years QQQ itself went from 379.58 to 667.46, +75.8%, so holding beat the ride five
+// times over while the ride sat through a 29-point drawdown. On TQQQ the short side lost -51.0% on its own:
+// shorting a three-times-long fund in a rising market.
+// Raising the opening-candle size bar from 1x to 6x lifts the win rate from 53.4% to 60.8% but the profit does not
+// follow (-3.4% at 3.0x, -0.7% at 3.5x, +9.9% at 4.0x, +22.1% at 5.0x, +14.5% at 6.0x): the profit factor stays
+// between 0.99 and 1.33 and jumps around, which is noise rather than an edge. The size filter is left off by
+// default for that reason.
+// No stop is what it costs: the median trade went 0.48% against the entry before the close on QQQ and 1.48% on
+// TQQQ, the deepest went 6.58% and 19.37% against, and the longest losing run was 13 days in a row on both.
+// This script is kept so the measurement can be repeated on a chart, not because the desk would trade it.
+// Checked on the desk runtime over the last 400 days of QQQ 5-minute bars: it compiles and takes 275 trades, the
+// same 275 days and the same side on every one as the harness above. Read the costs from the harness, not from a
+// desk run of this script: the desk has no tick size and no share fee for a stock, so it charges a quarter a side
+// where the real spread is a cent, which is 25 times too much on a 600 dollar share.
+strategy("QQQ Open Ride the Day (no stop)", overlay=true, initial_capital=50000, default_qty_type=strategy.percent_of_equity, default_qty_value=100, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.percent, commission_value=0.0, slippage=1, max_labels_count=500)
+
+// ===== WHAT TO TRADE =====
+size_pct    = input.float(100, "Shares: this percent of the account each trade", minval=1, maxval=100, step=5, group="What to trade", tooltip="A stock account is sized in percent, not contracts. The desk sets default_qty_value to this number.")
+trade_side  = input.string("With the candle", "Direction", options=["With the candle", "Against the candle", "Long days only", "Short days only"], group="What to trade", tooltip="With the candle: a green opening candle buys and a red one sells, which is the owner's rule. Long days only drops the short days, which is where the whole of QQQ's profit came from.")
+open_minutes = input.int(5, "Opening candle (minutes)", minval=1, maxval=60, group="What to trade")
+min_candle_x = input.float(0, "Opening candle at least this many times the average of the 20 before it (0 = every day)", minval=0, step=0.5, group="What to trade", tooltip="Off by default: raising it lifts the win rate but not the profit, and the measured profit factor jumps around with no trend.")
+min_move_pct = input.float(0, "Opening candle must move at least this percent (0 = off)", minval=0, step=0.05, group="What to trade")
+
+// ===== THE CLOCK (New York) =====
+open_hr  = input.int(9,  "Session open (hour)", group="Clock")
+open_mn  = input.int(30, "Session open (minute)", group="Clock")
+out_t    = input.int(1600, "Close the trade at (HHMM): 1600 is the closing bell", minval=1000, maxval=1600, step=5, group="Clock")
+label_width = input.int(30, "Label width (characters a line)", minval=12, maxval=80, group="Chart")
+show_notes  = input.bool(true, "Label why each day traded or did not", group="Chart")
+
+// ===== chart labels: above the candles for shorts and no-trade notes, below them for longs =====
+wrap(string msg, int width) =>
+    string[] words = str.split(msg, " ")
+    string out = ""
+    string line = ""
+    for i = 0 to array.size(words) - 1
+        string word = array.get(words, i)
+        if str.length(line) == 0
+            line := word
+        else if str.length(line) + 1 + str.length(word) > width
+            out := str.length(out) == 0 ? line : out + "\n" + line
+            line := word
+        else
+            line := line + " " + word
+    str.length(out) == 0 ? line : out + "\n" + line
+
+note(bool above, string msg, color tint) =>
+    label.new(bar_index, above ? high : low, wrap(msg, label_width), yloc=above ? yloc.abovebar : yloc.belowbar, style=above ? label.style_label_down : label.style_label_up, color=color.new(tint, 15), textcolor=color.white, size=size.small)
+
+// ===== the opening candle, built from the chart's bars so any chart from 1 to 15 minutes works =====
+float step_ms = open_minutes * 60000.0
+bool step_ends = time_close % step_ms == 0
+var float cur_hi = na
+var float cur_lo = na
+var float cur_op = na
+if na(cur_hi) or step_ends[1]
+    cur_hi := high
+    cur_lo := low
+    cur_op := open
+else
+    cur_hi := math.max(cur_hi, high)
+    cur_lo := math.min(cur_lo, low)
+var float[] ranges = array.new_float(0)
+var float open_x = na
+if step_ends
+    array.push(ranges, cur_hi - cur_lo)
+    if array.size(ranges) > 21
+        array.shift(ranges)
+    if array.size(ranges) == 21
+        float prior = 0.0
+        for k = 0 to 19
+            prior += array.get(ranges, k)
+        open_x := prior > 0 ? (cur_hi - cur_lo) / (prior / 20) : na
+
+int close_min = hour(time_close, "America/New_York") * 60 + minute(time_close, "America/New_York")
+int clock_close = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+int chart_min = timeframe.in_seconds() / 60
+int open_end = open_hr * 60 + open_mn + open_minutes
+// the chart candle that holds 09:30 plus the opening minutes: the first close at or after it
+bool first_close = close_min >= open_end and close_min - chart_min < open_end
+bool closing_time = clock_close >= out_t
+
+var bool traded = false
+bool new_day = ta.change(time("D")) != 0
+if new_day
+    traded := false
+
+if barstate.isconfirmed and first_close and not traded and strategy.position_size == 0
+    int candle_side = close > cur_op ? 1 : close < cur_op ? -1 : 0
+    float move_pct = cur_op > 0 ? (close - cur_op) / cur_op * 100 : 0
+    int side = trade_side == "Against the candle" ? -candle_side : candle_side
+    if trade_side == "Long days only" and side < 0
+        side := 0
+    if trade_side == "Short days only" and side > 0
+        side := 0
+    string x_txt = na(open_x) ? "" : " " + str.tostring(open_x, "#.#") + "x"
+    string why = (candle_side > 0 ? "green" : candle_side < 0 ? "red" : "flat") + " opening candle " + (move_pct > 0 ? "+" : "") + str.tostring(move_pct, "#.##") + "%" + x_txt
+    if side != 0 and min_candle_x > 0 and (na(open_x) or open_x < min_candle_x)
+        if show_notes
+            note(true, "No trade: " + why + ", under " + str.tostring(min_candle_x) + "x", color.gray)
+        side := 0
+    if side != 0 and min_move_pct > 0 and math.abs(move_pct) < min_move_pct
+        if show_notes
+            note(true, "No trade: " + why + ", under " + str.tostring(min_move_pct) + "%", color.gray)
+        side := 0
+    if side == 0 and candle_side == 0 and show_notes
+        note(true, "No trade: the opening candle closed where it opened", color.gray)
+    else if side == 0 and (trade_side == "Long days only" or trade_side == "Short days only") and show_notes
+        note(true, "No trade: " + why + ", and this version trades " + (trade_side == "Long days only" ? "long" : "short") + " days only", color.gray)
+    if side > 0
+        traded := true
+        strategy.entry("Ride", strategy.long, comment="Ride long")
+        if show_notes
+            note(false, "Long: " + why + ". No stop and no target; held to " + str.tostring(out_t), color.teal)
+    else if side < 0
+        traded := true
+        strategy.entry("Ride", strategy.short, comment="Ride short")
+        if show_notes
+            note(true, "Short: " + why + ". No stop and no target; held to " + str.tostring(out_t), color.red)
+
+// ===== the exit: the close of the day, win or lose. There is no stop by design. =====
+if strategy.position_size != 0 and closing_time
+    if show_notes
+        note(strategy.position_size < 0, "Out at " + str.tostring(out_t) + ": " + (strategy.openprofit >= 0 ? "won $" : "lost $") + str.tostring(math.abs(strategy.openprofit), "#"), strategy.openprofit >= 0 ? color.teal : color.red)
+    strategy.close_all(comment="Day close")

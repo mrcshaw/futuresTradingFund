@@ -1,6 +1,6 @@
 """Weekly blends: strategies the desk has backtested, run together, that made money every week (owner, 2026-11-16).
 
-A workflow of its own. It does not touch research, the proving stages, the $120,000 acceptance bar, the
+A workflow of its own. It does not touch research, the proving stages, the acceptance bar, the
 learning folder, filing, or the account mix and steady mix tables. It reads what research already found.
 
 1. Candidates. Every strategy the desk backtested on a year that made money on its own, on any chart and

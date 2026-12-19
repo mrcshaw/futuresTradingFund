@@ -1187,6 +1187,7 @@ def ensure_risk_management(source: str, point: float | None = None) -> str:
 STANDARD_COMMISSION = 5.5
 STANDARD_SLIPPAGE = 1
 _COMMISSION_VALUE = re.compile(r"\bcommission_value\s*=")
+_COMMISSION_NUMBER = re.compile(r"\bcommission_value\s*=\s*([0-9]*\.?[0-9]+)")
 _COMMISSION_TYPE = re.compile(r"\bcommission_type\s*=\s*([\w.]+)")
 _SLIPPAGE = re.compile(r"\bslippage\s*=")
 
@@ -1211,10 +1212,29 @@ def _strategy_call(source: str) -> tuple[int, int] | None:
     return None
 
 
-def ensure_costs(source: str) -> str:
+def stock_costs(root: str) -> tuple[str, float] | None:
+    """What a share pays a side: the commission type and its value, or None for a futures root.
+
+    A share pays no contract commission. What it does pay is the SEC's Section 31 fee on the sell leg, a rate on
+    the dollars sold, so the cost follows the price and is charged as a percentage rather than as cash a contract
+    (contracts.SHARE_FEE_PERCENT, half the rate on each leg so a round trip pays it once). A broker that charges
+    dollars a share instead is set in contracts.SHARE_FEE, and then that is charged as cash a share.
+    """
+    from futuresfund.contracts import SHARE_FEE, SHARE_FEE_PERCENT, is_stock
+
+    if not is_stock(root):
+        return None
+    if SHARE_FEE > 0:
+        return ("strategy.commission.cash_per_contract", float(SHARE_FEE))
+    return ("strategy.commission.percent", float(SHARE_FEE_PERCENT))
+
+
+def ensure_costs(source: str, root: str = "") -> str:
     """The script with the desk's commission and slippage when its strategy() declares none.
 
     Costs the script sets stay as written. Only the declaration changes: entries and exits do not.
+    A share pays a share's costs, not a contract's (stock_costs): a cent of slippage from its tick size
+    rather than a futures quarter, and the sell-leg fee as a percentage of what it sold for.
     """
     text = source or ""
     span = _strategy_call(text)
@@ -1222,14 +1242,27 @@ def ensure_costs(source: str) -> str:
         return text
     start, end = span
     call = text[start:end]
+    shares = stock_costs(root)
+    kind_wanted = shares[0] if shares else "strategy.commission.cash_per_contract"
+    value_wanted = shares[1] if shares else STANDARD_COMMISSION
     additions = []
+    if shares:
+        # A commission in dollars a contract is not a wrong figure on a share, it is the wrong kind of figure:
+        # a script written for NQ charges $5.50 a contract, which on one QQQ share is more than the trade. Both
+        # the kind and the figure are replaced. A script that already charges a percentage keeps what it wrote.
+        kind = _COMMISSION_TYPE.search(call)
+        if kind is not None and kind.group(1) == "strategy.commission.cash_per_contract":
+            call = call[: kind.start(1)] + kind_wanted + call[kind.end(1):]
+            number = _COMMISSION_NUMBER.search(call)
+            if number is not None:
+                call = call[: number.start(1)] + f"{value_wanted:.5f}" + call[number.end(1):]
     if not _COMMISSION_VALUE.search(call):
         kind = _COMMISSION_TYPE.search(call)
         if kind is None:
-            additions.append("commission_type=strategy.commission.cash_per_contract")
-        elif kind.group(1) != "strategy.commission.cash_per_contract":
-            call = call[: kind.start(1)] + "strategy.commission.cash_per_contract" + call[kind.end(1):]
-        additions.append(f"commission_value={STANDARD_COMMISSION:.2f}")
+            additions.append(f"commission_type={kind_wanted}")
+        elif kind.group(1) != kind_wanted:
+            call = call[: kind.start(1)] + kind_wanted + call[kind.end(1):]
+        additions.append(f"commission_value={value_wanted:.5f}" if shares else f"commission_value={value_wanted:.2f}")
     if not _SLIPPAGE.search(call):
         additions.append(f"slippage={STANDARD_SLIPPAGE}")
     if not additions and call == text[start:end]:
@@ -1258,7 +1291,7 @@ def prepare_backtest(source: str, root: str) -> str:
     # with version=5"). A version 6 script is converted so that it divides as it did; one that cannot be is left.
     from futuresfund.pine_version5 import as_version_5
 
-    converted, _note = convert_atr_exit(ensure_session(ensure_costs(as_version_5(source))), point, root=root)
+    converted, _note = convert_atr_exit(ensure_session(ensure_costs(as_version_5(source), root)), point, root=root)
     prepared = ensure_risk_management(converted, point)
     fixed, _notes = repair_for_pine(prepared)
     # The dollar stops' maxval is fitted to the cap (strategy.fit_stop_maxval: lowered to it, or raised from the desk's old

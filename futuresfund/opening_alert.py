@@ -8,6 +8,14 @@ its script is of the developers' focus (creation_focus.is_focus_file: the window
 owner's own scripts), it took at least MIN_TRADES trades, it made money, and it won WIN_ALERT% or more, or it met the
 goal. Each script on each chart is mailed once for each of the three levels, so a search that keeps finding the same
 result does not fill the inbox.
+
+It must also have made the window's profit (owner, 2026-12-19: "i shouldnt get emails unless the script also meets
+the profit portion of the acceptance criteria"). Before this the only profit bar here was "above $0", so a CL
+5-minute window that won 58.1% of 31 trades for $2,539 of profit was mailed. The bar is now window_profit: the
+profit box on the strategy library page, pro-rated to the window's share of a year, read through the same
+objective.stage_bars the checks and that page read. The box is $30,000 a year, so the 7, 30 and 90-day windows
+need $577, $2,423 and $7,385, and the CL result is held. Only the profit comes from that page; the win rate, the
+fewest trades and the bracket are set here and in creation_focus.
 """
 
 from __future__ import annotations
@@ -83,6 +91,31 @@ def shape_misses(row: dict) -> list[str]:
     return missed
 
 
+def window_profit(row: dict | None = None, stage_days: int | None = None, limits: dict | None = None) -> float:
+    """The profit this window must make before it is mailed: the strategy library page's profit box, pro-rated.
+
+    It is the same figure acceptance uses and it is read the same way, through objective.stage_bars and
+    _profit_bar: the box's figure times the window's share of a 260-session year, the micro box on a micro
+    chart, and nothing at all when the box's own tick is off. Nothing else about the email comes from that
+    page (owner, 2026-12-19: "it should be getting the criteria from this in the strategy library tab but
+    only the profit target otherwise it is set else where"): the win rate, the fewest trades and the bracket
+    stay where they were. With the owner's box at $30,000 a year the windows need $577, $2,423 and $7,385.
+    """
+    from futuresfund.objective import _profit_bar, stage_bars
+
+    if limits is None:
+        from futuresfund.book import strategy_acceptance
+
+        limits = strategy_acceptance()
+    bars = stage_bars(stage_days, limits)
+    if not bars.get("use_profit"):
+        return 0.0
+    try:
+        return max(0.0, float(_profit_bar(row or {}, bars, limits)))
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def meets_goal(row: dict, root: str) -> bool:
     """The creation team's goal, short of the win rate: a target at least GOAL_RATIO times the stop, both stops inside
     the ceiling for this chart, and the one-shot shape kept."""
@@ -107,6 +140,11 @@ def check(row: dict, *, file: str, root: str, timeframe: str, stage_days: int | 
 
     win, trades, profit = _number(row.get("win_rate")), int(row.get("trades") or 0), _number(row.get("net_profit"))
     if win is None or trades < MIN_TRADES or profit is None or profit <= 0:
+        return None
+    # The window's share of the acceptance profit box (owner, 2026-12-19). A result that wins its trades but
+    # makes a fraction of the profit the desk asks of the window is not news, so it is not mailed.
+    floor = window_profit(row, stage_days)
+    if floor > 0 and profit < floor:
         return None
     goal_met = win >= GOAL_WIN and meets_goal(row, root)
     if win < WIN_ALERT and not goal_met:
