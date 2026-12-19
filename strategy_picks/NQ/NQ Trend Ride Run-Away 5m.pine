@@ -1,0 +1,147 @@
+//@version=5
+// NQ Trend Ride, run-away days (owner, 2026-12-18: "a version that tries to ride the trend on days like today where
+// price just ran up"; that day NQ opened 27,583 and ran to 28,087 by noon with only shallow pullbacks).
+// The trade, one a day, 10:00 to 13:00 New York, decided on finished candles:
+//   A run: the close is at least "Run" of a normal day's range away from the 09:30 open (a normal day is the average
+//   high-to-low of the last 20 day sessions), and in the top fifth of the day's range so far (a run up) or the bottom
+//   fifth (a run down). The first candle that shows a run joins it.
+//   Stop: a fixed number of dollars from the entry ($1,000 on one NQ, the desk's cap).
+//   Exit, "Ride": closed on the first candle that closes back through the middle of the Bollinger Band (the 20-candle
+//   average), so a run is held as long as it lasts; or "2 to 1": a target twice the stop. Out at 15:55 at the latest.
+// Every reason is a label above the candles (runs down, no-trade days) or below them (runs up), wrapped onto short lines.
+// Desk engines, this script, last 365 days of NQ 5-minute bars (Dec 2025 to Dec 2026), $5.50 a side and 1 tick, one
+// contract; PineTS and the desk runtime take the same trades:
+//   Ride:   180 trades, 35% won, +$21,340, drawdown $15,544; first half +$15,660, second half +$5,680; average win 2.2x
+//           the average loss. 18 December 2026: long 10:45 at 27,864.50, out 12:45 at 28,001.75, +$2,734.
+//   2 to 1: 180 trades, 36% won, +$8,995, drawdown $18,806. 18 December 2026: +$1,984 at the target at 11:10.
+// It wins about a third of the time and makes it up on the long rides. It is under the desk's 43% bar, so it is a
+// candidate to test beside the Final, not a filed strategy.
+strategy("NQ Trend Ride Run-Away", overlay=true, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1, max_labels_count=500)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=3, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+sess_bar_hr = hour(time, "America/New_York")
+sess_bar_mn = minute(time, "America/New_York")
+sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
+sess_clock_start = sess_start_hr * 100 + sess_start_mn
+sess_clock_end = sess_end_hr * 100 + sess_end_mn
+in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
+if not in_session
+    strategy.close_all(comment="Session")
+
+// ===== THE TRADE =====
+run_share    = input.float(0.4, "Run: the close at least this share of a normal day's range from the 09:30 open", minval=0.1, maxval=2, step=0.05, group="Trade")
+edge_share   = input.float(0.2, "Near the extreme: within this share of the day's range so far from its high (low)", minval=0.05, maxval=0.5, step=0.05, group="Trade")
+from_hhmm    = input.int(1000, "Entries from (HHMM, New York)", minval=930, maxval=1555, step=5, group="Trade")
+until_hhmm   = input.int(1300, "Entries until (HHMM, New York)", minval=935, maxval=1555, step=5, group="Trade")
+exit_mode    = input.string("Ride", "Exit", options=["Ride", "2 to 1"], group="Trade")
+pv           = input.float(20, "Point Value ($)", group="Trade")
+stop_dollars = input.int(1000, "Stop ($)", minval=10, maxval=1000, step=10, group="Trade")
+tp_dollars   = input.int(2000, "Take Profit ($), with the 2 to 1 exit", minval=10, step=10, group="Trade")
+bb_length    = input.int(20, "Band length (chart candles)", minval=2, group="Trade")
+out_hhmm     = input.int(1555, "Out by (HHMM, New York)", minval=1000, maxval=1555, step=5, group="Trade")
+label_width  = input.int(30, "Label width (characters a line)", minval=12, maxval=80, group="Chart")
+
+// ===== chart labels: above the candles for runs down and no-trade notes, below them for runs up =====
+wrap(string msg, int width) =>
+    string[] words = str.split(msg, " ")
+    string out = ""
+    string line = ""
+    for i = 0 to array.size(words) - 1
+        string word = array.get(words, i)
+        if str.length(line) == 0
+            line := word
+        else if str.length(line) + 1 + str.length(word) > width
+            out := str.length(out) == 0 ? line : out + "\n" + line
+            line := word
+        else
+            line := line + " " + word
+    str.length(out) == 0 ? line : out + "\n" + line
+
+note(bool above, string msg, color tint) =>
+    label.new(bar_index, above ? high : low, wrap(msg, label_width), yloc=above ? yloc.abovebar : yloc.belowbar, style=above ? label.style_label_down : label.style_label_up, color=color.new(tint, 15), textcolor=color.white, size=size.small)
+
+// ===== the clock =====
+int bar_min = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+int close_hhmm = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+bool in_day = bar_min >= 570 and bar_min < 960
+int day_key = year(time, "America/New_York") * 10000 + month(time, "America/New_York") * 100 + dayofmonth(time, "America/New_York")
+
+// ===== a normal day: the average range of the last 20 day sessions =====
+var float[] day_rngs = array.new_float(0)
+var float d_open = na
+var float d_hi = na
+var float d_lo = na
+var int d_key = 0
+var bool traded = false
+var bool said = false
+if in_day and d_key != day_key
+    if not na(d_hi) and d_hi > d_lo
+        array.push(day_rngs, d_hi - d_lo)
+        if array.size(day_rngs) > 20
+            array.shift(day_rngs)
+    d_key := day_key
+    d_open := open
+    d_hi := high
+    d_lo := low
+    traded := false
+    said := false
+else if in_day
+    d_hi := math.max(d_hi, high)
+    d_lo := math.min(d_lo, low)
+float normal = array.size(day_rngs) >= 10 ? array.avg(day_rngs) : na
+
+// ===== the band middle, the ride's exit =====
+float basis = ta.sma(close, bb_length)
+plot(basis, "Band middle", color=color.new(#2962FF, 0))
+
+// ===== the run =====
+float day_rng = d_hi - d_lo
+float moved = close - d_open
+bool run_up = not na(normal) and moved >= run_share * normal and day_rng > 0 and close >= d_hi - edge_share * day_rng
+bool run_down = not na(normal) and -moved >= run_share * normal and day_rng > 0 and close <= d_lo + edge_share * day_rng
+bool window = in_day and close_hhmm > from_hhmm and close_hhmm <= until_hhmm
+float long_stop = close - stop_dollars / pv
+float short_stop = close + stop_dollars / pv
+float long_target = close + tp_dollars / pv
+float short_target = close - tp_dollars / pv
+
+if barstate.isconfirmed and window and in_session and not traded and strategy.position_size == 0
+    if run_up
+        traded := true
+        said := true
+        strategy.entry("Ride", strategy.long, comment="Ride long")
+        strategy.exit("XR", "Ride", stop=long_stop, limit=exit_mode == "2 to 1" ? long_target : na)
+        note(false, "Long: a run up of " + str.tostring(moved, "#") + " pts from the open (" + str.tostring(moved / normal * 100, "#") + "% of a normal day), closing near the day's high. Stop " + str.tostring(long_stop, "#.##") + (exit_mode == "Ride" ? ", out on a close under the band middle" : ", target " + str.tostring(long_target, "#.##")), color.teal)
+    else if run_down
+        traded := true
+        said := true
+        strategy.entry("Ride", strategy.short, comment="Ride short")
+        strategy.exit("XR", "Ride", stop=short_stop, limit=exit_mode == "2 to 1" ? short_target : na)
+        note(true, "Short: a run down of " + str.tostring(-moved, "#") + " pts from the open (" + str.tostring(-moved / normal * 100, "#") + "% of a normal day), closing near the day's low. Stop " + str.tostring(short_stop, "#.##") + (exit_mode == "Ride" ? ", out on a close over the band middle" : ", target " + str.tostring(short_target, "#.##")), color.red)
+
+// ===== the ride: out on the first close back through the band middle =====
+if barstate.isconfirmed and exit_mode == "Ride" and strategy.position_size > 0 and close < basis
+    strategy.close("Ride", comment="Under the middle")
+if barstate.isconfirmed and exit_mode == "Ride" and strategy.position_size < 0 and close > basis
+    strategy.close("Ride", comment="Over the middle")
+if strategy.position_size != 0 and close_hhmm >= out_hhmm and close_hhmm < 1800
+    strategy.close_all(comment="Out at 15:55")
+
+// ===== a day with no run =====
+if barstate.isconfirmed and in_day and not said and close_hhmm == until_hhmm
+    said := true
+    float best = math.max(d_hi - d_open, d_open - d_lo)
+    note(true, "No trade: no run by " + str.tostring(until_hhmm) + ". The biggest move from the open was " + str.tostring(best, "#") + " pts, " + (na(normal) ? "with no normal day measured yet" : str.tostring(best / normal * 100, "#") + "% of a normal day (needs " + str.tostring(run_share * 100, "#") + "%)"), color.gray)
+
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

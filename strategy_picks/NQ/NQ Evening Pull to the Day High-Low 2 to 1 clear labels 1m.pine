@@ -1,0 +1,229 @@
+//@version=5
+// NQ Evening Pull to the Day High-Low, 2 to 1 (owner, 2026-12-17: the first version's worst loss was too big; this one
+// has a small stop and a target twice the stop).
+// Same idea as "NQ Evening Pull to the Day High-Low": on Monday to Thursday evenings, price that gets close to the day
+// session's high or low tends to go through it. With the target twice the stop a level with no meaning wins 32% of
+// the time; the day's high and low won 44%.
+// The trade:
+//   Day range = the high and low of the day session, 09:30 to 16:00 New York.
+//   From 18:05 a buy stop sits "Trigger %" of that range under the day high and a sell stop the same distance over
+//   the day low, each only when the 18:00 open left room to get there. The first one reached is the evening's trade;
+//   the other is cancelled.
+//   Stop: "Stop %" of the day's range from the trigger, never more than the "Stop ceiling" in dollars.
+//   Target: "Target multiple" times the stop (2 = two to one).
+//   No entry after midnight. A trade still open at 09:25 is closed, before the day session.
+//   For a plain fixed stop, set "Stop %" to 100: the stop is then always the ceiling.
+// One trade an evening. Orders are only placed and changed on finished candles.
+// Run it on the 1-minute chart. The stop is often smaller than one 5-minute candle, so a 5-minute backtest has to guess
+// what happened inside the candle the trade got in on.
+// Desk backtest of this script, NQ 1-minute chart, $5.50 a side and 1 tick of slippage, one contract (2026-12-17,
+// on the engine with the entry-candle fix of that day):
+//   Dec 2025 - Dec 2026:  69 trades, 51% won, +$20,921, max drawdown $2,648, longest losing run 3
+//   Dec 2024 - Dec 2025:  50 trades, 50% won, +$12,520, max drawdown $2,594, longest losing run 3
+//   Dec 2023 - Dec 2024:  37 trades, 43% won,  +$3,828, max drawdown $3,058, longest losing run 4
+//   Oct 2021 - Dec 2023: 104 trades, 42% won,  +$9,916, max drawdown $3,863, longest losing run 6
+// Counting every doubtful one-minute candle as a loss, the same rules made +$14,299, +$9,082, +$2,372 and +$9,905.
+// Chart (owner, 2026-12-18): no level lines; every reason is a label above the candles (shorts and no-trade evenings) or
+// below them (longs), wrapped onto short lines ("Label width"): the orders placed at 18:00 with their levels, the reason
+// a trade was taken, and the reason an evening had none (no full day session, no room, or no trigger reached by
+// midnight, with how close price came). The trades are the same as the version with the lines.
+// Average win about $1,020, average loss about $540. A stopped trade loses the ceiling plus costs ($821) unless price
+// jumps past the stop.
+strategy("Smooth NQ Evening Pull to the Day High/Low 2 to 1", overlay=true, max_labels_count=500, initial_capital=50000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=5.50, slippage=1)
+trade_contracts = input.int(1, "Contracts", minval=1, maxval=10, tooltip="Contracts each entry trades. The desk sets default_qty_value to this number.")
+// ===== SESSION =====
+use_session   = input.bool(true, "Use Session Filter")
+sess_start_hr = input.int(18, "Session Start Hour (ET)")
+sess_start_mn = input.int(0,  "Session Start Minute")
+sess_end_hr   = input.int(16,  "Session End Hour (ET)")
+sess_end_mn   = input.int(0,  "Session End Minute")
+sess_bar_hr = hour(time, "America/New_York")
+sess_bar_mn = minute(time, "America/New_York")
+sess_bar_t = sess_bar_hr * 100 + sess_bar_mn
+sess_clock_start = sess_start_hr * 100 + sess_start_mn
+sess_clock_end = sess_end_hr * 100 + sess_end_mn
+in_session = not use_session or (sess_clock_start > sess_clock_end ? (sess_bar_t >= sess_clock_start or sess_bar_t < sess_clock_end) : (sess_bar_t >= sess_clock_start and sess_bar_t < sess_clock_end))
+if not in_session
+    strategy.close_all(comment="Session")
+
+// ===== THE TRADE =====
+pv            = input.float(20, "Point Value ($)", group="Trade")
+before_pct    = input.float(7.5, "Trigger: % of the day's range before the day's high or low", minval=1, maxval=45, step=0.5, group="Trade")
+stop_pct      = input.float(10.0, "Stop: % of the day's range from the trigger", minval=0.5, maxval=100, step=0.5, group="Trade")
+stop_dollars  = input.int(800, "Stop ceiling ($): the stop is never more than this (0 = no ceiling)", minval=0, maxval=10000, group="Trade")
+target_mult   = input.float(2.0, "Target multiple: the target is this many times the stop (2 = two to one)", minval=0.5, maxval=10, step=0.25, group="Trade")
+room_pct      = input.float(2.0, "Room: the 18:00 open must be at least this % of the range short of the trigger", minval=0, step=0.5, group="Trade")
+trade_side    = input.string("Both", "Which level", options=["Both", "Day high only (buy)", "Day low only (sell)"], group="Trade")
+// ===== THE CLOCK (New York) =====
+day_from_hr   = input.int(9, "Day session from (hour)", group="Clock")
+day_from_mn   = input.int(30, "Day session from (minute)", group="Clock")
+day_to_hr     = input.int(16, "Day session to (hour)", group="Clock")
+day_to_mn     = input.int(0, "Day session to (minute)", group="Clock")
+eve_hr        = input.int(18, "Evening open (hour)", group="Clock")
+eve_mn        = input.int(0, "Evening open (minute)", group="Clock")
+live_minutes  = input.int(5, "Orders go in this many minutes after the evening open", minval=0, group="Clock")
+entry_minutes = input.int(360, "Entries for this many minutes after the evening open (360 = until midnight)", minval=5, group="Clock")
+out_minutes   = input.int(925, "Close an open trade this many minutes after the evening open (925 = 09:25)", minval=30, group="Clock")
+show_notes    = input.bool(true, "Label why each evening traded or did not", group="Chart")
+label_width   = input.int(30, "Label width (characters a line)", minval=12, maxval=80, group="Chart")
+
+// ===== chart labels: above the candles for shorts and no-trade notes, below them for longs, wrapped onto short lines =====
+wrap(string msg, int width) =>
+    string[] words = str.split(msg, " ")
+    string out = ""
+    string line = ""
+    for i = 0 to array.size(words) - 1
+        string word = array.get(words, i)
+        if str.length(line) == 0
+            line := word
+        else if str.length(line) + 1 + str.length(word) > width
+            out := str.length(out) == 0 ? line : out + "\n" + line
+            line := word
+        else
+            line := line + " " + word
+    str.length(out) == 0 ? line : out + "\n" + line
+
+note(bool above, string msg, color tint) =>
+    label.new(bar_index, above ? high : low, wrap(msg, label_width), yloc=above ? yloc.abovebar : yloc.belowbar, style=above ? label.style_label_down : label.style_label_up, color=color.new(tint, 15), textcolor=color.white, size=size.small)
+
+int bar_min = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+int close_min = hour(time_close, "America/New_York") * 60 + minute(time_close, "America/New_York")
+int day_from = day_from_hr * 60 + day_from_mn
+int day_to = day_to_hr * 60 + day_to_mn
+int eve_from = eve_hr * 60 + eve_mn
+int date_key = year(time, "America/New_York") * 10000 + month(time, "America/New_York") * 100 + dayofmonth(time, "America/New_York")
+float chart_min = timeframe.in_seconds() / 60.0
+
+// ===== the day session's high and low =====
+bool in_day = bar_min >= day_from and bar_min < day_to
+var float d_hi = na
+var float d_lo = na
+var int d_bars = 0
+var int d_key = 0
+if in_day
+    if d_key != date_key
+        d_hi := high
+        d_lo := low
+        d_bars := 1
+        d_key := date_key
+    else
+        d_hi := math.max(d_hi, high)
+        d_lo := math.min(d_lo, low)
+        d_bars += 1
+
+// ===== the evening: it starts on the first candle at or after the evening open =====
+var bool eve_on = false
+var float day_high = na
+var float day_low = na
+var float rng = na
+var float o18 = na
+var float eve_hi = na
+var float eve_lo = na
+var bool traded = false
+var int trades_seen = 0
+bool eve_first = bar_min >= eve_from and nz(bar_min[1], 0) < eve_from
+if eve_first
+    // only after a full day session on the same date: no Sunday evening, no evening after a holiday or a short day
+    bool full_day = d_key == date_key and d_bars >= 0.85 * (day_to - day_from) / chart_min
+    eve_on := full_day and not na(d_hi) and d_hi > d_lo
+    day_high := d_hi
+    day_low := d_lo
+    rng := d_hi - d_lo
+    o18 := open
+    eve_hi := high
+    eve_lo := low
+    traded := false
+    trades_seen := strategy.closedtrades
+else if eve_on
+    eve_hi := math.max(eve_hi, high)
+    eve_lo := math.min(eve_lo, low)
+// minutes from the evening open to this candle's close
+int since_close = (close_min - eve_from + 1440) % 1440
+
+// ===== the levels: the stop and the target are measured from the trigger =====
+float stop_dist = stop_pct / 100 * rng
+if stop_dollars > 0
+    stop_dist := math.min(stop_dist, stop_dollars / pv)
+float trig_hi = math.round_to_mintick(day_high - before_pct / 100 * rng)
+float trig_lo = math.round_to_mintick(day_low + before_pct / 100 * rng)
+float stop_long = math.round_to_mintick(trig_hi - stop_dist)
+float stop_short = math.round_to_mintick(trig_lo + stop_dist)
+float tgt_long = math.round_to_mintick(trig_hi + target_mult * stop_dist)
+float tgt_short = math.round_to_mintick(trig_lo - target_mult * stop_dist)
+bool room_long = trig_hi - o18 >= room_pct / 100 * rng
+bool room_short = o18 - trig_lo >= room_pct / 100 * rng
+bool want_long = trade_side != "Day low only (sell)"
+bool want_short = trade_side != "Day high only (buy)"
+
+// ===== why: the 18:00 orders, the reason for each trade, and the reason an evening had none =====
+var bool said = false
+string buy_txt = want_long and room_long ? "buy stop " + str.tostring(trig_hi, "#.##") + " (day high " + str.tostring(day_high, "#.##") + ")" : want_long ? "no room for a buy" : "no buys"
+string sell_txt = want_short and room_short ? "sell stop " + str.tostring(trig_lo, "#.##") + " (day low " + str.tostring(day_low, "#.##") + ")" : want_short ? "no room for a sell" : "no sells"
+if eve_first and show_notes
+    said := false
+    if dayofweek(time, "America/New_York") != dayofweek.sunday and not eve_on
+        note(true, "No evening trade: no full day session before this evening", color.gray)
+        said := true
+    else if eve_on and not (want_long and room_long) and not (want_short and room_short)
+        note(true, "No evening trade: the 18:00 open " + str.tostring(o18, "#.##") + " leaves no room to a trigger (" + buy_txt + ", " + sell_txt + ")", color.gray)
+        said := true
+    else if eve_on
+        note(true, "Evening orders 18:05 to midnight: " + buy_txt + ", " + sell_txt + ". Stop " + str.tostring(stop_dist, "#.#") + " pts, target " + str.tostring(target_mult * stop_dist, "#.#") + " pts", color.blue)
+// a trade filled on this candle: say why
+if show_notes and barstate.isconfirmed and strategy.position_size != 0 and nz(strategy.position_size[1]) == 0
+    if strategy.position_size > 0
+        note(false, "Long: price pulled up to the day high " + str.tostring(day_high, "#.##") + " and reached the buy stop " + str.tostring(trig_hi, "#.##") + ". Stop " + str.tostring(stop_long, "#.##") + ", target " + str.tostring(tgt_long, "#.##"), color.teal)
+    else
+        note(true, "Short: price pulled down to the day low " + str.tostring(day_low, "#.##") + " and reached the sell stop " + str.tostring(trig_lo, "#.##") + ". Stop " + str.tostring(stop_short, "#.##") + ", target " + str.tostring(tgt_short, "#.##"), color.red)
+    said := true
+
+// one trade an evening: a filled order, open or already closed, ends the evening's entries
+if strategy.position_size != 0 or strategy.closedtrades > trades_seen
+    traded := true
+    said := true
+// the entry window closed with no trade: say how close price came
+if show_notes and barstate.isconfirmed and eve_on and not traded and not said and since_close >= entry_minutes
+    said := true
+    float gap_up = want_long and room_long ? trig_hi - eve_hi : na
+    float gap_dn = want_short and room_short ? eve_lo - trig_lo : na
+    string closest = na(gap_up) ? str.tostring(gap_dn, "#") + " pts short of the sell stop" : na(gap_dn) ? str.tostring(gap_up, "#") + " pts short of the buy stop" : gap_up <= gap_dn ? str.tostring(gap_up, "#") + " pts short of the buy stop" : str.tostring(gap_dn, "#") + " pts short of the sell stop"
+    note(true, "No evening trade: no trigger reached by midnight (" + buy_txt + ", " + sell_txt + "); closest " + closest, color.gray)
+
+if barstate.isconfirmed
+    if eve_on and in_session and not traded and since_close >= live_minutes and since_close < entry_minutes
+        // a side whose trigger was already touched this evening is left alone
+        if want_long and room_long and eve_hi < trig_hi
+            strategy.entry("PL", strategy.long, stop=trig_hi, comment="Pull to the day high")
+            strategy.exit("XPL", "PL", stop=stop_long, limit=tgt_long, comment_profit="Target", comment_loss="Stop")
+        else
+            strategy.cancel("PL")
+        if want_short and room_short and eve_lo > trig_lo
+            strategy.entry("PS", strategy.short, stop=trig_lo, comment="Pull to the day low")
+            strategy.exit("XPS", "PS", stop=stop_short, limit=tgt_short, comment_profit="Target", comment_loss="Stop")
+        else
+            strategy.cancel("PS")
+    else
+        if strategy.position_size <= 0
+            strategy.cancel("PL")
+        if strategy.position_size >= 0
+            strategy.cancel("PS")
+    // the open trade keeps its stop and target
+    if strategy.position_size > 0
+        strategy.exit("XPL", "PL", stop=stop_long, limit=tgt_long, comment_profit="Target", comment_loss="Stop")
+    if strategy.position_size < 0
+        strategy.exit("XPS", "PS", stop=stop_short, limit=tgt_short, comment_profit="Target", comment_loss="Stop")
+    // before the day session: flat, and the evening is over
+    if eve_on and since_close >= out_minutes
+        strategy.cancel("PL")
+        strategy.cancel("PS")
+        if strategy.position_size != 0
+            strategy.close_all(comment="Out before the day session")
+        eve_on := false
+
+// ===== DESK DAILY CLOSE: flat from 16:00 to 18:00 New York =====
+desk_close_t = hour(time_close, "America/New_York") * 100 + minute(time_close, "America/New_York")
+desk_closed = desk_close_t >= 1600 and desk_close_t < 1800
+if desk_closed
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment="Desk close 16:00", immediately=true)

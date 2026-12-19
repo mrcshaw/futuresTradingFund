@@ -13,6 +13,7 @@ __pycache__/
 
 # Databento downloads and the minute series built from them. They stay on disk; the desk rebuilds the series.
 chartData/**/glbx-mdp3-*
+chartData/**/xnas-itch-*
 chartData/**/databento-1m.csv
 chartData/**/*.csv.tmp
 chartData/**/condition.json

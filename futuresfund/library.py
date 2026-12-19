@@ -1058,7 +1058,6 @@ def _library_rows(rows: list[dict]) -> list[dict]:
 
 
 SHELF_PROFIT = 20_000.0
-LIBRARY_MIN_TRADES = 100
 
 
 def library_ready(row: dict | None) -> bool:
@@ -1077,16 +1076,6 @@ def strategy_family(row: dict) -> str:
     name = re.sub(r"^engine4[_\s-]*", "", name)
     name = re.sub(r"(?:[_\s-]*v\d+)\b", "", name)
     return re.sub(r"[^a-z0-9]+", "", name)
-
-
-def _in_year_band(row: dict) -> bool:
-    """True when the run has 130 to 600 trades a year. A row with no span is not rejected here."""
-    from futuresfund.objective import in_trade_band, trades_per_year
-
-    yearly = trades_per_year(row)
-    if yearly is None:
-        return True
-    return in_trade_band(yearly)
 
 
 # The old risk bands of a strategy's slot. The slot no longer reads them (owner, 2026-11-12): the size is
