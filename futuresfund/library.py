@@ -1057,9 +1057,6 @@ def _library_rows(rows: list[dict]) -> list[dict]:
     return _by_ratio(shown)
 
 
-SHELF_PROFIT = 20_000.0
-
-
 def library_ready(row: dict | None) -> bool:
     """Whether this result passes, judged as it is shown today (micro_account.view). The check itself is objective.acceptance_misses."""
     from futuresfund import micro_account
@@ -1076,28 +1073,6 @@ def strategy_family(row: dict) -> str:
     name = re.sub(r"^engine4[_\s-]*", "", name)
     name = re.sub(r"(?:[_\s-]*v\d+)\b", "", name)
     return re.sub(r"[^a-z0-9]+", "", name)
-
-
-# The old risk bands of a strategy's slot. The slot no longer reads them (owner, 2026-11-12): the size is
-# solved for every result, so a name keeps one row on a contract and timeframe. Nothing calls risk_slot.
-RISK_SLOTS = (500.0, 1000.0)
-
-
-def risk_slot(row: dict) -> str:
-    """The risk band a row is filed under: 'steady', 'up to $1,000', 'over $1,000', or 'no stop'."""
-    from futuresfund.objective import trade_risk
-
-    try:
-        risk = trade_risk(row)
-    except Exception:
-        risk = None
-    if risk is None:
-        return "no stop"
-    if risk <= RISK_SLOTS[0]:
-        return "steady"
-    if risk <= RISK_SLOTS[1]:
-        return "up to $1,000"
-    return "over $1,000"
 
 
 def _shelf_key(row: dict) -> tuple[str, str, str, str]:
