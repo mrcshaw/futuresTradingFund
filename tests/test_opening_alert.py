@@ -102,6 +102,28 @@ class WindowProfitTests(unittest.TestCase):
         self.assertIsNotNone(self.check(run(58.1, trades=31, profit=30000.0, stop_dollars=500, tp_dollars=1000,
                                             w1_start=930), root="CL"))
 
+    def test_the_bar_follows_the_box_the_owner_types(self):
+        # Owner, 2026-12-19: "these should update as i update the profit as well, i just changed it to 50k."
+        # The bar is read from the box every time, so changing the figure on the page changes it at once.
+        at_30k = {days: opening_alert.window_profit({}, days, dict(BOXES)) for days in (7, 30, 90, None)}
+        fifty = {**BOXES, "min_profit": 50000.0, "min_profit_micro": 5000.0}
+        at_50k = {days: opening_alert.window_profit({}, days, fifty) for days in (7, 30, 90, None)}
+        self.assertEqual(round(at_50k[7], 2), 961.54)
+        self.assertEqual(round(at_50k[30], 2), 4038.46)
+        self.assertEqual(round(at_50k[90], 2), 12307.69)
+        self.assertEqual(round(at_50k[None], 2), 50000.0)
+        for days in at_30k:
+            self.assertAlmostEqual(at_50k[days] / at_30k[days], 50 / 30, places=3)
+        self.assertEqual(round(opening_alert.window_profit({"instrument": "MNQ1!"}, None, fifty)), 5000)
+
+    def test_a_result_held_at_one_figure_is_mailed_at_a_lower_one(self):
+        # The same CL result: held while the box asks $7,385 of a 90-day window, mailed once the box is
+        # lowered enough that $2,539 clears it.
+        arrived = run(58.1, trades=31, profit=2539.0, stop_dollars=500, tp_dollars=1000, w1_start=930)
+        self.assertIsNone(self.check(arrived, root="CL"))
+        with mock.patch("futuresfund.book.strategy_acceptance", lambda: {**BOXES, "min_profit": 8000.0}):
+            self.assertIsNotNone(self.check(arrived, root="CL", timeframe="15m"))
+
     def test_a_loss_is_still_held_whatever_the_box(self):
         self.assertIsNone(self.check(run(80.0, profit=-5.0)))
         self.assertIsNone(self.check(run(80.0, profit=0.0)))
