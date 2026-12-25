@@ -401,8 +401,11 @@ def _book_facts() -> str:
             lines.append(
                 f"Open {row.get('account')} {row.get('instrument')} {row.get('contracts')} from {row.get('average_price')}."
             )
-    else:
-        lines.append("No trade is open.")
+    from futuresfund import account_trader
+
+    its = account_trader.open_line(book)
+    if its or not positions:
+        lines.append(its or "No trade is open.")
     trades = book.get("trades") or []
     if trades:
         last = trades[-1]
@@ -458,7 +461,7 @@ def _floor_analysis(board: Board, chosen: dict | None) -> None:
         backtest = chosen.get("backtest") or {}
         prompt = (
             "You are the floor trader. Read the strategy the meeting put on headquarters. "
-            "Say how you would treat the next bar: place, hold, or flat. Do not send an order. Nothing is live. "
+            "Say how you would treat the next bar: place, hold, or flat. Do not send an order. "
             f"{chosen.get('title')}: profit {backtest.get('net_profit')}, "
             f"drawdown {backtest.get('max_drawdown')}, trades {backtest.get('trades')}. {chosen.get('formula')}"
         )

@@ -26,6 +26,8 @@ import time
 import traceback
 from pathlib import Path
 
+from futuresfund.safe_write import write_text
+
 WIN_ALERT = 70.0
 WIN_GOAL = 75.0
 MIN_TRADES = 30
@@ -77,7 +79,7 @@ def shape_misses(row: dict) -> list[str]:
     try:
         from futuresfund.objective import PER_DAY_MAX, PER_WINDOW_MAX, WINDOWS_MAX
     except ImportError:
-        WINDOWS_MAX, PER_WINDOW_MAX, PER_DAY_MAX = 2, 2, 3
+        WINDOWS_MAX, PER_WINDOW_MAX, PER_DAY_MAX = 2, 3, 4
     missed = []
     windows = shape.get("windows") if isinstance(shape.get("windows"), list) else []
     if len(windows) > WINDOWS_MAX or (shape.get("declared") and (_number(shape.get("outside_window")) or 0) > 0):
@@ -164,7 +166,7 @@ def check(row: dict, *, file: str, root: str, timeframe: str, stage_days: int | 
             return None
         sent[key] = {**done, level: time.strftime("%Y-%m-%d %H:%M:%S"), f"{level}_win": win}
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(sent, indent=2), encoding="utf-8")
+        write_text(path, json.dumps(sent, indent=2))
     span = f"the last {stage_days} days" if stage_days else "its test window"
     stop, target = bracket_of(row.get("params") if isinstance(row.get("params"), dict) else {})
     if level == "goal":

@@ -1349,7 +1349,10 @@ class QueueTests(unittest.TestCase):
                         encoding="utf-8",
                     )
                     self.assertEqual([path.name for path in learn.jobs_for_chart("5m")], ["created_next.pine"])
-                    self.assertEqual([path.name for path in learn.jobs_for_chart("15m")], ["kept.pine"])
+                    # A created strategy that passed goes ahead of a learning script already researched (owner, 2026-12-24).
+                    self.assertEqual([path.name for path in learn.jobs_for_chart("15m")], ["created_next.pine", "kept.pine"])
+                    self.assertTrue(learn.is_old_script(learning / "kept.pine"))
+                    self.assertFalse(learn.is_old_script(created / "created_next.pine"))
                     # A learning script held out of the run, such as one that does not compile, hands the chart to createdStrategies.
                     held = {(str(learning / "kept.pine"), "15m")}
                     self.assertEqual([path.name for path in learn.jobs_for_chart("15m", held=held)], ["created_next.pine"])
@@ -1367,7 +1370,7 @@ class QueueTests(unittest.TestCase):
                         '{"instruments": {"ES": {"charts": {"5m": ' + __import__("json").dumps(zero) + '}}}}',
                         encoding="utf-8",
                     )
-                    self.assertEqual([path.name for path in learn.jobs_for_chart("5m")], ["kept.pine"])
+                    self.assertIn("kept.pine", [path.name for path in learn.jobs_for_chart("5m")])
                     recounted = {row["timeframe"]: row for row in learn.chart_folder_counts()}
                     self.assertEqual(recounted["5m"]["learning_done"], 1)
                     self.assertEqual(recounted["5m"]["learning_open"], 1)
@@ -1401,7 +1404,8 @@ class QueueTests(unittest.TestCase):
                     self.assertEqual(counts["15m"]["learning_done"], 1)
                     self.assertEqual(counts["15m"]["learning_open"], 2)
                     names = [path.name for path in learn.jobs_for_chart("15m")]
-                    self.assertEqual(names, ["ran.pine", "waiting.pine"])
+                    # The script no chart has run goes ahead of the one already researched (owner, 2026-12-24).
+                    self.assertEqual(names, ["waiting.pine", "ran.pine"])
             finally:
                 learn.LEARNING, learn.NOTES = previous
 

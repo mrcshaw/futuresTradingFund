@@ -14,6 +14,7 @@ import time
 from datetime import datetime, timezone
 
 from futuresfund.mailer import MAIL_DIR
+from futuresfund.safe_write import write_text
 
 STATE = MAIL_DIR / "learning_empty.json"
 SUBJECT = "Research needs more scripts"
@@ -43,7 +44,7 @@ def _mark(data: dict | None) -> None:
             STATE.unlink(missing_ok=True)
         else:
             STATE.parent.mkdir(parents=True, exist_ok=True)
-            STATE.write_text(json.dumps(data, indent=1), encoding="utf-8")
+            write_text(STATE, json.dumps(data, indent=1))
     except OSError:
         pass
 

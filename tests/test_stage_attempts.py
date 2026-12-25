@@ -48,11 +48,11 @@ def _executor(results):
 def _climbing(sessions, params):
     """Every run passes. The profit rises with length up to 20 and falls after it, so length 20 is the best pass.
 
-    The drawdown stays at $100, so the profit / drawdown follows the profit. $1,200 to $1,400 is above the
-    90-day share of the $3,000 year, and the profit factor is above the 1.1 box.
+    The drawdown stays at $100, so the profit / drawdown follows the profit. $1,800 to $2,000 is above the
+    180-day share of the $3,000 year ($1,500), and the profit factor is above the 1.1 box.
     """
     length = float(params.get("length", 10))
-    profit = 1000 + 20 * min(length, 20) - 30 * max(0.0, length - 20)
+    profit = 1600 + 20 * min(length, 20) - 30 * max(0.0, length - 20)
     return {"net_profit": profit, "max_drawdown": 100, "trades": 2 * sessions, "days": sessions, "profit_factor": 2.0}
 
 
@@ -70,11 +70,11 @@ class BudgetTests(unittest.TestCase):
         _default_book(self)
 
     def test_each_stage_has_its_own_attempts_and_the_year_has_the_year_gauge(self):
-        self.assertEqual((learn.STAGE_7_ATTEMPTS, learn.STAGE_30_ATTEMPTS, learn.STAGE_90_ATTEMPTS), (100, 150, 200))
+        self.assertEqual((learn.STAGE_7_ATTEMPTS, learn.STAGE_30_ATTEMPTS, learn.STAGE_90_ATTEMPTS, learn.STAGE_180_ATTEMPTS), (100, 150, 200, 200))
         self.assertEqual(learn.ATTEMPT_LIMIT, 300)
         self.assertEqual(learn.STAGE_PATIENCE, 25)
         self.assertFalse(hasattr(learn, "STAGE_ATTEMPTS"))
-        self.assertEqual([learn.stage_attempts(days) for days in (7, 30, 90, 365, None)], [100, 150, 200, 300, 300])
+        self.assertEqual([learn.stage_attempts(days) for days in (7, 30, 90, 180, 365, None)], [100, 150, 200, 200, 300, 300])
 
     def test_the_budget_is_read_when_the_stage_starts(self):
         with mock.patch.object(learn, "STAGE_30_ATTEMPTS", 7), mock.patch.object(learn, "ATTEMPT_LIMIT", 412):
@@ -96,7 +96,7 @@ class BudgetTests(unittest.TestCase):
                 mock.patch.object(learn, "_mark_stage", lambda *args, **kwargs: None):
             settings, stopped = _prove(execute)
         self.assertIsNone(stopped)
-        self.assertEqual(limits, {7: 100, 30: 150, 90: 33})
+        self.assertEqual(limits, {7: 100, 30: 150, 90: 33, 180: 200})
 
 
 class KeepSearchingTests(unittest.TestCase):
@@ -310,6 +310,7 @@ class LedgerAndNotesTests(unittest.TestCase):
         self.assertEqual(entry["attempts"]["7"], {"used": week["attempts_used"], "budget": 100})
         self.assertEqual(entry["attempts"]["30"]["budget"], 150)
         self.assertEqual(entry["attempts"]["90"]["budget"], 200)
+        self.assertEqual(entry["attempts"]["180"]["budget"], 200)
         # The year is testing with its budget and no attempts used yet.
         self.assertEqual(entry["status"], "testing")
         self.assertEqual(entry["attempts"]["365"], {"used": None, "budget": 300})
@@ -370,7 +371,7 @@ class KnobAndPageTests(unittest.TestCase):
             "stage_7_attempts": ("stage7", 1, 1000, 100),
             "stage_30_attempts": ("stage30", 1, 1000, 150),
             "stage_90_attempts": ("stage90", 1, 1000, 200),
-            "stage_patience": ("stage7,stage30,stage90", 1, 1000, 25),
+            "stage_patience": ("stage7,stage30,stage90,stage180", 1, 1000, 25),
             "attempt_limit": ("year", 10, 1000, 300),
             "creation_attempts": ("engine4", 10, 1000, 100),
         }

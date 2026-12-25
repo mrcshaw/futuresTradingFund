@@ -19,6 +19,8 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
+from futuresfund.safe_write import write_text
+
 # None keeps the files beside the research notes, wherever learn.NOTES points, so a test that
 # moves the notes moves these too. A path here puts them there instead.
 HOME: Path | None = None
@@ -232,9 +234,7 @@ def _record(path: Path, tracker: Tracker) -> None:
         )
         _home().mkdir(parents=True, exist_ok=True)
         target = _file(path)
-        temporary = target.with_suffix(".tmp")
-        temporary.write_text(json.dumps(data, default=str), encoding="utf-8")
-        temporary.replace(target)
+        write_text(target, json.dumps(data, default=str), swap_only=True)
 
 
 def _ranked(inputs: dict) -> tuple[list[tuple[str, dict]], list[tuple[str, dict]]]:

@@ -15,8 +15,9 @@ import traceback
 from pathlib import Path
 from queue import Empty, PriorityQueue
 
-from futuresfund import input_effects
+from futuresfund import input_effects, older_years
 from futuresfund.pine_report import pine_facts
+from futuresfund.safe_write import write_text
 ROOT = Path(__file__).resolve().parent
 LEARNING = ROOT / "learningStrategies"
 LEARNED = ROOT / "learnedStrategies"
@@ -642,7 +643,7 @@ def start_compile_repair(board, path: Path, developer: str, timeframe: str, sour
                     ready = False
                 else:
                     keep_original(path)
-                    path.write_text(text, encoding="utf-8")
+                    write_text(path, text)
             except OSError:
                 ready = False
                 problem = "The repaired script could not be saved."
@@ -741,6 +742,12 @@ def pickup_validated(board, developer: str, frames: dict, pause, engine_slot: in
     release_script(path, timeframe)
     if not path.is_file():
         return None
+    if _in_drafts(path):
+        # A repaired draft is still a new script: it goes back to the front of the queue and is developed.
+        from futuresfund.strategy_team import enqueue_script
+
+        enqueue_script(path.name, front=True)
+        return "queued"
     if board is not None:
         board.post(
             developer,
@@ -886,13 +893,27 @@ def _created_runs(notes: dict) -> list[dict]:
     return rows
 
 
+_passed_cache: dict[str, tuple] = {}
+
+
 def _created_passed(path: Path) -> bool:
     """A created script moves on to more testing only after one run cleared the acceptance."""
     from futuresfund.book import strategy_acceptance
     from futuresfund.objective import acceptance_misses
 
     limits = strategy_acceptance()
-    return any(not acceptance_misses(row, limits=limits) for row in _created_runs(_peek_notes(path)))
+    # Every chart engine asks this on every look for work, so the answer is kept until the note or the boxes change.
+    try:
+        stamp = (NOTES / f"{path.stem.replace(' ', '_')}.json").stat().st_mtime_ns
+    except OSError:
+        stamp = 0
+    mark = (str(NOTES), stamp, json.dumps(limits, sort_keys=True, default=str))
+    kept = _passed_cache.get(path.name)
+    if kept is not None and kept[0] == mark:
+        return kept[1]
+    passed = any(not acceptance_misses(row, limits=limits) for row in _created_runs(_peek_notes(path)))
+    _passed_cache[path.name] = (mark, passed)
+    return passed
 
 
 def set_unproven(path: Path, reason: str) -> Path:
@@ -906,7 +927,7 @@ def set_unproven(path: Path, reason: str) -> Path:
         shutil.move(str(path), str(target))
     if twin is not None and twin.is_file() and not (UNPROVEN / twin.name).exists():
         shutil.move(str(twin), str(UNPROVEN / twin.name))
-    (UNPROVEN / f"{target.stem}.reason.txt").write_text(reason.strip() + "\n", encoding="utf-8")
+    write_text(UNPROVEN / f"{target.stem}.reason.txt", reason.strip() + "\n")
     return target
 
 
@@ -940,7 +961,7 @@ def set_aside(path: Path, reason: str) -> Path:
     target = _place_aside(path)
     if twin is not None and twin.is_file():
         _place_aside(twin)
-    (CANNOT_RUN / f"{target.stem}.reason.txt").write_text(reason.strip() + "\n", encoding="utf-8")
+    write_text(CANNOT_RUN / f"{target.stem}.reason.txt", reason.strip() + "\n")
     return target
 
 
@@ -1055,10 +1076,10 @@ def _reopen_for_owner(board, path: Path, researcher: str) -> bool:
         keep = NOTES / "before_repair"
         keep.mkdir(parents=True, exist_ok=True)
         number = len(list(keep.glob(f"{slug}_owner_*.json"))) + 1
-        (keep / f"{slug}_owner_{number}.json").write_text(_notes_json(notes), encoding="utf-8")
+        write_text(keep / f"{slug}_owner_{number}.json", _notes_json(notes))
         dropped = {"instruments", "trials", "best", "over_trade_charts", "over_trade_cap"}
         fresh = {key: value for key, value in notes.items() if key not in dropped}
-        (NOTES / f"{slug}.json").write_text(_notes_json(fresh), encoding="utf-8")
+        write_text(NOTES / f"{slug}.json", _notes_json(fresh))
     _forget_resume(path)
     if board is not None:
         board.post(researcher, f"{path.name} has the owner's answer, so its charts run again.", kind="report", channel=researcher)
@@ -1096,27 +1117,101 @@ def jobs_for_chart(timeframe: str, *, skip_volume: bool = False, held: set | Non
     """Scripts this chart can open now. With a root, only scripts that still need that instrument's chart.
 
     Every instrument has its own engine for each chart, so an engine keeps a script only while its
-    own root is still pending on its timeframe. Learning scripts that still need this chart come
-    first. When every learning script is finished on this chart, the chart studies
-    createdStrategies. A learning script held out of this run, such as one that still does not
-    compile, does not keep the chart from createdStrategies.
+    own root is still pending on its timeframe. New scripts come first (owner, 2026-12-24): the ones the
+    owner named in queue_first.json, then the created strategies that passed, then learning scripts no chart
+    has run. The scripts already researched (is_old_script) come last.
     """
     learning_files = _pine_files(LEARNING, skip_volume)
     learning_views = _folder_views(LEARNING)
     learning = [
         path for path in learning_files
         if _needs(path, timeframe, learning_views, root) and not is_held(held, path, timeframe, root)
+        and not older_years.spent(path.name, root, timeframe)
     ]
-    if learning:
-        # A stage that stopped and resumes goes first, the furthest stage (closest to filing) before the rest,
-        # so a restart does not leave a script with three passes waiting behind scripts that have none.
-        return sorted(learning, key=lambda path: -_resume_stage_of(path, timeframe, root))
+    # A stage that stopped and resumes goes first, the furthest stage (closest to filing) before the rest,
+    # so a restart does not leave a script with three passes waiting behind scripts that have none.
+    learning = sorted(learning, key=lambda path: -_resume_stage_of(path, timeframe, root))
     created_views = _folder_views(CREATED)
-    return [
+    created = [
         path
         for path in _pine_files(CREATED, skip_volume)
         if path.name not in _developing_now() and _created_passed(path) and _needs(path, timeframe, created_views, root)
+        and not is_held(held, path, timeframe, root) and not older_years.spent(path.name, root, timeframe)
     ]
+    named = set(_queue_first())
+    old = [path for path in learning if is_old_script(path)]
+    fresh = [path for path in learning if path not in old]
+    return ([path for path in fresh if path.name in named] + created
+            + [path for path in fresh if path.name not in named] + old)
+
+
+def is_old_script(path: Path) -> bool:
+    """True for a learning script some chart has already run, unless the owner named it in queue_first.json.
+
+    A created strategy that passed is new until every chart has run it.
+    """
+    if path.parent.name == CREATED.name or path.name in _queue_first():
+        return False
+    notes = _note_view(path)
+    instruments = notes.get("instruments") if isinstance(notes, dict) else None
+    for record in (instruments or {}).values() if isinstance(instruments, dict) else ():
+        charts = record.get("charts") if isinstance(record, dict) else None
+        if isinstance(charts, dict) and any(_record_ran(chart) for chart in charts.values()):
+            return True
+    return False
+
+
+class OldScriptTurns:
+    """How many chart engines may be on scripts already researched: only as many as the new scripts leave workers for.
+
+    The engine that has waited longest goes next, so one instrument's chart does not take every turn. An engine that
+    stopped asking (paused, or busy on a new script) loses its place after STALE seconds.
+    """
+
+    STALE = 90.0
+
+    def __init__(self, board=None) -> None:
+        self._board = board
+        self._lock = threading.Lock()
+        self._on: set[int] = set()
+        self._asked: dict[int, int] = {}      # each waiting engine's place in the line
+        self._place = 0
+        self._seen: dict[int, float] = {}
+
+    def room(self) -> int:
+        from futuresfund.engine_workers import at_once, first_count
+        from futuresfund.strategy_team import _read_queue
+
+        # While new scripts are held, the queued drafts wait too and leave their workers free.
+        held = self._board is not None and self._board.holding_new_scripts()
+        return max(0, at_once() - first_count() - (0 if held else len(_read_queue())))
+
+    def take(self, engine: int) -> bool:
+        """Claim a turn for this engine. It keeps the turn until give()."""
+        room = self.room()
+        now = time.monotonic()
+        with self._lock:
+            if engine in self._on:
+                return True
+            if engine not in self._asked:
+                self._place += 1
+                self._asked[engine] = self._place
+            self._seen[engine] = now
+            for other in [key for key, seen in self._seen.items() if now - seen > self.STALE]:
+                self._asked.pop(other, None)
+                self._seen.pop(other, None)
+            free = room - len(self._on)
+            line = sorted(self._asked, key=self._asked.get)
+            if free <= 0 or engine not in line[:free]:
+                return False
+            self._on.add(engine)
+            self._asked.pop(engine, None)
+            self._seen.pop(engine, None)
+            return True
+
+    def give(self, engine: int) -> None:
+        with self._lock:
+            self._on.discard(engine)
 
 
 def _record_ran(record) -> bool:
@@ -1818,6 +1913,8 @@ def _run_learning(board) -> None:
 
     loaded = ", ".join(f"{name} {len(rows)} bars" for name, rows in frames.items())
     chart_names = _and([desk["label"] for desk in CHART_DESKS])
+    from futuresfund.strategy_team import QUEUE_LIMIT
+
     intro = (
         "The learning folder is only the starting point. "
         "On the full chart the search does not use the headquarters profit target or the trailing drawdown cap. "
@@ -1826,13 +1923,15 @@ def _run_learning(board) -> None:
         f"{goal_line()} The take profit is larger than the stop. The stop on the full-size chart may go up to ${STOP_CAP:,.0f}, which is a tenth of that on one micro. A fill past the stop does not fail the run. "
         f"{engine_layout()} Each engine studies only its own instrument's chart, so two instruments can test the same script at once. "
         f"The backtests run on {pool} PineTS worker processes at once; an engine waits for a free worker. "
-        f"The strategy developers write new scripts from scratch at all times, and engine {CREATION_ENGINE_ID} develops each one. "
+        f"The strategy developers write new scripts until {QUEUE_LIMIT} are not tested yet, and write again when every one is. "
+        f"Engine {CREATION_ENGINE_ID} and any free chart engine develop them, before any script already researched. "
         "A new strategy in the library is read before the next script. A year that passes acceptance is filed on the Not tested list. "
         "One version of a script name stays on a contract and chart: a run that passes ahead of one that fails, then the higher profit / drawdown. "
         "Each chart studies on its own thread. It does not wait while another chart writes a rule or runs a backtest. "
         "A script the engine cannot run is not parked by the desk. The chart researcher asks the owner by email, the script waits in "
         "awaitingAnswerStrategies at the project root, and the engine takes the next script. Only the owner's park answer moves a script to cannotRunStrategies. "
-        "When a chart has finished every script in the learning folder, that chart studies createdStrategies. It does not wait while another chart is still in the learning folder. "
+        "Each chart studies the created strategies that passed first, then learning scripts no chart has run. "
+        "Scripts already researched run only on the workers the new ones leave free. "
         "A backtest uses a year of the chart, the last 260 futures sessions. The Databento file on disk is the five years from 2021-10-04 through 2026-10-03, and TradingView exports in each chart folder continue it. "
         "The chart teams stay on that one-year chart. They do not switch it to the five-year download. "
         "When a script's entry is not already on the engine, the chart developer adds that rule before the attempts. "
@@ -1847,7 +1946,7 @@ def _run_learning(board) -> None:
         "The next setting starts from the best result so far: a run that passes acceptance for its window first, then the higher profit / drawdown. "
         "A research report is emailed when that chart finishes, after its successful runs or after all of its different results. "
         f"Each chart proves a script in stages: the last 7 days gets up to {STAGE_7_ATTEMPTS} different results, 30 days {STAGE_30_ATTEMPTS}, "
-        f"90 days {STAGE_90_ATTEMPTS}, and the year {ATTEMPT_LIMIT}. "
+        f"90 days {STAGE_90_ATTEMPTS}, 180 days {STAGE_180_ATTEMPTS}, and the year {ATTEMPT_LIMIT}. "
         "A stage does not stop at its first pass. It keeps searching for a higher profit / drawdown, "
         f"and stops when its attempts are spent or {STAGE_PATIENCE} attempts in a row found no better pass. "
         "The next stage starts from the best pass. A stage with no pass spends all of its attempts. "
@@ -1873,11 +1972,25 @@ def _run_learning(board) -> None:
             kind="report",
             channel="Portfolio Manager",
         )
+    from futuresfund.strategy_team import recover_drafts
+
+    try:
+        lost = recover_drafts()
+        if lost and board is not None:
+            board.post("Creation tester", f"{len(lost)} draft{'' if len(lost) == 1 else 's'} whose test was cut off "
+                       f"{'is' if len(lost) == 1 else 'are'} queued again: {', '.join(lost[:5])}.", kind="log", channel="Creation tester")
+    except (OSError, ValueError):
+        traceback.print_exc()
     claims = JobClaims(skip_volume=not volume_ready)
+    turns = OldScriptTurns(board)
     # Compile failures are the file's, shared by every engine, so a script that does not compile is not retried once per engine.
     failed: dict[str, int] = {}
     take_job = claims.take
     release_job = claims.release
+
+    from futuresfund.backtrader_engine import set_engine_notice
+    from futuresfund.engine_workers import put_first
+    from futuresfund.strategy_team import develop_one
 
     def developer_loop(desk: dict) -> None:
         developer = desk["developer"]
@@ -1907,6 +2020,24 @@ def _run_learning(board) -> None:
             file_completed_soon(board)
             from futuresfund.research_pause import is_paused
 
+            # New scripts first (owner, 2026-12-24): a draft waiting for its test goes before every other script, on
+            # any engine whose instrument is not paused.
+            if not is_paused(home) and not board.holding_new_scripts():
+                try:
+                    outcome = develop_one(board, learning_pause, index)
+                except Exception as exc:
+                    traceback.print_exc()
+                    outcome = "error"
+                    board.post(developer, f"A draft stopped on an engine error on {name}: {exc}.", kind="error", channel=developer)
+                if outcome == "stopped" or board.cancel.is_set():
+                    return
+                if outcome != "waiting":
+                    announced = False
+                    if outcome == "error" and not _sleep(board, learning_pause, 5):
+                        return
+                    continue
+            old_turn = turns.take(engine)
+
             if is_paused(home):
                 # The owner paused this engine's instrument: it studies the same chart of an instrument
                 # still in research, so the paused instrument's engines help the others, in the round's order.
@@ -1914,11 +2045,16 @@ def _run_learning(board) -> None:
 
                 path = None
                 for other in round_order(research_instruments()):
-                    path = take_job(other, timeframe)
+                    path = take_job(other, timeframe, old_turn)
                     if path is not None:
                         root = other
                         break
                 if path is None:
+                    turns.give(engine)
+                    if not old_turn:
+                        if not _sleep(board, learning_pause, 5):
+                            return
+                        continue
                     if not paused_said:
                         board.post(
                             developer,
@@ -1939,8 +2075,15 @@ def _run_learning(board) -> None:
                     root = home
                     where = f"the {root} {desk['label']} chart"
                     name = f"Engine {engine} ({root} {desk['label']})"
-                path = take_job(root, timeframe)
+                path = take_job(root, timeframe, old_turn)
             if path is None:
+                turns.give(engine)
+                if not old_turn and not waiting_repair:
+                    # Only scripts already researched may be left, and every turn on those is taken.
+                    set_engine_notice(index, "Waiting for a new script")
+                    if not _sleep(board, learning_pause, 15):
+                        return
+                    continue
                 if waiting_repair:
                     follow = pickup_validated(board, developer, frames, learning_pause, index, root=root)
                     if follow == "pending":
@@ -1977,6 +2120,11 @@ def _run_learning(board) -> None:
                     return
                 continue
             announced = False
+            set_engine_notice(index, "")
+            if not is_old_script(path):
+                # A new script: its backtests go ahead of the others', and it does not use up a turn on the old ones.
+                turns.give(engine)
+                put_first(index)
             board.post(developer, f"{name} is taking {path.name} from {_study_home(path)}.", kind="log", channel=developer)
             board.post(
                 researcher,
@@ -1990,6 +2138,8 @@ def _run_learning(board) -> None:
             except Exception as exc:
                 studied, error = "error", exc
             finally:
+                put_first(index, False)
+                turns.give(engine)
                 release_job(path, root, timeframe)
             if studied == "repairing":
                 # A script that still does not compile gets one more turn this run, not a turn every few seconds.
@@ -2167,8 +2317,10 @@ class JobClaims:
         self.claimed: set[tuple[str, str, str]] = set()
         self.lock = threading.Lock()
 
-    def take(self, root: str, timeframe: str) -> Path | None:
-        """The next script this instrument's chart still needs, claimed for this engine. None when there is none."""
+    def take(self, root: str, timeframe: str, old: bool = True) -> Path | None:
+        """The next script this instrument's chart still needs, claimed for this engine. None when there is none.
+
+        With old False, only a new script is taken (is_old_script)."""
         root = str(root or "ES").upper()
         with _held_lock:
             held = set(_held_back) | set(_engine_parked)
@@ -2178,7 +2330,7 @@ class JobClaims:
         # The folder scan stats every file, which is slow on the desk's bind mount, so it runs outside the
         # lock: the engines would otherwise queue behind each other's scans. The claim is checked again under it.
         candidates = [path for path in jobs_for_chart(timeframe, skip_volume=self.skip_volume, held=busy, root=root)
-                      if not is_held(held, path, timeframe, root)]
+                      if not is_held(held, path, timeframe, root) and (old or not is_old_script(path))]
         with self.lock:
             for path in candidates:
                 key = (str(path), timeframe, root)
@@ -2268,6 +2420,21 @@ def _failed_reversal(trials: list[dict], index: int, focus: str) -> bool:
     return _same_direction(old, mid, new) is False
 
 
+def _start_row(trials: list[dict], index: int) -> dict:
+    """The run the change at index was made on: the run before it, or, when those two differ in more than one input, the
+    last earlier run that differs from it in one.
+
+    A new input starts from the best run, not from the run before it. Compared with the run before, two inputs had moved,
+    so nothing was learned about either, and the search went on from the worse run (2026-12-25)."""
+    row, before = trials[index], trials[index - 1]
+    if _focus_name(before, row):
+        return before
+    for earlier in reversed(trials[:index - 1]):
+        if _traded(earlier) and _focus_name(earlier, row):
+            return earlier
+    return before
+
+
 def _done_names(trials: list[dict], account_size: float) -> set[str]:
     """Inputs that no longer move the result toward the goal.
 
@@ -2278,10 +2445,11 @@ def _done_names(trials: list[dict], account_size: float) -> set[str]:
     done_exits: set[str] = set()
     done_script: set[str] = set()
     for index in range(1, len(trials)):
-        focus = _focus_name(trials[index - 1], trials[index])
+        before = _start_row(trials, index)
+        focus = _focus_name(before, trials[index])
         if not focus:
             continue
-        move = scale_move(trials[index - 1], trials[index], account_size)
+        move = scale_move(before, trials[index], account_size)
         done = done_exits if _is_exit_name(focus) else done_script
         if move == "closer":
             done.discard(focus)
@@ -2664,7 +2832,7 @@ def _scale_plan(base: dict, trials: list[dict], seen: set[str], choices: dict | 
         name = _open_name(current, choices, blocked)
         return _step_one(current, name, None, None, 1, seen, choices, seeds, dramatic=True, losing=_profit(last) < 0)
 
-    previous = trials[-2]
+    previous = _start_row(trials, len(trials) - 1)
     focus = _focus_name(previous, last)
     move = scale_move(previous, last, account_size)
     old = (previous.get("params") or {}).get(focus) if focus else None
@@ -2701,10 +2869,15 @@ def _scale_plan(base: dict, trials: list[dict], seen: set[str], choices: dict | 
     name = _open_name(anchor, choices, done)
     if name is None and focus and not _is_exit_name(focus):
         name = _open_name(anchor, choices, {item for item in done if not _is_exit_name(item)})
-    if name is None:
-        return None
-    dramatic = name != focus or hard_loss
-    return _step_one(anchor, name, None, None, 1, seen, choices, seeds, dramatic=dramatic or move == "flat")
+    while name is not None:
+        dramatic = name != focus or hard_loss or move == "flat"
+        plan = _step_one(anchor, name, None, None, 1, seen, choices, seeds, dramatic=dramatic)
+        if plan:
+            return plan
+        # Both ways of this input were run from the best run already. The next input is tried on it, not on the last run.
+        done.add(name)
+        name = _open_name(anchor, choices, done)
+    return None
 
 
 def _plan_inside_trade_loss(trials: list[dict], seen: set[str], choices: dict | None, seeds: dict | None) -> dict | None:
@@ -3101,9 +3274,9 @@ def _reopen_for_answer(board, path: Path, researcher: str) -> bool:
         slug = path.stem.replace(" ", "_")
         keep = NOTES / "before_repair"
         keep.mkdir(parents=True, exist_ok=True)
-        (keep / f"{slug}_{count + 1}.json").write_text(_notes_json(notes), encoding="utf-8")
+        write_text(keep / f"{slug}_{count + 1}.json", _notes_json(notes))
         fresh = {key: value for key, value in notes.items() if key not in {"instruments", "trials", "best"}}
-        (NOTES / f"{slug}.json").write_text(_notes_json({**fresh, "reopened": count + 1}), encoding="utf-8")
+        write_text(NOTES / f"{slug}.json", _notes_json({**fresh, "reopened": count + 1}))
     _forget_resume(path)
     board.post(researcher, f"{path.name} has the researcher's repair waiting, so its charts run again.", kind="report", channel=researcher)
     return True
@@ -3280,16 +3453,7 @@ class _Progress:
         }
         try:
             self.file.parent.mkdir(parents=True, exist_ok=True)
-            temporary = self.file.with_suffix(f".{threading.get_ident()}.tmp")
-            temporary.write_text(json.dumps(data, default=str), encoding="utf-8")
-            for attempt in range(4):
-                try:
-                    temporary.replace(self.file)
-                    break
-                except PermissionError:
-                    if attempt == 3:
-                        raise
-                    time.sleep(0.05 * (attempt + 1))
+            write_text(self.file, json.dumps(data, default=str), swap_only=True)
         except OSError:
             traceback.print_exc()
         beat()
@@ -3844,6 +4008,8 @@ def _search_inputs_run(base, execute, account_size, limit, board, path, pause, f
             # from the window tested, measured by the engine while it held the trade list (owner, 2026-12-18), so the
             # one-shot rules of acceptance_misses can read them.
             "shape": measured.get("shape") or {},
+            # What each setup of a several-setups script made (trade_shape.setup_results), for the draft's review.
+            "setups": measured.get("setups") or {},
             "holes": measured.get("holes") or 0,
         }
         # What the engine adds for a full-size chart whose trades are counted on its micro: the two
@@ -4708,8 +4874,8 @@ def maintain_lessons() -> bool:
                 return False
             _write_lesson_summary(path, summary, size)
         else:
-            path.write_text(shrunk, encoding="utf-8")
-            summary.write_text(f"# summarized through byte {shrunk_size}\n{shrunk}", encoding="utf-8")
+            write_text(path, shrunk)
+            write_text(summary, f"# summarized through byte {shrunk_size}\n{shrunk}")
     _email_lesson_size(size)
     return True
 
@@ -4954,7 +5120,7 @@ def _write_lesson_summary(path: Path, summary: Path, size: int) -> None:
     if not chosen:
         chosen = [line.strip() for line in text.splitlines() if line.strip()][-8:]
     body = "\n".join(chosen)
-    summary.write_text(f"# summarized through byte {size}\n{body}\n", encoding="utf-8")
+    write_text(summary, f"# summarized through byte {size}\n{body}\n")
 
 
 def _line_has_measurement(line: str) -> bool:
@@ -4997,6 +5163,7 @@ VALUES_ONLY_LINE = (
 STAGE_7_ATTEMPTS = 100
 STAGE_30_ATTEMPTS = 150
 STAGE_90_ATTEMPTS = 200
+STAGE_180_ATTEMPTS = 200
 # A stage keeps searching after its first pass for a higher profit / drawdown ratio. It stops when this many
 # runs in a row, repeats included, found no better pass, or when its attempts are spent.
 STAGE_PATIENCE = 25
@@ -5039,14 +5206,14 @@ def _mark_stage(path, root, timeframe, days, status, row=None, source="", fresh=
 
 
 def stage_attempts(days: int | None) -> int:
-    """The different results a proving stage gets on one chart: 7, 30 and 90 days each have their own, the year has ATTEMPT_LIMIT.
+    """The different results a proving stage gets on one chart: 7, 30, 90 and 180 days each have their own, the year has ATTEMPT_LIMIT.
 
     The module values are read here, when a stage starts, so a value the owner saved on the Design page applies.
     Another day count gets the budget of the shortest stage at least that long.
     """
     if days is None:
         return int(ATTEMPT_LIMIT)
-    budgets = ((7, STAGE_7_ATTEMPTS), (30, STAGE_30_ATTEMPTS), (90, STAGE_90_ATTEMPTS))
+    budgets = ((7, STAGE_7_ATTEMPTS), (30, STAGE_30_ATTEMPTS), (90, STAGE_90_ATTEMPTS), (180, STAGE_180_ATTEMPTS))
     for stage, budget in budgets:
         if int(days) <= stage:
             return int(budget)
@@ -5550,8 +5717,14 @@ def _resume_stage(path, root, timeframe, running: list, base: dict, facts) -> di
     stage = int(point.get("stage") or 0)
     if stage != 365 and stage not in running:
         return None
-    kept = [days for days in running if days < stage]
     passed = point.get("passed") or {}
+    if stage == 365:
+        # A year search cut off with a stage before it that has no pass (the 180-day stage, added 2026-12-21,
+        # after the row reached the year) resumes at that stage, from the pass of the stage before it.
+        missing = [days for days in running if not isinstance(passed.get(str(days)), dict)]
+        if missing:
+            stage = missing[0]
+    kept = [days for days in running if days < stage]
     if any(not isinstance(passed.get(str(days)), dict) for days in kept):
         return None
     settings = dict(base or {})
@@ -5645,7 +5818,7 @@ def _resume_line(path: Path, resume: dict) -> str:
 
 # The recent-window check of the study running on this thread. Filing reads it.
 def _prove_stages(base, execute, board, path, pause, facts, developer, researcher, slot, root=None, timeframe=""):
-    """Search the last 7 days, then 30, then 90, each from the settings of the best pass of the stage before.
+    """Search the last 7 days, then 30, then 90, then 180, each from the settings of the best pass of the stage before.
 
     A stage passes on objective.stage_passed. It keeps searching after its first pass and ends with
     its best pass, the highest profit / drawdown ratio (_pass_score), when its attempts (stage_attempts)
@@ -5892,7 +6065,7 @@ def describe_later(board, path: Path, text: str) -> threading.Thread | None:
                 except OSError:
                     return
                 if current == text:
-                    path.write_text(noted, encoding="utf-8")
+                    write_text(path, noted)
         except Exception:
             traceback.print_exc()
         finally:
@@ -6174,6 +6347,9 @@ def _study_chart(board, path: Path, frames: dict, pause, developer: str = "5 min
         if stopped is None and RECHECK_BEFORE_FILING:
             # A year run that meets acceptance is filed only when its settings also pass the last 7, 30, and 90 days.
             _stage_gate.check = _stage_checks(execute)
+        if stopped is None:
+            # And only when they also made money on the older years, which no search has seen (owner, 2026-12-24).
+            _stage_gate.older = older_years.checker(execute, path.name, root, timeframe)
         year_budget = stage_attempts(None)
         # year=True marks this as the chart's one-year search, the one search with the loss stop.
         trials = stopped if stopped is not None else _search(
@@ -6194,6 +6370,7 @@ def _study_chart(board, path: Path, frames: dict, pause, developer: str = "5 min
     finally:
         # The recent-window check belongs to this study only. The next study on this thread sets its own.
         _stage_gate.check = None
+        _stage_gate.older = None
         finish_study(slot)
     if trials and trials[-1].get("compile"):
         reason = str(trials[-1].get("error") or "The script did not compile.")
@@ -6442,7 +6619,7 @@ def _set_aside(path: Path, notes: dict, folder: str) -> dict:
     keep = NOTES / folder
     keep.mkdir(parents=True, exist_ok=True)
     number = len(list(keep.glob(f"{glob.escape(slug)}_*.json"))) + 1
-    (keep / f"{slug}_{number}.json").write_text(_notes_json(notes), encoding="utf-8")
+    write_text(keep / f"{slug}_{number}.json", _notes_json(notes))
     fresh = {key: value for key, value in notes.items() if key not in _RESULTS and key != "filed_at"}
     fresh["workflow"] = WORKFLOW_VERSION
     return fresh
@@ -6459,7 +6636,7 @@ def _restudy_for_workflow(board, path: Path) -> bool:
         if not workflow_stale(notes):
             return False
         fresh = _set_aside(path, notes, WORKFLOW_NOTES)
-        (NOTES / f"{path.stem.replace(' ', '_')}.json").write_text(_notes_json(fresh), encoding="utf-8")
+        write_text(NOTES / f"{path.stem.replace(' ', '_')}.json", _notes_json(fresh))
     _forget_resume(path)
     if board is not None:
         board.post(
@@ -6489,7 +6666,7 @@ def _reload_returned(board, path: Path) -> bool:
         fresh = _set_aside(path, notes, RELOADED_NOTES)
         fresh["reloaded"] = int(notes.get("reloaded") or 0) + 1
         fresh["reloaded_at"] = time.time()
-        (NOTES / f"{path.stem.replace(' ', '_')}.json").write_text(_notes_json(fresh), encoding="utf-8")
+        write_text(NOTES / f"{path.stem.replace(' ', '_')}.json", _notes_json(fresh))
     _forget_resume(path)
     if board is not None:
         board.post(
@@ -6511,7 +6688,7 @@ def _mark_filed(path: Path) -> None:
         return
     notes["filed_at"] = time.time()
     try:
-        file.write_text(_notes_json(notes), encoding="utf-8")
+        write_text(file, _notes_json(notes))
     except OSError:
         pass
 
@@ -6666,7 +6843,8 @@ def _engine_execute(text: str, frames: dict, facts: dict, board, instrument: str
     label = chart_desk(timeframe)["label"]
     whole = frames.get(timeframe) or []
     # sessions is the proving stage window; None is the one-year research window. Both end on the last bar.
-    current = {"text": text, "stamp": 0, "sessions": None}
+    # bars is an older period in place of the chart, and full runs all of it (older_years).
+    current = {"text": text, "stamp": 0, "sessions": None, "bars": None, "full": False}
 
     def execute(params: dict) -> dict:
         params = _with_contract_point(params, instrument)
@@ -6686,7 +6864,7 @@ def _engine_execute(text: str, frames: dict, facts: dict, board, instrument: str
         shelf = "GC1!" if instrument in {"QO", "GC", "MGC"} else f"{instrument}1!"
         if cancel is not None and cancel.is_set():
             return {"stopped": True, "runner": "backtrader", "engine": "backtrader", "timeframe": timeframe, "net_profit": None, "max_drawdown": None, "trades": 0}
-        bars = whole
+        bars = whole if current.get("bars") is None else current["bars"]
         if len(bars) < 80:
             return {
                 "timeframe": timeframe,
@@ -6704,7 +6882,8 @@ def _engine_execute(text: str, frames: dict, facts: dict, board, instrument: str
 
         if board is not None:
             board.log(developer, f"Running {title} on the {label} {instrument} chart")
-        measured = run_script(source, bars, timeframe, overrides, cancel, instrument, title, slot, full=full, sessions=current.get("sessions")) or {}
+        measured = run_script(source, bars, timeframe, overrides, cancel, instrument, title, slot, full=full or bool(current.get("full")),
+                              sessions=current.get("sessions")) or {}
         if board is not None and not measured:
             if cancel is not None and cancel.is_set():
                 return {
@@ -7322,10 +7501,22 @@ def _offer_library(board, facts: dict, path: Path, row: dict, developer: str = "
         entry["shape"] = row["shape"]
     if row.get("holes"):
         entry["holes"] = row["holes"]
+    from futuresfund.library import record_untested, would_file_untested
+
+    # Last, because it runs the script on four older years and a script has few looks at them (older_years).
+    older = getattr(_stage_gate, "older", None)
+    if older is not None:
+        if not would_file_untested(entry):
+            return False
+        seen = older(row)
+        if not seen["passed"]:
+            if board is not None:
+                board.post(developer, f"{path.name} met acceptance on the year, but it was not filed. {seen['text']}", kind="log", channel=developer)
+            return False
+        if seen["periods"]:
+            entry["periods"], entry["older_up"] = seen["periods"], seen["up"]
     if record_profitable(entry) and board is not None:
         _library_notice(board, facts, path, entry)
-    from futuresfund.library import record_untested
-
     filed = record_untested(entry)
     if opening and board is not None:
         if filed:
@@ -7379,7 +7570,7 @@ def _write_instrument(path: Path, facts: dict, instruments: dict, best: dict) ->
     payload["instruments"] = instruments
     payload["best"] = best
     slug = path.stem.replace(" ", "_")
-    (NOTES / f"{slug}.json").write_text(_notes_json(payload), encoding="utf-8")
+    write_text(NOTES / f"{slug}.json", _notes_json(payload))
 
 
 def _library_notice(board, facts: dict, path: Path, best: dict) -> None:
@@ -7514,9 +7705,9 @@ def rerank_notes(store: Path | None = None, *, force: bool = False) -> int:
                 continue
             if not isinstance(data, dict) or _rerank_study(data) == 0:
                 continue
-            path.write_text(_notes_json(data), encoding="utf-8")
+            write_text(path, _notes_json(data))
             changed += 1
-        mark.write_text(current, encoding="utf-8")
+        write_text(mark, current)
     return changed
 
 
@@ -7638,35 +7829,17 @@ def _remember_chart_attempt(path: Path, facts: dict, row: dict, number: int) -> 
         _replace_note(NOTES / f"{slug}.json", _notes_json(payload))
 
 
-# A note that could not be written is tried this many times, a short pause apart.
-NOTE_WRITE_TRIES = 4
-NOTE_WRITE_PAUSE = 0.05
-
-
 def _replace_note(file: Path, text: str) -> bool:
-    """Write a note to a temporary file beside it and move it into place. False when every try failed.
+    """Write a note to a temporary file beside it and move it into place. False when it was still held after safe_write's wait.
 
     A failed try never leaves a half-written note: the old file stays until the new one replaces it.
     """
-    import os
-
-    temp = file.with_name(f"{file.name}.{threading.get_ident()}.tmp")
-    problem = None
-    for attempt in range(NOTE_WRITE_TRIES):
-        try:
-            temp.write_text(text, encoding="utf-8")
-            os.replace(temp, file)
-            return True
-        except OSError as exc:
-            problem = exc
-            try:
-                temp.unlink(missing_ok=True)
-            except OSError:
-                pass
-            if attempt + 1 < NOTE_WRITE_TRIES:
-                time.sleep(NOTE_WRITE_PAUSE * (attempt + 1))
-    print(f"The note {file.name} was not written after {NOTE_WRITE_TRIES} tries: {problem}", file=sys.stderr)
-    return False
+    try:
+        write_text(file, text, swap_only=True)
+        return True
+    except OSError as problem:
+        print(f"The note {file.name} was not written: {problem}", file=sys.stderr)
+        return False
 
 
 def _save_notes(path: Path, facts: dict, trials: list, quant: str, indicator: str, best: dict, instrument: str = "ES", timeframe: str = "", *, stages: dict | None = None) -> None:
@@ -8214,7 +8387,7 @@ def _send(board, title: str, report: str, subject: str | None = None, emailed: s
     folder = NOTES / "mail"
     folder.mkdir(parents=True, exist_ok=True)
     safe = "".join(ch if ch.isalnum() else "_" for ch in title)[:80]
-    (folder / f"{safe}.txt").write_text(report, encoding="utf-8")
+    write_text(folder / f"{safe}.txt", report)
     subject = subject or f"Futures fund research report: {title}"
 
     def deliver() -> None:
@@ -8301,8 +8474,12 @@ def _ratio(row) -> float:
 
 
 def _steer(row) -> tuple:
-    """How good a research result is: passing acceptance for its own window first (row["passed"]), then the higher ratio."""
-    return (1 if isinstance(row, dict) and row.get("passed") else 0, _ratio(row))
+    """How good a research result is: passing acceptance for its own window first (row["passed"]), then the higher ratio,
+    marked down when the run trades too rarely or makes too little to be filed (objective.steer_score)."""
+    from futuresfund.book import strategy_acceptance
+    from futuresfund.objective import steer_score
+
+    return (1 if isinstance(row, dict) and row.get("passed") else 0, steer_score(_ratio(row), row, strategy_acceptance()))
 
 
 def _past_drawdown_limit(row: dict) -> bool:
@@ -8805,6 +8982,11 @@ def _climb_choice(previous: dict, row: dict, others: bool, name: str | None = No
     return "continue"
 
 
+def _of_a_setup_that_is_off(name: str, params: dict) -> bool:
+    """A value of a setup whose switch is off (setup_template: a_on for a_size). Moving it changes no trade."""
+    return len(name) > 2 and name[1] == "_" and name[2:] != "on" and params.get(f"{name[0]}_on") is False
+
+
 def _input_order(params: dict, choices: dict | None = None) -> list[str]:
     """The stop and the take profit come first. Every other searchable input follows."""
 
@@ -8822,6 +9004,7 @@ def _input_order(params: dict, choices: dict | None = None) -> list[str]:
         (
             key for key, value in params.items()
             if _searchable(key, value, choices) and not _taken_out(key) and not entry_filters.hidden(key, params)
+            and not _of_a_setup_that_is_off(key, params)
         ),
         key=rank,
     )

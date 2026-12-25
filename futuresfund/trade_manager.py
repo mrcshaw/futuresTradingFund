@@ -96,6 +96,8 @@ def deliver(signal: dict, plan: dict, account_size: float) -> dict:
     """Send the strategy order through the CrossTrade webhook. NinjaTrader flattens only if that webhook did not send."""
     if plan["action"] == "hold":
         return {"sent": False, "reason": "Holding. The strategy is already at this position."}
+    if _is_the_traders(signal.get("account")):
+        return {"sent": False, "side": plan.get("side"), "reason": "A strategy trades your account through the TradingView window, so the desk sends no order of an alert. This one was not sent."}
     try:
         if _paper_only(signal.get("account") or ""):
             return _paper_result(signal, plan)
@@ -108,6 +110,14 @@ def deliver(signal: dict, plan: dict, account_size: float) -> dict:
         return send(signal, rating)
     except Exception as exc:
         return {"sent": False, "side": plan.get("side"), "reason": str(exc)}
+
+
+def _is_the_traders(account) -> bool:
+    """True while a strategy trades the owner's account (account_trader), so no alert adds an order of its own to it."""
+    from futuresfund import account_trader
+    from futuresfund.book import load
+
+    return not account_trader.takes_alerts(load(), account)
 
 
 def contract_cap(account_size: float) -> int:

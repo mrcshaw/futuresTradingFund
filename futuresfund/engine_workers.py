@@ -46,6 +46,11 @@ MEMORY_FLOOR = 0.20
 # held the desk's one Python core for about 14% of its time on 2026-11-22.
 PACKED_KEEP = 6
 
+# Engines testing a new script. They get the next free worker ahead of the engines on scripts already researched
+# (owner, 2026-12-24: "we shouldn't rerun old scripts unless we have nothing else to run").
+_first: set[int] = set()
+_first_lock = threading.Lock()
+
 _desk: "EngineDesk | None" = None
 _desk_lock = threading.Lock()
 
@@ -86,6 +91,26 @@ def at_once() -> int:
         return max(1, int(ENGINES_AT_ONCE))
     except (TypeError, ValueError):
         return _default_at_once()
+
+
+def put_first(slot: int, on: bool = True) -> None:
+    """This engine is on a new script (or no longer is): its backtests take the next free worker."""
+    with _first_lock:
+        if on:
+            _first.add(int(slot))
+        else:
+            _first.discard(int(slot))
+
+
+def goes_first(slot: int) -> bool:
+    with _first_lock:
+        return int(slot) in _first
+
+
+def first_count() -> int:
+    """How many engines are on a new script now."""
+    with _first_lock:
+        return len(_first)
 
 
 def memory_low() -> bool:
@@ -223,6 +248,8 @@ class EngineDesk:
         self._local = [queue.Queue() for _ in range(_SLOTS)]
         self._workers: list[_Worker] = []
         self._pool = threading.Condition()
+        # The engines on a new script that are waiting for a worker now. The others let them go first.
+        self._waiting_first: set[int] = set()
         self._numbers = 0
         self._seq = 0
         self._seq_lock = threading.Lock()
@@ -395,8 +422,11 @@ class EngineDesk:
         from futuresfund.backtrader_engine import set_engine_notice, skipped
 
         waited = False
+        first = goes_first(slot)
         try:
             with self._pool:
+                if first:
+                    self._waiting_first.add(slot)
                 while True:
                     if self._closed.is_set() or skipped(slot) or (cancel is not None and cancel.is_set()):
                         return None
@@ -404,7 +434,7 @@ class EngineDesk:
                     if memory_low():
                         # Only the backtests already running go on until memory frees. One always may run.
                         limit = max(1, min(limit, sum(1 for item in self._workers if item.slot is not None)))
-                    worker = self._pick(key, limit)
+                    worker = self._pick(key, limit) if first or not self._waiting_first else None
                     if worker is not None:
                         worker.slot = slot
                         worker.used = time.monotonic()
@@ -416,6 +446,10 @@ class EngineDesk:
                         set_engine_notice(slot, waiting_notice(limit))
                     self._pool.wait(timeout=0.4)
         finally:
+            if first:
+                with self._pool:
+                    self._waiting_first.discard(slot)
+                    self._pool.notify_all()
             if waited:
                 set_engine_notice(slot, "")
 

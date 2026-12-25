@@ -252,6 +252,11 @@ def _system(agent: str) -> str:
 
     found = next((item for item in ROSTER if item["name"] == agent), None)
     role = found["role"] if found else "A desk on this futures fund."
+    if agent.endswith("strategy developer"):
+        # A script writer's prompt (setup_template.fill_prompt) holds all it needs. The notes and rules below pulled the
+        # other way (2026-12-25): lessons from runs of 1 to 24 trades "before any other source", and a close of its own.
+        return (f"You are the {agent}. {role} {_instance_line()}The prompt gives the template, the kinds of setup and what a script "
+                "must reach. Reply only in the form it asks for. Do not invent a profit, a drawdown, or a trade count.")
     clock = datetime.now(ZoneInfo("America/New_York")).strftime("%A %I:%M %p ET")
     size = float((get_strategy() or {}).get("account_size") or 50000)
     lead = lead_script()
@@ -264,7 +269,7 @@ def _system(agent: str) -> str:
     else:
         script = "No lead strategy is on headquarters yet.\n"
     guidance = ""
-    if agent in {"Chart researcher", "Card keeper", "Lesson writer"} or agent.endswith("strategy developer"):
+    if agent in {"Chart researcher", "Card keeper", "Lesson writer"}:
         guidance = research_guidelines()
     # The clipped system prompt is 6,000 characters. The ranking rule has to
     # stay ahead of the library catalog, or a long lesson digest pushes it out.
@@ -387,13 +392,13 @@ NOTES_KEPT = 6000
 
 
 def _reasons(agent: str) -> bool:
-    """Strategy design, the chart developers, and the chart researcher use the model's thinking pass."""
+    """The chart developers and the chart researcher use the model's thinking pass. A script writer does not
+    (2026-12-25): it thought in circles for 198 seconds until its window was full and gave no script, and without the
+    pass it gave a script that passes the checker in 5 seconds, three times out of three."""
     return agent in {
         "Chart researcher", "Card keeper", "Lesson writer", "Script checker", "Creation tester",
         "Systems Administrator", "Trading Analyst",
-    } or agent.endswith(
-        ("strategy developer", "chart developer")
-    )
+    } or agent.endswith("chart developer")
 
 
 def _think_value(think: bool):

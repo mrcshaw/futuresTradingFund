@@ -54,6 +54,7 @@ from zoneinfo import ZoneInfo
 from futuresfund import confluence_search as cs
 from futuresfund import confluence_signals as sg
 from futuresfund import weekly_blend as wb
+from futuresfund.safe_write import write_text
 
 RESEARCHER = "Confluence researcher"
 NEW_YORK = ZoneInfo("America/New_York")
@@ -1120,7 +1121,7 @@ def refresh(markets: list[str] | None = None, force: bool = False) -> dict:
                             block["note"] = (block["note"] + f" A checklist could not be run: {str(error)[:160]}.").strip()
                             continue
                         scripts_dir().mkdir(parents=True, exist_ok=True)
-                        (scripts_dir() / row["script"]).write_text(pine, encoding="utf-8")
+                        write_text(scripts_dir() / row["script"], pine)
                         saved["rows"][row["key"]] = _apply(row, proved)
                         saved["record"]["listed"] = int(saved["record"].get("listed") or 0) + 1
                         # A row with ten unseen trades already may fail the day it is listed: that counts too.

@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from futuresfund.learn import NOTES
+from futuresfund.safe_write import write_text
 
 LIBRARY_PATH = NOTES / "indicator_library.json"
 FOLDERS = ("learningStrategies", "learnedStrategies", "createdStrategies", "checkScripts")
@@ -342,4 +343,4 @@ def _load() -> dict:
 
 def _save(data: dict) -> None:
     LIBRARY_PATH.parent.mkdir(parents=True, exist_ok=True)
-    LIBRARY_PATH.write_text(json.dumps({"indicators": list(data.values())}, indent=2), encoding="utf-8")
+    write_text(LIBRARY_PATH, json.dumps({"indicators": list(data.values())}, indent=2))

@@ -43,8 +43,8 @@ const EDGE_KINDS = {
 };
 
 const STATUS_TEXT = { working: "Working now", done: "Done", pending: "Waiting", idle: "Idle", error: "Error", none: "No status light" };
-const DAYS_NODE = { 7: "stage7", 30: "stage30", 90: "stage90", 365: "year" };
-const NODE_DAYS = { stage7: 7, stage30: 30, stage90: 90, year: 365 };
+const DAYS_NODE = { 7: "stage7", 30: "stage30", 90: "stage90", 180: "stage180", 365: "year" };
+const NODE_DAYS = { stage7: 7, stage30: 30, stage90: 90, stage180: 180, year: 365 };
 // Before the first live read: two engines per instrument, 5m and 15m, with the creation engine at 4 (roster.ENGINE_DESKS).
 const ENGINE_ROOTS = ["ES", "GC", "NQ", "YM", "MNQ", "MES", "M2K"];
 const ENGINE_TIMEFRAMES = ["5m", "15m"];
@@ -61,6 +61,7 @@ const MAIN_SWITCH = {
   stage7: "stage_7_on",
   stage30: "stage_30_on",
   stage90: "stage_90_on",
+  stage180: "stage_180_on",
   review: "stage_review",
   recheck: "recheck_before_filing",
 };
@@ -125,14 +126,18 @@ const FALLBACK_KNOBS = [
   ["stage_30_on", "Run the 30-day stage", "stage30", "bool", null, null, null, "", true,
     "Off: the 30-day stage is skipped. The next stage starts from the settings the stage before passed with."],
   ["stage_90_on", "Run the 90-day stage", "stage90", "bool", null, null, null, "", true,
-    "Off: the 90-day stage is skipped. The one-year search starts from the settings the stage before passed with."],
+    "Off: the 90-day stage is skipped. The 180-day stage starts from the settings the stage before passed with."],
+  ["stage_180_on", "Run the 180-day stage", "stage180", "bool", null, null, null, "", true,
+    "The six-month checkpoint: the settings that passed 90 days are adjusted on the last 130 sessions before the year search. Off: it is skipped, and the one-year search starts from the settings the stage before passed with."],
   ["stage_7_attempts", "7-day stage attempts", "stage7", "int", 1, 1000, 1, "results", 100,
     "Different results the 7-day stage gets on one chart. A pass does not end the stage: it keeps searching for a higher profit / drawdown. A stage that never passes spends them all."],
   ["stage_30_attempts", "30-day stage attempts", "stage30", "int", 1, 1000, 1, "results", 150,
     "Different results the 30-day stage gets on one chart, starting from the best 7-day pass."],
   ["stage_90_attempts", "90-day stage attempts", "stage90", "int", 1, 1000, 1, "results", 200,
-    "Different results the 90-day stage gets on one chart, starting from the best 30-day pass. Its best pass starts the one-year search."],
-  ["stage_patience", "Attempts without a better pass", "stage7,stage30,stage90", "int", 1, 1000, 1, "attempts", 25,
+    "Different results the 90-day stage gets on one chart, starting from the best 30-day pass. Its best pass starts the 180-day stage."],
+  ["stage_180_attempts", "180-day stage attempts", "stage180", "int", 1, 1000, 1, "results", 200,
+    "Different results the 180-day stage gets on one chart, starting from the best 90-day pass. Its best pass starts the one-year search."],
+  ["stage_patience", "Attempts without a better pass", "stage7,stage30,stage90,stage180", "int", 1, 1000, 1, "attempts", 25,
     "After a stage passes, it stops when this many attempts in a row found no pass with a higher profit / drawdown."],
   ["trade_cut_attempts", "Trade cut attempts", "tradecut", "int", 1, 50, 1, "attempts", 12,
     "A run with more than 900 trades, or on a stage a pace over 600 trades a year, starts the trade cut on that chart. After this many cut attempts in a row still over the cap, the researcher asks the owner instead of parking the script."],
@@ -2154,7 +2159,7 @@ function ledgerNow() {
   const rows = Array.isArray(ui.proving?.rows) ? ui.proving.rows : null;
   if (!rows) return null;
   const ledger = {};
-  for (const days of [7, 30, 90, 365]) ledger[String(days)] = { testing: 0, passed: 0, failed: 0, stopped: 0 };
+  for (const days of [7, 30, 90, 180, 365]) ledger[String(days)] = { testing: 0, passed: 0, failed: 0, stopped: 0 };
   for (const row of rows) {
     const stage = String(Number(row.stage) || 0);
     const passed = row.passed && typeof row.passed === "object" ? row.passed : {};

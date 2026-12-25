@@ -1528,9 +1528,10 @@ How the numbers are scaled:
   headquarters rule (a profit target inside a trailing drawdown) no longer marks research rows.
 - **The one-month aim** (`goal_ratio`, 18, and each row's months to pass) is shown beside these
   numbers and never passes or fails anything.
-- **The live stop is separate.** The desk's own traders still send full-size orders, and
-  `live_trading._loss_cap()` stays at `risk_style.LIVE_STOP_CAP`, $700. Research's $1,500 cap on
-  the chart does not reach live trading.
+- **The live stop is separate.** Research's $1,500 cap on the chart does not reach live trading.
+  The desk's own traders count full-size contracts, and `live_trading._loss_cap()` holds each trade
+  to `risk_style.LIVE_STOP_CAP`, $700. The strategy the owner chose for an account
+  (`account_trader.py`) is held to its own `stop_dollars` instead, on paper and on the account.
 
 **Where the numbers show.**
 - The Strategy library page has the boxes (profit, profit factor, fewest trades, drawdown, risk
@@ -1981,24 +1982,54 @@ pause between attempts (futuresfund/session.py:513-531; futuresfund/learn.py:265
 
 ## 10. The creation-team path
 
-The creation team writes new delta volume breakout scripts for instruments that do not have an
-accepted one yet. It runs beside the chart engines.
+The creation team writes new scripts of several setups for the instruments a strategy can be filed on.
+It runs beside the chart engines.
 
 ### C1. Strategy developers write drafts (node `writers`)
 
-One writing thread runs per chart: the 5 min and 15 min strategy developers. They pause
-while **Hold** is on (~/.futuresfund/hold_new.json). Each pass picks the target instrument
-(`delta_core.next_target`: a round robin over instruments without an accepted delta result,
-offset per chart), builds a prompt from the strategy cards, the library, the input history and
-the **golden strategy**, and asks the developer's model for a script. Hold does not stop the chart
-engines; it pauses the writers and moves engine 4 onto learning scripts.
+One writing thread runs per chart: the 5 min and 15 min strategy developers. They pause while **Hold** is
+on (~/.futuresfund/hold_new.json), and from 10 unfinished drafts until none is left.
 
-Code: futuresfund/strategy_team.py:1532-1669, 1222-1388, 1485-1497, 1923-1941;
-futuresfund/delta_core.py:151-167.
+**Which instrument.** `instrument_round.next_root` takes the one that waited longest among those a strategy
+can be filed on: `older_years.can_file` asks for as many older periods with enough history as the
+acceptance's older-years box does. On 25 December 2026 those are NQ, ES and gold. Before this, 56 of 77
+drafts were written for instruments nothing could be filed on, and none for NQ, because it already had a
+passing strategy.
+
+**What is asked for** (setup_template, 25 December 2026). Two to four setups in one script. The developer
+writes, for each setup, a name, a long and a short condition, the price that proves the trade wrong, and
+whether it rides. The desk writes everything else:
+
+- two windows, one open trade at a time, at most 3 entries a window and 4 a day;
+- a setup trades again in a window only after it lost, and only when `setup_tries_max` is 2;
+- the stop sits at the setup's level, never past the window's dollars; only window 1's first trade may
+  risk all of them, every later one `later_share`;
+- a target `target_mult` times the risk, or a ride until a close past the Bollinger Band's middle;
+- a switch for each setup, so the search can leave a losing one out;
+- the market read (trending or ranging), the bands, the day's and night's levels, the news dates and the
+  last trade's result, which the setups may use.
+
+The prompt gives three kinds of setup, one each for the opening, later in window 1 and the night
+(`next_kinds`), leaves out the ideas measured as chance and the kinds that lost on that instrument, shows
+four of NQV5's setups as the example, asks for at most one filter a setup, and reads what the script must
+reach from the boxes on the library page.
+
+Each new script is then run once on the last year as written (`_trial`). A setup that traded under 5 times goes
+back to its writer with the reason, up to 3 replies in all; a script that already runs is kept when the last
+reply is no better.
+
+**The model answers without its thinking pass.** With it, the first test ran in circles for 198 seconds
+until its window was full and gave no script; without it a script comes in seconds.
+
+Before this a script held one signal in a two-window skeleton, and the prompt asked for answers to six
+questions about losing trades. Of 77 such scripts none passed: 50 had under 100 trades.
+
+Code: futuresfund/setup_template.py; futuresfund/creation_template.py (the shared parts);
+futuresfund/creation_focus.py; futuresfund/strategy_team.py (`run_chart_creation`, `handoff`).
 
 ### C2. Script checker (node `checker`)
 
-The draft must compile (`pine_problems`) and must have the delta core (`has_core`). If not, the
+The draft must compile (`pine_problems`) and must carry the desk's windows and orders (`has_core`). If not, the
 Script checker sends it back and a lesson is recorded. After 3 send-backs in a row the developer
 pauses 60 seconds and tries a different script. A good draft is saved to draftStrategies, queued
 in researchNotes/creation_queue.json with its target, its indicators are filed, and the Lesson
@@ -2015,6 +2046,10 @@ draft) and runs **one search on the one-year window** of the target instrument a
 - no 7, 30 or 90-day stages (the posts that mention a five-year test are wrong);
 - up to `CREATION_ATTEMPTS = 100` different results, its own count (`creation_attempts` on the
   `engine4` node), so the 300-attempt chart year search does not make each draft take longer;
+- each change starts from the run with the highest profit / drawdown (`_steer`) and is compared with that run
+  (`_start_row`); a run is marked down when it trades too
+  rarely, on too few days, or makes less than the profit box (`objective.steer_score`, 25 December 2026);
+- the best run at the end is the most profit, marked down for too few trades (`objective.weighed`);
 - it **stops at the first accepted run**;
 - no loss stop, no repeat stop, no filing on the Not tested list;
 - the zero-trade park after 20 no-trade runs can happen here;
@@ -2039,36 +2074,27 @@ trail off). The old post named "a $50 stop", which the risk block never used.
 Code: futuresfund/strategy_team.py:1690-1862, 1892-1951, 2131-2165, 1752, 382-383;
 futuresfund/learn.py:3035-3084, 719-731.
 
-### C3a. The loss review: the questions a researcher asks (owner, 2026-12-07)
+### C3a. The review of a draft (owner, 2026-12-07; setups first since 25 December 2026)
 
-The owner looked at three longs stopped in a row while the bigger trend still read up and asked how to
-mitigate it: "these are the types of questions the strategy creation researcher should be asking itself
-and trying to resolve." The creation team now does that in four places.
-
-1. **Every backtest records the market's state at each entry.** `loss_review.states` runs in the engine
-   beside the clock and the long/short split. For each trade it reads, from bars up to the entry only:
-   the 40-hour trend (with, against, none), the last 6 hours, the 55-bar VWMA slope, chop (net move under
-   a tenth of the path over 60 bars), a loss on the same side within 4 hours, and how far price was from
-   the VWMA. The run keeps the profit, trades and wins of each state, and the profit of each half.
-2. **Engine 4 reviews a draft's best run.** `loss_review.findings` keeps the states that hold at least
-   10% of the trades, lost money, and did worse per trade than the rest. A state that lost in both halves
-   comes first. Each finding is a question, what the trades show, and a guard. The Lesson writer posts
-   it, the lesson keeps it (`review`), and an unproven draft's reason file ends with it.
-3. **A draft the review can answer goes back once.** When the best run made money, or would have without
-   the first finding's trades, the draft's own part goes back to its chart's strategy developer with the
-   finding (`researchNotes/creation_revisions.json`). The developer adds the guard as inputs, and the
-   revision goes to the front of engine 4's queue. A revision is not revised again, and a draft that
-   cleared the acceptance is not sent back.
-4. **Every new script is asked the questions first.** The fill prompt lists the six questions and the
-   reviews of the last three drafts on that instrument and chart.
+1. **Every backtest records what each setup made** (`trade_shape.setup_results`) **and the market's state at
+   each entry** (`loss_review.states`: the 40-hour trend, the last 6 hours, the 55-bar VWMA slope, chop, a
+   recent loss on the same side, and the distance from the VWMA, read from bars up to the entry only).
+2. **Engine 4 reviews a draft's best run.** First too few trades: add a setup at another time, add no
+   filter. Then each setup that lost money: replace it, or change where it enters. Then the states its
+   losses sit in, each with a guard, but only when enough trades would be left without them
+   (`loss_review.affordable`). At most three lines. The Lesson writer posts them and the lesson keeps them.
+3. **A draft the review can answer goes back once**: when the best run made money, or would have without
+   its losing setups or without the first state's trades. The developer keeps the setups that made money.
+   The revision goes to the front of engine 4's queue and is not revised again.
+4. **The next scripts read the last two reviews** on that instrument and chart.
 
 A finding is hindsight on one run. It is a lead that engine 4 then tests, and it is never added to a
-script the desk already runs. The writers also revise before they wait on the backlog: with 20 or more
-drafts queued they stop writing new scripts (`QUEUE_LIMIT`) but still take revisions.
+script the desk already runs. The writers revise before they write anything new; a revision for an
+instrument nothing can be filed on is dropped.
 
 Code: futuresfund/loss_review.py; futuresfund/strategy_team.py (`_review_draft`, `request_revision`,
-`take_revision`, `review_lessons`, `handoff(revise=)`); futuresfund/creation_template.py (`review_lines`,
-`fill_of`, `fill_prompt(revise=)`); futuresfund/backtrader_engine.py (`measured["states"]`).
+`take_revision`, `review_lessons`, `handoff(revise=)`); futuresfund/setup_template.py
+(`fill_prompt(revise=)`); futuresfund/backtrader_engine.py (`measured["setups"]`, `measured["states"]`).
 
 ### C4. Created scripts reach the chart engines (node `created` back to `queue`)
 
@@ -2226,7 +2252,7 @@ The settings you can edit:
 |---------|--------------------|-----------|
 | Acceptance boxes (profit a year at the solved size, profit factor, fewest trades, drawdown) and the numbers that size a result (risk on one trade, the drawdown limit, most micros, micro commission) | Strategy library page | ~/.futuresfund/futures_fund.json, `strategy_acceptance` (`min_profit`, `profit_factor`, `min_trades`, `use_profit`, `use_factor`, `use_trades`, `use_drawdown`, `risk_cap`, `max_fall`, `max_micros`, `micro_commission`). There is no win-rate box and no scale-goal picker. |
 | The charts and instruments studied | the code | `learn.RESEARCH_CHARTS`, `learn.research_instruments`, `roster.ENGINE_ROOTS`, `roster.ENGINE_TIMEFRAMES`. They must name the same charts, and a change needs the notes reset (section 9). |
-| The stop on the full-size chart | the code | `research_rules.STOP_LADDER` ($1,000, $1,250, $1,500), `risk_style.STOP_CAP` ($1,500), `STOP_PCT_CAP` (3.0), `RISK_DEFAULTS`. The live cap is separate: `risk_style.LIVE_STOP_CAP` ($700). |
+| The stop on the full-size chart | the code | `research_rules.STOP_LADDER` ($1,000, $1,250, $1,500), `risk_style.STOP_CAP` ($1,500), `STOP_PCT_CAP` (3.0), `RISK_DEFAULTS`. The live cap is separate: `risk_style.LIVE_STOP_CAP` ($700), and the script's own `stop_dollars` for the strategy chosen for an account. |
 | Which micro a chart's trades are counted on | the code | `micro_account.MICRO_OF` |
 | Account rules (profit target, drawdown) | Account rules form | ~/.futuresfund/futures_fund.json, `account_rules` |
 | Research guide for the model | Research guide box (/api/research-guide) | futuresfund/researchNotes/how_to_research.md |

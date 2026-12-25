@@ -40,6 +40,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from futuresfund.safe_write import write_text
+
 RESULTS_NAME = "library_year_now.json"
 REOPENED_NOTES = "reopened"
 REMEASURE_WEEKDAY = 5     # Saturday: the week's bars are in and the desk is flat
@@ -121,9 +123,7 @@ def _stored() -> dict:
 def _save(results: dict) -> None:
     file = path()
     file.parent.mkdir(parents=True, exist_ok=True)
-    temp = file.with_suffix(".tmp")
-    temp.write_text(json.dumps(results, indent=1, default=str), encoding="utf-8")
-    temp.replace(file)
+    write_text(file, json.dumps(results, indent=1, default=str), swap_only=True)
     with _CACHE_LOCK:
         _CACHE["stamp"] = None
 
@@ -371,9 +371,7 @@ def _queue_first(name: str) -> None:
         names = []
     names = [str(item) for item in names if str(item) != name] if isinstance(names, list) else []
     file.parent.mkdir(parents=True, exist_ok=True)
-    temp = file.with_suffix(".tmp")
-    temp.write_text(json.dumps([name] + names, indent=1), encoding="utf-8")
-    temp.replace(file)
+    write_text(file, json.dumps([name] + names, indent=1), swap_only=True)
 
 
 def reopen(row: dict, year_entry: dict | None = None) -> str | None:
@@ -389,7 +387,7 @@ def reopen(row: dict, year_entry: dict | None = None) -> str | None:
     name = reopen_name(row)
     note = reopened_note_path(name)
     note.parent.mkdir(parents=True, exist_ok=True)
-    note.write_text(json.dumps({
+    write_text(note, json.dumps({
         "reopened_from": row.get("id"),
         "contract": row.get("contract"),
         "timeframe": row.get("timeframe"),
@@ -399,11 +397,11 @@ def reopen(row: dict, year_entry: dict | None = None) -> str | None:
         "params": row.get("params") if isinstance(row.get("params"), dict) else {},
         "copied_at": _now(),
         "year_now": dict(year_entry or {}),
-    }, indent=1, default=str), encoding="utf-8")
+    }, indent=1, default=str))
     try:
         folder = Path(learn.LEARNING)
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / name).write_text(script["pine"], encoding="utf-8")
+        write_text(folder / name, script["pine"])
         _queue_first(name)
     except Exception:
         # No copy was made, so the note must not say the row was re-opened: next week tries again.

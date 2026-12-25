@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Cache-Control" content="no-store" />
   <title>Futures desk</title>
-  <link rel="stylesheet" href="/static/styles.css?v=101" />
+  <link rel="stylesheet" href="/static/styles.css?v=102" />
   <link rel="stylesheet" href="/static/workflow.css?v=4" />
 </head>
 <body>
@@ -136,17 +136,83 @@
           <div>
             <p class="kicker">Active strategy</p>
             <h2>What the traders execute</h2>
-            <p class="role">Start hands a card's Pine script to a trader. The first strategy started is the floor trader's and the second is the quantitative trader's. Two can run at once. Both run on the desk chart. The quantitative trader books those fills on paper and does not send an order. A position the script is still in is taken at the latest price. Every open trade is closed before 4:45pm ET. A trade the script already closed before Start is not replayed.</p>
+            <p class="role">Start hands a card's script to a trader, who trades it on paper. Two can run at once, and one of them can trade an account for you. Every open trade is closed before 4:45pm ET.</p>
           </div>
           <div class="active-controls">
-            <div class="mode-switch" id="trading-mode" role="group" aria-label="Paper or live trading">
-              <button type="button" data-mode="paper">Paper</button>
-              <button type="button" data-mode="live">Live</button>
-            </div>
             <button type="button" id="active-add">Add</button>
           </div>
         </div>
-        <p class="hint" id="trading-mode-note"></p>
+        <div class="risk-card" id="account-trader" data-level="unknown">
+          <div class="trader-head">
+            <h3>Trade an account</h3>
+            <div class="mode-switch" role="group" aria-label="Trade the account">
+              <button type="button" id="trader-off" aria-pressed="false" disabled>Off</button>
+              <button type="button" id="trader-on" aria-pressed="false" disabled>On</button>
+            </div>
+          </div>
+          <p class="trader-now" role="status"><span class="alert-dot" aria-hidden="true"></span><strong id="trader-title">Asking the desk…</strong></p>
+          <p id="trader-detail" hidden></p>
+          <p class="trader-alert" id="trader-alert" role="alert" hidden></p>
+          <div class="trades-totals" id="trader-tiles" hidden></div>
+          <div class="actions">
+            <button type="button" id="trader-again" hidden>Try again</button>
+            <button type="button" id="trader-trial" hidden>Try one small trade</button>
+            <button type="button" id="trader-close" hidden>Close the trade and turn off</button>
+          </div>
+          <form id="trader-form" autocomplete="off">
+            <fieldset id="trader-fields" disabled>
+              <label>Account to trade
+                <select name="kind">
+                  <option value="paper">TradingView's paper account</option>
+                  <option value="own">My own account</option>
+                </select>
+              </label>
+              <label title="TradingView's alerts are traded the moment they arrive. The desk's own run works the trades out from the candles, which takes several seconds longer.">Signals from
+                <select name="source">
+                  <option value="alerts">TradingView's alerts</option>
+                  <option value="desk">The desk's own run</option>
+                </select>
+              </label>
+              <label id="trader-named"><span>Its name</span>
+                <input type="text" name="account" list="trader-accounts" maxlength="60" spellcheck="false" placeholder="Type or choose one" title="As TradingView shows it" />
+              </label>
+              <label>Strategy
+                <select name="strategy_id" required></select>
+              </label>
+              <label>Contract
+                <select name="contract" required></select>
+              </label>
+              <label>Number of contracts
+                <input type="number" name="qty" min="1" step="1" required />
+              </label>
+              <label title="No new trades for the rest of the day once the account has lost this much. The day starts at 6:00pm ET.">Most to lose in a day ($)
+                <input type="number" name="daily_loss" min="1" step="any" placeholder="No limit" />
+              </label>
+              <button type="submit" id="trader-save">Save</button>
+            </fieldset>
+            <datalist id="trader-accounts"></datalist>
+          </form>
+          <p class="hint" id="trader-screen" hidden><span></span> <button type="button" id="trader-take">Use this account</button></p>
+          <p class="hint" id="trader-risk" hidden></p>
+          <p class="hint" id="trader-note" role="status" hidden></p>
+          <ul id="trader-checks" hidden></ul>
+          <details id="trader-history" hidden>
+            <summary>Trades on this account</summary>
+            <div class="table-scroll">
+              <table id="trader-trades">
+                <thead><tr>
+                  <th data-sort="exit_time">Closed (ET)</th><th data-sort="side">Trade</th><th data-sort="entry">In</th>
+                  <th data-sort="exit">Out</th><th data-sort="why">Why it closed</th><th data-sort="pnl">Profit or loss</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </details>
+          <details id="trader-practice" hidden>
+            <summary>What it would have pressed while off</summary>
+            <ul></ul>
+          </details>
+        </div>
         <p class="hint" id="active-note"></p>
         <div id="active-list"></div>
       </section>
@@ -834,7 +900,7 @@
           <div>
             <p class="kicker">Strategy library</p>
             <h2>Strategies that passed the full data set</h2>
-            <p class="role">A script runs on the full-size chart (ES, GC, NQ, YM) for its signals, and its trades are counted on the micro (MES, MGC, MNQ, MYM): a tenth of each price move, at the micro commission in the box below. The size is not searched. It is solved for each result: the most micros that keep the risk on one trade and the drawdown inside the two limits below, never more than the most micros. Research sees the newest year of bars only. A run is filed on the Not tested list below when it has passed the 7, 30, and 90-day tests and the year meets the boxes: at least the win rate asked, enough trades, a target at least the bracket times the stop, no stop above the cap ($1,000 on a full-size contract, $100 on a micro), an average win at least the realised ratio times the average loss, and the shape (at most two windows a day, two entries in a window, three a day, no second entry in a window after its first trade won). Each test needs the profit and trade boxes pro-rated to its share of a 260-session year, 5, 21, and 64 sessions: the table shows the numbers. A row moves up here when the owner-run test on the older bars passes every period. Both tables are ordered the owner's way: win rate first, then more trades, time last; click any heading to sort by it, click again to reverse. Shape shows passes or the first rule the row misses; Windows shows when the script may enter; Year now is the weekly re-measure on the newest year with the filed values. One version of each name stays on each contract and timeframe.</p>
+            <p class="role">A script runs on the full-size chart (ES, GC, NQ, YM) for its signals, and its trades are counted on the micro (MES, MGC, MNQ, MYM): a tenth of each price move, at the micro commission in the box below. The size is not searched. It is solved for each result: the most micros that keep the risk on one trade and the drawdown inside the two limits below, never more than the most micros. Research sees the newest year of bars only. A run is filed on the Not tested list below when it has passed the 7, 30, and 90-day tests and the year meets the boxes: at least the win rate asked, enough trades, a target at least the bracket times the stop, no stop above the cap ($1,000 on a full-size contract, $100 on a micro), an average win at least the realised ratio times the average loss, and the shape (at most two windows a day, three entries in a window, four a day, never the same kind of trade again in a window after it won). Each test needs the profit and trade boxes pro-rated to its share of a 260-session year, 5, 21, and 64 sessions: the table shows the numbers. A row moves up here when the owner-run test on the older bars passes every period. Both tables are ordered the owner's way: win rate first, then more trades, time last; click any heading to sort by it, click again to reverse. Shape shows passes or the first rule the row misses; Windows shows when the script may enter; Year now is the weekly re-measure on the newest year with the filed values. One version of each name stays on each contract and timeframe.</p>
           </div>
         </div>
         <div class="library-tools">
@@ -882,8 +948,12 @@
             <input name="active_days" type="number" min="0" max="100" step="5" value="40" required aria-label="The percent of the trading days with at least one entry" />
           </div>
           <div class="rule">
-            <label class="rule-name" title="At most two windows a day, two entries in a window, three a day, no second entry in a window on a day after its first trade won, and no data hole inside the window tested"><input name="use_shape" type="checkbox" checked /> Shape: two windows, two entries a window, three a day</label>
-            <small class="rule-pace">One entry and one retry after a stop in each window; never a retry after a win.</small>
+            <label class="rule-name" title="The same settings on three periods research never tunes on: the year before, two years before, and everything older. A chart without enough history cannot pass"><input name="use_older" type="checkbox" checked /> Made money in at least this many of the 3 older periods</label>
+            <input name="older_up" type="number" min="1" max="3" step="1" value="2" required aria-label="How many of the three older periods must make money" />
+          </div>
+          <div class="rule">
+            <label class="rule-name" title="At most two windows a day, three entries in a window, four a day, never the same kind of trade again in a window on a day after it won, and no data hole inside the window tested"><input name="use_shape" type="checkbox" checked /> Shape: two windows, three entries a window, four a day</label>
+            <small class="rule-pace">A different kind of trade may follow a win, such as a trend ride after the opening trade. The same kind may not.</small>
           </div>
           <div class="rule">
             <span class="rule-name">Risk on one trade, at most ($)</span>
@@ -916,6 +986,7 @@
                 <th scope="col">7 days</th>
                 <th scope="col">30 days</th>
                 <th scope="col">90 days</th>
+                <th scope="col">180 days</th>
                 <th scope="col">1 year</th>
               </tr>
             </thead>
@@ -943,7 +1014,7 @@
               <th data-sort="biggest_loser">Biggest loss</th>
               <th data-sort="months">Months to pass</th>
               <th data-sort="recent_30" title="The strategy run again each day with its filed inputs over the last 30 days, then the last 90 (owner, 2026-12-16). Holding up: both made money. Slipping: the 90 days did, the 30 did not. Failing: the 90 days lost.">Last 30 / 90 days</th>
-              <th data-sort="shape" title="The shape of the year's trades: at most two windows, two entries in a window on one day, three a day, no second entry in a window after its first trade won, no data hole inside the window. Passes, or the first rule it misses.">Shape</th>
+              <th data-sort="shape" title="The shape of the year's trades: at most two windows, three entries in a window on one day, four a day, never the same kind of trade again in a window after it won, no data hole inside the window. Passes, or the first rule it misses.">Shape</th>
               <th data-sort="windows" title="When the script may enter, New York time: the windows its inputs declare, or the two halves of the trading day when it has no window inputs.">Windows</th>
               <th data-sort="year_now" title="The weekly re-measure: the script run again on the newest year of bars with its filed values (owner, 2026-12-18). Win rate and net profit; under the bar when it no longer meets the boxes.">Year now</th>
               <th data-sort="added_at">Added</th>
@@ -985,7 +1056,7 @@
               <th data-sort="biggest_loser">Biggest loss</th>
               <th data-sort="months">Months to pass</th>
               <th data-sort="recent_30" title="The strategy run again each day with its filed inputs over the last 30 days, then the last 90 (owner, 2026-12-16). Holding up: both made money. Slipping: the 90 days did, the 30 did not. Failing: the 90 days lost.">Last 30 / 90 days</th>
-              <th data-sort="shape" title="The shape of the year's trades: at most two windows, two entries in a window on one day, three a day, no second entry in a window after its first trade won, no data hole inside the window. Passes, or the first rule it misses.">Shape</th>
+              <th data-sort="shape" title="The shape of the year's trades: at most two windows, three entries in a window on one day, four a day, never the same kind of trade again in a window after it won, no data hole inside the window. Passes, or the first rule it misses.">Shape</th>
               <th data-sort="windows" title="When the script may enter, New York time: the windows its inputs declare, or the two halves of the trading day when it has no window inputs.">Windows</th>
               <th data-sort="year_now" title="The weekly re-measure: the script run again on the newest year of bars with its filed values (owner, 2026-12-18). Win rate and net profit; under the bar when it no longer meets the boxes.">Year now</th>
               <th data-sort="period_year_before" title="The full-data test on the year before the research year, cold from its first bar: win rate and net profit. Blank until the test is run.">Year before</th>
@@ -1079,8 +1150,8 @@
         <div class="book-head">
           <div>
             <p class="kicker">Proving stages</p>
-            <h2>7, 30, 90 and 365 day backtests</h2>
-            <p class="role">Each script is backtested on the last 7 days first, then 30, then 90, then the full year. Each test has its own number of attempts, set on the Research workflow page (100 for 7 days, 150 for 30, 200 for 90 and 300 for the year in the code). A pass does not end a test: it keeps searching for a higher profit / drawdown, and stops when its attempts are spent or 25 attempts in a row found no better pass. The next test starts from the best pass, and a test with no pass ends the study there. Each row is one script on one signal chart and timeframe, and the table keeps the latest 100 rows. A window it passed shows its best pass's profit at the size the account trades it, with that size (3 MES, for example), the drawdown at that size and the attempts that test used. A pass on its own contract shows its own dollars. Click a passed stage to open the script with the inputs of that best pass, and copy it.</p>
+            <h2>7, 30, 90, 180 and 365 day backtests</h2>
+            <p class="role">Each script is backtested on the last 7 days first, then 30, then 90, then 180 (six months, the checkpoint before the year), then the full year. Each test has its own number of attempts, set on the Research workflow page (100 for 7 days, 150 for 30, 200 for 90, 200 for 180 and 300 for the year in the code). A pass does not end a test: it keeps searching for a higher profit / drawdown, and stops when its attempts are spent or 25 attempts in a row found no better pass. The next test starts from the best pass, and a test with no pass ends the study there. Each row is one script on one signal chart and timeframe, and the table keeps the latest 100 rows. A window it passed shows its best pass's profit at the size the account trades it, with that size (3 MES, for example), the drawdown at that size and the attempts that test used. A pass on its own contract shows its own dollars. Click a passed stage to open the script with the inputs of that best pass, and copy it.</p>
           </div>
         </div>
         <div class="library-tools">
@@ -1090,7 +1161,7 @@
               <option value="testing">Testing now</option>
               <option value="failed">Failed a stage</option>
               <option value="stopped">Stopped without a result</option>
-              <option value="365">Passed all four</option>
+              <option value="365">Passed all five</option>
             </select>
           </label>
           <label>Search
@@ -1107,6 +1178,7 @@
               <th>7 days</th>
               <th>30 days</th>
               <th>90 days</th>
+              <th>180 days</th>
               <th>365 days</th>
               <th>Updated</th>
             </tr>
@@ -1241,6 +1313,6 @@
   </div>
   <div id="agent-tip" class="agent-tip" hidden></div>
   <script type="module" src="/static/workflow.js?v=20"></script>
-  <script type="module" src="/static/app.js?v=225"></script>
+  <script type="module" src="/static/app.js?v=229"></script>
 </body>
 </html>

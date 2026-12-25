@@ -184,7 +184,7 @@ class OpeningAlertTests(unittest.TestCase):
         # A micro chart's ceiling is a tenth.
         self.assertIsNone(self.check(run(52.0, stop_dollars=150, target_mult=2.0), root="MNQ"))
         self.assertEqual(self.check(run(52.0, stop_dollars=100, target_mult=2.0), root="MNQ", timeframe="1h"), "two to one")
-        for broken in ({"max_per_window": 3}, {"max_per_day": 4}, {"retries_after_win": 1}, {"outside_window": 2},
+        for broken in ({"max_per_window": 4}, {"max_per_day": 5}, {"retries_after_win": 1}, {"outside_window": 2},
                        {"windows": [[570, 630], [700, 760], [1080, 1440]]}):
             with self.subTest(broken=broken):
                 row = dict(run(52.0, stop_dollars=500, target_mult=2.0), shape={**SHAPE, **broken})

@@ -107,7 +107,7 @@ class RecentWindowCheckTests(unittest.TestCase):
         check = _stage_checks(execute)
         self.assertIsNone(check({"params": {"length": 10}}))
         self.assertEqual(windows, [sessions for _days, sessions in PROVING_STAGES])
-        self.assertEqual(sorted(check.runs), [7, 30, 90])
+        self.assertEqual(sorted(check.runs), [7, 30, 90, 180])
         self.assertIsNone(execute.source["sessions"])
 
     def test_the_first_window_that_fails_ends_the_check(self):
@@ -169,8 +169,8 @@ class ProvingTests(unittest.TestCase):
     def test_every_stage_passes_and_the_year_starts_from_those_settings(self):
         from futuresfund.learn import _prove_stages
 
-        # $1,000 clears the 90-day share of the $3,000 year ($738).
-        execute, windows = self._executor(lambda sessions, params: {"net_profit": 1000, "max_drawdown": 100, "trades": 2 * sessions, "days": sessions, "profit_factor": 2.0})
+        # $1,600 clears the 180-day share of the $3,000 year ($1,500).
+        execute, windows = self._executor(lambda sessions, params: {"net_profit": 1600, "max_drawdown": 100, "trades": 2 * sessions, "days": sessions, "profit_factor": 2.0})
         with mock.patch("futuresfund.attempt_reason.reasoned_change", lambda *args: None):
             settings, stopped = _prove_stages({"length": 10}, execute, None, None, None, None, "5 min chart developer", "Chart researcher", None)
         self.assertIsNone(stopped)
@@ -180,8 +180,8 @@ class ProvingTests(unittest.TestCase):
         self.assertEqual(sorted(set(windows)), [sessions for _days, sessions in PROVING_STAGES])
         self.assertIsNone(execute.source["sessions"])
         # The best pass of each stage is kept for the losing-time check at the end of the study.
-        self.assertEqual(sorted(execute.source["stage_runs"]), [7, 30, 90])
-        self.assertEqual(sorted(execute.source["stage_attempts"]), [7, 30, 90])
+        self.assertEqual(sorted(execute.source["stage_runs"]), [7, 30, 90, 180])
+        self.assertEqual(sorted(execute.source["stage_attempts"]), [7, 30, 90, 180])
 
     def test_a_script_that_fails_a_stage_never_reaches_the_longer_windows(self):
         from futuresfund.learn import STAGE_30_ATTEMPTS, _prove_stages

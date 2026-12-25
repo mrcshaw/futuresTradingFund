@@ -18,6 +18,8 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from futuresfund.safe_write import write_text
+
 # Dollars on the full-size chart, where the script runs. The trades are counted on the micro, a tenth of them.
 # The take profit is 2.0 times the stop: a script given these opens on a 2-to-1 bracket, the floor of the pair
 # rule (research_rules.TARGET_MULTIPLES; owner, 2026-12-18), so the opening run keeps its own pair.
@@ -493,13 +495,13 @@ def _read() -> dict:
 
 def _write(data: dict) -> None:
     SUGGESTIONS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    SUGGESTIONS_PATH.write_text(
+    write_text(
+        SUGGESTIONS_PATH,
         json.dumps({
             "suggestions": data.get("suggestions") or [],
             "runs": data.get("runs") or [],
             "last_suggestion_at": _number(data.get("last_suggestion_at")) or 0.0,
         }, indent=2),
-        encoding="utf-8",
     )
 
 
@@ -516,4 +518,4 @@ def _add_guideline(sentence: str) -> None:
     else:
         text = text.rstrip() + f"\n{sentence}\n"
     GUIDE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    GUIDE_PATH.write_text(text, encoding="utf-8")
+    write_text(GUIDE_PATH, text)

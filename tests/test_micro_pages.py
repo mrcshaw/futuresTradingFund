@@ -205,8 +205,8 @@ class AcceptanceFormTests(unittest.TestCase):
     def test_the_save_sends_the_seven_numbers_and_the_four_boxes(self):
         # The win rate is back on the form (owner, 2026-11-13).
         # The bracket, the stop cap, the realised ratio and the shape box joined on 2026-12-18 (the one-shot 2-to-1 rules).
-        self.assertIn('const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros", "bracket", "stop_cap", "realised", "active_days"];', self.app)
-        self.assertIn('const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate", "use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days"];', self.app)
+        self.assertIn('const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros", "bracket", "stop_cap", "realised", "active_days", "older_up"];', self.app)
+        self.assertIn('const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate", "use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days", "use_older"];', self.app)
         page = (STATIC / "index.html").read_text(encoding="utf-8")
         self.assertIn('<input name="win_rate" type="number"', page)
         self.assertIn('<input name="use_win_rate" type="checkbox"', page)
@@ -226,7 +226,7 @@ class AcceptanceFormTests(unittest.TestCase):
     def _table(self, payload, boxes, editing=False):
         """Runs renderAcceptancePace on a stand-in form and page. Returns the table body and the two helper lines."""
         names = ("money", "escapeHtml", "wholeDollars", "oneDecimal", "acceptanceBars", "renderAcceptancePace")
-        code = "const ACCEPTANCE_STAGE_DAYS = [7, 30, 90, 365];\n" + "".join(_function(self.app, name) for name in names)
+        code = "const ACCEPTANCE_STAGE_DAYS = [7, 30, 90, 180, 365];\n" + "".join(_function(self.app, name) for name in names)
         form = {name: ({"checked": value} if isinstance(value, bool) else {"value": str(value)}) for name, value in boxes.items()}
         form["dataset"] = {"editing": "1"} if editing else {}
         script = code + (
@@ -251,10 +251,10 @@ class AcceptanceFormTests(unittest.TestCase):
 
         limits = {**book.ACCEPTANCE_DEFAULTS, **self.BOXES}
         shown = self._table(book.acceptance_view({"strategy_acceptance": limits}), self.BOXES)
-        self.assertEqual(shown["profit"], "$3,000 a year is $250 a month at the solved size · 7-day test $58 · 30-day $242 · 90-day $738")
-        self.assertEqual(shown["trades"], "50 a year is about 1 a week · 7-day test 1 · 30-day 5 · 90-day 13")
+        self.assertEqual(shown["profit"], "$3,000 a year is $250 a month at the solved size · 7-day test $58 · 30-day $242 · 90-day $738 · 180-day $1,500")
+        self.assertEqual(shown["trades"], "50 a year is about 1 a week · 7-day test 1 · 30-day 5 · 90-day 13 · 180-day 25")
         html = shown["html"]
-        self.assertIn("<td>above $58</td><td>above $242</td><td>above $738</td><td>above $3,000</td>", html)
+        self.assertIn("<td>above $58</td><td>above $242</td><td>above $738</td><td>above $1,500</td><td>above $3,000</td>", html)
         self.assertIn("At most $500 at the solved size, on every test", html)
         self.assertIn("At most $1,000 at the solved size, on every test", html)
         self.assertIn("<td>not checked</td><td>not checked</td><td>not checked</td><td>at most 45% of the weeks</td>", html)

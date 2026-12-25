@@ -163,7 +163,6 @@ class ActivePageTests(unittest.TestCase):
             mock.patch.object(book_module, "BOOK_PATH", Path(self.folder.name) / "book.json"),
             mock.patch.object(live, "_queue", lambda board, slot_id: None),
             mock.patch("futuresfund.crosstrade._post", side_effect=AssertionError("no order may reach CrossTrade in a test")),
-            mock.patch.object(live, "_email", lambda *args, **kwargs: None),
             mock.patch.object(self.server.board, "on_error", None),
         ]
         for patch in self.patches:
@@ -270,7 +269,6 @@ class TradingEngineTests(unittest.TestCase):
             mock.patch.object(book_module, "BOOK_PATH", Path(self.folder.name) / "book.json"),
             mock.patch.object(live, "_queue", lambda board, slot_id: None),
             mock.patch("futuresfund.crosstrade._post", side_effect=AssertionError("no order may reach CrossTrade in a test")),
-            mock.patch.object(live, "_email", lambda *args, **kwargs: None),
             mock.patch.object(live, "_minutes", return_value=[]),
         ]
         for patch in self.patches:

@@ -149,7 +149,7 @@ def _words(values: dict | None) -> str:
             "max_fall", "drawdown_times",
             # The one-shot boxes (owner, 2026-12-18).
             "bracket", "use_bracket", "stop_cap", "use_stop_cap", "realised", "use_realised", "use_shape",
-            "active_days", "use_active_days")
+            "active_days", "use_active_days", "older_up", "use_older")
     return ", ".join(f"{k} {values.get(k)}" for k in keys)
 
 

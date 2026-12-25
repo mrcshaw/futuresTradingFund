@@ -1,4 +1,4 @@
-"""Where each script stands on the 7, 30, 90 and 365 day backtests.
+"""Where each script stands on the 7, 30, 90, 180 and 365 day backtests.
 
 The ledger is researchNotes/proving/stages.json. One row is one script on one
 contract and timeframe. Each stage a row passes keeps its numbers, and the
@@ -26,8 +26,9 @@ import time
 from pathlib import Path
 
 from futuresfund.micro_account import ROW_KEYS
+from futuresfund.safe_write import write_text
 
-STAGES = (7, 30, 90, 365)
+STAGES = (7, 30, 90, 180, 365)
 LIMIT = 100
 # A stage that stopped through the script's or the engine's fault (Restart, an engine fault, an error)
 # resumes at most this many times. After that its row stays stopped, so a script that always errors
@@ -85,9 +86,7 @@ def _load() -> dict:
 def _write(data: dict) -> None:
     path = _ledger()
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    temp.replace(path)
+    write_text(path, json.dumps(data, indent=2), swap_only=True)
     _remember(path, data)
 
 
@@ -372,7 +371,7 @@ def mark(file: str, root: str, timeframe: str, days: int, status: str, row: dict
             name = f"{_slug(Path(file).stem)}_{root}_{_slug(timeframe)}.pine"
             folder = _home() / f"{int(days)}_day"
             folder.mkdir(parents=True, exist_ok=True)
-            (folder / name).write_text(_pine(source, params, root, measured, timeframe), encoding="utf-8")
+            write_text(folder / name, _pine(source, params, root, measured, timeframe))
             entry["passed"][str(int(days))] = {
                 **{key: measured.get(key) for key in _METRICS},
                 "params": params,

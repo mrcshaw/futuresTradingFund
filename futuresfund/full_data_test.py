@@ -26,6 +26,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from futuresfund.safe_write import write_text
+
 SLOT = 3                                   # the engine slot the library re-runs share (library.recheck_recent)
 RESEARCH_CHARTS = ("5m", "15m", "1h")      # the charts the full data set is run on; a 2-minute chart is skipped
 _NEW_YORK = ZoneInfo("America/New_York")
@@ -260,9 +262,7 @@ def _save(state: dict) -> None:
     target = path()
     with _WRITE:
         target.parent.mkdir(parents=True, exist_ok=True)
-        temp = target.with_suffix(".tmp")
-        temp.write_text(json.dumps(state, indent=1, default=str), encoding="utf-8")
-        temp.replace(target)
+        write_text(target, json.dumps(state, indent=1, default=str), swap_only=True)
 
 
 # ===== The routes (server.py includes `router`) =====

@@ -48,6 +48,8 @@ from datetime import date, datetime, timedelta
 from itertools import combinations, product
 from pathlib import Path
 
+from futuresfund.safe_write import write_text
+
 # The owner's target for a weekly blend (2026-11-27): "over 80% wins and over 40,000 on 2000 draw down".
 TARGET = {"win_rate": 80.0, "profit": 40000.0, "drawdown": 2000.0}
 # A blend is listed only when it makes at least this much a week on average: its profit over every calendar week
@@ -265,9 +267,7 @@ def _read(path: Path, default):
 
 def _write(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(path.name + ".tmp")
-    temp.write_text(json.dumps(data, separators=(",", ":"), sort_keys=True), encoding="utf-8")
-    os.replace(temp, path)
+    write_text(path, json.dumps(data, separators=(",", ":"), sort_keys=True), swap_only=True)
     with _FILES_LOCK:
         _FILES[str(path)] = (_file_mark(path), dict(data) if isinstance(data, dict) else list(data))
 

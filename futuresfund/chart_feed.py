@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -11,6 +12,10 @@ from futuresfund.contracts import root_of
 from futuresfund.timeframe import bar_minutes, parse_timeframe
 
 _EASTERN = ZoneInfo("America/New_York")
+# The chart file as this process last wrote it: its path, time and size, and its rows.
+_held: tuple = (None, [])
+# Candles of a traded chart that are in the archive already, while the chart file still waits for them.
+_early: dict[tuple, dict] = {}
 
 
 def _epoch_ms(value) -> int | None:
@@ -32,6 +37,42 @@ def _epoch_ms(value) -> int | None:
 
 def record_live_bar(signal: dict, bar: dict) -> dict:
     """Keep the alert's own candle. A repeat of the same minute replaces that minute."""
+    global _held
+    rows = _rows()
+    stored = _stored(signal, bar, rows)
+    key = _key(stored)
+    kept = [row for row in rows if _key(row) != key]
+    kept.append(stored)
+    kept.sort(key=lambda row: row.get("epoch") or 0)
+    _seed_archive(kept)
+    kept = kept[-20000:]
+    _save(kept)
+    _held = (_stamp(), kept)
+    if _early.pop(key, None) != stored:
+        _archive(stored)
+    return stored
+
+
+def archive_first(signal: dict, bar: dict) -> dict:
+    """Put the candle of a traded chart in the archive, where the strategy's run finds it, ahead of the chart file.
+
+    The chart file holds every contract and is written whole for each candle: on the busy desk that kept a candle
+    from the strategy for 5 to 40 seconds (2026-12-24). record_live_bar still follows for the chart.
+    """
+    path, rows = _held[0], _held[1]
+    stored = _stored(signal, bar, rows if path and path[0] == str(LIVE_BARS_PATH) else _load())
+    _archive(stored)
+    if len(_early) > 200:
+        _early.clear()
+    _early[_key(stored)] = stored
+    return stored
+
+
+def _key(row: dict) -> tuple:
+    return row.get("root"), row.get("timeframe"), row.get("epoch")
+
+
+def _stored(signal: dict, bar: dict, rows: list[dict]) -> dict:
     frame = parse_timeframe(signal.get("timeframe") or "1m")
     instrument = str(signal.get("instrument") or "ES1!")
     stored = {
@@ -55,18 +96,10 @@ def record_live_bar(signal: dict, bar: dict) -> dict:
         "poc": _first(signal, bar, "poc"),
         "poc_volume": _first(signal, bar, "poc_volume"),
     }
-    rows = _load()
     root = place_root(stored["root"], stored["c"], _anchors(rows))
     if root and root != stored["root"]:
         stored["root"] = root
         stored["instrument"] = f"{root}1!"
-    key = (stored["root"], stored["timeframe"], stored["epoch"])
-    kept = [row for row in rows if (row.get("root"), row.get("timeframe"), row.get("epoch")) != key]
-    kept.append(stored)
-    kept.sort(key=lambda row: row.get("epoch") or 0)
-    _seed_archive(kept)
-    _save(kept[-20000:])
-    _archive(stored)
     return stored
 
 
@@ -215,6 +248,24 @@ def _load() -> list[dict]:
         return []
     if not isinstance(data, list):
         return []
+    return _put_right(data)
+
+
+def _stamp() -> tuple | None:
+    try:
+        seen = LIVE_BARS_PATH.stat()
+    except OSError:
+        return None
+    return str(LIVE_BARS_PATH), seen.st_mtime_ns, seen.st_size
+
+
+def _rows() -> list[dict]:
+    """The chart file for the recorder. Its own last writing is still in memory and is not read back."""
+    stamp = _stamp()
+    return _put_right(_held[1]) if stamp is not None and stamp == _held[0] else _load()
+
+
+def _put_right(data: list[dict]) -> list[dict]:
     if _refile(data):
         _save(data)
     now = int(datetime.now(timezone.utc).timestamp() * 1000)
@@ -238,26 +289,19 @@ def _save(rows: list[dict]) -> None:
 
 
 def _anchors(rows: list[dict]) -> dict[str, float]:
-    found: dict[str, float] = {}
-    for root in {row.get("root") for row in rows if row.get("root")}:
-        close = _anchor_close(rows, str(root))
-        if close is not None:
-            found[str(root)] = close
-    return found
-
-
-def _anchor_close(rows: list[dict], root: str) -> float | None:
-    closes = []
+    """The price each contract trades at: its newest close near the middle of its last 40."""
+    closes: dict[str, deque] = defaultdict(lambda: deque(maxlen=40))
     for row in rows:
-        if row.get("root") != root or row.get("c") in (None, ""):
+        if not row.get("root") or row.get("c") in (None, ""):
             continue
         try:
-            closes.append(float(row["c"]))
+            closes[str(row["root"])].append(float(row["c"]))
         except (TypeError, ValueError):
             continue
-    if not closes:
-        return None
-    sample = closes[-40:]
+    return {root: _anchor_close(sample) for root, sample in closes.items() if sample}
+
+
+def _anchor_close(sample) -> float:
     median = sorted(sample)[len(sample) // 2]
     if median == 0:
         return median

@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from futuresfund.safe_write import write_text
+
 PORTFOLIO_MANAGER = "Portfolio Manager"
 ROOT = Path(__file__).resolve().parent
 LEARNING = ROOT / "learningStrategies"
@@ -62,7 +64,7 @@ def file_script(board, message: str, by: str = PORTFOLIO_MANAGER) -> str:
     while path.stem.lower() in existing or path.exists():
         path = LEARNING / f"{name}_{number}.pine"
         number += 1
-    path.write_text(source.rstrip() + "\n", encoding="utf-8")
+    write_text(path, source.rstrip() + "\n")
     try:
         from futuresfund.indicators import record_script
 
@@ -100,21 +102,22 @@ def _existing_names() -> set[str]:
 def executing_lines() -> list[str]:
     """Which cards are executing, who runs them, and what the active list holds."""
     from futuresfund.book import active_strategies, load
-    from futuresfund.live_trading import executing_view, trading_mode
+    from futuresfund import account_trader
+    from futuresfund.live_trading import executing_view
 
     book = load()
-    lines = [f"Trading mode for new entries: {trading_mode(book)}."]
+    lines = [account_trader.line(book)]
     running = executing_view(book)
     if running:
         for row in running:
             held = row.get("position")
             trade = (
-                f"{held['side']} {held['qty']} from {held['entry']}, last {held['last']}, open P&L {held['pnl']} ({held['mode']})"
+                f"{held['side']} {held['qty']} {held['contract']} from {held['entry']}, last {held['last']}, open P&L {held['pnl']} ({held['mode']}, {held['account']})"
                 if held else "flat right now"
             )
             lines.append(
                 f"{row['trader']} is executing {row['title']} on the {row['timeframe']} {row['contract']} chart "
-                f"for account {row['account']} since {row['started']}: {trade}. "
+                f"since {row['started']}: {trade}. "
                 f"{row['trades']} closed trades, realized {row['realized']}."
             )
     else:
@@ -235,7 +238,7 @@ def abilities() -> list[str]:
     from futuresfund.objective import goal_line
 
     return [
-        "Answer what is executing, what is on the active strategy list, and the trading mode.",
+        "Answer what is executing, what is on the active strategy list, and whether the desk is trading the account.",
         f"State the research objective: {goal_line()} The take profit is larger than the stop.",
         "Say what the strategy creation team is trained on and how each created script did.",
         "Say whether reports are being emailed, to whom, and when the last one went out; send the fund report on request.",
@@ -333,7 +336,7 @@ def _task(board, asked: str) -> str | None:
 
         return reset_paper_account()
     if _mentions(asked, ("switch to live", "go live", "turn on live", "live mode", "switch to paper", "paper mode")) and not _is_question(asked):
-        return "Paper and live are switched with the Paper/Live buttons on the active strategy page, not from chat. That keeps the choice deliberate."
+        return "Trading the account is turned on and off with the switch on the active strategy page, not from chat. That keeps the choice deliberate. While it is off, the strategy trades on paper."
     return None
 
 
@@ -472,10 +475,9 @@ def _execute_card(board, asked: str, *, start: bool) -> str:
             slot = live_trading.start(board, str(card["id"]))
             return (
                 f"{slot['trader']} is executing {slot['title']} on the {slot['timeframe']} {slot['contract']} chart "
-                f"for account {slot['account']} in {live_trading.trading_mode()} mode."
+                "on paper."
             )
-        slot = live_trading.stop(board, str(card["id"]))
-        return f"{slot['trader']} stopped executing {slot['title']}. {slot.get('trades') or 0} closed trades, realized {round(float(slot.get('realized') or 0), 2)}."
+        return live_trading.stop(board, str(card["id"]))["note"]
     except ValueError as exc:
         return str(exc)
 
@@ -508,7 +510,7 @@ _PHONE_WORDS = ("phone", "web address", "web url", "public address", "desk addre
 _EXECUTION_WORDS = (
     "active strateg", "executing", "execution", "currently running", "are we running", "are you running",
     "what is running", "what's running", "is running", "being traded", "trading right now", "floor trader",
-    "quantitative trader", "paper or live", "live or paper", "trading mode",
+    "quantitative trader", "paper or live", "live or paper", "trading mode", "account trader", "trading the account", "trading my account",
 )
 _RESEARCH_WORDS = ("research", "learning", "learn folder", "study", "studying", "developer", "backtest", "queue", "attempt")
 _CREATION_WORDS = (

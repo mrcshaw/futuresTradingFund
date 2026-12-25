@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from futuresfund.safe_write import write_text
+
 GUIDE_PATH = Path(__file__).resolve().parent / "researchNotes" / "how_to_research.md"
 
 _FALLBACK = (
@@ -35,7 +37,5 @@ def save_guidance(text: str) -> str:
     if not body:
         raise ValueError("The research guide is empty.")
     GUIDE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    temporary = GUIDE_PATH.with_suffix(".md.tmp")
-    temporary.write_text(body + "\n", encoding="utf-8")
-    temporary.replace(GUIDE_PATH)
+    write_text(GUIDE_PATH, body + "\n", swap_only=True)
     return price_guidance()

@@ -1272,12 +1272,13 @@ def execute_script(source: str, bars: list[dict], timeframe: str, inputs: dict |
 
     # Profit by the half hour each trade entered, so a researcher can find the time of day that keeps losing.
     measured["clock"] = clock(trades)
-    from futuresfund.trade_shape import shape_of, window_inputs
+    from futuresfund.trade_shape import setup_results, shape_of, window_inputs
 
     # The shape of the trades for the one-shot pass (owner, 2026-12-18): entries a trading day and a window, retries
     # after a win, entries outside the windows. The windows are the run copy's w1_*/w2_* inputs when it has them, else
     # the day and night halves. Measured here because nothing downstream keeps the trade list. The bar width goes
     # with it: an entry signalled on a window's last bar is stamped with the next bar, and is inside the window.
+    measured["setups"] = setup_results(trades)
     measured["shape"] = shape_of(trades, window_inputs(as_run), root, bar_seconds=_bar_seconds(timeframe, chart.epochs))
     # Day sessions missing from the bars of the window tested: a hole is a reason not to trust the trades through it.
     measured["holes"] = _day_session_holes(series, root, logs)

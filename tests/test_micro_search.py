@@ -271,6 +271,37 @@ class PassedTests(_TempBook):
         self.assertTrue(data["instruments"]["ES"]["charts"]["5m"]["trials"][0]["passed"])
 
 
+class StepFromTheBestTests(_TempBook):
+    """A new input starts from the best run, so it is compared with that run and not with the one before it (2026-12-25)."""
+
+    def rows(self):
+        def row(profit, **params):
+            return {**_micro_row(profit, 300.0, passed=False), "params": {"a_on": True, "wait": 20, "length": 10, **params}}
+        # The best run, a worse wait on it, then setup a off, tried from the best run again: two values from the run before.
+        return [row(900.0), row(800.0, wait=30), row(300.0, a_on=False)]
+
+    def test_the_change_is_read_against_the_run_it_was_made_on(self):
+        rows = self.rows()
+        self.assertIsNone(learn._focus_name(rows[1], rows[2]))
+        self.assertIs(learn._start_row(rows, 2), rows[0])
+        self.assertIs(learn._start_row(rows, 1), rows[0])
+
+    def test_the_next_change_goes_on_from_the_best_run_not_from_the_bad_one(self):
+        rows = self.rows()
+        seen = {learn._key(row["params"]) for row in rows}
+        with mock.patch.object(learn, "_opening_is_best", return_value=True):
+            plan = learn._scale_plan(rows[0]["params"], rows, seen, None, None, learn.ACCOUNT_SIZE)
+        self.assertIsNotNone(plan)
+        self.assertTrue(plan["a_on"])
+
+    def test_the_values_of_a_setup_that_is_off_are_left_alone(self):
+        params = {"a_on": False, "a_size": 3.0, "b_on": True, "b_swing": 6, "length": 10}
+        names = learn._input_order(params)
+        self.assertNotIn("a_size", names)
+        self.assertLessEqual({"a_on", "b_on", "b_swing", "length"}, set(names))
+        self.assertIn("a_size", learn._input_order({**params, "a_on": True}))
+
+
 class BetterRowTests(_TempBook):
     def setUp(self):
         super().setUp()

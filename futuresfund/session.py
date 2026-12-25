@@ -128,6 +128,17 @@ def handle_interval(board: Board, signal: dict) -> dict:
     return {"ok": True, "sent": False, "action": "bar", "reason": note, "bars": len(bars)}
 
 
+def trade_candle(board: Board, signal: dict) -> None:
+    """The candle of a chart that is traded: the strategy hears of it before the chart, the marks, and the page do."""
+    from futuresfund.chart_feed import archive_first
+    from futuresfund.ingestion import _bar
+    from futuresfund.live_trading import on_candle
+
+    if signal.get("price") is not None:
+        archive_first(signal, _bar(signal))
+        on_candle(board, signal)
+
+
 def _record_feed(board: Board, signal: dict) -> dict:
     """A desk-bar order is the closed candle. Record it. Do not send it."""
     ingested = ingest_alert(board, signal)
@@ -390,6 +401,7 @@ def _show_webhook(board: Board, signal: dict, result: dict) -> None:
 
 def _report_trade(board: Board, strategy: dict, signal: dict, bar: dict) -> None:
     """The trading analyst updates the account and the open trade. A flat book still gets the account."""
+    from futuresfund import account_trader
     from futuresfund.book import paper_status
     from futuresfund.prop_rules import rules_sentence
 
@@ -406,8 +418,10 @@ def _report_trade(board: Board, strategy: dict, signal: dict, bar: dict) -> None
         lines.append(
             f"Equity ${paper['equity']:,.2f}. P&L ${paper['pnl']:,.2f}. Open P&L ${paper['active_pnl']:,.2f}. Drawdown ${paper['drawdown']:,.2f}."
         )
-    trades = _open_positions(source, signal)
-    if not trades:
+    trades, its = _open_positions(source, signal), account_trader.open_line(load())
+    if its:
+        lines.append(its)
+    elif not trades:
         closed = (load().get("trades") or [])[-1:] 
         if closed:
             last = closed[0]

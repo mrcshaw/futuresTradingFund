@@ -66,11 +66,11 @@ def _executor(results, text=SCRIPT):
 def _climbing(sessions, params):
     """Every stage run passes; length 20 is the best pass. The year search has no sessions (260 trading days).
 
-    $1,000 and more clears the 90-day share of the $3,000 year, and the profit factor clears the 1.1 box.
+    $1,600 and more clears the 180-day share of the $3,000 year ($1,500), and the profit factor clears the 1.1 box.
     """
     sessions = sessions or 260
     length = float(params.get("length", 10))
-    profit = 1000 + 20 * min(length, 20) - 30 * max(0.0, length - 20)
+    profit = 1600 + 20 * min(length, 20) - 30 * max(0.0, length - 20)
     return {"net_profit": profit, "max_drawdown": 100, "trades": 2 * sessions, "days": sessions, "profit_factor": 2.0}
 
 
@@ -180,7 +180,7 @@ class LedgerResumeTests(_Isolated):
 
     def test_desk_restarts_and_research_stops_do_not_use_up_the_resumes(self):
         # A row stopped at the year, as the live rows were. Its year search keeps being cut off by deploys.
-        self._stop_at(365, {7: 20, 30: 18, 90: 17})
+        self._stop_at(365, {7: 20, 30: 18, 90: 17, 180: 17})
         for turn in range(proving.MAX_RESUMES + 2):
             self.assertTrue(proving.resumable(self._entry()), turn)
             execute, _calls = _executor(_climbing)
@@ -192,7 +192,7 @@ class LedgerResumeTests(_Isolated):
         self.assertTrue(proving.resumable(entry))
         self.assertNotIn("resumes", entry)
         self.assertEqual(entry["interruptions"], proving.MAX_RESUMES + 3)
-        self.assertEqual(sorted(entry["passed"]), ["30", "7", "90"])
+        self.assertEqual(sorted(entry["passed"]), ["180", "30", "7", "90"])
         self.assertEqual(self._row()["label"], "Stopped at 365 days, resumes there")
 
     def test_a_research_stop_inside_a_study_is_not_counted(self):
@@ -431,7 +431,7 @@ class PendingAgainTests(_Isolated):
         _default_book(self)
         self._finish_notes([(root, timeframe) for root in ("ES", "NQ") for timeframe in learn.RESEARCH_CHARTS])
         notes = learn._read_notes(self.script)
-        self._stop_at(365, {7: 20, 30: 18, 90: 17})
+        self._stop_at(365, {7: 20, 30: 18, 90: 17, 180: 17})
         board = _Board()
         seen = {}
 
@@ -642,13 +642,13 @@ class ProveStagesResumeTests(_Isolated):
         self.assertEqual(seen, {"stage": 30, "status": "testing", "resumes": None, "interruptions": 1, "passed": ["7"]})
         entry = self._entry()
         self.assertEqual(entry["passed"]["7"]["at"], kept_at)
-        self.assertEqual(sorted(entry["passed"]), ["30", "7", "90"])
+        self.assertEqual(sorted(entry["passed"]), ["180", "30", "7", "90"])
         self.assertEqual((entry["stage"], entry["status"]), (365, "testing"))
         # The skipped stage is filled in from the ledger for the notes and the end of the study.
         self.assertEqual(execute.source["stage_attempts"][7]["used"], 30)
         self.assertTrue(execute.source["stage_attempts"][7]["resumed"])
         self.assertEqual(execute.source["stage_runs"][7]["params"], {"length": 20})
-        self.assertEqual(sorted(execute.source["stage_runs"]), [7, 30, 90])
+        self.assertEqual(sorted(execute.source["stage_runs"]), [7, 30, 90, 180])
         self.assertEqual(settings["length"], 20)
 
     def test_a_stop_at_90_days_resumes_from_the_30_day_pass(self):
@@ -657,12 +657,12 @@ class ProveStagesResumeTests(_Isolated):
         settings, stopped = self._prove(execute)
         self.assertIsNone(stopped)
         self.assertEqual(calls[0], (64, {"length": 16}))
-        self.assertEqual({sessions for sessions, _params in calls}, {64})
-        self.assertEqual(sorted(self._entry()["passed"]), ["30", "7", "90"])
-        self.assertEqual(sorted(execute.source["stage_attempts"]), [7, 30, 90])
+        self.assertEqual({sessions for sessions, _params in calls}, {64, 130})
+        self.assertEqual(sorted(self._entry()["passed"]), ["180", "30", "7", "90"])
+        self.assertEqual(sorted(execute.source["stage_attempts"]), [7, 30, 90, 180])
 
     def test_a_stop_at_the_year_starts_the_year_search_at_once(self):
-        self._stop_at(365, {7: 20, 30: 18, 90: 17})
+        self._stop_at(365, {7: 20, 30: 18, 90: 16, 180: 17})
         execute, calls = _executor(_climbing)
         board = _Board()
         settings, stopped = self._prove(execute, board)
@@ -670,14 +670,29 @@ class ProveStagesResumeTests(_Isolated):
         entry = self._entry()
         # The year's testing mark keeps the passes and the count the stop made (one interruption).
         self.assertEqual((entry["stage"], entry["status"], entry.get("resumes"), entry["interruptions"]), (365, "testing", None, 1))
-        self.assertEqual(sorted(entry["passed"]), ["30", "7", "90"])
+        self.assertEqual(sorted(entry["passed"]), ["180", "30", "7", "90"])
         self.assertEqual(entry["attempts"]["365"]["budget"], learn.stage_attempts(None))
         [(author, text, channel)] = board.posts
         self.assertEqual((author, channel), ("Chart researcher", "Chart researcher"))
         self.assertIn("resumes at the one-year search", text)
-        self.assertIn("from the 90-day pass", text)
-        self.assertIn("The 7, 30 and 90-day passes are kept.", text)
-        self.assertEqual(sorted(execute.source["stage_runs"]), [7, 30, 90])
+        self.assertIn("from the 180-day pass", text)
+        self.assertIn("The 7, 30, 90 and 180-day passes are kept.", text)
+        self.assertEqual(sorted(execute.source["stage_runs"]), [7, 30, 90, 180])
+
+    def test_a_year_stop_from_before_the_180_day_stage_resumes_at_it(self):
+        # A row that reached the year with the 7, 30 and 90-day passes, before the six-month stage was added
+        # (2026-12-21), is not started over: the 180-day stage runs from its 90-day pass, then the year.
+        self._stop_at(365, {7: 20, 30: 18, 90: 17})
+        execute, calls = _executor(_climbing)
+        settings, stopped = self._prove(execute)
+        self.assertIsNone(stopped)
+        self.assertEqual(calls[0], (130, {"length": 17}))
+        self.assertEqual({sessions for sessions, _params in calls}, {130})
+        entry = self._entry()
+        self.assertEqual(sorted(entry["passed"]), ["180", "30", "7", "90"])
+        self.assertEqual((entry["stage"], entry["status"]), (365, "testing"))
+        # The year starts from the best 180-day pass.
+        self.assertEqual(settings["length"], execute.source["stage_runs"][180]["params"]["length"])
 
     def test_a_row_missing_an_earlier_pass_starts_at_the_7_day_stage(self):
         self._stop_at(90, {7: 20})
@@ -725,7 +740,7 @@ class ProveStagesResumeTests(_Isolated):
         self.assertTrue(execute.source["trade_cut"]["touched"])
 
     def test_a_resume_at_the_year_keeps_the_trade_limits_in_the_year_search(self):
-        self._stop_at(365, {7: {"length": 20}, 30: {"length": 18}, 90: LIMITED_PASS})
+        self._stop_at(365, {7: {"length": 20}, 30: {"length": 18}, 90: {"length": 17}, 180: LIMITED_PASS})
         execute, calls = _executor(_climbing, LIMITS_SCRIPT)
         facts, (settings, stopped) = self._prove_limited(execute)
         self.assertEqual((stopped, calls), (None, []))
@@ -767,9 +782,9 @@ class NotesWriteTests(_Isolated):
 
     def setUp(self):
         super().setUp()
-        pause = mock.patch.object(learn, "NOTE_WRITE_PAUSE", 0.0)
-        pause.start()
-        self.addCleanup(pause.stop)
+        wait = mock.patch("futuresfund.safe_write.WAIT_SECONDS", 0.3)
+        wait.start()
+        self.addCleanup(wait.stop)
 
     def _leftovers(self):
         return [path.name for path in self.notes.iterdir() if path.name.endswith(".tmp")]

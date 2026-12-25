@@ -185,12 +185,10 @@ class HandoffStampTests(_Fixture):
     DESK = {"timeframe": "5m", "label": "5-minute", "developer": "5 min chart developer",
             "strategy_developer": "5 min strategy developer", "researcher": "Chart researcher", "engine": 2}
     # A fill the template takes: the two signals and nothing that places an order.
-    SIGNALS = ("Title: Screen Test\n```pine\nlen = input.int(20, \"Len\", minval=5, maxval=200)\n"
-               "long_signal = close > ta.ema(close, len)\nshort_signal = close < ta.ema(close, len)\n```")
+    SIGNALS = ("Title: Screen Test\n```pine\na_long = w1_first and close > open\na_short = w1_first and close < open\n"
+               "b_long = w2_first and close > open\nb_short = w2_first and close < open\n```")
     # A fill that places its own orders is sent back.
-    ORDERS = ("Title: Screen Test\n```pine\nlen = input.int(20, \"Len\", minval=5, maxval=200)\n"
-              "long_signal = close > ta.ema(close, len)\nshort_signal = close < ta.ema(close, len)\n"
-              "if long_signal\n    strategy.entry(\"L\", strategy.long)\n```")
+    ORDERS = SIGNALS.replace("\n```", "\nif a_long\n    strategy.entry(\"L\", strategy.long)\n```")
 
     def _handoff(self, reply: str, stop: bool = False):
         from futuresfund import strategy_team
@@ -256,3 +254,13 @@ class SeedTests(_Fixture):
         self.assertEqual(ir.order(ROOTS, "15m")[0], "GC", "the seed is its own group: nothing shares its stamp")
         self.assertEqual(ir.next_root("5m"), "GC")
         self.assertEqual(ir.order(ROOTS), ["MNQ", "NQ", "ES", "GC"])
+
+    def test_only_instruments_a_strategy_can_be_filed_on_get_new_scripts(self):
+        from unittest import mock
+
+        with mock.patch("futuresfund.older_years.can_file", side_effect=lambda root, timeframe="5m": root in {"NQ", "ES"}):
+            picks = [ir.next_root("5m") for _ in range(4)]
+        self.assertEqual(sorted(picks[:2]), ["ES", "NQ"], "they take turns, also when one already has a passing strategy")
+        self.assertLessEqual(set(picks), {"ES", "NQ"})
+        with mock.patch("futuresfund.older_years.can_file", return_value=False):
+            self.assertIn(ir.next_root("5m"), ROOTS, "with none to file on, the round's own order decides")

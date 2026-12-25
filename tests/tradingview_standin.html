@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>STAND-IN</title>
+<!-- Stands in for TradingView in tests/tv_window_cases.py: its order ticket and account manager, with the tags, ids,
+     class names, and behaviour read from TradingView's own page code of 2026-12-23. The contract is TEST1!, which no
+     real chart has. The page asks the test for JavaScript to run (/next) and hands back what it gives (/done).
+     The broker is Tradovate, or with broker: "Paper Trading" TradingView's own paper account. That one keeps finished
+     orders in a tab of their own, has neither tabs nor tables until its first trade, and asks before an order on delayed
+     prices. -->
+<style>
+  body { font: 13px sans-serif; margin: 4px; }
+  input[type=checkbox] { opacity: 0; position: absolute; }
+  .switcher { position: relative; display: inline-block; width: 30px; height: 14px; background: #bbb; }
+  .layout__area--tradingpanel { width: 300px; border: 1px solid #888; padding: 4px; }
+  #manager { display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }
+  #manager .content { flex-grow: 1; overflow-x: hidden; overflow-y: auto; }
+  #manager .page { display: none; height: 100%; min-height: 100%; }
+  #manager .page.active { display: block; }
+  #manager [role=tablist] { flex: 0 0 auto; margin: 16px 0 12px; }
+</style>
+</head>
+<body>
+<div>
+  <button type="button" class="activeArea-xzAtFmlE" id="trade"><span>Trade</span></button>
+  <button type="button" aria-label="Trading options" aria-haspopup="menu" aria-expanded="false"></button>
+</div>
+<div id="chart-buttons">
+  <div role="button" tabindex="0" aria-label="Sell" aria-describedby="sell-buy-button-price-1" class="button-OH8c8Nc3 sellButton-OH8c8Nc3" id="chart-sell"><span class="buttonTextWrapper-OH8c8Nc3"><span class="buttonText-OH8c8Nc3" id="sell-buy-button-price-1">...</span><span class="title-OH8c8Nc3">SELL</span></span></div>
+  <div role="button" tabindex="0" aria-label="Buy" aria-describedby="sell-buy-button-price-3" class="button-OH8c8Nc3 buyButton-OH8c8Nc3" id="chart-buy"><span class="buttonTextWrapper-OH8c8Nc3"><span class="buttonText-OH8c8Nc3" id="sell-buy-button-price-3">...</span><span class="title-OH8c8Nc3">BUY</span></span></div>
+</div>
+<div class="layout__area--tradingpanel rootContainer-wspftEtf" aria-label="Trading panel" tabindex="-1" id="panel">
+  <div role="radiogroup" class="segmentedControls-O9cSv1MO" id="pages"></div><div id="ticket-page"></div><div id="dom-page"><span>Bid size</span><span>Ask size</span></div>
+</div>
+<div id="questions"></div>
+<div id="overlap-manager-root" style="position: absolute; top: 0; left: 330px"></div>
+<div role="toolbar" id="footer-chart-panel" class="footerPanel-tQ8Kilpy"></div>
+<div id="manager"></div>
+<script>
+"use strict";
+const TICK = 0.25, PAPER = "Paper Trading";
+let options, model, timers = [];
+const money = (value) => (value === null ? "" : value.toLocaleString("en-US", { minimumFractionDigits: 2 }));
+const other = (side) => (side === "buy" ? "sell" : "buy");
+
+function reset(changes = {}) {
+  timers.forEach(clearTimeout);
+  timers = [];
+  clearTimeout(counting);
+  [counted, counting] = [{}, null];
+  gone("table");
+  options = { account: "DEMO0000000001", code: "TESTH7", exits: true, preview: false, asks: true, unit: "price", delay: 60, refuse: false, netted: false, open: true, page: "Order", signed_in: true, broker: "Tradovate", connected: true, below: "account", quantity: "Units",
+    delayed: false, hide_sign: false, exit_levels: false, contest: false, fresh: false,
+    loading: 0,        // milliseconds until the table of a tab is there after the tab was chosen
+    height: 300,       // of the account panel. The owner can drag it so low that no line of a table is in view
+    lag: 0,            // milliseconds that the table of a tab just chosen still has the lines of the last visit
+    tabs: 5,           // how many of the panel's tabs fit
+    filter: "All",     // of the Orders tab
+    past: "All",       // of the Order history tab
+    bar: "",           // the broker's name below the chart, when it is not the one of the panel
+    hidden: [],        // columns the owner has switched off
+    one_level: false,  // a stop and a target read "1 level" in the positions, not their price
+    question_after: 0, // milliseconds until the question about delayed prices is there after the press
+    ask_after: 0,      // milliseconds until the question about closing is there after the press
+    refuse_close: "",  // why the broker does not close a position
+    opposite: false,   // the broker closes with an opposite order, and carries it out even when the stop has filled meanwhile
+    maintenance: false, // TradingView works on its paper account: an order or a close only opens a window that says so
+    informer: "Continuous futures is used for charting, but the TESTH2027 contract will be used for order placement.",
+    chart: null,       // the price in the window's title, when it is not the one of the ticket and of the chart's own buttons
+    buttons: true,     // the chart shows its own Sell and Buy buttons
+    ...changes };
+  model = {
+    status: "active", placed: false, blocked: false, side: "buy", type: "Market", qty: "1", bid: 20000, ask: 20000.25, expanded: true, position: 0, tab: "positions", question: false,
+    tp: { on: false, ticks: 75, price: 0 }, sl: { on: false, ticks: 25, price: 0 }, orders: [], strays: [], wakes: 0,
+    book: [], next: 2104000001, paid: 20000.25, notice: "", notice_title: "Order rejected", busy: false, asking: null, ...(changes.model || {}),
+  };
+  if (model.position) {
+    const [long, qty] = [model.position > 0, Math.abs(model.position)];
+    book({ side: long ? "buy" : "sell", qty, status: "filled", price: model.paid });
+    protect(long ? "sell" : "buy", qty, long ? 19970 : 20030, long ? 20090 : 19910);
+  }
+  follow();
+  draw();
+  return true;
+}
+const later = (ms, work) => timers.push(setTimeout(() => { work(); draw(); }, ms));
+const parent_price = () => (model.side === "buy" ? model.ask : model.bid);
+const sign = (leg) => (model.side === "buy" ? 1 : -1) * (leg === "tp" ? 1 : -1);
+const from_ticks = (leg) => parent_price() + sign(leg) * model[leg].ticks * TICK;
+
+// A price that is switched on stays and its ticks follow the market. One that is off keeps its ticks and follows.
+function follow() {
+  for (const leg of ["tp", "sl"]) {
+    if (model[leg].on) model[leg].ticks = Math.round((model[leg].price - parent_price()) * sign(leg) / TICK);
+    else model[leg].price = from_ticks(leg);
+  }
+}
+function quote(bid, ask) {
+  Object.assign(model, { bid, ask });
+  const exit = model.book.find((order) => {
+    const now = order.side === "sell" ? bid : ask, past = order.side === "sell" ? 1 : -1;
+    return order.status === "working" && (order.stop !== null ? (now - order.stop) * past <= 0 : order.limit !== null && (now - order.limit) * past >= 0);
+  });
+  if (exit) fill(exit, exit.limit ?? (exit.side === "sell" ? bid : ask));
+  follow();
+  draw();
+}
+function problem(leg) {
+  if (!model[leg].on || (model[leg].price - parent_price()) * sign(leg) > 0) return "";
+  const word = { sl: ["below", "higher"], tp: ["lower", "above"] }[leg][sign(leg) > 0 ? 1 : 0];
+  return `${leg === "sl" ? "Stop loss" : "Take profit"} order must be ${word} entry price.`;
+}
+function wake() {
+  if (model.status !== "wait") return;
+  Object.assign(model, { status: "active", placed: false, blocked: false });
+  model.wakes++;
+}
+function choose_side(side) {
+  const turned = side !== model.side;
+  model.side = side;
+  // Turning the ticket around moves typed prices onto the other side.
+  if (turned) for (const leg of ["tp", "sl"]) model[leg].price = from_ticks(leg);
+  wake();
+  draw();
+}
+// The account: every order it has had, each in the state it is in now.
+function book(more) {
+  const order = { id: String(model.next++), type: "Market", qty: 1, limit: null, stop: null, price: null, status: "working", reason: "", ...more };
+  model.book.push(order);
+  return order;
+}
+function protect(side, qty, stop, limit) {
+  if (stop !== null) book({ side, type: "Stop Loss", qty, stop });
+  if (limit !== null) book({ side, type: "Take Profit", qty, limit });
+}
+function fill(order, price) {
+  Object.assign(order, { status: "filled", price });
+  if (!model.position) model.paid = price;
+  model.position += (order.side === "buy" ? 1 : -1) * order.qty;
+  if (!model.position) model.book.filter((left) => left.status === "working").forEach((left) => { left.status = "cancelled"; });
+}
+// After an order the ticket rests, with both exits off. It rests the same way after an order that was refused: only
+// "Order sent" tells the two apart.
+function rest(placed) {
+  Object.assign(model, { status: "wait", placed });
+  model.tp.on = model.sl.on = false;
+  follow();
+  if (placed) later(1000, () => { model.placed = false; });
+}
+function place() {
+  const order = {
+    side: model.side, qty: Number(model.qty), type: model.type,
+    stop: model.sl.on ? model.sl.price : null, limit: model.tp.on ? model.tp.price : null,
+  };
+  if (options.maintenance) {
+    model.busy = true;
+    rest(false);
+    return;
+  }
+  model.status = "placing";
+  const send_it = () => later(options.delay, () => {
+    options.fresh = false;
+    if (options.refuse) {
+      book({ side: order.side, qty: order.qty, status: "rejected", reason: options.refuse });
+      model.notice = options.refuse;
+      rest(false);
+      return;
+    }
+    model.orders.push(order);
+    fill(book({ side: order.side, qty: order.qty }), parent_price());
+    protect(other(order.side), order.qty, order.stop, order.limit);
+    rest(true);
+  });
+  if (options.broker === PAPER && options.delayed) {
+    if (options.question_after) later(options.question_after, () => { model.asking = send_it; });
+    else model.asking = send_it;
+  } else send_it();
+}
+function answer(yes) {
+  const send_it = model.asking;
+  model.asking = null;
+  if (yes) send_it();
+  else { model.notice = "Order not confirmed."; rest(false); }
+  draw();
+}
+function send() {
+  if (model.blocked || model.status === "placing") return;
+  if (model.status === "wait") {
+    wake();
+    model.blocked = true;
+    later(1000, () => { model.blocked = false; });
+  } else if (options.preview && model.status === "active") model.status = "preview";
+  else place();
+  draw();
+}
+function close_position() {
+  const side = model.position > 0 ? "sell" : "buy";
+  const done = () => {
+    const qty = Math.abs(model.position);
+    if (!qty) {
+      Object.assign(model, { notice: "The position you are trying to close has been already closed.", notice_title: "Failed to close position" });
+      return;
+    }
+    model.closing = true;   // Close is switched off until the broker has answered
+    later(options.delay, () => {
+      model.closing = false;
+      if (options.refuse_close) Object.assign(model, { notice: options.refuse_close, notice_title: "Failed to close position" });
+      else if (model.position || options.opposite) fill(book({ side, qty }), side === "sell" ? model.bid : model.ask);
+    });
+  };
+  if (options.maintenance) model.busy = true;
+  else if (options.asks && options.ask_after) later(options.ask_after, () => { model.question = done; });
+  else if (options.asks) model.question = done;
+  else done();
+  draw();
+}
+
+// Drawing: the same nodes are kept and changed, as TradingView's page does.
+const parts = {};
+function node(name, tag, holder, attributes = {}, text) {
+  let found = parts[name];
+  if (!found || found.parentNode !== holder) {
+    found = parts[name] = document.createElement(tag);
+    holder.append(found);
+  }
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key.startsWith("on")) found[key] = value;
+    else if (value === null || value === false) found.removeAttribute(key);
+    else if (found.getAttribute(key) !== String(value)) found.setAttribute(key, value);
+  }
+  if (text !== undefined && found.textContent !== text) found.textContent = text;
+  return found;
+}
+function gone(...names) {
+  for (const name of names) {
+    parts[name]?.remove();
+    delete parts[name];
+  }
+}
+// A field whose page decides what it shows: what is typed counts only when the page takes it.
+function edit(name, holder, attributes, shown, take) {
+  const input = node(name, "input", holder, { autocomplete: "off", inputmode: "decimal", ...attributes });
+  input.oninput = () => {
+    if (/^([0-9]+\.?[0-9]*|[0-9]*)$/.test(input.value)) take(input.value);
+    draw();
+  };
+  if (Number(input.value) !== Number(shown) || !/^[0-9.]*$/.test(input.value) || input.value === "") input.value = shown;
+  return input;
+}
+function draw_exit(leg, holder) {
+  const mine = model[leg], title = leg === "sl" ? "Stop loss" : "Take profit";
+  const row = node(leg, "div", holder), box = node(`${leg}-box`, "span", row, { class: "switcher switcher-l3DtKLsL" });
+  const input = node(`${leg}-switch`, "input", box, { type: "checkbox", role: "switch", class: `input-l3DtKLsL${mine.on ? " checked-l3DtKLsL" : ""}`, "aria-checked": mine.on });
+  input.checked = mine.on;
+  const flip = () => { mine.on = !mine.on; if (!mine.on) follow(); wake(); draw(); };
+  input.onchange = () => { flip(); if (mine.on) parts[`${leg}-field`]?.focus(); };
+  node(`${leg}-label`, "button", row, { type: "button", class: "button-vlIfbFX7" }, `${title} ${options.unit}`);
+  const field = edit(`${leg}-field`, row, { class: "input-DVizzeL8", readonly: !mine.on, tabindex: mine.on ? null : "-1", "aria-invalid": Boolean(problem(leg)) },
+    options.unit === "price" ? mine.price.toFixed(2) : String(mine.ticks), (text) => { if (text !== "") mine.price = Number(text); follow(); });
+  field.onfocus = () => { if (!mine.on) flip(); };
+  node(`${leg}-other`, "button", row, { type: "button", id: "dropdownId" }, `${mine.ticks} ticks`);
+  if (problem(leg)) node(`${leg}-problem`, "div", row, {}, problem(leg));
+  else gone(`${leg}-problem`);
+}
+const EXITS = ["tp", "sl"].flatMap((leg) => ["problem", "other", "field", "label", "switch", "box"].map((part) => `${leg}-${part}`).concat(leg));
+function draw_ticket(panel) {
+  const title = node("title", "div", panel), waits = model.status === "wait";
+  node("title-text", "span", title, { title: options.code }, options.code);
+  const informer = node("title-informer", "span", title, { class: "informer-cITvUGLX", title: options.informer, tabindex: "-1" });
+  if (!informer.firstChild) informer.innerHTML = '<span role="img" aria-hidden="true"><svg></svg></span>';
+  if (options.delayed && !options.hide_sign) node("title-delayed", "button", title, { title: "Delayed data", "aria-label": "Delayed data", class: "iconButton-otr87uyp" });
+  else gone("title-delayed");
+  const ticket = node("ticket", "div", panel, { class: "orderWidget-u3DtG1BP", tabindex: "-1", "aria-label": "Order ticket" });
+  const sides = node("sides", "div", ticket);
+  for (const [side, price] of [["sell", model.bid], ["buy", model.ask]]) {
+    const active = model.side === side && (!waits || model.placed);
+    const button = node(side, "div", sides, { role: "button", tabindex: "0", class: `${side}-kndSwmgU${active ? " active-kndSwmgU" : ""}`, onclick: () => choose_side(side) });
+    node(`${side}-word`, "span", node(`${side}-title`, "div", button), {}, side === "buy" ? "Buy" : "Sell");
+    node(`${side}-price`, "div", node(`${side}-value`, "div", button), {}, price.toLocaleString("en-US", { minimumFractionDigits: 2 }));
+  }
+  const tabs = node("types", "div", ticket, { id: "order-type-tabs", role: "tablist" });
+  for (const type of ["Market", "Limit", "Stop"]) {
+    const tab = node(`type-${type}`, "button", tabs, { id: type, role: "tab", "aria-selected": model.type === type, onclick: () => { model.type = type; wake(); draw(); } });
+    node(`type-${type}-word`, "span", tab, {}, type);
+  }
+  const quantity = edit("quantity", node("quantity-row", "div", ticket), { id: "quantity-field", "aria-label": options.quantity, readonly: waits }, model.qty, (text) => { model.qty = text; });
+  quantity.onfocus = () => { wake(); draw(); };
+  if (options.exits || model.type !== "Market") {
+    const exits = node("exits", "div", ticket);
+    node("exits-heading", "button", exits, { type: "button", "aria-expanded": model.expanded, onclick: () => { model.expanded = !model.expanded; draw(); } }, "Exits");
+    const two = model.expanded && !options.exit_levels;
+    if (two) ["tp", "sl"].forEach((leg) => draw_exit(leg, exits));
+    else gone(...EXITS);
+    if (options.exit_levels) node("levels", "div", exits).innerHTML = "<div>Protected size</div><div>100%</div><p>Level 1</p><button>TP 1 @ 20,090.00</button><button></button><button>Add level</button>";
+    else gone("levels");
+  } else gone("exits", "exits-heading", "levels", ...EXITS);
+  // The send button is always last.
+  const wrap = parts["send-row"] || node("send-row", "div", ticket);
+  ticket.append(wrap);
+  const word = model.side === "buy" ? "Buy" : "Sell";
+  const says = {
+    active: ` ${word}  ${model.qty} ${options.code}\u00a0${model.type === "Market" ? "MARKET" : "@ 20000.00 LIMIT"} `,
+    wait: model.placed ? "Order sent" : "Start creating order", preview: "Send Order", placing: "",
+  }[model.status];
+  const off = model.status === "placing" || (model.status === "active" && (!Number(model.qty) || problem("tp") || problem("sl")));
+  node("send", "button", wrap, {
+    class: `button-mLEhCrVw ${waits ? "gray" : model.side === "buy" ? "blue" : "red"}-mLEhCrVw`, "aria-disabled": Boolean(off), tabindex: off ? "-1" : "0", onclick: () => { if (!off) send(); },
+  }, says);
+}
+// The tables. Every column's heading has the column's key as its id, whatever the broker calls the column.
+const TITLES = {
+  symbol: "Symbol", side: "Side", type: "Type", qty: "Qty", longQty: "Long Qty", shortQty: "Short Qty", filledQty: "Filled Qty", limitPrice: "Limit Price", stopPrice: "Stop Price", avgPrice: "Avg Fill Price",
+  takeProfit: "Take Profit", stopLoss: "Stop Loss", status: "Status", placingTime: "Placing Time", id: "Order ID", settings: "",
+};
+function columns(tab) {
+  const all = tab === "positions"
+    ? ["symbol", ...(options.netted ? ["qty", "longQty", "shortQty"] : ["side", "qty"]), "avgPrice", "takeProfit", "stopLoss", "settings"]
+    : ["symbol", "side", "type", "qty", ...(options.broker === PAPER ? [] : ["filledQty"]), "limitPrice", "stopPrice", "avgPrice", "status", "placingTime", "id", "settings"];
+  return all.filter((key) => !options.hidden.includes(key) && !(key === "status" && (tab === "orders" ? options.filter : options.past) !== "All"));
+}
+function lines(tab) {
+  const symbol = options.broker === PAPER ? "CME_MINI:TESTH2027" : options.code, long = model.position > 0, size = Math.abs(model.position);
+  if (tab === "positions") {
+    const exit = (type, key) => { const price = model.book.find((order) => order.status === "working" && order.type === type)?.[key] ?? null; return options.one_level && price ? "1 level" : money(price); };
+    return size ? [{
+      symbol, side: long ? "Long" : "Short", qty: String(size), longQty: String(long ? size : 0), shortQty: String(long ? 0 : size), avgPrice: money(model.paid),
+      takeProfit: exit("Take Profit", "limit"), stopLoss: exit("Stop Loss", "stop"), settings: '<button title="Protect Position…"></button><button title="Close"></button>'.replaceAll("></b", model.question || model.closing ? " disabled></b" : "></b"),
+    }] : [];
+  }
+  const finished = (order) => order.status !== "working", kind = tab === "history" ? options.past : options.filter;
+  return model.book.filter((order) => (tab !== "history" || finished(order)) && (kind === "All" || order.status === kind.toLowerCase())).map((order) => ({
+    symbol, side: order.side === "buy" ? "Buy" : "Sell", type: order.type, qty: String(order.qty), filledQty: order.status === "filled" ? String(order.qty) : "0", limitPrice: money(order.limit), stopPrice: money(order.stop),
+    avgPrice: money(order.price), status: order.status, placingTime: "2026-12-24 09:35:00", id: order.id,
+    settings: order.reason ? `<span title="${order.reason}" tabindex="-1"><span role="img" aria-hidden="true"><svg></svg></span></span>` : finished(order) ? "" : '<button title="Modify Order…"></button><button title="Cancel"></button>',
+  }));
+}
+// One table for each tab stays on the page. TradingView draws one only while it is in view and at most every 100 milliseconds,
+// so a tab that was just chosen can show the lines of the last visit for a moment, and a panel dragged low keeps old ones.
+class Table {
+  constructor(id, content) {
+    Object.assign(this, { id, in_view: false, live: false, chosen: false, loaded: false, rows: [], drawn: [], html: "", waiting: null, again: false, until: 0 });
+    this.page = content.appendChild(document.createElement("div"));
+    this.page.className = "page";
+    this.holder = this.page.appendChild(document.createElement("div"));
+    this.holder.style.height = "100%";
+    this.seen = new IntersectionObserver((entries) => entries.forEach(({ intersectionRatio }) => {
+      this.in_view = this.live = intersectionRatio !== 0;
+      this.draw(false);
+      this.changed();
+    }));
+    this.seen.observe(this.holder);
+  }
+  choose(chosen) {
+    this.page.classList.toggle("active", chosen);
+    if (this.chosen === chosen) return;
+    this.chosen = this.live = chosen;
+    if (chosen && options.lag) {
+      this.until = performance.now() + options.lag;
+      later(options.lag + 1, () => {});
+    }
+    if (!chosen || (this.loaded && !options.loading)) return this.changed();
+    Object.assign(this, { loaded: false, drawn: [] });
+    this.draw(true);
+    later(options.loading, () => { this.loaded = this.live = true; this.changed(); });
+  }
+  changed(rows = this.rows) {
+    this.rows = rows;
+    if (!this.live || !this.loaded || performance.now() < this.until) return;
+    this.drawn = rows;
+    if (!rows.length) return this.draw(true);
+    if (this.waiting !== null) { this.again = true; return; }
+    this.draw(false);
+    this.waiting = setTimeout(() => { this.waiting = null; if (this.again) { this.again = false; this.changed(); } }, 100);
+  }
+  draw(always) {
+    if (!always && !this.in_view) return;
+    const keys = columns(this.id), rows = this.drawn;
+    const nothing = this.loaded ? "<div><div>Nothing to show yet. Your account activity will appear here.</div></div>" : '<div role="progressbar"></div>';
+    const html = `<table role="grid"><thead${rows.length ? "" : ' style="display: none"'}><tr>${keys.map((key) => `<th id="${key}" scope="col"><div>${TITLES[key]}</div></th>`).join("")}</tr></thead>
+      <tbody>${rows.map((row) => `<tr>${keys.map((key) => `<td><div>${/^</.test(row[key]) || !row[key] ? row[key] : `<span>${row[key]}</span>`}</div></td>`).join("")}</tr>`).join("") || `<tr><td colspan="${keys.length}">${nothing}</td></tr>`}</tbody></table>`;
+    if (html === this.html) return;
+    this.html = this.holder.innerHTML = html;
+    this.holder.querySelectorAll("button").forEach((button) => { button.onclick = button.title === "Close" ? close_position : () => model.strays.push(button.title); });
+  }
+}
+let tables = [];
+function draw_tables(manager) {
+  manager.style.height = `${options.height}px`;
+  if (!parts.table) {   // a new panel, as after a reconnection or another account
+    tables.forEach((table) => table.seen.disconnect());
+    parts.table = manager.appendChild(document.createElement("div"));
+    parts.table.className = "content";
+    tables = Object.keys(TABS).map((id) => new Table(id, parts.table));
+  }
+  tables.forEach((table) => { table.changed(lines(table.id)); });
+  tables.forEach((table) => { table.choose(table.id === model.tab); });
+}
+// The number behind a tab is counted apart from its table, a tenth of a second after a change.
+let counted = {}, counting = null;
+function count_later() {
+  const now = { positions: model.position ? 1 : 0, working: model.book.filter((order) => order.status === "working").length, orders: lines("orders").length, history: lines("history").length };
+  if (Object.keys(now).every((key) => counted[key] === now[key])) return;
+  counting ??= setTimeout(() => {
+    [counted, counting] = [now, null];
+    for (const [id, word] of Object.entries(TABS)) if (parts[`tab-${id}-word`]) parts[`tab-${id}-word`].textContent = tab_name(id, word);
+    count_later();
+  }, 100);
+}
+function draw_manager(manager) {
+  node("broker", "button", manager, { "aria-label": "Open broker menu", type: "button" });
+  const account = node("account", "button", manager, { type: "button" });
+  node("account-name", "span", account, { class: "accountName-_BZVWXcP" }, options.account);
+  node("account-balance", "span", account, {}, "50,000.00");
+  if (options.contest) node("contest", "button", manager, { type: "button" }, "Open competition page");
+  else gone("contest");
+  const fresh = options.broker === PAPER && options.fresh;
+  if (fresh) {
+    gone("tabs", "table", ...Object.keys(TABS).flatMap((id) => [`tab-${id}`, `tab-${id}-word`]));
+    const empty = node("empty", "div", manager);
+    empty.innerHTML = "<div>Make a trade to get started</div><div>Red or blue — choose your pill.</div><button>Sell</button><button>Buy</button>";
+    empty.querySelectorAll("button").forEach((button) => { button.onclick = () => model.strays.push(`new account ${button.textContent}`); });
+    return;
+  }
+  gone("empty");
+  count_later();
+  const tabs = node("tabs", "div", manager, { id: "id_account-manager-tabs", role: "tablist" });
+  const [own, others] = [["positions", "orders"], ["history", "account-history", "trading-journal"]];
+  if (options.broker !== PAPER) gone(...others.flatMap((id) => [`tab-${id}`, `tab-${id}-word`]));
+  Object.entries(TABS).filter(([id]) => options.broker === PAPER || own.includes(id)).forEach(([id, word], place) => {
+    const choose = () => {
+      if (place >= options.tabs) return;
+      if (model.tab === id) model.strays.push(`filter of ${id}`);   // a chosen tab that is pressed again opens a menu
+      model.tab = id;
+      draw();
+    };
+    const tab = node(`tab-${id}`, "button", tabs, { id, role: "tab", class: `roundTabButton-Wa6TmGN3${place >= options.tabs ? " fake-Wa6TmGN3" : ""}`, "aria-selected": model.tab === id, onclick: choose });
+    node(`tab-${id}-word`, "span", tab, {}, tab_name(id, word));
+  });
+  draw_tables(manager);
+}
+// Only the paper account has the last three.
+const TABS = { positions: "Positions", orders: "Orders", history: "Order history", "account-history": "Balance history", "trading-journal": "Activity log" };
+// The number of lines stands behind a name, and behind a chosen list of orders also which kind it shows.
+function tab_name(id, word) {
+  const number = (count) => (count ? ` ${count}` : "");
+  if (id === "positions") return word + number(counted.positions);
+  if (model.tab !== id) return word + number(id === "orders" ? counted.working : 0);
+  return id === "orders" || id === "history" ? `${word} ${id === "orders" ? options.filter : options.past}${number(counted[id])}` : word;
+}
+// What lies over the page: the paper account's question before an order on delayed prices, which is no window to Windows,
+// and TradingView's notices.
+function draw_over(root) {
+  root.innerHTML = `${model.asking ? `<div><div tabindex="-1" class="popupDialog-bISocWJY"><div>Send order without real-time data?</div><div>Doing this may lead to unexpected trade results.</div>
+    <label><input type="checkbox"><span>Don't ask again</span></label><button name="yes"><span>Send</span></button><button name="no"><span>Cancel</span></button></div></div>` : ""}
+    ${model.busy ? `<div><div tabindex="-1" class="popupDialog-bISocWJY"><div>Paper Trading maintenance</div><div>Trading is not possible for a while.</div><button><span>Ok</span></button></div></div>` : ""}
+    <div class="toastGroup-Tb5VG65Y"><div role="log"><ul class="list-Tb5VG65Y">${model.notice ? `<li><div>${model.notice_title}</div><div>${model.notice}</div><button aria-label="Close"></button></li>` : ""}</ul></div></div>`;
+  for (const [name, yes] of [["yes", true], ["no", false]]) if (model.asking) root.querySelector(`[name=${name}]`).onclick = () => answer(yes);
+}
+function draw() {
+  document.title = `TEST1! ▲ ${money(options.chart ?? model.ask)} +0.15% / STAND-IN`;
+  document.getElementById("chart-buttons").hidden = !options.buttons;
+  document.getElementById("sell-buy-button-price-1").firstChild.data = money(model.bid);
+  document.getElementById("sell-buy-button-price-3").firstChild.data = money(model.ask);
+  const panel = document.getElementById("panel"), manager = document.getElementById("manager"), questions = document.getElementById("questions");
+  const forget = () => { for (const name of Object.keys(parts)) if (!parts[name].isConnected) delete parts[name]; };
+  // The panel beside the chart: shut, on its DOM page, or on the order ticket.
+  panel.className = `layout__area--tradingpanel rootContainer-wspftEtf${options.open ? "" : " hidden-wspftEtf"}`;
+  for (const page of ["Order", "DOM"]) {
+    node(`page-${page}`, "button", document.getElementById("pages"), { role: "radio", type: "button", "aria-checked": options.page === page, onclick: () => { options.page = page; draw(); } }, page);
+  }
+  document.getElementById("dom-page").hidden = options.page !== "DOM";
+  const ticket = document.getElementById("ticket-page");
+  if (options.open && options.page === "Order") draw_ticket(ticket);
+  else { ticket.replaceChildren(); forget(); }
+  // The bar at the bottom of the chart says the broker's name, whichever panel is open below it.
+  const bar = document.getElementById("footer-chart-panel"), showing = options.below === "account";
+  node("report-button", "button", bar, { type: "button", "aria-label": `${showing ? "Open" : "Collapse"} strategy report` }, "Strategy report");
+  if (options.signed_in) {
+    const button = node("broker-button", "button", bar, { type: "button", class: "container-hvcu2Y0t", "aria-label": `${showing ? "Collapse" : "Open"} account manager`, onclick: () => { options.below = showing ? "" : "account"; draw(); } });
+    // Chrome shows Windows the name inside the button only because of the light beside it.
+    if (options.connected) node("broker-light", "span", button, { class: "indicator-RtoqOJoo green-RtoqOJoo", title: " " });
+    else gone("broker-light");
+    node("broker-name", "span", button, { class: "title-hvcu2Y0t" }, options.bar || options.broker);
+  } else gone("broker-button");
+  if (options.signed_in && showing) { parts.brokers?.remove(); gone("brokers"); draw_manager(manager); }
+  else {
+    manager.replaceChildren();
+    forget();
+    // Without a broker the same place offers the brokers to connect to. The first one is named like the paper account.
+    if (!options.signed_in) node("brokers", "button", manager, { type: "button" }).innerHTML = "<span>Paper Trading</span> <span>Brokerage simulator by TradingView</span>";
+  }
+  if (options.signed_in && !showing) manager.removeAttribute("aria-label");
+  else manager.setAttribute("aria-label", "Account manager");
+  draw_over(document.getElementById("overlap-manager-root"));
+  questions.replaceChildren();
+  if (model.question) {
+    questions.innerHTML = `<div role="dialog" aria-labelledby="question-title"><div id="question-title"><span>Close position</span></div><div>${options.asks_about || options.code}</div>
+      <button name="cancel"><span>Discard</span></button><button name="submit"><span>Confirm</span></button></div>`;
+    questions.querySelector("[name=submit]").onclick = () => { const done = model.question; model.question = false; done(); draw(); };
+    questions.querySelector("[name=cancel]").onclick = () => { model.question = false; draw(); };
+  }
+}
+const chart_order = (side) => () => model.strays.push(`chart ${side}`);
+document.getElementById("chart-buy").onclick = chart_order("buy");
+document.getElementById("chart-sell").onclick = chart_order("sell");
+document.getElementById("trade").onclick = () => { options.open = true; draw(); };
+
+function busy(ms) {
+  const end = performance.now() + ms;
+  while (performance.now() < end);
+}
+const seen = () => ({ status: model.status, side: model.side, type: model.type, qty: model.qty, tp: model.tp.on ? model.tp.price : null, sl: model.sl.on ? model.sl.price : null, orders: model.orders, strays: model.strays, position: model.position, wakes: model.wakes, question: Boolean(model.question || model.asking), book: model.book });
+
+reset();
+// On a busy PC a request fails now and then. The test goes on when it is made again.
+async function talk(path, more) {
+  for (;;) {
+    try { return await (await fetch(path, more)).json(); } catch { await new Promise((go) => setTimeout(go, 200)); }
+  }
+}
+(async () => {
+  for (;;) {
+    const ask = await talk("/next");
+    if (!ask.code) continue;
+    let result;
+    try { result = (0, eval)(ask.code); } catch (problem) { result = { failed: String(problem) }; }
+    await talk("/done", { method: "POST", body: JSON.stringify({ id: ask.id, result: result === undefined ? null : result }) });
+  }
+})();
+</script>
+</body>
+</html>

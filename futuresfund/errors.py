@@ -18,6 +18,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from futuresfund.safe_write import write_text
+
 ET = ZoneInfo("America/New_York")
 JOURNAL = Path(__file__).resolve().parent / "researchNotes" / "errors.json"
 LIMIT = 500                 # the journal keeps this many distinct errors; older ones fall off
@@ -76,7 +78,7 @@ def _save(data: dict) -> None:
     data["errors"] = data["errors"][-LIMIT:]
     try:
         JOURNAL.parent.mkdir(parents=True, exist_ok=True)
-        JOURNAL.write_text(json.dumps(data, indent=1, default=str), encoding="utf-8")
+        write_text(JOURNAL, json.dumps(data, indent=1, default=str))
     except OSError:
         pass
 

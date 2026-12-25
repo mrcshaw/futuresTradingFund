@@ -397,8 +397,8 @@ class SearchTests(unittest.TestCase):
             length = float(params.get("length", 10))
             if length > 10:
                 return {"net_profit": 1100, "max_drawdown": 100, "trades": 60 * sessions, "days": sessions, "profit_factor": 2.0}
-            # $1,010 is above the 90-day share of the $3,000 year ($738).
-            return {"net_profit": 1000 + length, "max_drawdown": 100, "trades": 2 * sessions, "days": sessions, "profit_factor": 2.0}
+            # $1,610 is above the 180-day share of the $3,000 year ($1,500).
+            return {"net_profit": 1600 + length, "max_drawdown": 100, "trades": 2 * sessions, "days": sessions, "profit_factor": 2.0}
 
         calls = []
 

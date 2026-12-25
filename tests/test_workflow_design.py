@@ -96,8 +96,8 @@ class DefaultTests(_Isolated):
             # The one-shot 2-to-1 desk (owner, 2026-12-18): research sees the newest 365 days, and no stop above $1,000.
             "research_days": 365, "stop_cap": 1000,
             "response_sessions": 21, "empty_charts": 3, "allow_repair_rewrites": True, "stage_7_on": True,
-            "stage_30_on": True, "stage_90_on": True, "stage_7_attempts": 100, "stage_30_attempts": 150,
-            "stage_90_attempts": 200, "stage_patience": 25, "trade_cut_attempts": 12, "stage_trades_per_week": 0.0,
+            "stage_30_on": True, "stage_90_on": True, "stage_180_on": True, "stage_7_attempts": 100, "stage_30_attempts": 150,
+            "stage_90_attempts": 200, "stage_180_attempts": 200, "stage_patience": 25, "trade_cut_attempts": 12, "stage_trades_per_week": 0.0,
             "stage_review": True, "stage_reviews": 6, "review_backlog": 12, "reopen_for_answers": True,
             "reopen_limit": 3, "attempt_limit": 300, "loss_look": 40, "impact_percent": 0.05, "creation_attempts": 100,
             "flat_runs": 20, "recheck_before_filing": False, "email_questions": True, "inbox_poll_seconds": 120,
@@ -640,8 +640,9 @@ class StageWiringTests(_Isolated):
         return execute, windows
 
     def test_a_stage_that_is_off_is_skipped_without_a_ledger_mark(self):
-        # Clears the 30 and 90-day bars at the code defaults: $3,000 a year pro-rated, and a profit factor above 1.1.
-        execute, windows = self._executor(lambda sessions, params: {"net_profit": 900, "max_drawdown": 100, "trades": 40, "profit_factor": 1.5, "days": sessions})
+        # Clears the 30, 90 and 180-day bars at the code defaults: $3,000 a year pro-rated ($1,500 on 180 days), and a
+        # profit factor above 1.1.
+        execute, windows = self._executor(lambda sessions, params: {"net_profit": 1600, "max_drawdown": 100, "trades": 40, "profit_factor": 1.5, "days": sessions})
         marks = []
         with mock.patch.object(learn, "STAGES_OFF", frozenset({7})), \
                 mock.patch.object(learn, "_mark_stage", lambda path, root, timeframe, days, status, row=None, source="", fresh=False, reason="": marks.append((days, status, fresh))), \
@@ -652,11 +653,12 @@ class StageWiringTests(_Isolated):
         self.assertNotIn(5, windows)
         self.assertIn(21, windows)
         self.assertNotIn(7, [days for days, _status, _fresh in marks])
-        self.assertEqual(sorted(execute.source["stage_runs"]), [30, 90])
+        self.assertEqual(sorted(execute.source["stage_runs"]), [30, 90, 180])
         self.assertIn((365, "testing", False), marks)
         # The first stage that runs clears the passes of an earlier study, because the 7-day mark does not run.
         self.assertIn((30, "testing", True), marks)
         self.assertIn((90, "testing", False), marks)
+        self.assertIn((180, "testing", False), marks)
 
     def test_the_first_stage_that_runs_clears_old_passes_on_the_ledger(self):
         from futuresfund import proving
@@ -671,14 +673,14 @@ class StageWiringTests(_Isolated):
     def test_with_every_stage_off_the_year_mark_clears_old_passes(self):
         execute, _windows = self._executor(lambda sessions, params: {"net_profit": 600, "max_drawdown": 100, "trades": 40, "days": sessions})
         marks = []
-        with mock.patch.object(learn, "STAGES_OFF", frozenset({7, 30, 90})), \
+        with mock.patch.object(learn, "STAGES_OFF", frozenset({7, 30, 90, 180})), \
                 mock.patch.object(learn, "_mark_stage", lambda path, root, timeframe, days, status, row=None, source="", fresh=False: marks.append((days, status, fresh))):
             learn._prove_stages({"length": 10}, execute, None, None, None, None, "5 min chart developer", "Chart researcher", None, root="ES", timeframe="5m")
         self.assertEqual(marks, [(365, "testing", True)])
 
     def test_with_every_stage_off_the_year_starts_from_the_scripts_settings(self):
         execute, windows = self._executor(lambda sessions, params: {"net_profit": 600, "max_drawdown": 100, "trades": 40, "days": sessions})
-        with mock.patch.object(learn, "STAGES_OFF", frozenset({7, 30, 90})), mock.patch.object(learn, "_mark_stage", lambda *args, **kwargs: None):
+        with mock.patch.object(learn, "STAGES_OFF", frozenset({7, 30, 90, 180})), mock.patch.object(learn, "_mark_stage", lambda *args, **kwargs: None):
             settings, stopped = learn._prove_stages({"length": 10}, execute, None, None, None, None, "5 min chart developer", "Chart researcher", None)
         self.assertEqual((settings, stopped, windows), ({"length": 10}, None, []))
 

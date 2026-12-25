@@ -14,7 +14,8 @@ when every minute of it is there. Yahoo is not used.
 
 The quarantine (owner, 2026-12-17): research never sees a bar older than RESEARCH_DAYS before the newest
 bar a chart holds. research_series is cut to that year; full_series is the one uncut read, for live trading,
-the TradingView parity check, the chart page and the owner's full-data test (full_data_test), and nothing else.
+the TradingView parity check, the chart page, the owner's full-data test (full_data_test) and the acceptance on the older years (older_years,
+which judges a finished result and tells no researcher what it found), and nothing else.
 """
 
 from __future__ import annotations
@@ -24,6 +25,8 @@ import time
 from bisect import bisect_left, bisect_right
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
+
+from futuresfund.exchange_days import holiday
 
 _WIDTH = {"1m": 60, "2m": 120, "3m": 180, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600}
 _NEW_YORK = ZoneInfo("America/New_York")
@@ -116,6 +119,9 @@ def full_series(root: str, timeframe: str, *, include_live: bool = True, until_h
         if historical:
             rows = _databento_series(root, timeframe, width, historical)
             _SERIES[key] = (_sources(root, timeframe), rows)
+            if rows:
+                # A file changed, and Yahoo's fills the live tail too: read the tail again now, not at its next turn.
+                _LIVE_TAIL.pop((*key, int(rows[-1]["t"]) + width), None)
             return _with_live_tail(root, timeframe, width, rows, until_hole) if include_live else list(rows)
     return _export_series(root, timeframe, width, include_live, until_hole)
 
@@ -214,7 +220,7 @@ def day_session_holes(bars, root: str | None = None) -> int:
 
     The day session is 09:30 to 16:00 New York, or a day-session market's own hours (contracts.DAY_SESSION).
     A weekday counts when its session starts inside the bars' span and no bar starts inside the session.
-    The desk keeps no holiday calendar, so it tells a closure from a hole the way _is_hole does: one missing
+    It tells a closure from a hole without the holiday calendar (exchange_days): one missing
     weekday whose gap ends exactly at the session reopen (18:00, or the day-session open) is an exchange
     closure such as Christmas or Good Friday, not a hole; two or more missing weekdays in a row are a hole
     whatever ends them, because the exchange shuts for one weekday at a time. The NQ hole of 2026-10-23 to
@@ -295,12 +301,16 @@ def _market_open(epoch: int, root: str | None = None) -> bool:
     return hour != 17
 
 
+def candle_due(epoch: int, root: str | None = None) -> bool:
+    """Is a missing candle at this time really missing? Not on a holiday, when the exchange is shut."""
+    return _market_open(epoch, root) and not holiday(epoch)
+
+
 def _is_hole(start: int, end: int, root: str | None = None) -> bool:
     """True when the market was open HOLE_MINUTES or more between start and end and no candle came in.
 
-    A stretch that ends at the 18:00 session open is an exchange closure, such as a holiday's early
-    close or a closed day, and not a hole: nothing fills while the exchange is shut, and the desk keeps
-    no holiday calendar to tell those apart from the clock.
+    A stretch that ends at the 18:00 session open is an exchange closure and not a hole: nothing fills while
+    the exchange is shut, and the holiday calendar does not know the days it shuts for once.
     """
     limit = HOLE_MINUTES * 60
     if end - start < limit:
@@ -314,7 +324,7 @@ def _is_hole(start: int, end: int, root: str | None = None) -> bool:
         return False
     missing = 0
     for minute in range(start - start % 60, end, 60):
-        if _market_open(minute, root):
+        if candle_due(minute, root):
             missing += 60
             if missing >= limit:
                 return True

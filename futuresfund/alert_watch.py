@@ -3,7 +3,7 @@
 When no TradingView alert reaches the desk for 5 minutes while the market is open, the portfolio
 manager emails the current alert address, so the alerts can be pointed at it and the candles keep
 coming. One email for each quiet spell: the next alert ends the spell, and a later spell gets its
-own email. A spell is counted in open-market minutes, so the daily halt, weekends, and the
+own email. A spell is counted in open-market minutes, so the daily halt, weekends, holidays, and the
 Sunday open do not trip it until five open minutes have passed with nothing.
 
 The address the alerts last reached is saved with each alert (owner, 2026-12-03: a 10-minute Cloudflare
@@ -152,12 +152,12 @@ def _desk_families() -> dict[str, str]:
 def status(now: float | None = None, markets: dict[str, float] | None = None) -> dict:
     """The alert light: green while every market that sends alerts had one in the last three minutes, red when any
     of them went quiet longer while the market is open, gray while it is closed (owner, 2026-12-10)."""
-    from futuresfund.research_bars import _market_open
+    from futuresfund.research_bars import candle_due
 
     moment = time.time() if now is None else now
     since = last_alert()
     age = moment - since if since else None
-    is_open = bool(_market_open(int(moment)))
+    is_open = candle_due(int(moment))
     markets = market_candles() if markets is None else markets
     # A candle is stamped with its minute's start, so it is one minute older than the alert that carried it.
     rows = [{"root": root, "age_seconds": round(moment - stamp - 60),
@@ -186,13 +186,13 @@ def status(now: float | None = None, markets: dict[str, float] | None = None) ->
 
 def quiet(since: float, now: float | None = None) -> bool:
     """True when the market was open SILENCE_MINUTES minutes or more after since with no alert."""
-    from futuresfund.research_bars import _market_open
+    from futuresfund.research_bars import candle_due
 
     moment = int(time.time() if now is None else now)
     minute = moment - moment % 60
     counted = 0
     while minute > since:
-        if _market_open(minute):
+        if candle_due(minute):
             counted += 1
             if counted >= SILENCE_MINUTES:
                 return True

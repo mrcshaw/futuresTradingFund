@@ -5,14 +5,17 @@ strategy started is the floor trader's and the second is the quantitative
 trader's. Two is the most. Each trader has a thread. The thread checks the
 chart on its own and also when ingestion records a 1-minute candle. It runs
 the script on the bars since the day it started, the way a strategy stays on a
-live TradingView chart, and does what the script did on the newest bar. A stop
-or a limit the script is waiting on is checked against every minute, so it
-fills inside the bar the way TradingView fills it in real time.
+live TradingView chart, and does what the script did on the newest bar. A stop,
+a target, and an entry the script is waiting on are checked against every
+minute, so they fill inside the bar the way TradingView fills them in real time.
 
-On paper, a fill is booked at the script's fill price. Live, the order goes
-to CrossTrade on the card's account. TradingView sends the candles only.
-The entry, the stop, the take profit, and the exit are the ones in the copy of
-the script research proved (live_script), with the desk's $700 stop under it.
+The traders book on paper, at the script's fill price. TradingView sends the
+candles only. No order leaves this module: when the owner turns on trading for
+an account (account_trader), that strategy's plan goes to the program beside
+the TradingView window instead, and paper leaves the strategy alone until it is
+turned off. The entry, the stop, the take profit, and the exit are the ones in
+the copy of the script research proved (live_script), with the desk's $700 stop
+under it, or the script's own stop for the strategy traded on the account.
 A trade the script already closed before Start is not replayed. A position the
 script is still in is taken at the latest incoming price, including a reversal
 the script is still holding.
@@ -37,7 +40,6 @@ FEED_NT = "ninjatrader"
 CONTRACTS = {"ES1!": "ES", "NQ1!": "NQ", "MNQ1!": "MNQ", "GC1!": "GC", "QO1!": "QO"}
 WIDTH = {"1m": 60, "2m": 120, "5m": 300, "15m": 900, "1h": 3600}
 PAPER = "paper"
-LIVE = "live"
 _QUARTERLY = {"ES", "MES", "NQ", "MNQ", "YM", "MYM", "RTY", "M2K"}
 _HANDLED_KEPT = 200
 
@@ -48,16 +50,14 @@ _runs: dict[tuple, tuple] = {}
 _RUNS_KEPT = 4
 _copies: dict[tuple, str] = {}
 _charts: dict[tuple, tuple] = {}
-# Cards whose script has rested a stop or limit entry at the broker, by (card id, script sha1): not traded.
-_resting: set[tuple] = set()
 # A trading engine process sets this. The desk and the tests read the download on every run.
 _CHART_SECONDS = 0.0
+# A bar made of live candles is made again from them on every look for this long. The chart in memory can be
+# 20 minutes old, and a bar it made between its close and the arrival of its last candle misses that candle.
+_REMADE_SECONDS = 2 * 3600
+# The candles _execution_series read last, by root: the minutes after its newest bar come from the same read.
+_read: dict[str, tuple] = {}
 _WATCH_SECONDS = 30
-
-
-def trading_mode(book: dict | None = None) -> str:
-    book = book if book is not None else load()
-    return LIVE if book.get("trading_mode") == LIVE else PAPER
 
 
 def front_month(root: str, today: date | None = None) -> str:
@@ -120,6 +120,7 @@ def halt_clears(epoch: float) -> float:
 
 
 def executing_view(book: dict | None = None, positions: list[dict] | None = None) -> list[dict]:
+    from futuresfund import account_trader
     from futuresfund.trading_engine import engines_view
 
     book = book if book is not None else load()
@@ -134,6 +135,7 @@ def executing_view(book: dict | None = None, positions: list[dict] | None = None
             position = {
                 "side": "long" if contracts > 0 else "short",
                 "qty": abs(contracts),
+                "contract": slot["contract"],
                 "entry": held.get("average_price"),
                 "last": held.get("last_price"),
                 "pnl": held.get("pnl") if "pnl" in held else _open_pnl(held),
@@ -143,6 +145,7 @@ def executing_view(book: dict | None = None, positions: list[dict] | None = None
                 "mode": held.get("mode") or PAPER,
                 "account": held.get("account"),
             }
+        real = account_trader.position_row(book, slot["id"])
         view.append({
             "id": slot["id"],
             "kind": slot.get("kind") or "strategy",
@@ -158,8 +161,9 @@ def executing_view(book: dict | None = None, positions: list[dict] | None = None
             "wins": int(slot.get("wins") or 0),
             "realized": round(float(slot.get("realized") or 0), 2),
             "note": slot.get("note") or "",
+            "waiting": slot.get("waiting") or "",
             "last_bar": _clock(slot["last_bar"]) if slot.get("last_bar") else "",
-            "position": position,
+            "position": real or position,
             "engine": engines.get(slot["trader"]),
         })
     return view
@@ -167,62 +171,27 @@ def executing_view(book: dict | None = None, positions: list[dict] | None = None
 
 def record_lines(book: dict | None = None) -> list[str]:
     """Lines for the firm record, so every desk knows what is executing."""
+    from futuresfund import account_trader
+
     book = book if book is not None else load()
-    lines = [f"Trading mode for new entries: {trading_mode(book)}."]
+    lines = [account_trader.line(book)]
     view = executing_view(book)
     if not view:
         lines.append("No active strategy is executing.")
     for row in view:
         held = row["position"]
         trade = (
-            f"{held['side']} {held['qty']} from {held['entry']} on {held['account']} ({held['mode']})"
+            f"{held['side']} {held['qty']} {held['contract']} from {held['entry']} on {held['account']} ({held['mode']})"
             if held else "flat"
         )
         lines.append(
-            f"{row['trader']} is executing {row['title']} on the {row['timeframe']} {row['contract']} chart from {'NinjaTrader' if row.get('feed') == FEED_NT else 'TradingView'} for account {row['account']}: "
+            f"{row['trader']} is executing {row['title']} on the {row['timeframe']} {row['contract']} chart from {'NinjaTrader' if row.get('feed') == FEED_NT else 'TradingView'}: "
             f"{trade}. {row['trades']} closed trades since {row['started']}, realized {row['realized']}."
         )
     return lines
 
 
 # Controls.
-
-
-def set_mode(board, mode: str) -> dict:
-    """Paper or live for the next entry. A trade already open finishes the way it was opened."""
-    chosen = LIVE if str(mode or "").strip().lower() == LIVE else PAPER
-    with BOOK_LOCK:
-        book = load()
-        if chosen == LIVE:
-            from futuresfund.config import public_settings
-
-            if not public_settings().get("crosstrade_configured"):
-                raise ValueError("CrossTrade needs its webhook URL and key before live trading.")
-            for slot in _slots(book):
-                problem = _live_problem(book, slot)
-                if problem:
-                    raise ValueError(f"{slot['title']}: {problem}")
-        book["trading_mode"] = chosen
-        save(book)
-    if chosen == LIVE:
-        from futuresfund.config import dry_run
-
-        note = (
-            "Live trading is on. The floor trader's next entry goes to CrossTrade on that card's account. "
-            "The quantitative trader still books the desk chart on the paper account. "
-            "A trade already open on paper finishes on paper."
-        )
-        if dry_run():
-            note += " DRY_RUN is on, so CrossTrade will be shown the order and will not receive it."
-    else:
-        note = (
-            "Paper trading is on. The floor trader books the next entry on the paper account at the TradingView fill. "
-            "The quantitative trader books the next entry on the paper account at the NinjaTrader fill. "
-            "A live trade already open is still managed live."
-        )
-    for name in (*TRADERS, "Compliance & Operations"):
-        board.post(name, note, kind="report", channel=name)
-    return {"mode": chosen, "note": note}
 
 
 def start(board, card_id: str) -> dict:
@@ -263,7 +232,10 @@ def start(board, card_id: str) -> dict:
         taken = {slot["trader"] for slot in slots}
         trader = next(name for name in TRADERS if name not in taken)
         feed = FEED_TV
-        since, since_label = tester_range()
+        # Fifteen days more than the Strategy Tester's 30: started on 60 different days, NQV5 asked for the same orders
+        # as a year-long run after 16 days at the median and 30.4 at the longest (measured 2026-12-24).
+        since = tester_range()[0] - 15 * 86400
+        since_label = datetime.fromtimestamp(since, ET).strftime("%Y-%m-%d %H:%M")
         now = time.time()
         slot = {
             "id": str(card["id"]),
@@ -288,34 +260,39 @@ def start(board, card_id: str) -> dict:
             "last_bar": None,
             "note": "",
         }
-        mode = trading_mode(book)
-        if mode == LIVE and trader != "Quantitative Trader":
-            problem = _live_problem(book, slot)
-            if problem:
-                raise ValueError(problem)
         card["locked"] = True
         card["order_instrument"] = slot["order_instrument"]
         book["active_strategies"] = cards
         book["executing"] = slots + [slot]
         save(book)
-    if trader == "Quantitative Trader":
-        where = "the paper account from the desk chart"
-        source_line = (
-            "The script runs on the bars since the download and every new desk candle. "
-            "This trader does not send a CrossTrade order."
-        )
-    else:
-        where = f"account {slot['account']} through CrossTrade as {slot['order_instrument']}" if mode == LIVE else "the paper account from the desk chart"
-        source_line = "The script runs on the bars since the download and every new desk candle."
     note = (
-        f"{trader} is executing {slot['title']} on the {timeframe} {contract} chart, on {where}. "
-        f"{source_line} "
+        f"{trader} is executing {slot['title']} on the {timeframe} {contract} chart, on the paper account from the desk chart. "
+        "The script runs on the bars since the download and every new desk candle. "
         "A position the script is still in is taken at the latest price. A trade it already closed is not replayed."
     )
     board.post(trader, note, kind="report", channel=trader)
     board.log(trader, f"Executing {slot['title']}")
     _queue(board, slot["id"])
     return slot
+
+
+def close_paper(board, slot_id: str, reason: str) -> None:
+    """Close the strategy's open paper trade at the newest price, when an account takes the strategy over."""
+    slot = _slot(load(), slot_id)
+    if slot is None:
+        return
+    _key, position = _held(load(), slot_id)
+    if position is None:
+        return
+    side = 1 if int(position.get("contracts") or 0) > 0 else -1
+    last = float(position.get("last_price") or position.get("average_price") or 0)
+    _exit(board, slot_id, {
+        "price": last - TICK_SIZE.get(slot["root"], 0.25) * side,
+        "time": time.time(),
+        "signal": "Stopped",
+        "fee": float(position.get("entry_fee") or 0),
+        "reason": reason,
+    })
 
 
 def available_trader(book: dict | None = None) -> str | None:
@@ -325,29 +302,19 @@ def available_trader(book: dict | None = None) -> str | None:
 
 
 def stop(board, card_id: str) -> dict:
-    """Stop executing a card. An open trade is closed first."""
+    """Stop executing a card. An open paper trade is closed first."""
+    from futuresfund import account_trader
+
     with BOOK_LOCK:
         book = load()
         slot = _slot(book, card_id)
         if slot is None:
             raise ValueError("That strategy is not executing.")
-        _key, position = _held(book, slot["id"])
-    if position is not None:
-        side = 1 if int(position.get("contracts") or 0) > 0 else -1
-        last = float(position.get("last_price") or position.get("average_price") or 0)
-        tick = TICK_SIZE.get(slot["root"], 0.25)
-        closed = _exit(board, slot["id"], {
-            "price": last - tick * side,
-            "live_price": last,
-            "time": time.time(),
-            "signal": "Stopped",
-            "fee": float(position.get("entry_fee") or 0),
-            "reason": "Stopped from the active strategy page.",
-        })
-        if not closed:
-            raise ValueError("The open trade was not closed, so the strategy is still executing. The trader's channel has the reason.")
+        account_trader.refuse_stop(book, slot["id"])
+    close_paper(board, slot["id"], "Stopped from the active strategy page.")
     with BOOK_LOCK:
         book = load()
+        account_trader.refuse_stop(book, slot["id"])   # the owner may have turned it on since
         book["executing"] = [row for row in _slots(book) if row["id"] != slot["id"]]
         for card in book.get("active_strategies") or []:
             if str(card.get("id")) == slot["id"] and not slot.get("was_locked"):
@@ -384,28 +351,46 @@ def on_candle(board, signal: dict) -> None:
 
 
 def _execution_series(root: str, frame: str, since: int = 0, *, feed: str = FEED_TV, instrument: str = "") -> list[dict]:
-    """The downloaded chart from since on, then every closed bar from this trader's live feed.
+    """The chart from since on: the downloaded bars, then every closed bar made of this trader's live candles.
 
-    Both traders add closed minutes from the desk chart. The bar still forming is
-    left off; its minutes are what the stop and the target are checked against.
+    Both traders add closed minutes from the desk chart. The bar still forming is left off; its minutes are what
+    the script's orders are checked against. A bar is closed when its last minute, or a later one, has arrived.
+    The bars of the last two hours that came from live candles are made again from them on every look, because the
+    chart in memory builds its newest bar by the clock, up to a minute before the last candle of it arrives, and
+    keeps it for 15 minutes. A Yahoo bar that ends after the newest live candle is left out for the same reason:
+    Yahoo lists the bar still forming as one flat price. "inner" is the bar's own minutes, so the engine fills
+    every bar of the run in the order it traded and does not change its mind when the chart is read again.
     """
     # The trader reads the uncut chart (research_bars.full_series): the quarantine is for research, not for trading.
     from futuresfund.research_bars import _fold, _live, full_series
 
     rows, last = _downloaded(root, frame, full_series, int(since or 0))
-    series = [dict(row) for row in rows]
     width = WIDTH[frame]
     if feed == FEED_NT:
-        newer = _ninja_minutes(instrument or front_month(root), last)
+        live = _ninja_minutes(instrument or front_month(root), last)
+        first = last + 1
     else:
-        newer = {epoch: row for epoch, row in _live(root).items() if int(epoch) > last}
-    if not newer:
-        return series
-    last_minute = max(newer)
-    for epoch, row in sorted(_fold(newer, width, partial=True).items()):
-        if int(epoch) <= last or int(epoch) + width > last_minute + 60:
+        live = {int(epoch): row for epoch, row in _live(root).items()}
+        _read[root] = (time.monotonic(), live)
+        made = [int(row["t"]) for row in rows[-(_REMADE_SECONDS // width):] if row.get("source") == "alert"]
+        first = made[0] if made else last + 1
+    heard = max(live) + 60 if live else 0
+    known = max(heard, next((int(row["t"]) + width for row in reversed(rows) if row.get("source") != "yahoo"), 0))
+    series = []
+    for row in rows:
+        epoch = int(row["t"])
+        if row.get("source") == "alert" and epoch >= first and any(minute in live for minute in range(epoch, epoch + width, 60)):
+            continue   # a bar whose candles cannot be read now stays as it was
+        if row.get("source") == "yahoo" and epoch + width > known and live:
             continue
-        series.append({
+        series.append(dict(row))
+    newer = {epoch: row for epoch, row in live.items() if epoch >= first}
+    have = {int(row["t"]) for row in series if int(row["t"]) >= first}
+    added = []
+    for epoch, row in sorted(_fold(newer, width, partial=True).items()):
+        if int(epoch) < first or int(epoch) in have or int(epoch) + width > heard:
+            continue
+        added.append({
             "t": int(epoch),
             "o": row[0],
             "h": row[1],
@@ -413,8 +398,32 @@ def _execution_series(root: str, frame: str, since: int = 0, *, feed: str = FEED
             "c": row[3],
             "v": row[4],
             "source": "ninjatrader" if feed == FEED_NT else "live",
+            "inner": [(minute, *newer[minute][:4]) for minute in range(int(epoch), int(epoch) + width, 60) if minute in newer],
         })
-    return series
+    if added and series and int(series[-1]["t"]) > added[0]["t"]:
+        return sorted([*series, *added], key=lambda row: int(row["t"]))
+    return series + added
+
+
+def _with_minutes(rows: list[dict], root: str, width: int) -> list[dict]:
+    """The bars with the 1-minute candles each was made of ("inner"), where the desk has them and they add up to the bar."""
+    from futuresfund.research_bars import _historical, _live
+
+    kinds = {row.get("source") for row in rows}
+    try:
+        old = (_historical(root) or {}) if kinds & {"databento", "tradingview"} else {}
+        live = _live(root) if "alert" in kinds else {}
+    except (OSError, ValueError, TypeError, KeyError):
+        return rows
+    found = []
+    for row in rows:
+        epoch = int(row["t"])
+        made_of = live if row.get("source") == "alert" else old
+        inner = [(minute, *made_of[minute][:4]) for minute in range(epoch, epoch + width, 60) if minute in made_of]
+        if inner and (inner[0][1], max(m[2] for m in inner), min(m[3] for m in inner), inner[-1][4]) == (row["o"], row["h"], row["l"], row["c"]):
+            row = {**row, "inner": inner}
+        found.append(row)
+    return found
 
 
 def _downloaded(root: str, frame: str, read_series, since: int) -> tuple[list[dict], int]:
@@ -434,6 +443,7 @@ def _downloaded(root: str, frame: str, read_series, since: int) -> tuple[list[di
     last = int(rows[-1]["t"]) if rows else 0
     if since:
         rows = rows[bisect.bisect_left(rows, since, key=lambda row: int(row["t"])):]
+        rows = _with_minutes(rows, root, WIDTH[frame])
     if _CHART_SECONDS > 0:
         _charts.pop(key, None)
         while len(_charts) >= _RUNS_KEPT:
@@ -442,8 +452,12 @@ def _downloaded(root: str, frame: str, read_series, since: int) -> tuple[list[di
     return rows, last
 
 
-def _loss_cap() -> float:
+def _loss_cap(own: str | None = None) -> float:
     """The desk stop under every live trade, in dollars a contract: risk_style.LIVE_STOP_CAP, $700.
+
+    own is the text of the strategy the owner trades on an account: it is held to the stop_dollars it
+    declares, on paper and on the account alike, because the owner picks the contracts and the script's
+    stop is the owner's (2026-12-24). A script that declares none keeps the desk's.
 
     It does not follow the research cap on the full-size chart (risk_style.STOP_CAP), because the
     traders still send full-size orders. Costs come on top of a stop, so $700 keeps a stopped trade
@@ -453,6 +467,12 @@ def _loss_cap() -> float:
     """
     from futuresfund.risk_style import LIVE_STOP_CAP
 
+    if own:
+        from futuresfund.book import _named_dollars
+
+        named = _named_dollars(own)
+        if named and named[0] > 0:
+            return float(named[0])
     return float(LIVE_STOP_CAP)
 
 
@@ -481,27 +501,80 @@ def live_script(source: str, root: str) -> str:
     return copy
 
 
-def script_run(source: str, root: str, frame: str, since: int, *, feed: str = FEED_TV, instrument: str = "") -> dict:
+def script_run(source: str, root: str, frame: str, since: int, *, feed: str = FEED_TV, instrument: str = "", own_stop: bool = False) -> dict:
     """The script on the chart since the trader's start: what it did, and the newest bar it saw.
 
     The trader's trading engine process runs this. Everything returned is plain
-    data, so it crosses back to the desk's trader thread.
+    data, so it crosses back to the desk's trader thread. "minutes" are the finished
+    1-minute candles after the newest finished bar and "forming" what they did to the
+    script's orders. own_stop holds a trade to the script's own dollar stop in place of
+    the desk's $700, for the strategy the owner trades on an account.
     """
     from futuresfund.backtrader_engine import Bar
-    from futuresfund.pine_runtime import run_pine_live
 
     series = _execution_series(root, frame, int(since), feed=feed, instrument=instrument)
-    bars = [Bar(int(row["t"]), float(row["o"]), float(row["h"]), float(row["l"]), float(row["c"]), float(row["v"])) for row in series if int(row["t"]) >= int(since)]
+    rows = [row for row in series if int(row["t"]) >= int(since)]
+    bars = [Bar(int(row["t"]), float(row["o"]), float(row["h"]), float(row["l"]), float(row["c"]), float(row["v"])) for row in rows]
     if not bars:
         return {"count": 0}
     last = bars[-1]
     newest = (last.epoch, last.o, last.h, last.l, last.c, last.v)
-    key = (hashlib.sha1(source.encode("utf-8", errors="replace")).hexdigest(), root, frame, int(since), feed)
-    stamp = (len(bars), newest)
+    cap = _loss_cap(source if own_stop else None)
+    key = (hashlib.sha1(source.encode("utf-8", errors="replace")).hexdigest(), root, frame, int(since), feed, cap)
+    # Every bar, not only the newest: a candle that came late, or a filled hole, changes a bar behind it.
+    stamp = (len(bars), newest, hash(tuple((bar.epoch, bar.o, bar.h, bar.l, bar.c, bar.v) for bar in bars)))
     cached = _runs.get(key)
-    if cached is not None and cached[0] == stamp:
-        return cached[1]
-    state = run_pine_live(live_script(source, root), bars, None, root=root, timeframe=frame, loss_cap=_loss_cap())
+    if cached is None or cached[0] != stamp:
+        cached = (stamp, *_finished_run(source, root, frame, rows, bars, cap))
+        _runs.pop(key, None)
+        while len(_runs) >= _RUNS_KEPT:
+            _runs.pop(next(iter(_runs)))
+        _runs[key] = cached
+    _stamp, state, broker = cached
+    after = last.epoch + WIDTH[frame]
+    if feed == FEED_NT:
+        minutes = [(epoch, *row[:4]) for epoch, row in sorted(_ninja_minutes(instrument, after).items())]
+    else:
+        minutes = _minutes(root, after)
+    return {
+        "count": len(bars), "last": newest, "state": state, "minutes": minutes, "forming": _forming(broker, minutes, WIDTH[frame]),
+        "hole": _hole(root, [bar.epoch for bar in bars], [row[0] for row in minutes], WIDTH[frame]),
+    }
+
+
+def _hole(root: str, bars: list[int], minutes: list[int], width: int) -> list[int] | None:
+    """The newest stretch of the last 36 hours of trading with no bar though the market was open, as [from, to], or None.
+
+    The candles stop coming at times: in the 60 days to 2026-12-24 a third of the market's minutes never came live, a
+    day session at a time. The script's ranges, averages and levels are worked out of these bars, so after a hole they
+    are not the ones on the TradingView chart until it is filled. The hours are counted in
+    bars, so that on a Monday they reach back into Friday; an open hole changed NQV5's orders for up to 29 hours.
+    Less than 15 minutes is let go unless it holds the 9:30 bar: Yahoo's bars, which fill the holes, leave out midnight
+    and the first two bars of a Sunday. One lost bar at any time changed no entry in 20 tries, the 9:30 bar 6 of 20.
+    """
+    from futuresfund.research_bars import candle_due
+
+    if not bars:
+        return None
+    stamps = bars[-(36 * 3600 // width):]
+    if minutes:
+        stamps.append(minutes[0] - minutes[0] % width)
+    for before, after in zip(reversed(stamps[:-1]), reversed(stamps[1:])):
+        if after - before <= width:
+            continue
+        missing = [epoch for epoch in range(before + width, after, width) if candle_due(epoch, root)]
+        opening = [epoch for epoch in missing if 0 <= 570 - (datetime.fromtimestamp(epoch, ET).hour * 60 + datetime.fromtimestamp(epoch, ET).minute) < width / 60]
+        if len(missing) * width >= 900 or opening:
+            return [missing[0], after]
+    return None
+
+
+def _finished_run(source: str, root: str, frame: str, rows: list[dict], bars: list, cap: float) -> tuple[dict, object]:
+    """The script over the finished bars: its state as plain data, and the broker that holds its orders."""
+    from futuresfund.pine_runtime import run_pine_live
+
+    inner = {int(row["t"]): [_Candle(*minute) for minute in row["inner"]] for row in rows if row.get("inner")}
+    state = run_pine_live(live_script(source, root), bars, None, root=root, timeframe=frame, loss_cap=cap, inner=inner)
     broker = state.pop("broker")
     state["pricing"] = {
         "point": broker.point,
@@ -513,12 +586,30 @@ def script_run(source: str, root: str, frame: str, since: int, *, feed: str = FE
     }
     state["risk"] = broker._risk
     state["cap"] = broker._cap
-    result = {"count": len(bars), "last": newest, "state": state}
-    _runs.pop(key, None)
-    while len(_runs) >= _RUNS_KEPT:
-        _runs.pop(next(iter(_runs)))
-    _runs[key] = (stamp, result)
-    return result
+    return state, broker
+
+
+def _forming(broker, minutes: list[tuple], width: int) -> dict | None:
+    """What the bar still forming has done to the script's orders, from the 1-minute candles it has so far.
+
+    The engine fills a copy of its broker on them (Broker.inside), so a stop or limit entry the script
+    is waiting on, and the exit after it, are known a minute after they trade and are the same trades
+    the engine lists once the bar has closed.
+    """
+    from futuresfund.backtrader_engine import Bar
+
+    if not minutes:
+        return None
+    start = int(minutes[0][0]) - int(minutes[0][0]) % width
+    candles = [_Candle(*row[:5]) for row in minutes if start <= int(row[0]) < start + width]
+    bar = Bar(start, candles[0].o, max(row.h for row in candles), min(row.l for row in candles), candles[-1].c, 0.0)
+    twin = broker.inside(bar, candles)
+    return {
+        "epoch": start,
+        "trades": [dict(trade) for trade in twin.trades[len(broker.trades):]],
+        "open": dict(twin.open_trade) if twin.open_trade else None,
+        "pending": twin.pending(),
+    }
 
 
 def _priced(state: dict) -> dict:
@@ -544,57 +635,73 @@ def _priced(state: dict) -> dict:
 
 
 def evaluate(board, slot_id: str) -> list[dict]:
-    """Run the script on the newest bars in the trader's trading engine, then do what it did."""
+    """Run the script on the newest bars in the trader's trading engine, then do what it did.
+
+    The strategy the owner trades on an account publishes its plan. While the account is on, that is all:
+    the program beside TradingView trades it and nothing is booked on paper.
+    """
+    from futuresfund import account_trader
     from futuresfund.backtrader_engine import Bar
     from futuresfund.trading_engine import ScriptStopped, run_for_trader
 
-    slot = _slot(load(), slot_id)
+    book = load()
+    slot = _slot(book, slot_id)
     if slot is None:
         return []
+    chosen = account_trader.trades(book, slot_id)
     root, frame = slot["root"], slot["timeframe"]
     feed = _feed(slot)
     instrument = str(slot.get("order_instrument") or "").strip() or front_month(root)
     board.set_task(slot["trader"], f"Checking {slot['title']} on the {frame} {slot['contract']} chart.", working=True)
     width = WIDTH[frame]
     try:
-        run = run_for_trader(slot["trader"], slot["source"], root, frame, int(slot["since"]), feed=feed, instrument=instrument)
+        run = run_for_trader(slot["trader"], slot["source"], root, frame, int(slot["since"]), feed=feed, instrument=instrument, own_stop=chosen)
     except ScriptStopped as exc:
         note = f"The script stopped on the newest bars: {exc}"
         if slot.get("note") != note:
             board.post(slot["trader"], f"{slot['title']}: {note}", kind="error", channel=slot["trader"])
         _update(slot_id, note=note)
+        if chosen:
+            account_trader.no_plan(slot_id, note)
         return []
     if not run.get("count"):
         if feed == FEED_NT:
             _report_feed(board, slot_id, instrument, int(slot["since"]))
-        _update(slot_id, note=f"No {frame} {slot['contract']} bars since {slot.get('since_label')} yet.")
+        note = f"No {frame} {slot['contract']} bars since {slot.get('since_label')} yet."
+        _update(slot_id, note=note)
+        if chosen:
+            account_trader.no_plan(slot_id, note)
         return []
     bars = [Bar(*run["last"])]
-    state = _priced(run["state"])
-    if feed == FEED_NT:
-        minutes = [(epoch, *row[:4]) for epoch, row in sorted(_ninja_minutes(instrument, bars[-1].epoch + width).items())]
-    else:
+    state = {**_priced(run["state"]), "forming": run.get("forming"), "hole": run.get("hole")}
+    # The minutes the engine used, so the trades below and the ones it lists come from the same candles.
+    minutes = run.get("minutes")
+    if minutes is None:
         minutes = _minutes(root, bars[-1].epoch + width)
+    if chosen:
+        account_trader.publish(slot, state, bars[-1].epoch, width, minutes)
+        if state["hole"]:
+            from futuresfund.yahoo_bars import fill_soon
+
+            fill_soon(root)
     with BOOK_LOCK:
         book = load()
         slot = _slot(book, slot_id)
         if slot is None:
             return []
         _key, held = _held(book, slot_id)
-        mode = trading_mode(book)
+        on = account_trader.is_on(book, slot_id)
         limit = _loss_limit(book, held)
-    resting = _rests_orders(board, slot, state)
-    actions = decide(slot, held, state, bars, minutes, width, mode=mode, loss_limit=limit, resting=resting)
+    actions = [] if on else decide(slot, held, state, bars, minutes, width, loss_limit=limit)
     first = slot.get("last_bar") is None
     for action in actions:
         _apply(board, slot_id, action)
+    waiting = waiting_text(state)
     note = None
-    if resting:
-        note = f"The script {RESTING_NOTE}."
-    elif first and not actions:
-        note = _waiting_note(slot, state, width)
+    if first and not actions:
+        note = _waiting_note(waiting)
         board.post(slot["trader"], f"{slot['title']}: {note}", kind="report", channel=slot["trader"])
-    _update(slot_id, last_bar=bars[-1].epoch, note=note)
+    _update(slot_id, last_bar=bars[-1].epoch, note=note, waiting=waiting)
     if feed == FEED_NT:
         _report_feed(board, slot_id, instrument, bars[-1].epoch)
         _compare(board, slot_id)
@@ -602,7 +709,7 @@ def evaluate(board, slot_id: str) -> list[dict]:
     if actions:
         board.set_task(slot["trader"], f"{slot['title']}: working the {frame} {slot['contract']} chart. Last bar {when}.", working=True)
     else:
-        watching = note or slot.get("note") or "The script is flat. The trader waits for its next entry."
+        watching = waiting or note or slot.get("note") or _waiting_note("")
         board.set_task(
             slot["trader"],
             f"{slot['title']} on the {frame} {slot['contract']} chart. Checked {_now()}. Last bar {when}. {watching}",
@@ -611,78 +718,111 @@ def evaluate(board, slot_id: str) -> list[dict]:
     return actions
 
 
-RESTING_NOTE = "places stop or limit entries; the live trader cannot rest them at the broker yet, so it is not traded live"
+def mark_of(trade: dict) -> int:
+    """The number the desk knows a trade by: its bar's time in milliseconds, plus which trade a stop or limit entry
+    opened inside that bar (1 is the first), because the script can open another at the same bar's close."""
+    return int(trade["entry_ms"]) + int(trade.get("inside") or 0)
 
 
-def _rests_orders(board, slot: dict, state: dict) -> bool:
-    """True once the script has held a stop or limit entry at the broker. The trader does not trade such a script.
-
-    The Systems Administrator is told once for each card and script text. The flag is kept for the
-    process because on the bar the order fills the script may cancel its other side, so the pending
-    list alone is empty on the very bar that would otherwise be traded.
-    """
-    key = (str(slot.get("id")), hashlib.sha1(str(slot.get("source") or "").encode("utf-8", errors="replace")).hexdigest())
-    if (state.get("pending") or {}).get("waiting") and key not in _resting:
-        _resting.add(key)
-        board.post("Systems Administrator", f"{slot['title']} {RESTING_NOTE}", kind="error", channel="Systems Administrator")
-    return key in _resting
+def filled_at(trade: dict, width: int, on_close: bool) -> int:
+    """When the trade was filled: the minute inside the bar, the bar's close, or its open, in epoch seconds."""
+    if trade.get("inside"):
+        return int(trade.get("entry_minute") or int(trade["entry_ms"]) // 1000)
+    return int(trade["entry_ms"]) // 1000 + (width if on_close else 0)
 
 
-def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list[tuple], width: int, *, mode: str = PAPER, loss_limit: float | None = None, resting: bool = False) -> list[dict]:
-    """What the trader does after this candle.
+def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list[tuple], width: int, *, loss_limit: float | None = None) -> list[dict]:
+    """What the trader does on paper after this candle.
 
-    held is the desk's open trade for this strategy, or None. minutes are the
+    held is the desk's open paper trade for this strategy, or None. minutes are the
     1-minute candles (epoch, open, high, low, close) after the newest finished
-    bar. Each action carries the paper price, TradingView's fill, and the live
-    price, the market now. A script holding a stop or limit entry at the broker
-    (pending "waiting", or resting since an earlier bar) is not entered: the
-    trader cannot rest the order, so it only sees a trade it already holds to its exit.
+    bar, and state["forming"] is what the engine says those minutes did to the
+    script's waiting orders. An entry the script waits on is taken in the minute
+    its price trades, at the engine's fill, so it is the trade the engine lists
+    when the bar has closed. Trades filled up to slot["fresh_from"] belong to the
+    account the strategy was trading, and paper does not take them over.
     """
     from futuresfund.tv_broker import bar_path, touch
 
     trades = state["trades"]
     engine_open = state["open"]
     pending = state["pending"]
-    resting = resting or bool(pending.get("waiting"))
+    forming = state.get("forming") or {}
     on_close = state["on_close"]
     slip = float(state["slip"])
     broker = state.get("broker")
     handled = set(int(value) for value in slot.get("handled") or [])
     started = int(slot["started_epoch"])
+    fresh_from = int(slot.get("fresh_from") or 0)
     bar_end = bars[-1].epoch + width
     last_price = float(minutes[-1][4]) if minutes else float(bars[-1].c)
     market_time = (minutes[-1][0] + 60) if minutes else bar_end
     actions: list[dict] = []
 
-    def filled_at(trade: dict) -> int:
-        return int(trade["entry_ms"]) // 1000 + (width if on_close else 0)
+    def filled(trade: dict) -> int:
+        return filled_at(trade, width, on_close)
+
+    def passed_over(trade: dict) -> bool:
+        return bool(fresh_from) and filled(trade) <= fresh_from
 
     def fee(price: float, qty: int) -> float:
         return float(broker.fee(price, qty)) if broker is not None else 0.0
+
+    def ended(trade: dict) -> dict:
+        """The exit the engine lists for one of its closed trades."""
+        return {
+            "price": float(trade["exit_price"]),
+            "time": int(trade.get("exit_minute") or int(trade["exit_ms"]) // 1000),
+            "signal": trade["exit_signal"],
+            "fee": round(float(trade["commission"]) - float(trade["entry_fee"]), 2),
+            "reason": f"The script closed the trade: {trade['exit_signal']}.",
+        }
+
+    def entered(trade: dict, orders: dict) -> dict:
+        """The entry the engine lists for one of its trades, with the stop and target it holds now."""
+        side = 1 if trade["size"] > 0 else -1
+        price = float(trade["entry_price"])
+        exit_levels = orders.get("exit") or {}
+        stop = exit_levels.get("stop")
+        return {
+            "do": "enter",
+            "entry_ms": mark_of(trade),
+            "side": side,
+            "qty": abs(int(trade["size"])),
+            "price": price,
+            "time": filled(trade),
+            "signal": trade["entry_signal"],
+            "fee": float(trade["entry_fee"]),
+            "stop": broker.cap_stop(price, side, stop) if broker is not None else stop,
+            "limit": exit_levels.get("limit"),
+        }
 
     if held is not None:
         side = 1 if int(held["contracts"]) > 0 else -1
         qty = abs(int(held["contracts"]))
         mine = int(held.get("entry_ms") or 0)
         handled.add(mine)
-        closed = next((trade for trade in trades if int(trade["entry_ms"]) == mine and (trade["size"] > 0) == (side > 0)), None)
+
+        def is_mine(trade: dict | None) -> bool:
+            return bool(trade) and mark_of(trade) == mine and (trade["size"] > 0) == (side > 0)
+
+        closed = next((trade for trade in trades if is_mine(trade)), None)
         levels = (held.get("stop"), held.get("take_profit"))
         exiting = None
+        walked = False   # the engine has already checked the forming bar's minutes for this trade
         if closed is not None:
-            exiting = {
-                "price": float(closed["exit_price"]),
-                "time": int(closed["exit_ms"]) // 1000,
-                "signal": closed["exit_signal"],
-                "fee": round(float(closed["commission"]) - float(closed["entry_fee"]), 2),
-                "reason": f"The script closed the trade: {closed['exit_signal']}.",
-            }
-        elif engine_open is not None and int(engine_open["entry_ms"]) == mine:
+            exiting = ended(closed)
+        elif engine_open is not None and mark_of(engine_open) == mine:
             if pending.get("exit"):
                 levels = (pending["exit"]["stop"], pending["exit"]["limit"])
         elif mine >= bar_end * 1000:
-            pass
+            if is_mine(forming.get("open")):
+                walked = True
+                order = (forming.get("pending") or {}).get("exit")
+                if order:
+                    levels = (order["stop"], order["limit"])
         elif engine_open is not None and (engine_open["size"] > 0) == (side > 0):
-            actions.append({"do": "adopt", "entry_ms": int(engine_open["entry_ms"])})
+            actions.append({"do": "adopt", "entry_ms": mark_of(engine_open)})
             if pending.get("exit"):
                 levels = (pending["exit"]["stop"], pending["exit"]["limit"])
         else:
@@ -715,15 +855,15 @@ def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list
                     "fee": fee(last_price, qty),
                     "reason": f"The open loss of ${loss:,.2f} reached the account's ${loss_limit:,.0f} drawdown.",
                 }
-        if exiting is None and not on_close and engine_open is not None and int(engine_open["entry_ms"]) == mine:
+        if exiting is None and not on_close and engine_open is not None and mark_of(engine_open) == mine:
             for order in pending.get("queued") or []:
                 closing = order["kind"] == "close" and order.get("id") in (None, engine_open.get("entry_id", engine_open["entry_signal"]))
                 flipping = order["kind"] == "entry" and (order["side"] > 0) != (side > 0)
                 if not (closing or flipping):
                     continue
                 opening = next((row for row in minutes if int(row[0]) == bar_end), None)
-                if mode == LIVE or opening is not None:
-                    price = float(opening[1]) if opening is not None else last_price
+                if opening is not None:
+                    price = float(opening[1])
                     exiting = {
                         "price": price - slip * side,
                         "time": bar_end,
@@ -732,8 +872,10 @@ def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list
                         "reason": "The script closed the trade at the next bar's open.",
                     }
                 break
-        if exiting is None:
-            watch_from = max(bar_end, filled_at(held) if mine else bar_end)
+        if exiting is None and not walked:
+            # A trade a waiting order opened inside a bar is checked from the minute after the one that filled it.
+            since = int(held.get("filled") or mine // 1000) + 60 if mine % 1000 else mine // 1000 + (width if on_close else 0)
+            watch_from = max(bar_end, since if mine else bar_end)
             stop, limit = levels
             for row in minutes:
                 if int(row[0]) < watch_from:
@@ -747,67 +889,83 @@ def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list
                 if hit is not None:
                     # The trade list's signal for the side that filled, as the engine's own list names it.
                     exit_order = pending.get("exit") or {}
+                    # A trade that opened in the bar still forming is not in pending yet: the engine's own exit names it.
+                    over = next((trade for trade in forming.get("trades") or [] if is_mine(trade) and round(float(trade["exit_price"]), 2) == round(hit[0], 2)), None)
                     exiting = {
                         "price": hit[0],
                         "time": int(row[0]),
-                        "signal": exit_order.get("label_loss" if hit[1] == "stop" else "label_profit") or exit_order.get("label") or hit[1],
+                        "signal": over["exit_signal"] if over else exit_order.get("label_loss" if hit[1] == "stop" else "label_profit") or exit_order.get("label") or hit[1],
                         "fee": fee(hit[0], qty),
                         "reason": f"The {hit[1]} at {stop if hit[1] == 'stop' else limit} was reached in the {_clock(int(row[0]))} minute.",
                     }
                     break
+        if exiting is None:
+            # Its stop or target inside the bar it opened in, or a waiting entry on the other side that turned it round.
+            over = next((trade for trade in forming.get("trades") or [] if is_mine(trade)), None)
+            if over is not None:
+                exiting = ended(over)
         if exiting is not None:
             exiting["do"] = "exit"
-            exiting["live_price"] = last_price
             actions.append(exiting)
             held = None
         elif levels != (held.get("stop"), held.get("take_profit")):
             actions.append({"do": "levels", "stop": levels[0], "limit": levels[1]})
 
-    if held is not None or resting:
+    if held is not None:
         return actions
     for trade in trades:
-        mark = int(trade["entry_ms"])
-        if mark in handled or filled_at(trade) <= started:
+        mark = mark_of(trade)
+        if mark in handled or filled(trade) <= started or passed_over(trade):
             continue
         handled.add(mark)
+        if trade.get("inside") and int(trade["exit_ms"]) >= bars[-1].epoch * 1000 and not halt_window(filled(trade)):
+            # A waiting entry that filled and was closed in the bar's last minute: the desk hears of both at once.
+            actions.extend([entered(trade, {}), {**ended(trade), "do": "exit"}])
+            continue
         actions.append({"do": "skip", "entry_ms": mark, "reason": f"The script opened and closed a trade at {trade['entry_time']} between candles the desk received, so it was not taken."})
-    if engine_open is not None:
-        mark = int(engine_open["entry_ms"])
+    if engine_open is not None and not passed_over(engine_open):
+        mark = mark_of(engine_open)
         if mark not in handled:
             side = 1 if engine_open["size"] > 0 else -1
-            qty = abs(int(engine_open["size"]))
-            fresh = filled_at(engine_open) > started
-            entered_in_halt = halt_window(filled_at(engine_open))
+            fresh = filled(engine_open) > started
+            entered_in_halt = halt_window(filled(engine_open))
             if fresh and (entered_in_halt or halt_window(market_time)):
                 actions.append({"do": "skip", "entry_ms": mark, "reason": "The script entered inside the 4:45pm to 6:00pm ET window, so the trader did not take it."})
                 return actions
             if not fresh and (entered_in_halt or halt_window(market_time)):
                 actions.append({"do": "skip", "entry_ms": mark, "reason": "The session is closed from 4:45pm ET, so the trader does not open a trade."})
                 return actions
-            exit_levels = pending.get("exit") or {}
-            if fresh:
-                price = float(engine_open["entry_price"])
-                when = filled_at(engine_open)
-                caught_up = False
-            else:
-                price = last_price + slip * side
-                when = market_time
-                caught_up = True
-            actions.append({
-                "do": "enter",
-                "entry_ms": mark,
-                "side": side,
-                "qty": qty,
-                "price": price,
-                "live_price": last_price + slip * side,
-                "time": when,
-                "signal": engine_open["entry_signal"],
-                "fee": float(engine_open["entry_fee"]),
-                "stop": broker.cap_stop(price if mode != LIVE else last_price + slip * side, side, exit_levels.get("stop")) if broker is not None else exit_levels.get("stop"),
-                "limit": exit_levels.get("limit"),
-                "caught_up": caught_up,
-            })
+            entry = entered(engine_open, pending)
+            if not fresh:
+                entry["price"] = last_price + slip * side
+                entry["time"] = market_time
+                if broker is not None:
+                    entry["stop"] = broker.cap_stop(entry["price"], side, (pending.get("exit") or {}).get("stop"))
+            actions.append(entry)
             return actions
+    for trade in [*(forming.get("trades") or []), forming.get("open")]:
+        # What a waiting entry did inside the bar still forming: opened, or opened and already closed.
+        if not trade or not trade.get("inside") or int(trade["entry_ms"]) < bar_end * 1000:
+            continue
+        mark = mark_of(trade)
+        if mark in handled or passed_over(trade):
+            continue
+        handled.add(mark)
+        over = trade.get("exit_ms") is not None
+        fresh = filled(trade) + 60 > started
+        if halt_window(filled(trade)) or halt_window(market_time):
+            actions.append({"do": "skip", "entry_ms": mark, "reason": "The script entered inside the 4:45pm to 6:00pm ET window, so the trader did not take it."})
+            continue
+        if not fresh and over:
+            continue
+        entry = entered(trade, {} if over else forming.get("pending") or {})
+        if not fresh:
+            entry["price"] = last_price + slip * entry["side"]
+            entry["time"] = market_time
+        actions.append(entry)
+        if not over:
+            return actions
+        actions.append({**ended(trade), "do": "exit"})
     if not on_close:
         for order in pending.get("queued") or []:
             if order["kind"] != "entry":
@@ -822,21 +980,20 @@ def decide(slot: dict, held: dict | None, state: dict, bars: list, minutes: list
                 actions.append({"do": "skip", "entry_ms": mark, "reason": "The script entered inside the 4:45pm to 6:00pm ET window, so the trader did not take it."})
                 break
             opening = next((row for row in minutes if int(row[0]) == bar_end), None)
-            if mode != LIVE and opening is None:
+            if opening is None or (fresh_from and bar_end <= fresh_from):
                 break
-            price = (float(opening[1]) if opening is not None else last_price) + slip * side
+            price = float(opening[1]) + slip * side
             stop = limit = None
             if order.get("exit") and broker is not None:
                 stop, limit = broker.exit_levels(order["exit"], side, price)
             if broker is not None:
-                stop = broker.cap_stop(price if mode != LIVE else last_price + slip * side, side, stop)
+                stop = broker.cap_stop(price, side, stop)
             actions.append({
                 "do": "enter",
                 "entry_ms": mark,
                 "side": side,
                 "qty": int(order["qty"]),
                 "price": price,
-                "live_price": last_price + slip * side,
                 "time": bar_end,
                 "signal": order["id"],
                 "fee": fee(price, int(order["qty"])),
@@ -887,47 +1044,28 @@ def _apply(board, slot_id: str, action: dict) -> None:
 
 
 def _enter(board, slot_id: str, action: dict) -> None:
+    """Book a paper entry at the script's price."""
     book = load()
     slot = _slot(book, slot_id)
     if slot is None:
         return
-    mode = PAPER if slot.get("trader") == "Quantitative Trader" or slot.get("paper_only") else trading_mode(book)
     side = int(action["side"])
     qty = int(action["qty"])
     word = "BUY" if side > 0 else "SELL"
     trader = slot["trader"]
-    if mode == LIVE:
-        problem = _live_problem(book, slot)
-        if problem:
-            result = {"sent": False, "reason": problem}
-        else:
-            result = _send_entry(board, slot, side, qty, action["live_price"])
-        if not (result.get("sent") or result.get("dry_run")):
-            reason = f"The {word.lower()} was not sent: {result.get('reason')}"
-            with BOOK_LOCK:
-                book = load()
-                _handle(book, slot_id, action["entry_ms"])
-                _order(book, slot, slot["account"], "entry", word, qty, action["live_price"], result, reason)
-                found = _slot(book, slot_id)
-                if found is not None:
-                    found["note"] = reason
-                save(book)
-            board.post(trader, f"{slot['title']}: {reason}", kind="error", channel=trader)
-            return
-        price = float(action["live_price"])
-        account = slot["account"]
-        how = "sent to CrossTrade" if result.get("sent") else "shown to CrossTrade (DRY_RUN is on)"
-    else:
-        result = {"sent": False, "dry_run": False}
-        price = round(float(action["price"]), 2)
-        account = PAPER
-        how = "filled on paper from the desk chart"
+    result = {"sent": False, "dry_run": False}
+    price = round(float(action["price"]), 2)
+    account = PAPER
+    how = "filled on paper from the desk chart"
     root = slot["root"]
     stop, limit = action.get("stop"), action.get("limit")
+    from futuresfund import account_trader
+
     with BOOK_LOCK:
         book = load()
         found = _slot(book, slot_id)
-        if found is None:
+        # The owner may have turned the account on while this check was running: then the trade is the account's.
+        if found is None or account_trader.is_on(book, slot_id):
             return
         book.setdefault("positions", {})[f"{account}|{slot['contract']}|{slot_id}"] = {
             "account": account,
@@ -940,9 +1078,10 @@ def _enter(board, slot_id: str, action: dict) -> None:
             "strategy": slot["title"],
             "strategy_id": slot_id,
             "trader": trader,
-            "mode": mode,
-            "order_instrument": slot.get("order_instrument") if mode == LIVE else "",
+            "mode": PAPER,
+            "order_instrument": "",
             "entry_ms": int(action["entry_ms"]),
+            "filled": int(action["time"]),
             "entry_time": _clock(action["time"]),
             "entry_signal": action.get("signal") or "",
             "entry_fee": round(float(action.get("fee") or 0), 2),
@@ -958,51 +1097,30 @@ def _enter(board, slot_id: str, action: dict) -> None:
         save(book)
     board.post(trader, f"{trader}: {reason}", kind="report", channel=trader)
     board.log(trader, f"{word} {qty} {slot['contract']} for {slot['title']}")
-    if mode == LIVE:
-        _email(board, slot, account, word, qty, price, result, closing=False)
 
 
-def _exit(board, slot_id: str, action: dict) -> bool:
-    book = load()
-    slot = _slot(book, slot_id)
-    if slot is None:
-        return False
-    key, position = _held(book, slot_id)
-    if position is None:
-        return True
-    trader = slot["trader"]
-    contracts = int(position.get("contracts") or 0)
-    side = 1 if contracts > 0 else -1
-    qty = abs(contracts)
-    word = "SELL" if side > 0 else "BUY"
-    mode = position.get("mode") or PAPER
-    result: dict = {"sent": False, "dry_run": False}
-    if mode == LIVE:
-        result = _send_exit(board, slot, position)
-        if not (result.get("sent") or result.get("dry_run")):
-            reason = f"The exit was not sent: {result.get('reason')}. The trader tries again on the next candle."
-            with BOOK_LOCK:
-                book = load()
-                _order(book, slot, position["account"], "exit", word, qty, action.get("live_price"), result, reason)
-                found = _slot(book, slot_id)
-                if found is not None:
-                    found["note"] = reason
-                save(book)
-            board.post(trader, f"{slot['title']}: {reason}", kind="error", channel=trader)
-            return False
-        price = float(action.get("live_price") or action["price"])
-        how = "sent to CrossTrade" if result.get("sent") else "shown to CrossTrade (DRY_RUN is on)"
-    else:
+def _exit(board, slot_id: str, action: dict) -> None:
+    """Book the paper exit at the script's price."""
+    with BOOK_LOCK:   # turning the account on closes the paper trade on another thread
+        book = load()
+        slot = _slot(book, slot_id)
+        key, position = _held(book, slot_id)
+        if slot is None or position is None:
+            return
+        trader = slot["trader"]
+        contracts = int(position.get("contracts") or 0)
+        side = 1 if contracts > 0 else -1
+        qty = abs(contracts)
+        word = "SELL" if side > 0 else "BUY"
+        result: dict = {"sent": False, "dry_run": False}
         price = round(float(action["price"]), 2)
         how = "filled on paper from the desk chart"
-    point = float(POINT_VALUE.get(slot["root"], 50))
-    entry = float(position.get("average_price") or 0)
-    fees = float(position.get("entry_fee") or 0) + float(action.get("fee") or 0)
-    pnl = round((price - entry) * side * qty * point - fees, 2)
-    account = position["account"]
-    with BOOK_LOCK:
-        book = load()
-        book.get("positions", {}).pop(key, None)
+        point = float(POINT_VALUE.get(slot["root"], 50))
+        entry = float(position.get("average_price") or 0)
+        fees = float(position.get("entry_fee") or 0) + float(action.get("fee") or 0)
+        pnl = round((price - entry) * side * qty * point - fees, 2)
+        account = position["account"]
+        del book["positions"][key]
         state = _account_book(book, account)
         state["realized"] = round(float(state.get("realized") or 0) + pnl, 2)
         book.setdefault("trades", []).append({
@@ -1016,7 +1134,7 @@ def _exit(board, slot_id: str, action: dict) -> bool:
             "pnl": pnl,
             "strategy": slot["title"],
             "trader": trader,
-            "mode": mode,
+            "mode": PAPER,
             "entry_time": position.get("entry_time"),
             "exit_time": _clock(action["time"]),
             "exit_signal": action.get("signal") or "",
@@ -1034,100 +1152,6 @@ def _exit(board, slot_id: str, action: dict) -> bool:
         save(book)
     board.post(trader, f"{trader}: {reason}", kind="report", channel=trader)
     board.log(trader, f"{word} {qty} {slot['contract']} to close {slot['title']}")
-    if mode == LIVE:
-        _email(board, slot, account, word, qty, price, result, closing=True)
-    return True
-
-
-# CrossTrade.
-
-
-def _order_signal(slot: dict, account: str, instrument: str, qty: int, price, side: str | None) -> dict:
-    return {
-        "account": account,
-        "instrument": instrument,
-        "qty": int(qty),
-        "price": price,
-        "order_type": "MARKET",
-        "tif": "DAY",
-        "strategy": slot["title"],
-        "hinted_action": side,
-        "yahoo": f"{slot['root']}=F",
-    }
-
-
-def _send_entry(board, slot: dict, side: int, qty: int, price) -> dict:
-    from futuresfund.config import max_qty
-    from futuresfund.crosstrade import send
-    from futuresfund.trade_confirmation import request_confirmation
-    from futuresfund.trade_manager import contract_cap
-
-    word = "BUY" if side > 0 else "SELL"
-    signal = _order_signal(slot, slot["account"], slot["order_instrument"], qty, price, word)
-    cap = min(contract_cap(_account_size(load(), slot["account"])), max_qty())
-    if qty > cap:
-        return {"sent": False, "reason": f"{qty} contracts is above the account's cap of {cap}."}
-    try:
-        result = send(signal, "Buy" if side > 0 else "Sell")
-    except Exception as exc:
-        result = {"sent": False, "reason": str(exc)}
-    request_confirmation(board, signal, result, closing=False)
-    return result
-
-
-def _send_exit(board, slot: dict, position: dict) -> dict:
-    from futuresfund.trade_confirmation import request_confirmation
-    from futuresfund.trade_manager import _close
-
-    contracts = int(position.get("contracts") or 0)
-    signal = _order_signal(
-        slot,
-        position["account"],
-        position.get("order_instrument") or slot["order_instrument"],
-        abs(contracts),
-        position.get("last_price"),
-        "SELL" if contracts > 0 else "BUY",
-    )
-    try:
-        result = _close(signal)
-    except Exception as exc:
-        result = {"sent": False, "reason": str(exc)}
-    request_confirmation(board, signal, result, closing=True)
-    return result
-
-
-def _email(board, slot: dict, account: str, word: str, qty: int, price: float, result: dict, *, closing: bool) -> None:
-    from futuresfund.session import _email_trade
-
-    signal = _order_signal(slot, account, slot["contract"], qty, price, word)
-    plan = {"action": "close" if closing else "place", "side": word, "qty": qty, "target": 0 if closing else qty}
-    _email_trade(board, signal, plan, result, 1 if closing else 0, load())
-
-
-def _live_problem(book: dict, slot: dict) -> str | None:
-    from futuresfund.config import prop_accounts
-
-    account = str(slot.get("account") or "").strip()
-    if not account or account.lower() == PAPER:
-        return "Choose the live account on the card. Paper is not a CrossTrade account."
-    known = set(prop_accounts())
-    rules = (book.get("account_rules") or {}).get("account")
-    if rules:
-        known.add(str(rules))
-    if known and account not in known:
-        return f"{account} is not one of the configured accounts."
-    instrument = str(slot.get("order_instrument") or "").strip()
-    if not instrument:
-        return "Type the contract CrossTrade trades on the card, such as ES 12-26."
-    try:
-        if root_of(instrument) != slot["root"]:
-            return f"The order contract {instrument} is not {slot['contract']}."
-    except ValueError as exc:
-        return str(exc)
-    for other in _slots(book):
-        if other["id"] != slot.get("id") and other.get("account") == account and other.get("root") == slot["root"]:
-            return f"{other['title']} trades {slot['contract']} on {account} too. Two live strategies on one contract and account would net against each other."
-    return None
 
 
 # The book.
@@ -1158,7 +1182,7 @@ def _handle(book: dict, slot_id: str, entry_ms) -> None:
     slot["handled"] = handled[-_HANDLED_KEPT:]
 
 
-def _update(slot_id: str, *, last_bar: int | None = None, note: str | None = None) -> None:
+def _update(slot_id: str, *, last_bar: int | None = None, note: str | None = None, waiting: str | None = None) -> None:
     with BOOK_LOCK:
         book = load()
         slot = _slot(book, slot_id)
@@ -1168,6 +1192,8 @@ def _update(slot_id: str, *, last_bar: int | None = None, note: str | None = Non
             slot["last_bar"] = int(last_bar)
         if note is not None:
             slot["note"] = note
+        if waiting is not None:
+            slot["waiting"] = waiting
         save(book)
 
 
@@ -1314,21 +1340,33 @@ def _open_label(position) -> str:
 
 
 def _minutes(root: str, after: int) -> list[tuple]:
-    """Ingestion's 1-minute candles from the epoch after on, oldest first."""
-    from futuresfund.chart_feed import live_bars
+    """Ingestion's 1-minute candles from the epoch after on, oldest first.
 
-    found = {}
-    for row in live_bars(root):
-        if row.get("timeframe") != "1m" or not row.get("epoch"):
-            continue
-        epoch = int(row["epoch"]) // 1000
-        if epoch >= after:
-            found[epoch] = (epoch, float(row["o"]), float(row["h"]), float(row["l"]), float(row["c"]))
-    return [found[epoch] for epoch in sorted(found)]
+    From the read _execution_series just made, else from the archive and the newest file together. The newest file
+    alone is not enough: it is written over for every candle of every contract, and a look that catches it half
+    written reads it as empty, which would say the forming bar has not traded while a position is open in it.
+    """
+    from futuresfund.research_bars import _live
+
+    kept = _read.pop(root, None)
+    candles = kept[1] if kept is not None and time.monotonic() - kept[0] < 5 else _live(root)
+    return [(int(epoch), *(float(value) for value in row[:4])) for epoch, row in sorted(candles.items()) if int(epoch) >= after]
 
 
-def _waiting_note(slot: dict, state: dict, width: int) -> str:
-    return "The script is flat. The trader waits for its next entry."
+def waiting_text(state: dict) -> str:
+    """The prices the script is waiting for while it is flat, in words. Empty when it waits for none."""
+    if state.get("open") or (state.get("forming") or {}).get("open"):
+        return ""
+    parts = []
+    for order in (state.get("pending") or {}).get("waiting") or []:
+        price = order["stop"] if order.get("stop") is not None else order.get("limit")
+        if price is not None:
+            parts.append(f"{'buy' if order['side'] > 0 else 'sell'} at {float(price):,.2f}")
+    return f"Waiting to {' or '.join(parts)}." if parts else ""
+
+
+def _waiting_note(waiting: str) -> str:
+    return waiting or "The script is flat. The trader waits for its next entry."
 
 
 def _open_pnl(position: dict):

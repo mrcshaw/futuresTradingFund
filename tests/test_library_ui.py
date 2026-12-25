@@ -285,8 +285,8 @@ class PageTextTests(unittest.TestCase):
         self.assertIn('id="volume-clock-refresh"', self.html)
         self.assertIn("#library-table th.sorted", self.css)
         self.assertIn("#untested-table th.sorted", self.css)
-        self.assertIn("styles.css?v=101", self.html)
-        self.assertIn("app.js?v=225", self.html)
+        self.assertIn("styles.css?v=102", self.html)
+        self.assertIn("app.js?v=229", self.html)
         self.assertIn("workflow.js?v=20", self.html)
 
     def test_the_page_fetches_the_new_routes_and_marks_the_sorted_heading(self):
@@ -326,8 +326,8 @@ class RowTests(unittest.TestCase):
             ROW,
             {**ROW, "id": "b", "shape": {**ROW["shape"], "windows": [[1, 2], [3, 4], [5, 6]]}},
             {**ROW, "id": "c", "shape": {**ROW["shape"], "outside_window": 2}},
-            {**ROW, "id": "d", "shape": {**ROW["shape"], "max_per_window": 3}},
-            {**ROW, "id": "e", "shape": {**ROW["shape"], "max_per_day": 4}},
+            {**ROW, "id": "d", "shape": {**ROW["shape"], "max_per_window": 4}},
+            {**ROW, "id": "e", "shape": {**ROW["shape"], "max_per_day": 5}},
             {**ROW, "id": "f", "shape": {**ROW["shape"], "retries_after_win": 1}},
             {**ROW, "id": "g", "holes": 2},
             {**ROW, "id": "h", "shape": None},
@@ -337,14 +337,14 @@ class RowTests(unittest.TestCase):
             {"passes": True, "words": "Passes"},
             {"passes": False, "words": "3 windows, at most 2"},
             {"passes": False, "words": "2 entries outside the windows"},
-            {"passes": False, "words": "3 entries in one window, at most 2"},
-            {"passes": False, "words": "4 entries in one day, at most 3"},
-            {"passes": False, "words": "1 retry after a win"},
+            {"passes": False, "words": "4 entries in one window, at most 3"},
+            {"passes": False, "words": "5 entries in one day, at most 4"},
+            {"passes": False, "words": "1 repeat of a trade that won"},
             {"passes": False, "words": "2 day sessions missing inside the window"},
             {"passes": None, "words": "not measured"},
         ])
         self.assertIn('<span class="recent-good">Passes</span>', shown[0][1])
-        self.assertIn('<span class="recent-bad">1 retry after a win</span>', shown[5][1])
+        self.assertIn('<span class="recent-bad">1 repeat of a trade that won</span>', shown[5][1])
         # A row filed before the shape was measured shows a blank cell, like every other column it has no figure for.
         self.assertEqual(shown[7][1], "")
 

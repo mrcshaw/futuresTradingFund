@@ -48,7 +48,7 @@ class DefaultTests(_TempBook):
             **SIZING, "min_profit_micro": 300.0, "drawdown_times": 0.0,
             # The one-shot boxes (owner, 2026-12-18) are off in the tests' fixture (tests/__init__.py); their numbers are the desk's.
             "bracket": 2.0, "use_bracket": False, "stop_cap": 1000.0, "use_stop_cap": False, "realised": 1.7, "use_realised": False,
-            "use_shape": False, "active_days": 40.0, "use_active_days": False,
+            "use_shape": False, "active_days": 40.0, "use_active_days": False, "older_up": 2.0, "use_older": False,
             # Nothing saved reads the defaults, and the defaults are the current profile (book.ACCEPTANCE_PROFILE).
             "profile": "one-shot-2to1",
         })
@@ -175,7 +175,7 @@ class SaveTests(_TempBook):
         self.assertEqual(
             {name: saved[name] for name in book.ACCEPTANCE_FLAGS},
             {"use_drawdown": True, "use_trades": True, "use_profit": True, "use_factor": True, "use_win_rate": False,
-             "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False, "use_active_days": False},
+             "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False, "use_active_days": False, "use_older": False},
         )
         saved = book.save_strategy_acceptance({**NEEDED, "use_drawdown": False, "use_trades": True, "use_profit": False, "use_factor": True})
         self.assertEqual((saved["use_drawdown"], saved["use_trades"], saved["use_profit"], saved["use_factor"]), (False, True, False, True))
@@ -218,7 +218,7 @@ class ViewTests(_TempBook):
     def test_the_page_gets_the_four_tests_and_the_sizing_numbers(self):
         view = book.acceptance_view({"strategy_acceptance": {**NEEDED, **SIZING}})
         self.assertEqual(set(view), {"acceptance_stages", "acceptance_rules"})
-        self.assertEqual([bar["days"] for bar in view["acceptance_stages"]], [7, 30, 90, 365])
+        self.assertEqual([bar["days"] for bar in view["acceptance_stages"]], [7, 30, 90, 180, 365])
         rules = view["acceptance_rules"]
         for key in ("stage_sessions", "research_sessions", "weeks_per_year", "min_trades_floor", "trades_per_week_floor",
                     "risk_cap", "max_fall", "max_micros", "micro_commission", "goal_ratio", "weeks_down_max"):
@@ -227,7 +227,7 @@ class ViewTests(_TempBook):
         self.assertEqual(rules["goal_ratio"], 18.0)
         self.assertEqual(rules["weeks_down_max"], 45.0)
         self.assertEqual(rules["trade_loss"], rules["risk_cap"])
-        self.assertEqual(rules["stage_sessions"], {"7": 5.0, "30": 21.0, "90": 64.0, "365": 260.0})
+        self.assertEqual(rules["stage_sessions"], {"7": 5.0, "30": 21.0, "90": 64.0, "180": 130.0, "365": 260.0})
 
     def test_the_numbers_of_the_dropped_rules_are_not_sent(self):
         rules = book.acceptance_view({"strategy_acceptance": dict(OLD_SAVED)})["acceptance_rules"]
@@ -323,7 +323,7 @@ class RouteTests(_TempBook):
         self.assertEqual(
             {name: saved[name] for name in book.ACCEPTANCE_FLAGS},
             {"use_drawdown": True, "use_trades": True, "use_profit": True, "use_factor": True, "use_win_rate": False,
-             "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False, "use_active_days": False},
+             "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False, "use_active_days": False, "use_older": False},
         )
 
     def test_a_bad_number_is_answered_with_400_and_the_sentence(self):

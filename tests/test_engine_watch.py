@@ -218,7 +218,8 @@ class EngineWatchTests(unittest.TestCase):
         study.assert_called_once()
         develop.assert_not_called()
 
-    def test_an_empty_queue_puts_engine_4_on_the_learning_folder(self):
+    def test_an_empty_queue_keeps_engine_4_for_the_next_new_script(self):
+        """Owner, 2026-12-24: old scripts run only when there is nothing new. The chart engines run them."""
         from unittest import mock
 
         from futuresfund.strategy_team import run_creation_engine
@@ -232,7 +233,7 @@ class EngineWatchTests(unittest.TestCase):
         with mock.patch("futuresfund.learn.engine4_should_study_learning", return_value=False),              mock.patch("futuresfund.learn.study_learning_on_engine_4", return_value="studied") as study,              mock.patch("futuresfund.learn._wait", side_effect=wait),              mock.patch("futuresfund.strategy_team.develop_one", return_value="waiting") as develop:
             run_creation_engine(self.board, None)
         develop.assert_called_once()
-        study.assert_called_once()
+        study.assert_not_called()
 
     def test_a_queued_script_goes_ahead_of_the_learning_folder_on_engine_4(self):
         from unittest import mock

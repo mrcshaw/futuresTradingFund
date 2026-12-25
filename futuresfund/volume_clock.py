@@ -23,6 +23,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from futuresfund.safe_write import write_text
+
 NY = ZoneInfo("America/New_York")
 SLOT = 5                       # minutes a slot
 RESEARCH_DAYS = 365            # the clock, like research, sees the last year only; research_bars.RESEARCH_DAYS wins when set
@@ -142,9 +144,7 @@ def refresh_all(roots=None) -> dict:
             clock[str(root).upper()] = entry
     file = path()
     file.parent.mkdir(parents=True, exist_ok=True)
-    tmp = file.with_suffix(".tmp")
-    tmp.write_text(json.dumps(clock, indent=1), encoding="utf-8")
-    tmp.replace(file)
+    write_text(file, json.dumps(clock, indent=1), swap_only=True)
     with _LOCK:
         _CACHE.update(stamp=None, clock=None)
     return clock

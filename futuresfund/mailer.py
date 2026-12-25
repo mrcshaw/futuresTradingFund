@@ -12,6 +12,8 @@ from email.message import EmailMessage
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from futuresfund.safe_write import write_text
+
 MAIL_DIR = Path(__file__).resolve().parent / "researchNotes" / "mail"
 MAIL_LOG = MAIL_DIR / "_sent.json"
 _log_lock = threading.Lock()
@@ -44,7 +46,7 @@ def factual_report(book: dict, trials: list | None = None) -> str:
     if isinstance(positions, dict):
         positions = list(positions.values())
     if not positions:
-        lines.append("No trade is open.")
+        lines.append("No trade is open on paper." if book.get("account_trader") else "No trade is open.")
     for position in positions:
         lines.append(
             f"Open trade: {position.get('account')} {position.get('instrument')} "
@@ -214,7 +216,7 @@ def _record(subject: str, result: dict) -> None:
         rows.append(entry)
         try:
             MAIL_DIR.mkdir(parents=True, exist_ok=True)
-            MAIL_LOG.write_text(json.dumps(rows[-200:], indent=1), encoding="utf-8")
+            write_text(MAIL_LOG, json.dumps(rows[-200:], indent=1))
         except OSError:
             pass
     if not entry["sent"] and "SMTP_PASSWORD is empty" not in entry["reason"] and entry["reason"] != MAIL_OFF_REASON:
@@ -505,6 +507,7 @@ def notify_trade(signal: dict, plan: dict, result: dict, held: int, book: dict) 
 
 def deliver_report(when: str = "") -> str:
     """Write the report from the saved book and email it when the desk can. The 5:00pm report also carries the weekly blends."""
+    from futuresfund import account_trader
     from futuresfund.book import load
     from futuresfund.lab import load_report
 
@@ -518,6 +521,7 @@ def deliver_report(when: str = "") -> str:
     payload["paper"] = book.get("paper")
     payload["active_strategies"] = book.get("active_strategies") or []
     payload["previous_meeting"] = book.get("previous_meeting") or ""
+    payload["account_trader"] = account_trader.report_lines(book)
     trials = (load_report() or {}).get("trials") or []
     facts = factual_report(payload, trials)
     live = ""
@@ -528,13 +532,15 @@ def deliver_report(when: str = "") -> str:
     except Exception as exc:
         live = f"LIVE ACCOUNTS\nThe live accounts could not be read for this email: {exc}."
     facts += (
-        "\nThe owner places the live trades on TradingView; the desk sends none. Those trades are listed after this report, "
+        "\nThe live trades are listed after this report, "
         "word for word from the Live trades page, so do not restate or change their figures."
     )
     written = write_report(facts)
     # Owner, 2026-11-16: the 8:00am and 5:00pm emails carry the live accounts. Added after the model so no figure is rewritten.
     if live:
         written = f"{written.rstrip()}\n\n{live}"
+    if payload["account_trader"]:
+        written = f"{written.rstrip()}\n\nTHE ACCOUNT THE DESK TRADES\n" + "\n".join(payload["account_trader"])
     if when == "5:00pm":
         # Owner, 2026-11-16: the weekly blends' summary and the best three for each account, word for word.
         try:

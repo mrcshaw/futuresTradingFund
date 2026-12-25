@@ -1,4 +1,4 @@
-"""The traders execute active strategies on the live candles, on paper or live."""
+"""The traders execute active strategies on the live candles, on paper. test_account_trader covers the owner's account."""
 
 import tempfile
 import unittest
@@ -91,7 +91,6 @@ class DecideTests(unittest.TestCase):
         state = run_pine_live(UP_BAR, series, root="ES", timeframe="5m")
         actions = live.decide(slot(started=series[-1].epoch + 301), None, state, series, [], 300)
         self.assertEqual([action["do"] for action in actions], ["enter"])
-        self.assertTrue(actions[0]["caught_up"])
         self.assertEqual(actions[0]["price"], series[-1].c + state["slip"])
         self.assertEqual(actions[0]["time"], series[-1].epoch + 300)
 
@@ -170,9 +169,6 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(actions[0]["price"], 100.75)
         self.assertEqual(actions[0]["entry_ms"], end * 1000)
         self.assertEqual((actions[0]["stop"], actions[0]["limit"]), (98.75, 104.75))
-        now = live.decide(slot(), None, state, series, [], 300, mode="live")
-        self.assertEqual(now[0]["do"], "enter")
-        self.assertEqual(now[0]["live_price"], 100.25)
 
     def test_no_risk_is_held_into_the_halt(self):
         late = int(datetime(2026, 9, 29, 16, 44, tzinfo=ET).timestamp())
@@ -395,7 +391,6 @@ class DeskTests(unittest.TestCase):
             mock.patch.object(book_module, "BOOK_PATH", Path(self.folder.name) / "book.json"),
             mock.patch.object(live, "_queue", lambda board, slot_id: None),
             mock.patch("futuresfund.crosstrade._post", side_effect=AssertionError("no order may reach CrossTrade in a test")),
-            mock.patch.object(live, "_email", lambda *args, **kwargs: None),
         ]
         for patch in self.patches:
             patch.start()
@@ -455,6 +450,43 @@ class DeskTests(unittest.TestCase):
         row = live.executing_view(book)[0]
         self.assertEqual((row["trades"], row["wins"], row["realized"]), (1, 1, 176.5))
 
+    def test_an_exit_that_two_threads_ask_for_is_booked_once(self):
+        """Turning the account on closes the paper trade while the trader's own thread may be booking the script's exit."""
+        live.start(self.board, "card-1")
+        self.enter()
+        load, twice = live.load, []
+        def meanwhile():
+            if not twice:
+                twice.append(True)
+                live._exit(self.board, "card-1", {"price": 104.0, "time": START + 900, "signal": "Target"})
+            return load()
+        with mock.patch.object(live, "load", meanwhile):
+            live._exit(self.board, "card-1", {"price": 101.0, "time": START + 900, "signal": "Stopped"})
+        book = book_module.load()
+        self.assertEqual(([trade["exit_signal"] for trade in book["trades"]], book["positions"]), (["Target"], {}))
+        self.assertEqual(live._slot(book, "card-1")["trades"], 1)
+
+    def test_a_strategy_the_owner_has_just_turned_on_is_not_stopped(self):
+        from futuresfund import account_trader
+
+        live.start(self.board, "card-1")
+        def turned_on(*_args):
+            book = book_module.load()
+            book["account_trader"] = {"strategy_id": "card-1", "on": True, "account": "DEMO00-1234"}
+            book_module.save(book)
+        with mock.patch.object(live, "close_paper", turned_on), self.assertRaisesRegex(ValueError, "Turn that off first"):
+            live.stop(self.board, "card-1")
+        self.assertTrue(account_trader.is_on(book_module.load(), "card-1"))
+        self.assertIsNotNone(live._slot(book_module.load(), "card-1"))
+
+    def test_the_chat_stops_a_strategy_and_says_so(self):
+        from futuresfund import desk_chat
+
+        live.start(self.board, "card-1")
+        said = desk_chat._execute_card(self.board, "stop executing up bar", start=False)
+        self.assertIn("stopped executing Up Bar. 0 closed trades", said)
+        self.assertIsNone(live._slot(book_module.load(), "card-1"))
+
     def test_ingestion_marks_a_contract_by_its_root(self):
         live.start(self.board, "card-2")
         live._apply(self.board, "card-2", {
@@ -474,35 +506,18 @@ class DeskTests(unittest.TestCase):
         self.assertEqual(live.executing_view(book), [])
         self.assertFalse(book["active_strategies"][0]["locked"])
 
-    def test_live_needs_a_live_account_and_sends_through_crosstrade(self):
-        with mock.patch("futuresfund.config.prop_accounts", return_value={"TEST1"}), \
-             mock.patch("futuresfund.config.public_settings", return_value={"crosstrade_configured": True}):
-            live.start(self.board, "card-1")
-            with self.assertRaisesRegex(ValueError, "Choose the live account"):
-                live.set_mode(self.board, "live")
-            live.stop(self.board, "card-1")
-            cards = book_module.load()["active_strategies"]
-            cards[0]["account"] = "TEST1"
-            book_module.save_active_strategies(cards)
-            live.start(self.board, "card-1")
-            self.assertEqual(live.set_mode(self.board, "live")["mode"], "live")
-            sent = []
-            with mock.patch.object(live, "_send_entry", lambda board, slot, side, qty, price: sent.append(("entry", side, qty)) or {"sent": True}):
-                self.enter(price=101.0)
-            position = book_module.load()["positions"]["TEST1|ES1!|card-1"]
-            self.assertEqual((position["mode"], position["order_instrument"]), ("live", live.front_month("ES")))
-            self.assertEqual(sent, [("entry", 1, 1)])
-            exit_action = {"do": "exit", "price": 99.0, "live_price": 99.25, "time": START + 600, "signal": "Exit", "fee": 5.5}
-            with mock.patch.object(live, "_send_exit", lambda board, slot, position: {"sent": False, "reason": "CrossTrade returned 500."}):
-                live._apply(self.board, "card-1", exit_action)
-            self.assertIn("TEST1|ES1!|card-1", book_module.load()["positions"])
-            with mock.patch.object(live, "_send_exit", lambda board, slot, position: {"sent": True}):
-                live._apply(self.board, "card-1", exit_action)
-            book = book_module.load()
-            self.assertEqual(book["positions"], {})
-            self.assertEqual(book["trades"][-1]["exit"], 99.25)
-            self.assertEqual(book["account_books"]["TEST1"]["realized"], -98.5)
-            live.set_mode(self.board, "paper")
+    def test_no_order_can_leave_the_live_trader(self):
+        """The traders book on paper. The way to CrossTrade is gone from this module (owner, 2026-12-24)."""
+        source = Path(live.__file__).read_text(encoding="utf-8")
+        for word in ("futuresfund.crosstrade", "trade_manager", "_send_entry", "requests", "urlopen"):
+            self.assertNotIn(word, source)
+        live.start(self.board, "card-1")
+        book = book_module.load()
+        book["trading_mode"] = "live"   # what an older desk may have left in the book
+        book_module.save(book)
+        self.enter()
+        position = book_module.load()["positions"]["paper|ES1!|card-1"]
+        self.assertEqual((position["mode"], position["account"], position["order_instrument"]), ("paper", "paper", ""))
 
     def test_closed_live_bars_after_the_download_are_added_and_the_open_bar_is_not(self):
         historical = [{"t": 1000, "o": 1.0, "h": 1.0, "l": 1.0, "c": 1.0, "v": 1, "source": "databento"}]
@@ -514,6 +529,9 @@ class DeskTests(unittest.TestCase):
         self.assertEqual([row["t"] for row in series], [1000, 1200])
         self.assertEqual(series[-1]["source"], "live")
         self.assertEqual(series[-1]["c"], 101.0)
+        # The bar carries its own minutes, so the engine fills it in the order they traded.
+        self.assertEqual([minute[0] for minute in series[-1]["inner"]], [1200 + i * 60 for i in range(5)])
+        self.assertNotIn("inner", series[0])
 
     def test_the_trader_enters_and_exits_from_the_script_without_an_order_alert(self):
         live.start(self.board, "card-1")
@@ -809,7 +827,6 @@ class NinjaDeskTests(unittest.TestCase):
             mock.patch.object(book_module, "BOOK_PATH", Path(self.folder.name) / "book.json"),
             mock.patch.object(live, "_queue", lambda board, slot_id: None),
             mock.patch("futuresfund.crosstrade._post", side_effect=AssertionError("no order may reach CrossTrade in a test")),
-            mock.patch.object(live, "_email", lambda *args, **kwargs: None),
         ]
         for patch in self.patches:
             patch.start()
@@ -826,7 +843,7 @@ class NinjaDeskTests(unittest.TestCase):
             patch.stop()
         self.folder.cleanup()
 
-    def test_the_quantitative_trader_books_the_desk_chart_on_paper_while_live_is_on(self):
+    def test_both_traders_book_the_desk_chart_on_paper(self):
         floor = live.start(self.board, "card-1")
         quant = live.start(self.board, "card-2")
         self.assertEqual((floor["trader"], quant["trader"]), ("Floor Trader", "Quantitative Trader"))
@@ -837,11 +854,7 @@ class NinjaDeskTests(unittest.TestCase):
             "do": "enter", "entry_ms": START * 1000, "side": 1, "qty": 1, "price": 101.0, "live_price": 101.0,
             "time": START + 300, "signal": "Long", "fee": 5.5,
         })
-        book = book_module.load()
-        book["trading_mode"] = "live"
-        book_module.save(book)
-        with mock.patch("futuresfund.ninjatrader.recent_minutes", side_effect=AssertionError("NinjaTrader")), \
-             mock.patch.object(live, "_send_entry", side_effect=AssertionError("the quantitative trader stays on paper")):
+        with mock.patch("futuresfund.ninjatrader.recent_minutes", side_effect=AssertionError("NinjaTrader")):
             live._apply(self.board, "card-2", {
                 "do": "enter", "entry_ms": START * 1000, "side": 1, "qty": 1, "price": 101.25, "live_price": 101.5,
                 "time": START + 300, "signal": "Long", "fee": 5.5, "stop": 99.0, "limit": 105.0,
@@ -853,79 +866,163 @@ class NinjaDeskTests(unittest.TestCase):
 RESTING = '''//@version=5
 strategy("Resting", overlay=true, process_orders_on_close=true, slippage=1, commission_type=strategy.commission.cash_per_contract, commission_value=5.5)
 if strategy.position_size == 0
-    strategy.entry("PL", strategy.long, stop=high + 10)
-    strategy.exit("XPL", "PL", stop=close - 5, limit=close + 10, comment_loss="Stop", comment_profit="Target")
+    strategy.entry("PL", strategy.long, stop=high + 10, comment="Pull long")
+    strategy.exit("XPL", "PL", stop=high + 4, limit=close + 20, comment_loss="Stop", comment_profit="Target")
+'''
+
+# One buy limit two points under the close, with its exit measured from the fill: 8 ticks of loss, 40 of profit.
+PULLBACK = '''//@version=5
+strategy("Pullback", overlay=true, process_orders_on_close=true, slippage=0, commission_type=strategy.commission.cash_per_contract, commission_value=0)
+if bar_index == 12
+    strategy.entry("Open", strategy.long, limit=close - 2, comment="Open long")
+    strategy.exit("XO", "Open", loss=8, profit=40)
+if bar_index == 14
+    strategy.cancel("Open")
 '''
 
 
-class RestingOrderTests(unittest.TestCase):
-    """A script that rests a stop or limit entry at the broker is not traded: the trader cannot place that order yet.
+class WaitingEntryTests(unittest.TestCase):
+    """A stop or limit entry is taken on paper in the minute its price trades, at the price the engine fills it.
 
-    Without the rule the trader learned of a stop entry only when the engine showed the fill after the bar
-    closed, and booked it at the bar's end instead of at the trigger.
+    Until 2026-12-24 the trader skipped every script that rested an order, on paper too, so a strategy like
+    NQV5 (32 of 53 trades wait for a price) never traded here.
     """
 
     def setUp(self):
-        live._resting.clear()
         self.folder = tempfile.TemporaryDirectory()
+        live._runs.clear()
         self.patches = [
             mock.patch.object(book_module, "BOOK_PATH", Path(self.folder.name) / "book.json"),
             mock.patch.object(live, "_queue", lambda board, slot_id: None),
             mock.patch("futuresfund.crosstrade._post", side_effect=AssertionError("no order may reach CrossTrade in a test")),
-            mock.patch.object(live, "_email", lambda *args, **kwargs: None),
-            mock.patch.object(live, "_minutes", lambda root, after: []),
+            # These scripts test the fills, so they run as written, without the desk's risk block over their exits.
+            mock.patch.object(live, "live_script", lambda source, root: source),
         ]
         for patch in self.patches:
             patch.start()
         self.board = Board()
-        self.board.kinds = []
-        self.board.post = lambda author, text, kind="report", channel=None: (self.board.posts.append((author, text)), self.board.kinds.append((author, kind, channel)))
-        book = book_module.load()
-        book["active_strategies"] = [
-            {"id": "card-1", "account": "paper", "instrument": "ES1!", "timeframe": "5m", "order_instrument": "", "title": "Resting", "text": RESTING, "locked": False},
-        ]
-        book_module.save(book)
 
     def tearDown(self):
         for patch in reversed(self.patches):
             patch.stop()
         self.folder.cleanup()
-        live._resting.clear()
+        live._runs.clear()
 
+    def desk(self, text, title):
+        book = book_module.load()
+        book["active_strategies"] = [
+            {"id": "card-1", "account": "paper", "instrument": "ES1!", "timeframe": "5m", "order_instrument": "", "title": title, "text": text, "locked": False},
+        ]
+        book_module.save(book)
+        live.start(self.board, "card-1")
+        book = book_module.load()
+        book["executing"][0].update({"started_epoch": START, "since": START})
+        book_module.save(book)
+
+    def check(self, minutes, count=13):
+        """One check of the trader with this many finished five-minute bars and these minutes after them."""
+        series = [{"t": bar.epoch, "o": bar.o, "h": bar.h, "l": bar.l, "c": bar.c, "v": bar.v} for bar in bars(count, last_up=False)]
+        return self.check_on(series, minutes)
+
+    def check_on(self, series, minutes):
+        with mock.patch.object(live, "_execution_series", return_value=series), \
+             mock.patch.object(live, "_minutes", return_value=list(minutes)):
+            return live.evaluate(self.board, "card-1")
+
+    def position(self):
+        return book_module.load()["positions"].get("paper|ES1!|card-1")
+
+    def test_a_stop_entry_is_taken_in_the_minute_its_price_trades(self):
+        self.desk(RESTING, "Resting")
+        end = START + 13 * 300
+        quiet = (end, 100.0, 100.5, 99.75, 100.25)
+        self.assertEqual(self.check([quiet]), [])
+        self.assertIsNone(self.position())
+        self.assertEqual(live._slot(book_module.load(), "card-1")["waiting"], "Waiting to buy at 110.25.")
+        # The high is 100.25, so the buy stop waits at 110.25 and fills a tick above it.
+        rising = (end + 60, 105.0, 111.0, 104.5, 110.75)
+        actions = self.check([quiet, rising])
+        self.assertEqual([action["do"] for action in actions], ["enter"])
+        position = self.position()
+        self.assertEqual((position["contracts"], position["average_price"], position["entry_signal"]), (1, 110.5, "Pull long"))
+        self.assertEqual((position["stop"], position["take_profit"]), (104.25, 120.0))
+        self.assertEqual(position["entry_time"], live._clock(end + 60))
+        # The same minutes again book nothing more.
+        self.assertEqual(self.check([quiet, rising]), [])
+
+    def test_the_trade_the_engine_lists_when_the_bar_closes_is_the_one_taken_inside_it(self):
+        self.desk(RESTING, "Resting")
+        end = START + 13 * 300
+        inside = [(end, 100.0, 100.5, 99.75, 100.25), (end + 60, 105.0, 111.0, 104.5, 110.75), (end + 120, 110.75, 112.0, 110.0, 111.5),
+                  (end + 180, 111.5, 112.5, 111.0, 112.0), (end + 240, 112.0, 113.0, 111.5, 112.5)]
+        self.check(inside[:2])
+        mark = self.position()["entry_ms"]
+        self.assertEqual(mark, end * 1000 + 1)
+        series = [{"t": bar.epoch, "o": bar.o, "h": bar.h, "l": bar.l, "c": bar.c, "v": bar.v} for bar in bars(13, last_up=False)]
+        series.append({"t": end, "o": 100.0, "h": 113.0, "l": 99.75, "c": 112.5, "v": 5.0, "inner": inside})
+        self.assertEqual(self.check_on(series, []), [])
+        self.assertEqual(self.position()["entry_ms"], mark)
+        # The target at 120 trades in the next bar.
+        actions = self.check_on(series, [(end + 300, 113.0, 121.0, 112.5, 120.5)])
+        self.assertEqual([(action["do"], action["price"], action["signal"]) for action in actions], [("exit", 120.0, "Target")])
+        self.assertIsNone(self.position())
+        self.assertEqual(book_module.load()["trades"][-1]["entry"], 110.5)
+
+    def test_a_trade_opened_and_stopped_inside_one_bar_is_booked_both_ways(self):
+        self.desk(PULLBACK, "Pullback")
+        end = START + 13 * 300
+        # The limit is at 98. The minute opens at 100 and falls to 95: the fill is 98 and the stop, 2 points under it, 96.
+        falling = (end, 100.0, 100.25, 95.0, 95.5)
+        actions = self.check([falling])
+        self.assertEqual([action["do"] for action in actions], ["enter", "exit"])
+        trade = book_module.load()["trades"][-1]
+        self.assertEqual((trade["entry"], trade["exit"], trade["pnl"]), (98.0, 96.0, -100.0))
+        self.assertIsNone(self.position())
+        self.assertEqual(self.check([falling]), [])
+        self.assertEqual(len(book_module.load()["trades"]), 1)
+
+    def test_a_stop_the_price_passed_before_the_entry_does_not_close_the_trade(self):
+        self.desk(PULLBACK, "Pullback")
+        end = START + 13 * 300
+        # The minute after the fill holds above the stop, and only the one after that breaks it.
+        entry = (end, 100.0, 100.25, 97.75, 98.25)
+        actions = self.check([entry])
+        self.assertEqual([action["do"] for action in actions], ["enter"])
+        self.assertEqual((self.position()["stop"], self.position()["take_profit"]), (96.0, 108.0))
+        self.assertEqual(self.check([entry, (end + 60, 98.25, 98.5, 96.5, 97.0)]), [])
+        actions = self.check([entry, (end + 60, 98.25, 98.5, 96.5, 97.0), (end + 120, 97.0, 97.25, 95.5, 95.75)])
+        self.assertEqual([(action["do"], action["price"]) for action in actions], [("exit", 96.0)])
+
+    def test_a_cancelled_order_is_not_taken(self):
+        self.desk(PULLBACK, "Pullback")
+        # Two bars later the script has cancelled the limit at 98, so a fall through it opens nothing.
+        end = START + 15 * 300
+        self.assertEqual(self.check([(end, 100.0, 100.25, 95.0, 95.5)], count=15), [])
+        self.assertIsNone(self.position())
+        self.assertEqual(live._slot(book_module.load(), "card-1")["waiting"], "")
+
+    def test_a_trade_from_before_paper_took_over_is_left_alone(self):
+        self.desk(PULLBACK, "Pullback")
+        end = START + 13 * 300
+        book = book_module.load()
+        book["executing"][0]["fresh_from"] = end + 90
+        book_module.save(book)
+        entry = (end, 100.0, 100.25, 97.75, 98.25)
+        self.assertEqual(self.check([entry, (end + 60, 98.25, 98.5, 97.0, 98.0)]), [])
+        self.assertIsNone(self.position())
+
+
+class ExitLabelTests(unittest.TestCase):
     @staticmethod
-    def state(waiting, engine_open=None, exit_levels=None):
+    def state(engine_open=None, exit_levels=None):
         return {
             "trades": [],
             "open": engine_open,
-            "pending": {"exit": exit_levels, "queued": [], "waiting": waiting},
+            "pending": {"exit": exit_levels, "queued": [], "waiting": []},
             "on_close": True,
             "slip": 0.25,
             "broker": None,
         }
-
-    def test_a_script_with_a_waiting_stop_entry_is_not_entered(self):
-        series = bars()
-        end = series[-1].epoch
-        fresh = {"entry_ms": end * 1000, "size": 1, "entry_signal": "PL", "entry_id": "PL", "entry_price": 101.25, "entry_fee": 0.0}
-        waiting = [{"kind": "entry", "id": "PS", "side": -1, "qty": 1, "stop": 95.0, "limit": None, "exit": None}]
-        taken = live.decide(slot(), None, self.state([], fresh), series, [], 300)
-        self.assertEqual([action["do"] for action in taken], ["enter"])
-        self.assertEqual(live.decide(slot(), None, self.state(waiting, fresh), series, [], 300), [])
-        # A script seen resting an order on an earlier bar is not entered once its list is empty either:
-        # on the fill bar the script may have cancelled its other side.
-        self.assertEqual(live.decide(slot(), None, self.state([], fresh), series, [], 300, resting=True), [])
-
-    def test_a_held_trade_is_still_seen_to_its_exit_while_the_script_rests_an_order(self):
-        series = bars()
-        end = series[-1].epoch + 300
-        held = {"contracts": 1, "average_price": 101.25, "entry_ms": series[-1].epoch * 1000, "stop": 99.0, "take_profit": 105.0}
-        engine_open = {"entry_ms": series[-1].epoch * 1000, "size": 1, "entry_signal": "Long", "entry_id": "Long", "entry_price": 101.25, "entry_fee": 0.0}
-        waiting = [{"kind": "entry", "id": "PS", "side": -1, "qty": 1, "stop": 95.0, "limit": None, "exit": None}]
-        exit_levels = {"stop": 99.0, "limit": 105.0, "label": "XL", "label_loss": "Stop", "label_profit": "Target"}
-        falling = [(end, 101.0, 101.5, 100.5, 101.0), (end + 60, 100.5, 100.75, 98.5, 99.0)]
-        actions = live.decide(slot(), held, self.state(waiting, engine_open, exit_levels), series, falling, 300)
-        self.assertEqual([action["do"] for action in actions], ["exit"])
-        self.assertEqual((actions[0]["price"], actions[0]["time"], actions[0]["signal"]), (98.75, end + 60, "Stop"))
 
     def test_the_exit_signal_is_the_stop_or_target_label_the_engine_lists(self):
         series = bars()
@@ -934,35 +1031,15 @@ class RestingOrderTests(unittest.TestCase):
         engine_open = {"entry_ms": series[-1].epoch * 1000, "size": 1, "entry_signal": "PL", "entry_id": "PL", "entry_price": 101.25, "entry_fee": 0.0}
         labels = {"stop": 99.0, "limit": 105.0, "label": "XPL", "label_loss": "Stop", "label_profit": "Target"}
         rising = [(end, 101.0, 105.5, 100.75, 105.0)]
-        actions = live.decide(slot(), held, self.state([], engine_open, labels), series, rising, 300)
+        actions = live.decide(slot(), held, self.state(engine_open, labels), series, rising, 300)
         self.assertEqual((actions[0]["do"], actions[0]["price"], actions[0]["signal"]), ("exit", 105.0, "Target"))
         falling = [(end, 101.0, 101.5, 98.5, 99.0)]
-        actions = live.decide(slot(), held, self.state([], engine_open, labels), series, falling, 300)
+        actions = live.decide(slot(), held, self.state(engine_open, labels), series, falling, 300)
         self.assertEqual((actions[0]["price"], actions[0]["signal"]), (98.75, "Stop"))
         # An exit that names no side keeps its own label.
         plain = {"stop": 99.0, "limit": 105.0, "label": "XPL"}
-        actions = live.decide(slot(), held, self.state([], engine_open, plain), series, falling, 300)
+        actions = live.decide(slot(), held, self.state(engine_open, plain), series, falling, 300)
         self.assertEqual(actions[0]["signal"], "XPL")
-
-    def test_the_desk_posts_once_that_a_resting_script_is_not_traded(self):
-        from futuresfund import trading_engine
-
-        live.start(self.board, "card-1")
-        series = bars()
-        state = run_pine_live(RESTING, series, root="ES", timeframe="5m")
-        state.pop("broker")
-        self.assertEqual([order["id"] for order in state["pending"]["waiting"]], ["PL"])
-        last = series[-1]
-        run = {"count": len(series), "last": (last.epoch, last.o, last.h, last.l, last.c, last.v), "state": state}
-        with mock.patch.object(trading_engine, "run_for_trader", return_value=run):
-            self.assertEqual(live.evaluate(self.board, "card-1"), [])
-            self.assertEqual(live.evaluate(self.board, "card-1"), [])
-        posts = [(author, text) for author, text in self.board.posts if author == "Systems Administrator"]
-        self.assertEqual(posts, [("Systems Administrator", "Resting places stop or limit entries; the live trader cannot rest them at the broker yet, so it is not traded live")])
-        self.assertEqual([kind for author, kind, channel in self.board.kinds if author == "Systems Administrator"], ["error"])
-        book = book_module.load()
-        self.assertIn("not traded live", live._slot(book, "card-1")["note"])
-        self.assertEqual(book.get("positions") or {}, {})
 
 
 if __name__ == "__main__":

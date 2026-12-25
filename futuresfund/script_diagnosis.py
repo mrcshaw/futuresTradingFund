@@ -19,6 +19,8 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
+from futuresfund.safe_write import write_text
+
 HOME = Path(__file__).resolve().parent / "researchNotes" / "script_diagnosis"
 # The last month shows whether an input matters. A week often has too few trades to tell.
 RESPONSE_SESSIONS = 21
@@ -89,7 +91,7 @@ def save(source: str, record: dict) -> None:
     """A record that cannot be written never stops research."""
     try:
         HOME.mkdir(parents=True, exist_ok=True)
-        (HOME / f"{script_key(source)}.json").write_text(json.dumps({**record, "version": RECORD_VERSION}, indent=1), encoding="utf-8")
+        write_text(HOME / f"{script_key(source)}.json", json.dumps({**record, "version": RECORD_VERSION}, indent=1))
     except OSError:
         pass
 

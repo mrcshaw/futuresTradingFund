@@ -1,6 +1,7 @@
 """The live accounts in the 8:00am and 5:00pm emails (owner, 2026-11-16).
 
-The owner runs the strategies on TradingView, and the desk places none of their trades. Each trade
+The owner runs these strategies on TradingView alerts. Trades of the desk's own account switch
+(account_trader.py) are on the Active page. Each trade here
 reaches the desk only as a copy of the script's alert, sent to the tracking address
 (/hooks/trades/, script_trades.record). This module turns those tracked trades into a fixed block of
 text: each account, the trades since the last meeting, and each strategy's live record with the
@@ -162,7 +163,7 @@ def section(view: dict | None = None, events_ever: int | None = None, now: datet
     since = previous_meeting(moment)
     lines = [
         "LIVE ACCOUNTS",
-        "Trades the TradingView scripts placed, tracked from copies of their alerts. The desk sends no orders.",
+        "Trades the TradingView scripts placed, tracked from copies of their alerts and NinjaTrader's fills.",
     ]
     if not events_ever:
         lines.append(

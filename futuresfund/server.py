@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib
+import itertools
+import logging
 import secrets
+import sys
 import threading
 import time
 import traceback
@@ -23,7 +27,7 @@ from futuresfund.discuss import run_discussion
 from futuresfund.research import save_bars, sync_lead
 from futuresfund.csv_bars import parse_tradingview_csv
 from futuresfund.strategy import get_strategy, normalize_timeframe, store_strategy
-from futuresfund.session import handle_interval, scheduler, strategy_meeting
+from futuresfund.session import handle_interval, scheduler, strategy_meeting, trade_candle
 
 load_env()
 
@@ -182,9 +186,10 @@ class ActiveStrategies(BaseModel):
 
 
 @app.post("/api/active-strategies")
-def save_strategies(body: ActiveStrategies):
+def save_strategies(body: ActiveStrategies, request: Request):
     from futuresfund.book import save_active_strategies
 
+    _this_page_only(request)
     try:
         return {"strategies": save_active_strategies(body.strategies)}
     except ValueError as exc:
@@ -214,9 +219,10 @@ def add_strategy_card(body: ActiveCard | None = None):
 
 
 @app.post("/api/active-strategies/{card_id}")
-def save_strategy_card(card_id: str, body: ActiveCard):
+def save_strategy_card(card_id: str, body: ActiveCard, request: Request):
     from futuresfund.book import save_active_strategy
 
+    _keep_the_accounts_strategy(card_id, request)
     try:
         return {"strategies": save_active_strategy({**body.model_dump(), "id": card_id})}
     except ValueError as exc:
@@ -224,9 +230,10 @@ def save_strategy_card(card_id: str, body: ActiveCard):
 
 
 @app.post("/api/active-strategies/{card_id}/remove")
-def remove_strategy_card(card_id: str):
+def remove_strategy_card(card_id: str, request: Request):
     from futuresfund.book import remove_active_strategy
 
+    _keep_the_accounts_strategy(card_id, request)
     try:
         return {"strategies": remove_active_strategy(card_id)}
     except ValueError as exc:
@@ -246,8 +253,10 @@ def _execution(message: str, work):
 
 
 @app.post("/api/execution/{card_id}/start")
-def execution_start(card_id: str):
+def execution_start(card_id: str, request: Request):
     from futuresfund.live_trading import executing_view, start
+
+    _keep_the_accounts_strategy(card_id, request)
 
     def work():
         start(board, card_id)
@@ -257,8 +266,10 @@ def execution_start(card_id: str):
 
 
 @app.post("/api/execution/{card_id}/stop")
-def execution_stop(card_id: str):
+def execution_stop(card_id: str, request: Request):
     from futuresfund.live_trading import executing_view, stop
+
+    _keep_the_accounts_strategy(card_id, request)
 
     def work():
         result = stop(board, card_id)
@@ -267,15 +278,152 @@ def execution_stop(card_id: str):
     return _execution("Stopping an executing strategy", work)
 
 
-class TradingMode(BaseModel):
-    mode: str
+class AccountTrader(BaseModel):
+    source: str = "alerts"
+    paper: bool = True
+    account: str = ""
+    strategy_id: str = ""
+    contract: str = ""
+    qty: int | str = 1
+    daily_loss: float | str | None = None
+
+
+class AccountSwitch(BaseModel):
+    on: bool
+    close: bool = False
+    # What the page showed when the owner pressed On.
+    turn: int | None = None
+    account: str | None = None
+    strategy_id: str | None = None
+    contract: str | None = None
+    qty: int | None = None
+
+
+_THIS_COMPUTER = {"127.0.0.1", "localhost", "[::1]"}
+
+
+def _from_outside(request: Request) -> bool:
+    """True for a request that came through the public address, which Cloudflare marks, or by any name but this computer's
+    own: a web page can point its own name at this computer."""
+    return any(request.headers.get(name) for name in ("cf-ray", "cf-connecting-ip", "cdn-loop")) or not _is_here(request.headers.get("host") or "")
+
+
+def _is_here(address: str) -> bool:
+    return address.split("://", 1)[-1].rsplit(":", 1)[0].lower() in _THIS_COMPUTER
+
+
+def _this_page_only(request: Request) -> None:
+    """The account's switch, its settings and its strategy answer only this desk's own page, opened on this computer.
+
+    The public address is refused. So is another web page the owner has open: a browser sends the X-Desk-Page
+    header across sites only after asking this server, which never says yes, and the names in Host and Origin
+    must be this computer's.
+    """
+    if _from_outside(request) or not _is_here(request.headers.get("origin") or "127.0.0.1") or request.headers.get("x-desk-page") != "1":
+        raise HTTPException(status_code=403, detail="The account and its strategy are changed only on the desk's page, opened on the computer it runs on.")
+
+
+def _keep_the_accounts_strategy(card_id: str, request: Request) -> None:
+    """Whoever can change the script of the strategy that trades the account decides what it buys."""
+    from futuresfund import account_trader
+    from futuresfund.book import load
+
+    if account_trader.trades(load(), card_id):
+        _this_page_only(request)
+
+
+@app.get("/api/account-trader")
+def account_trader_view(request: Request):
+    from futuresfund import account_trader
+
+    return account_trader.view(outside=_from_outside(request))
+
+
+@app.post("/api/account-trader")
+def account_trader_save(body: AccountTrader, request: Request):
+    from futuresfund import account_trader
+
+    _this_page_only(request)
+
+    def work():
+        account_trader.save_settings(body.model_dump())
+        return account_trader.view()
+
+    return _execution("Saving the account to trade", work)
+
+
+@app.post("/api/account-trader/switch")
+def account_trader_switch(body: AccountSwitch, request: Request):
+    from futuresfund import account_trader
+
+    _this_page_only(request)
+    if not body.on:
+        # Off and Close never wait in the desk's queue behind an opening library or a research stop.
+        account_trader.turn_off(board, close=body.close)
+        return account_trader.view()
+
+    def work():
+        account_trader.turn_on(board, body.model_dump(exclude={"on", "close"}))
+        return account_trader.view()
+
+    return _execution("Turning the account trader on", work)
+
+
+@app.post("/api/account-trader/trial")
+def account_trader_trial(request: Request):
+    """One trade now, so the owner can watch the program buy, set the stop and the target, and close."""
+    from futuresfund import account_trader
+
+    _this_page_only(request)
+
+    def work():
+        account_trader.ask_trial(board)
+        return account_trader.view()
+
+    return _execution("Trying one trade on the account", work)
 
 
 @app.post("/api/trading-mode")
-def trading_mode_set(body: TradingMode):
-    from futuresfund.live_trading import set_mode
+def trading_mode_gone():
+    """Only a page opened before 24 December 2026 still has this button."""
+    raise HTTPException(status_code=404, detail="This page is out of date. Reload it.")
 
-    return _execution("Changing paper or live trading", lambda: set_mode(board, body.mode))
+
+@app.post("/api/account-trader/exchange")
+def account_trader_exchange(body: dict, request: Request):
+    """The Windows program beside TradingView, about once a second. It shows the word in account_trader.key."""
+    from futuresfund import account_trader
+
+    if _from_outside(request) or not account_trader.key_matches(request.headers.get("x-trader-key") or ""):
+        raise HTTPException(status_code=403, detail="Only the account trader on this computer may ask.")
+    return account_trader.exchange(board, body)
+
+
+@app.post("/api/account-trader/alerts")
+async def account_trader_alerts(body: dict, request: Request):
+    """The Windows program waits here for TradingView's next order alert, and has it a few hundredths of a second after it came."""
+    from futuresfund import account_trader
+
+    if _from_outside(request) or not account_trader.key_matches(request.headers.get("x-trader-key") or ""):
+        raise HTTPException(status_code=403, detail="Only the account trader on this computer may ask.")
+    try:
+        after = int(body.get("after") or 0)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="after must be a number.") from None
+    end = time.monotonic() + 15
+    while not (alerts := account_trader.alerts_after(after)) and time.monotonic() < end and not await request.is_disconnected():
+        await asyncio.sleep(0.02)
+    return {"now": time.time(), "alerts": alerts}
+
+
+class _QuietExchange(logging.Filter):
+    """The program asks every second. Its lines would bury every other request in the container's log."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not any(path in record.getMessage() for path in ("/api/account-trader/exchange", "/api/account-trader/alerts"))
+
+
+logging.getLogger("uvicorn.access").addFilter(_QuietExchange())
 
 
 class RunningStrategy(BaseModel):
@@ -338,6 +486,9 @@ class StrategyAcceptance(BaseModel):
     # Trades on at least this percent of the trading days (owner, 2026-12-18: at least 2 of every 5).
     active_days: float | None = None
     use_active_days: bool | None = None
+    # Made money in at least this many of the three older periods research never tunes on (owner, 2026-12-24).
+    older_up: float | None = None
+    use_older: bool | None = None
 
 
 @app.post("/api/strategy-acceptance")
@@ -388,12 +539,12 @@ def alert_status(request: Request):
 
     The address of a quick tunnel changes when the tunnel restarts, so the page always shows the newest one.
     The full TradingView alert link holds the webhook token: it is only given to a page opened on this computer,
-    never through the public tunnel (Cloudflare marks those requests with cf-ray / cf-connecting-ip)."""
+    never through the public tunnel."""
     from futuresfund import alert_watch
     from futuresfund.tunnel import current_url, trades_hook_line, webhook_line
 
     shown = alert_watch.status()
-    public = bool(request.headers.get("cf-ray") or request.headers.get("cf-connecting-ip"))
+    public = _from_outside(request)
     shown["address"] = current_url() or None
     if not public:
         price = webhook_line().split(": ", 1)
@@ -859,6 +1010,7 @@ def settings():
 
 @app.post("/api/research")
 async def research(
+    request: Request,
     file: UploadFile = File(...),
     contract: str = Form(...),
     timeframe: str = Form("5m"),
@@ -866,6 +1018,9 @@ async def research(
     account_size: float = Form(...),
     profit_target: float = Form(...),
 ):
+    if _from_outside(request):
+        # It decides which strategy an order alert trades.
+        raise HTTPException(status_code=403, detail="Upload bars on the computer the desk runs on.")
     if board.busy:
         raise HTTPException(status_code=409, detail="The desks are already in a meeting.")
     raw = await file.read()
@@ -1241,6 +1396,9 @@ async def _take_alert(token: str, request: Request):
     from futuresfund.script_trades import is_trade_alert, redact
 
     if is_trade_alert(raw):
+        from futuresfund import account_trader
+
+        account_trader.take_alert(raw)   # to the program that trades the account, before anything slower
         # Owner, 2026-11-16: a strategy's trade alert sent here is tracked like one sent to /hooks/trades/.
         # It never reaches the order path: the owner places these trades on TradingView.
         return _later("trades", lambda: _track_script_trade(raw), "Tracking the trade alert")
@@ -1258,7 +1416,10 @@ async def _take_alert(token: str, request: Request):
     from futuresfund.alerts import BAR_FEED_ID
 
     if signal.get("id") == BAR_FEED_ID:
-        return _later("candles", lambda: _record_candle(signal), "Recording the candle")
+        traded = _is_traded(signal)
+        if traded:
+            _later("traded", lambda: trade_candle(board, signal), "Trading on the candle")
+        return _later("candles", lambda: _record_candle(signal), "Recording the candle", first=traded)
     if board.busy:
         board.log("Ingestion", "A meeting is running. This alert was not recorded.")
         raise HTTPException(status_code=409, detail="The desks are in a meeting or the initial analysis. This interval alert was not sent.")
@@ -1302,11 +1463,11 @@ def _lane(name: str):
     with _LANES_LOCK:
         jobs = _LANES.get(name)
         if jobs is None:
-            jobs = _LANES[name] = queue.Queue()
+            jobs = _LANES[name] = queue.PriorityQueue()
 
             def run():
                 while True:
-                    work = jobs.get()
+                    _rank, _number, work = jobs.get()
                     try:
                         work()
                     except HTTPException:
@@ -1318,8 +1479,26 @@ def _lane(name: str):
     return jobs
 
 
-def _later(name: str, work, what: str) -> dict:
-    _lane(name).put(work)
+_NUMBER = itertools.count()
+
+
+def _is_traded(signal: dict) -> bool:
+    """A candle of a chart a running strategy trades. It waited behind the other contracts for 7 seconds at the median
+    and up to 68 (2026-12-24), and every second counts for an entry at the bar's close. So it has a lane of its own to
+    the strategy (session.trade_candle), and goes first where every candle is recorded."""
+    from futuresfund.book import load
+    from futuresfund.contracts import root_of
+    from futuresfund.live_trading import _slots
+
+    try:
+        return root_of(str(signal.get("instrument") or "")) in {slot.get("root") for slot in _slots(load())}
+    except ValueError:
+        return False
+
+
+def _later(name: str, work, what: str, *, first: bool = False) -> dict:
+    """Put work on a lane. first goes before what is already waiting there; works of one kind keep their order."""
+    _lane(name).put((0 if first else 1, next(_NUMBER), work))
     return {"ok": True, "queued": True, "sent": False, "reason": f"{what} after answering TradingView."}
 
 
@@ -1396,10 +1575,14 @@ class BarsImport(BaseModel):
 
 
 @app.post("/api/bars/import")
-def bars_import(row: BarsImport):
-    """TradingView's own 1 minute bars (Export chart data…) replace the minutes filled from Yahoo (owner, 2026-12-11)."""
+def bars_import(row: BarsImport, request: Request):
+    """TradingView's own 1 minute bars (Export chart data…) replace the minutes filled from Yahoo (owner, 2026-12-11).
+
+    A false candle here can cause a real trade, and the public address asks nobody for a password."""
     from futuresfund import tv_bars
 
+    if _from_outside(request):
+        raise HTTPException(status_code=403, detail="Load a chart export on the computer the desk runs on.")
     try:
         return tv_bars.import_bars(row.root, row.text)
     except ValueError as exc:
@@ -1421,11 +1604,21 @@ class TrackedAccount(BaseModel):
     fee_micro: float | None = None
 
 
+def _keep_the_accounts_fees(account: str, request: Request) -> None:
+    """The fees of the account the desk trades count against the most it may lose in a day."""
+    from futuresfund import account_trader
+    from futuresfund.book import load
+
+    if _from_outside(request) and " ".join(account.split()).lower() == account_trader.row_of(load())["account"].lower():
+        raise HTTPException(status_code=403, detail="The desk trades this account. Change its fees on the computer the desk runs on.")
+
+
 @app.post("/api/script-trades/accounts")
-def script_trades_add_account(row: TrackedAccount):
+def script_trades_add_account(row: TrackedAccount, request: Request):
     """Track an account's script trades on the Live trades page. Nothing is sent to the account."""
     from futuresfund import script_trades
 
+    _keep_the_accounts_fees(row.account, request)
     try:
         saved = script_trades.add_account(row.account, row.balance, row.scripts, row.fee, row.fee_micro)
     except ValueError as exc:
@@ -1461,9 +1654,10 @@ def script_trades_remove_chart(root: str):
 
 
 @app.post("/api/script-trades/accounts/{account}/remove")
-def script_trades_remove_account(account: str):
+def script_trades_remove_account(account: str, request: Request):
     from futuresfund import script_trades
 
+    _keep_the_accounts_fees(account, request)
     if not script_trades.remove_account(account):
         raise HTTPException(status_code=404, detail="That account is not tracked.")
     return {"removed": account, "view": script_trades.view()}
@@ -1615,13 +1809,9 @@ def _strategy_facts(view: dict) -> str:
         ]
     if not rows:
         return "No rule has cleared the Apex trailing drawdown yet. Nothing is up for discussion."
-    lines = []
-    if view.get("positions"):
-        from futuresfund.book import open_trade_brief
+    from futuresfund.book import open_trade_brief
 
-        lines.append(open_trade_brief(view))
-    else:
-        lines.append("No trade is open. These are backtests, not live positions.")
+    lines = [open_trade_brief(view), "These are backtests, not live positions."]
     for number, item in enumerate(rows, start=1):
         backtest = item.get("backtest") or {}
         lines.append(
@@ -1743,6 +1933,9 @@ def _warm_candidates() -> None:
 
 @app.on_event("startup")
 def _startup():
+    # The research threads keep Python busy, and each file look of a request waited for a turn of every one of them. With
+    # turns of 1 ms in place of 5 a small request takes 0.08 s, not 0.34; the busy threads lose a tenth (2026-12-24).
+    sys.setswitchinterval(0.001)
     from futuresfund.crew import get_crew
     from futuresfund.engine_workers import start_engines
     from futuresfund.learn import load_hold
@@ -1809,6 +2002,9 @@ def _startup():
 
     start_trading_engines()
     resume(board)
+    from futuresfund import account_trader
+
+    account_trader.supervise(board)
 
     def _boot():
         from futuresfund.discuss import load_chart_file

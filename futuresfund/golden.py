@@ -18,6 +18,8 @@ import threading
 import time
 from pathlib import Path
 
+from futuresfund.safe_write import write_text
+
 CONFIRM_SHARE = 0.95
 CONFIRM_TRADES = 20
 _LOCK = threading.Lock()
@@ -45,9 +47,7 @@ def _load() -> dict:
 def _write(data: dict) -> None:
     path = _ledger()
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    temp.replace(path)
+    write_text(path, json.dumps(data, indent=2), swap_only=True)
 
 
 def rows() -> dict:
@@ -90,7 +90,7 @@ def enter(pine: str, export_name: str, export_text: str, idea: str, *, wait: boo
     folder = _home() / key
     folder.mkdir(parents=True, exist_ok=True)
     export = folder / name
-    export.write_text(export_text, encoding="utf-8")
+    write_text(export, export_text)
     trades = load_tv_trades(export)
     if not trades:
         raise ValueError("The export has no closed trades.")

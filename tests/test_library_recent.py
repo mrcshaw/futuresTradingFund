@@ -1,5 +1,7 @@
 """The recent market check of the library (owner, 2026-12-16): each row run again on the last 30 and 90 days."""
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from futuresfund import library
@@ -37,19 +39,20 @@ class RecentOnRowsTest(unittest.TestCase):
             runs.append(sessions)
             return {"net_profit": -100.0 if sessions < 30 else 400.0, "max_drawdown": 50.0, "trades": 3, "win_rate": 33.3}
 
-        saved = {}
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        saved = Path(folder.name) / "library_recent.json"
         with mock.patch.object(library, "_shelves", return_value=[{"contract": "NQ1!"}]), \
              mock.patch.object(library, "search_library", return_value=rows), \
              mock.patch.object(library, "library_script", return_value={"pine": "strategy('x')"}), \
              mock.patch.object(library, "recent_results", return_value={}), \
              mock.patch("futuresfund.research_bars.research_series", return_value=[{"t": 1}]), \
              mock.patch("futuresfund.backtrader_engine.run_script", side_effect=fake_run), \
-             mock.patch.object(library, "_recent_path") as path:
-            path.return_value.with_suffix.return_value.write_text.side_effect = lambda text, encoding=None: saved.setdefault("text", text)
+             mock.patch.object(library, "_recent_path", return_value=saved):
             counts = library.recheck_recent()
         self.assertEqual(len(runs), 2)
         self.assertEqual(counts["Slipping"], 1)
-        self.assertIn('"verdict": "Slipping"', saved["text"])
+        self.assertIn('"verdict": "Slipping"', saved.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

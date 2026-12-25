@@ -3,9 +3,9 @@
 The team is trained on strategies this desk has already backtested. It is not trained on
 the scripts it wrote. Each chart has its own strategy developer, and those developers are
 the only ones who write a new Pine script. Every new script is written into the desk's
-template (creation_template): since 2026-12-18 a one-shot 2-to-1 window strategy
-(creation_focus), before that an opening-range strategy and, first, a delta volume
-breakout (delta_core.py). The live developer prompt is creation_template.fill_prompt;
+template: since 2026-12-25 two to four setups in one script (setup_template, whose
+fill_prompt is the live developer prompt), before that one signal in two windows, an
+opening-range strategy and, first, a delta volume breakout (delta_core.py);
 prompt_for below is the old whole-script prompt, kept for its tests. It waits in draftStrategies while
 engine 4 develops it on the last year of that instrument's chart. It enters
 createdStrategies only after one run clears the acceptance; a draft that never does is kept
@@ -40,6 +40,7 @@ CREATION_TESTER = "Creation tester"
 LESSON_WRITER = "Lesson writer"
 # The creation engine's slot: engine 4 (roster.CREATION_ENGINE_ID), between GC 5m (3) and GC 15m (5).
 from futuresfund.roster import CREATION_ENGINE_ID as _CREATION_ID  # noqa: E402
+from futuresfund.safe_write import write_text
 
 CREATION_ENGINE = _CREATION_ID - 1
 # Different results engine 4 gets on one draft. Its own number, so a longer year search on the charts
@@ -52,8 +53,12 @@ REVISIONS_PATH = NOTES / "creation_revisions.json"   # drafts the loss review se
 _LIBRARY_SEEN: set[str] = set()
 CONFIRM_CHARTS = ("15m",)
 MAX_SENT_BACK = 3
-QUEUE_LIMIT = 20               # drafts waiting for engine 4 before the writers pause
+# Drafts waiting or being tested before the writers stop. They start again only when every one is tested (owner,
+# 2026-12-24: 2,037 had piled up; "don't allow the drafts to accumulate ... bring them to zero then start again").
+QUEUE_LIMIT = 10
 _create_lock = threading.Lock()
+_drain_lock = threading.Lock()
+_draining = False
 CARDS_PATH = NOTES / "strategy_cards.json"
 LESSONS_PATH = NOTES / "creation_lessons.json"
 SEEN_PATH = NOTES / "creation_sources.json"
@@ -125,7 +130,7 @@ def saved_cards(path: Path | None = None) -> list[dict]:
 def write_cards(cards: list[dict], path: Path | None = None) -> Path:
     target = path or CARDS_PATH
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps({"cards": cards}, indent=2), encoding="utf-8")
+    write_text(target, json.dumps({"cards": cards}, indent=2))
     return target
 
 
@@ -2007,7 +2012,7 @@ def record_lesson(entry: dict, path: Path | None = None) -> None:
         rows.append(entry)
         target.parent.mkdir(parents=True, exist_ok=True)
         # A dict, not a bare list: every reader of researchNotes/*.json expects a dict at the top.
-        target.write_text(json.dumps({"kind": "creation_lessons", "lessons": rows[-200:]}, indent=1, default=str), encoding="utf-8")
+        write_text(target, json.dumps({"kind": "creation_lessons", "lessons": rows[-200:]}, indent=1, default=str))
 
 
 def _read_lessons(path: Path | None = None) -> list[dict]:
@@ -2088,14 +2093,14 @@ def enqueue_script(name: str, path: Path | None = None, target: dict | None = No
         else:
             rows.append(name)
         queue_file.parent.mkdir(parents=True, exist_ok=True)
-        queue_file.write_text(json.dumps({"kind": "creation_queue", "scripts": rows}, indent=1), encoding="utf-8")
+        write_text(queue_file, json.dumps({"kind": "creation_queue", "scripts": rows}, indent=1))
         if target:
             kept = _read_targets()
             kept[name] = {"root": str(target.get("root") or "ES").upper(), "timeframe": str(target.get("timeframe") or CREATION_CHART)}
             if target.get("revision_of"):
                 kept[name]["revision_of"] = str(target["revision_of"])
             TARGETS_PATH.parent.mkdir(parents=True, exist_ok=True)
-            TARGETS_PATH.write_text(json.dumps(kept, indent=1), encoding="utf-8")
+            write_text(TARGETS_PATH, json.dumps(kept, indent=1))
 
 
 def _read_targets() -> dict:
@@ -2125,17 +2130,6 @@ def target_for(name: str) -> tuple[str, str]:
 
 # ----- the loss review (owner, 2026-12-07): where a draft's losses sit, and one revision that answers it
 
-def loss_findings(trials, timeframe: str) -> list[dict]:
-    """The loss review of a draft's best run: the market states its losses sit in (loss_review.findings)."""
-    from futuresfund import loss_review
-    from futuresfund.objective import research_rank
-
-    rows = [row for row in trials or () if isinstance(row, dict) and row.get("states")]
-    if not rows:
-        return []
-    return loss_review.findings(max(rows, key=research_rank).get("states"), timeframe)
-
-
 def is_revision(name: str) -> bool:
     return bool((_read_targets().get(name) or {}).get("revision_of"))
 
@@ -2149,18 +2143,16 @@ def _read_revisions() -> list[dict]:
     return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
 
 
-def request_revision(name: str, root: str, timeframe: str, found: list[dict], result: str, fill: str) -> bool:
-    """Send a tested draft back to its chart's developer with the loss review. A revision is never revised again."""
-    from futuresfund import loss_review
-
-    if not found or not fill or is_revision(name):
+def request_revision(name: str, root: str, timeframe: str, review: list[str], result: str, fill: str) -> bool:
+    """Send a tested draft back to its chart's developer with the lines of its review. A revision is never revised again."""
+    if not review or not fill or is_revision(name):
         return False
     with _create_lock:
         rows = [row for row in _read_revisions() if row.get("name") != name]
         rows.append({"name": name, "root": str(root).upper(), "timeframe": timeframe, "result": result,
-                     "findings": loss_review.lines(found), "fill": fill, "time": _now()})
+                     "findings": review, "fill": fill, "time": _now()})
         REVISIONS_PATH.parent.mkdir(parents=True, exist_ok=True)
-        REVISIONS_PATH.write_text(json.dumps({"kind": "creation_revisions", "revisions": rows[-50:]}, indent=1), encoding="utf-8")
+        write_text(REVISIONS_PATH, json.dumps({"kind": "creation_revisions", "revisions": rows[-50:]}, indent=1))
     return True
 
 
@@ -2171,7 +2163,7 @@ def take_revision(timeframe: str) -> dict | None:
         for index, row in enumerate(rows):
             if str(row.get("timeframe")) == str(timeframe):
                 rows.pop(index)
-                REVISIONS_PATH.write_text(json.dumps({"kind": "creation_revisions", "revisions": rows}, indent=1), encoding="utf-8")
+                write_text(REVISIONS_PATH, json.dumps({"kind": "creation_revisions", "revisions": rows}, indent=1))
                 return row
     return None
 
@@ -2184,40 +2176,86 @@ def review_lessons(root: str, timeframe: str, limit: int = 3) -> list[dict]:
 
 
 def _review_draft(board, name: str, root: str, timeframe: str, label: str, trials, source: str, passed: bool = False) -> tuple[list[str], bool]:
-    """Ask where the draft's losses sit, post it, and send a draft that can be answered back for one revision.
+    """Say what the draft's best run lacked, post it, and send a draft that can be answered back for one revision.
 
-    Returns the review's lines and whether a revision was asked for. A draft is sent back when its best run made
-    money, or would have without the trades in the first finding's state. A draft that cleared the acceptance
-    (passed) keeps its review and is not sent back.
+    First too few trades and the setups that lost (loss_review.setup_lines), then the market states its losses sit in, as
+    long as a guard for one leaves enough trades. Returns the lines and whether a revision was asked for. A draft goes back
+    when its best run made money, or would have without its losing setups or without the first state's trades. A draft that
+    cleared the acceptance (passed) keeps its review and is not sent back.
     """
     from futuresfund import creation_template, loss_review
-    from futuresfund.objective import research_rank
+    from futuresfund.objective import research_rank, stage_bars
 
-    found = loss_findings(trials, timeframe)
-    if not found:
+    rows = [row for row in trials or () if isinstance(row, dict) and (row.get("states") or row.get("setups"))]
+    if not rows:
         return [], False
-    shown = loss_review.lines(found)
-    board.post(LESSON_WRITER, f"Loss review of {name} on the {root} {label} chart. " + " ".join(shown), kind="report", channel=LESSON_WRITER)
-    rows = [row for row in trials or () if isinstance(row, dict) and row.get("states")]
-    best = max(rows, key=research_rank) if rows else {}
+    best = max(rows, key=research_rank)
+    need, trades, setups = int(stage_bars(None)["min_trades"]), int(best.get("trades") or 0), best.get("setups") or {}
+    found = loss_review.affordable(loss_review.findings(best.get("states"), timeframe), need)
+    shown = (loss_review.setup_lines(setups, trades, need) + loss_review.lines(found))[:3]
+    if not shown:
+        return [], False
+    board.post(LESSON_WRITER, f"Review of {name} on the {root} {label} chart. " + " ".join(shown), kind="report", channel=LESSON_WRITER)
     try:
         profit = float(best.get("net_profit") or 0)
     except (TypeError, ValueError):
         profit = 0.0
-    if passed or (profit <= 0 and found[0]["without"] <= 0):
+    could = sum(cell[0] for cell in setups.values() if cell[0] > 0) if len(setups) > 1 else 0.0
+    if passed or max(profit, could, found[0]["without"] if found else 0.0) <= 0:
         return shown, False
-    result = (f"${profit:,.0f} profit, ${float(best.get('max_drawdown') or 0):,.0f} drawdown, {best.get('trades')} trades, "
+    result = (f"${profit:,.0f} profit, ${float(best.get('max_drawdown') or 0):,.0f} drawdown, {trades} trades, "
               f"{best.get('win_rate')}% won on the last year of the {root} {label} chart. It did not clear the acceptance.")
-    asked = request_revision(name, root, timeframe, found, result, creation_template.fill_of(source))
+    if setups:
+        result += " By setup: " + "; ".join(f"{key} ${cell[0]:,.0f} in {cell[1]} trades" for key, cell in setups.items()) + "."
+    asked = request_revision(name, root, timeframe, shown, result, creation_template.fill_of(source))
     if asked:
         board.post(
             LESSON_WRITER,
-            f"{name} goes back to the {label} strategy developer once, to add a guard for the first finding. "
-            "Engine 4 tests the revision next.",
+            f"{name} goes back to the {label} strategy developer once, with this review. Engine 4 tests the revision next.",
             kind="log",
             channel=LESSON_WRITER,
         )
     return shown, asked
+
+
+def drafts_waiting() -> int:
+    """Drafts not finished yet: the ones queued and the ones an engine is testing now."""
+    from futuresfund.learn import _developing_now
+
+    return len(_read_queue()) + len(_developing_now())
+
+
+def writers_may_write() -> bool:
+    """False from the moment QUEUE_LIMIT drafts are unfinished until none is left. Every writer reads the same answer."""
+    global _draining
+    waiting = drafts_waiting()
+    with _drain_lock:
+        if waiting >= QUEUE_LIMIT:
+            _draining = True
+        elif waiting == 0:
+            _draining = False
+        return not _draining
+
+
+def recover_drafts() -> list[str]:
+    """Queue every draft in the folder that the queue does not hold, ahead of the others.
+
+    A draft leaves the queue when its test starts, so one being tested when the desk stopped was lost (39 were, by
+    2026-12-24). Called once when research starts, before any engine or writer runs.
+    """
+    if not DRAFTS.is_dir():
+        return []
+    queued = set(_read_queue())
+    lost = sorted(path.name for path in DRAFTS.iterdir() if path.is_file() and path.suffix == ".pine" and path.name not in queued)
+    for name in reversed(lost):
+        enqueue_script(name, front=True)
+    return lost
+
+
+def _put_back(name: str) -> None:
+    """A draft whose test was cut off by a stop goes back to the front of the queue."""
+    if (DRAFTS / name).is_file() and name not in _read_queue():
+        enqueue_script(name, front=True)
 
 
 def take_queued_script(path: Path | None = None) -> str:
@@ -2229,12 +2267,13 @@ def take_queued_script(path: Path | None = None) -> str:
             return ""
         name = rows.pop(0)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps({"kind": "creation_queue", "scripts": rows}, indent=1), encoding="utf-8")
+        write_text(target, json.dumps({"kind": "creation_queue", "scripts": rows}, indent=1))
         return name
 
 
 def run_chart_creation(board, pause, desk: dict) -> None:
     """Write new scripts from scratch the whole time research is running."""
+    from futuresfund import older_years
     from futuresfund.learn import _sleep, _wait
 
     developer = desk["strategy_developer"]
@@ -2259,35 +2298,37 @@ def run_chart_creation(board, pause, desk: dict) -> None:
                 return
             continue
         revise = take_revision(str(desk.get("timeframe") or CREATION_CHART))
+        if revise and not older_years.can_file(revise["root"], str(desk.get("timeframe") or CREATION_CHART)):
+            continue   # nothing on this instrument can be filed yet, so the draft is not worth another test
         if revise:
-            # The loss review sent a tested draft back: its developer adds the guard, and engine 4 tests it next.
+            # The review sent a tested draft back: its developer answers it, and engine 4 tests the draft next.
             board.set_status(developer, "working")
-            board.set_task(developer, f"Revising {revise['name']} after its loss review", working=True)
+            board.set_task(developer, f"Revising {revise['name']} after its review", working=True)
             board.post(
                 developer,
                 f"Revising {revise['name']} for {revise['root']}: " + " ".join((revise.get("findings") or [])[:1]),
                 kind="log",
                 channel=developer,
             )
-            outcome = handoff(board, [], "a loss review", desk, target=revise["root"], revise=revise)
+            outcome = handoff(board, [], "a review", desk, target=revise["root"], revise=revise)
             if board.cancel.is_set() or outcome == "stopped":
                 return
             continue
-        waiting = len(_read_queue())
-        if waiting >= QUEUE_LIMIT:
-            # Engine 4 tests one draft at a time; writing more only lengthens the wait (owner, 2026-12-07: 2,179
-            # drafts were queued and none had been tested in days).
+        if not writers_may_write():
+            # Writing more only lengthens the wait (owner, 2026-12-07: 2,179 drafts were queued and none had been
+            # tested in days), so the writers wait until the engines have tested every one.
+            waiting = drafts_waiting()
             if not announced:
                 board.post(
                     developer,
-                    f"{waiting:,} drafts are waiting for engine 4, so the {label} strategy developer stops writing until "
-                    f"fewer than {QUEUE_LIMIT} wait.",
+                    f"{waiting:,} drafts are not tested yet, so the {label} strategy developer stops writing until "
+                    "every one is.",
                     kind="log",
                     channel=developer,
                 )
                 announced = True
-            board.set_activity(developer, f"Waiting: {waiting:,} drafts are queued for engine 4.")
-            if not _sleep(board, pause, 60):
+            board.set_activity(developer, f"Waiting: {waiting:,} drafts are still to be tested.")
+            if not _sleep(board, pause, 15):
                 return
             continue
         announced = False
@@ -2324,16 +2365,37 @@ def run_chart_creation(board, pause, desk: dict) -> None:
             return
 
 
+WRITE_ROUNDS = 3
+
+
+def _trial(board, source: str, root: str, timeframe: str, fill: str) -> tuple[list[str], list[str]]:
+    """One run of a new script on the last year, as written (setup_template.trial_problems). Nothing to say when the chart
+    has no bars here or the engine could not take the run: engine 4 tests the draft either way."""
+    from futuresfund import setup_template
+    from futuresfund.backtrader_engine import run_script
+    from futuresfund.research_bars import research_series
+
+    try:
+        bars = research_series(root, timeframe)
+        if len(bars or []) < 50:
+            return [], []
+        measured = run_script(prepare_backtest(source, root), bars, timeframe, None, board.cancel, root, "new script check") or {}
+    except Exception:   # the trial is extra: a draft is never lost to it
+        return [], []
+    if measured.get("stopped") or measured.get("blocked"):
+        return [], []
+    return setup_template.trial_problems(measured, fill)
+
+
 def handoff(board, cards: list[dict], source_name: str, desk: dict, library_note: str = "", target: str | None = None,
             revise: dict | None = None) -> str:
-    """Write one script of the developers' focus (creation_focus: a one-shot 2-to-1 window strategy since 2026-12-18, an
-    opening-range strategy before that) for one instrument and queue it for engine 4.
+    """Write one script of several setups (setup_template, 2026-12-25) for one instrument and queue it for engine 4.
 
     The chart engines study it only after one of engine 4's runs clears the acceptance. With revise (a draft the
-    loss review sent back), the developer adds the guard to that draft's own part and the revision goes to the
+    review sent back), the developer answers the review in that draft's own part and the revision goes to the
     front of engine 4's queue.
     """
-    from futuresfund.creation_focus import CORE_NAMES, CORE_TEXT, LABEL, has_core
+    from futuresfund.creation_focus import has_core
     from futuresfund.instrument_round import next_root, touch
     from futuresfund.learn import file_indicators, pine_facts
 
@@ -2345,26 +2407,29 @@ def handoff(board, cards: list[dict], source_name: str, desk: dict, library_note
     root = (target or next_root(timeframe, stamp=False)).upper()
     # The developer fills in the desk's template from the strategy library's scripts (owner, 2026-12-04):
     # the version line, strategy(), the stop, the session, and the entries and exits are the desk's.
-    # A reply that cannot be used is sent back once with the reason before it counts as sent back.
-    from futuresfund import creation_template
+    # A reply that cannot be used, or a setup that hardly trades on the last year, goes back with the reason, WRITE_ROUNDS
+    # replies in all.
+    from futuresfund import setup_template
     from futuresfund.research_rules import chart_root
 
-    examples = [] if revise else creation_template.library_examples(root)
+    example = None if revise else setup_template.library_example(root)
+    kinds = None if revise else setup_template.next_kinds(root)
     reviews = [] if revise else review_lessons(root, timeframe)
     problems_text, previous, atr_note, source, problems = "", "", "", "", []
-    for _round in range(2):
+    usable = ""   # a script that runs, kept while its writer looks again at a setup that hardly traded
+    for _round in range(WRITE_ROUNDS):
         reply = _ask(
             board,
             developer,
-            (f"Revising {revise['name']} for {root} on the {label} chart after its loss review" if revise else
-             f"Filling in the template with {LABEL} for {root} on the {label} chart")
-            + (" (second try)" if problems_text else ""),
-            creation_template.fill_prompt(root, label, examples=examples, problems=problems_text, previous=previous,
-                                          reviews=reviews, revise=revise, timeframe=timeframe),
+            (f"Revising {revise['name']} for {root} on the {label} chart after its review" if revise else
+             f"Writing {setup_template.LABEL} for {root} on the {label} chart")
+            + (f" (try {_round + 1})" if problems_text else ""),
+            setup_template.fill_prompt(root, label, kinds=kinds, example=example, problems=problems_text, previous=previous,
+                                       reviews=reviews, revise=revise),
         )
         if board.cancel.is_set():
             return "stopped"
-        built = creation_template.build(reply, root, label)
+        built = setup_template.build(reply, root, label)
         previous = built["fill"]
         problems = list(built["problems"])
         source = ""
@@ -2375,15 +2440,21 @@ def handoff(board, cards: list[dict], source_name: str, desk: dict, library_note
                 # Checked on the chart it is written for: a micro's $10 stop is one micro's tick, not the full size's.
                 problems = pine_problems(source)
             if not problems and not has_core(source):
-                # The template writes the window block, so a built script lacks it only when the fill broke it.
-                problems = [
-                    "The desk's window block is missing from the built script (the inputs w1_start, w1_minutes, w2_start, "
-                    "w2_minutes, flat_at, stop_dollars, w2_stop_dollars and target_mult, and the W1 and W1R entries). "
-                    f"It is not {LABEL}; every new script keeps {CORE_TEXT}. {CORE_NAMES} Reply with YOUR PART only."
-                ]
+                # The template writes the windows and the orders, so a built script lacks them only when the fill broke it.
+                problems = ["The desk's windows or orders are missing from the built script. Reply with YOUR PART only: the setups, "
+                            "without any of the template's lines."]
+        again: list[str] = []
         if not problems:
-            break
-        problems_text = " ".join(problems)
+            problems, again = _trial(board, source, root, timeframe, built["fill"])
+        if board.cancel.is_set():
+            return "stopped"
+        if not problems:
+            usable = source
+            if not again:
+                break
+        problems_text = " ".join(problems or again)
+    if usable:
+        source, problems = usable, []
     title = _title_from(source) if source else "No script"
     if problems:
         board.post(
@@ -2426,7 +2497,7 @@ def handoff(board, cards: list[dict], source_name: str, desk: dict, library_note
     used = indicator_names(source)
     file_indicators(board, name, source, developer)
     verdict = (
-        (f"Queued {name} for engine 4, next in line. It is {revise['name']} revised after its loss review. " if revise else
+        (f"Queued {name} for engine 4, next in line. It is {revise['name']} revised after its review. " if revise else
          f"Queued {name} for engine 4. ") +
         f"The {label} strategy developer wrote it for {root} and saved it in draftStrategies. "
         f"Engine 4 develops it on the last year of the {root} {label} chart. "
@@ -2468,22 +2539,30 @@ def run_creation(board, pause) -> None:
         thread.join()
 
 
-def develop_one(board, pause) -> str:
-    """Develop the next queued script on engine 4. The chart engines file a result that clears the library acceptance."""
+def develop_one(board, pause, slot: int = CREATION_ENGINE) -> str:
+    """Develop the next queued script on this engine: engine 4, or a chart engine, which takes a draft before any other
+    script. Its backtests get the next free worker. The chart engines file a result that clears the library acceptance."""
     name = take_queued_script()
     if not name:
-        board.set_task(CREATION_TESTER, "Waiting for the next script to develop on engine 4", working=True)
+        if slot == CREATION_ENGINE:
+            board.set_task(CREATION_TESTER, "Waiting for the next script to develop on engine 4", working=True)
         return "waiting"
+    from futuresfund.engine_workers import put_first
     from futuresfund.learn import clear_developing, mark_developing
 
     mark_developing(name)
+    put_first(slot)
     try:
-        return _develop_queued(board, pause, name)
+        outcome = _develop_queued(board, pause, name, slot)
+        if outcome == "stopped" or board.cancel.is_set():
+            _put_back(name)
+        return outcome
     finally:
+        put_first(slot, False)
         clear_developing(name)
 
 
-def _develop_queued(board, pause, name: str) -> str:
+def _develop_queued(board, pause, name: str, slot: int = CREATION_ENGINE) -> str:
     """Develop one draft on the last year of the instrument and chart it was written for.
 
     The caller keeps the charts off this file until this returns. A draft with one run that
@@ -2518,7 +2597,7 @@ def _develop_queued(board, pause, name: str) -> str:
     prepared = promote_fixed_pivots(promote_fixed_exits(source))
     promoted = prepare_backtest(prepared, root)
     if promoted != source:
-        path.write_text(promoted, encoding="utf-8")
+        write_text(path, promoted)
         if promote_fixed_pivots(source) != source:
             board.post(
                 CREATION_TESTER,
@@ -2542,15 +2621,15 @@ def _develop_queued(board, pause, name: str) -> str:
     facts = pine_facts(source) if source else {"title": path.stem, "inputs": [], "named": {}}
     frames = _load_frames(root)
     board.set_status(CREATION_TESTER, "working")
-    board.set_task(CREATION_TESTER, f"Developing {name} on the {root} {label} chart on engine 4", working=True)
+    board.set_task(CREATION_TESTER, f"Developing {name} on the {root} {label} chart on engine {slot + 1}", working=True)
     board.post(
         CREATION_TESTER,
-        f"Engine 4 is developing {name} on the last year of the {root} {label} chart. It stays in {path.parent.name} "
+        f"Engine {slot + 1} is developing {name} on the last year of the {root} {label} chart. It stays in {path.parent.name} "
         "until one run clears the acceptance. Then it moves to createdStrategies and the chart engines test it on every instrument.",
         kind="report",
         channel=CREATION_TESTER,
     )
-    execute = _engine_execute(source, frames, facts, board, root, CREATION_TESTER, timeframe, CREATION_ENGINE)
+    execute = _engine_execute(source, frames, facts, board, root, CREATION_TESTER, timeframe, slot)
     try:
         trials = _search(
             _with_contract_point(_pine_params(facts), root),
@@ -2566,11 +2645,11 @@ def _develop_queued(board, pause, name: str) -> str:
             developer=CREATION_TESTER,
             researcher=STRATEGY_DEVELOPER,
             accept=passes_acceptance,
-            slot=CREATION_ENGINE,
+            slot=slot,
         )
     finally:
-        finish_study(CREATION_ENGINE)
-    stopped = _compile_stop(board, trials, path, source)
+        finish_study(slot)
+    stopped = _compile_stop(board, trials, path, source, slot)
     if stopped:
         return stopped
     if board.cancel.is_set():
@@ -2613,7 +2692,7 @@ def _develop_queued(board, pause, name: str) -> str:
         board.post(CREATION_TESTER, f"{name}: {verdict}", kind="report", channel=CREATION_TESTER)
         return "unproven"
     if getattr(trials, "skipped", False):
-        verdict = f"{name} was skipped on engine 4 before a run cleared the acceptance. It was kept in unprovenStrategies."
+        verdict = f"{name} was skipped on engine {slot + 1} before a run cleared the acceptance. It was kept in unprovenStrategies."
         if _in_drafts(path):
             set_unproven(path, verdict)
         record_lesson({**lesson, "verdict": verdict})
@@ -2666,7 +2745,7 @@ def _develop_queued(board, pause, name: str) -> str:
     return "studied" if proved else "unproven"
 
 
-def _compile_stop(board, trials, path: Path, source: str) -> str | None:
+def _compile_stop(board, trials, path: Path, source: str, slot: int = CREATION_ENGINE) -> str | None:
     """A compile failure goes to the developer. An engine fault goes to the systems administrator."""
     if not trials:
         return None
@@ -2688,15 +2767,17 @@ def _compile_stop(board, trials, path: Path, source: str) -> str | None:
     if last.get("engine_fault"):
         from futuresfund.learn import _tell_administrator
 
-        _tell_administrator(board, CREATION_ENGINE, path, str(last.get("error") or "The backtest did not finish."))
+        _tell_administrator(board, slot, path, str(last.get("error") or "The backtest did not finish."))
         return "engine"
     return None
 
 
 def run_creation_engine(board, pause) -> None:
-    """Keep engine 4 developing a new script whenever research is running, and studying the learning folder when none is queued."""
+    """Keep engine 4 developing new scripts whenever research is running. With none queued it waits for the next one: the
+    learning folder's scripts are the chart engines' work, and they run on what the new scripts leave free (owner,
+    2026-12-24). While new scripts are held, or after a Restart, it studies the learning folder."""
     from futuresfund.backtrader_engine import clear_restart, clear_skip, restarted
-    from futuresfund.learn import _sleep, _wait, engine4_should_study_learning, study_learning_on_engine_4
+    from futuresfund.learn import _repair_jobs, _sleep, _wait, engine4_should_study_learning, study_learning_on_engine_4
 
     announced = False
     waiting_repair = False
@@ -2706,7 +2787,8 @@ def run_creation_engine(board, pause) -> None:
         if outcome == "repairing":
             waiting_repair = True
             return
-        if not waiting_repair:
+        # A draft a chart engine sent for a repair comes back through engine 4 too.
+        if not waiting_repair and not _repair_jobs(CREATION_TESTER, CREATION_ENGINE):
             return
         from futuresfund.learn import pickup_validated
 
@@ -2745,13 +2827,10 @@ def run_creation_engine(board, pause) -> None:
             continue
         announced = False
         outcome = develop_one(board, pause)
-        # No new script is queued, so engine 4 takes a learning script instead of sitting idle.
-        if outcome == "waiting":
-            outcome = study_learning_on_engine_4(board, pause)
         _after(outcome)
         if outcome == "stopped" or board.cancel.is_set():
             return
-        if outcome == "none" and not _sleep(board, pause, 2):
+        if outcome == "waiting" and not _sleep(board, pause, 5):
             return
 
 
@@ -2816,7 +2895,7 @@ def promote(board, name: str, source: str, params: dict, folder: Path | None = N
     if not filename.startswith(_CREATED):
         filename = f"{_CREATED}{Path(filename).stem}.pine"
     target = folder / filename
-    target.write_text(tuned if tuned.endswith("\n") else tuned + "\n", encoding="utf-8")
+    write_text(target, tuned if tuned.endswith("\n") else tuned + "\n")
     if board is not None:
         from futuresfund.roster import CHART_DESKS
 
@@ -2898,7 +2977,7 @@ def _remember_source(name: str) -> None:
     seen = _seen_sources()
     seen.add(name)
     NOTES.mkdir(parents=True, exist_ok=True)
-    SEEN_PATH.write_text(json.dumps({"seen": sorted(seen)}, indent=2), encoding="utf-8")
+    write_text(SEEN_PATH, json.dumps({"seen": sorted(seen)}, indent=2))
 
 
 def _store_created(title: str, source: str) -> str:
@@ -2906,7 +2985,7 @@ def _store_created(title: str, source: str) -> str:
     DRAFTS.mkdir(parents=True, exist_ok=True)
     name = script_name(title)
     text = source if source.endswith("\n") else source + "\n"
-    (DRAFTS / name).write_text(text, encoding="utf-8")
+    write_text(DRAFTS / name, text)
     return name
 
 
@@ -2952,7 +3031,7 @@ def _set_chart_record_aside(path: Path, root: str, timeframe: str) -> None:
         notes["creation"] = {"root": root, "timeframe": timeframe, "trials": chart.get("trials") or [], "best": chart.get("best") or {}}
         notes["trials"] = [row for row in (notes.get("trials") or []) if not (isinstance(row, dict) and row.get("instrument") == root and row.get("timeframe") == timeframe)]
         learn.NOTES.mkdir(parents=True, exist_ok=True)
-        (learn.NOTES / f"{path.stem.replace(' ', '_')}.json").write_text(json.dumps(notes, default=str), encoding="utf-8")
+        write_text(learn.NOTES / f"{path.stem.replace(' ', '_')}.json", json.dumps(notes, default=str))
 
 
 def _promote_draft(path: Path) -> Path:

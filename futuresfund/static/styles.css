@@ -544,12 +544,8 @@ button.chart-tab-close {
 .active-card.executing { border-left: 3px solid var(--green); padding-left: 10px; }
 .active-card .exec-status { margin: 0; font-size: 13px; color: var(--muted); }
 .active-card .exec-status strong { color: var(--text, inherit); }
-.active-card input[data-order] { width: 110px; }
 .active-controls { display: flex; gap: 12px; align-items: center; }
 .mode-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-#trading-mode button { border: 0; border-radius: 0; background: transparent; padding: 6px 14px; color: var(--muted); box-shadow: none; }
-#trading-mode button.on[data-mode="paper"] { background: var(--text); color: var(--bg); font-weight: 600; }
-#trading-mode button.on[data-mode="live"] { background: var(--red); color: #fff; font-weight: 600; }
 .desk-bar {
   display: flex;
   flex-direction: column;
@@ -1423,3 +1419,48 @@ ul.gap-scripts li {
 
 /* Total funds under management: five figures in one card (owner, 2026-12-16). */
 .account-figures.funds-figures { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+/* Trade an account: one switch (owner, 2026-12-24). The id is in every rule because the page's button rule outranks a class. */
+#account-trader .trader-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+#account-trader .mode-switch button { border: 0; border-radius: 0; background: transparent; padding: 8px 20px; color: var(--muted); box-shadow: none; }
+#account-trader .mode-switch #trader-off.on { background: var(--text); color: var(--bg); opacity: 1; }
+#account-trader .mode-switch #trader-on.on { background: var(--green); color: #06281a; opacity: 1; }
+#account-trader .trader-now { display: flex; gap: 10px; align-items: center; font-size: 16px; }
+#account-trader .alert-dot { display: inline-block; }
+#account-trader[data-level="ok"] .trader-now .alert-dot, #trader-checks [data-ok="yes"] .alert-dot { background: var(--green); }
+#account-trader[data-level="wait"] .trader-now .alert-dot, #trader-checks [data-ok="note"] .alert-dot { background: #f59e0b; }
+#account-trader[data-level="bad"] .trader-now .alert-dot, #trader-checks [data-ok="no"] .alert-dot { background: var(--red); }
+#account-trader .trader-alert { padding: 8px 10px; border: 1px solid #c4554a; border-radius: 8px; background: rgba(196, 85, 74, 0.18); color: #ffd0c8; }
+#account-trader .trader-up { color: var(--green); }
+#account-trader .trader-down { color: var(--red); }
+#account-trader .actions { margin: 10px 0; }
+#account-trader [hidden] { display: none; }
+#account-trader #trader-close { background: transparent; color: var(--red); border: 1px solid var(--red); box-shadow: none; }
+#account-trader fieldset { margin: 12px 0 8px; }
+#account-trader fieldset:disabled input, #account-trader fieldset:disabled select { opacity: 0.6; }
+#account-trader [name="kind"], #account-trader [name="account"] { width: 220px; }
+#account-trader #trader-take { margin-left: 8px; padding: 4px 10px; font-size: 12px; }
+#account-trader [name="strategy_id"] { width: 320px; max-width: 100%; }
+#account-trader [name="qty"], #account-trader [name="daily_loss"] { width: 130px; }
+#account-trader ul { margin: 8px 0; padding: 0; list-style: none; font-size: 13px; }
+#account-trader li { padding: 3px 0; }
+#account-trader li .alert-dot { margin-right: 8px; }
+#account-trader details { margin-top: 10px; }
+#account-trader summary { cursor: pointer; }
+#account-trader .table-scroll { overflow-x: auto; }
+#account-trader table { margin: 8px 0 0; }
+#account-trader th, #account-trader td { white-space: nowrap; }
+#account-trader th { cursor: pointer; user-select: none; }
+#account-trader th.sorted { color: var(--text); }
+#account-trader th.sorted[data-dir="asc"]::after { content: " \25B2"; font-size: 0.75em; }
+#account-trader th.sorted[data-dir="desc"]::after { content: " \25BC"; font-size: 0.75em; }
+/* On a phone the list of channels took 220 of its 390 points, and a page was read through a slot 59 points high. */
+@media (max-width: 640px) {
+  .app { display: block; overflow: auto; }
+  .rail { max-height: 150px; border-right: 0; border-bottom: 1px solid var(--line); }
+  main { overflow: visible; }
+  .top { grid-template-columns: minmax(0, 1fr); }
+  #account-trader fieldset, #account-trader .actions { flex-direction: column; align-items: stretch; }
+  #account-trader fieldset label, #account-trader fieldset [name] { width: 100%; min-width: 0; }
+  #account-trader .trades-totals { grid-template-columns: 1fr; }
+}

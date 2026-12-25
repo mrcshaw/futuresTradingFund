@@ -41,6 +41,8 @@ from email.utils import parseaddr
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from futuresfund.safe_write import write_text
+
 EMAIL_QUESTIONS = True        # the researchers' questions go to the owner by email (off: blocked scripts are parked the old way)
 INBOX_POLL_SECONDS = 120      # how often the Portfolio Manager reads the mailbox for answers
 SEND_GAP_SECONDS = 60         # at most one question email a minute; more waiting go out together as a digest
@@ -193,7 +195,7 @@ def _save(record: dict) -> None:
             return
         try:
             folder.mkdir(parents=True, exist_ok=True)
-            (folder / f"{record['qid']}.json").write_text(json.dumps(record, indent=1, ensure_ascii=False), encoding="utf-8")
+            write_text(folder / f"{record['qid']}.json", json.dumps(record, indent=1, ensure_ascii=False))
         except OSError:
             traceback.print_exc()
 
@@ -217,7 +219,7 @@ def _save_inbox_state(data: dict) -> None:
     try:
         folder.mkdir(parents=True, exist_ok=True)
         data["processed"] = list(data.get("processed") or [])[-500:]
-        (folder / "_inbox.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
+        write_text(folder / "_inbox.json", json.dumps(data, indent=1))
     except OSError:
         pass
 
@@ -456,7 +458,7 @@ def _move_to_awaiting(path: Path, record: dict) -> None:
         "",
         "Answer by email, or in the awaiting node on the Research workflow page.",
     ]
-    (folder / f"{target.stem}.question.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_text(folder / f"{target.stem}.question.txt", "\n".join(lines) + "\n")
     with _lock:
         _save(record)
 
@@ -1208,7 +1210,7 @@ def _store_owner_params(file: str, params: dict, qid: str) -> None:
         if not notes.get("file"):
             notes["file"] = path.name
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{path.stem.replace(' ', '_')}.json").write_text(learn._notes_json(notes), encoding="utf-8")
+        write_text(folder / f"{path.stem.replace(' ', '_')}.json", learn._notes_json(notes))
 
 
 _owner_memory: dict[str, dict] = {}
@@ -1248,7 +1250,7 @@ def _apply_script(record: dict, board, script: str) -> dict:
         return _finish(record, board, "applied", f"The owner's script for {record['file']} came in, but the file is no longer on the desk.")
     try:
         keep_original(path)
-        path.write_text(script.rstrip() + "\n", encoding="utf-8")
+        write_text(path, script.rstrip() + "\n")
     except OSError as exc:
         return _follow_up(record, board, f"The pasted script could not be saved: {exc}.")
     _reopen(path, board, author)

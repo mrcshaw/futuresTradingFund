@@ -244,6 +244,22 @@ def lines(found: list[dict]) -> list[str]:
     return [f"{row['question']} {row['finding']} Guard: {row['guard']}" for row in found or ()]
 
 
-def checklist(timeframe: str = "5m") -> list[str]:
-    """The questions every new script answers before it is written, whatever the last drafts showed."""
-    return [QUESTIONS[key]["question"] for key in ("trend", "now", "vwma", "chop", "after_loss", "stretch")]
+def affordable(found: list[dict], need: int) -> list[dict]:
+    """The findings whose guard leaves at least `need` trades. Of 77 drafts, 50 ended with too few trades (2026-12-24): a
+    guard that takes more away cannot help."""
+    return [row for row in found or () if int(row["of"]) - int(row["trades"]) >= need]
+
+
+def setup_lines(setups: dict | None, trades: int, need: int) -> list[str]:
+    """What the draft's setups each made (trade_shape.setup_results), as things to do: too few trades first, then every
+    setup that lost money, the worst first."""
+    out = []
+    if trades < need:
+        out.append(f"It traded {trades} times and needs {need}. Add a setup that trades at another time of the day, or ask less of a "
+                   "setup that made money. Add no filter.")
+    cells = sorted((setups or {}).items(), key=lambda item: item[1][0])
+    for name, (profit, count, won) in cells:
+        if profit < 0 and count >= BUCKET_MIN and len(cells) > 1:
+            out.append(f"{name} lost ${-profit:,.0f} in {count} trades, {100 * won / count:.0f}% won. Replace it with another kind "
+                       "of setup, or change where it enters and where it is wrong.")
+    return out

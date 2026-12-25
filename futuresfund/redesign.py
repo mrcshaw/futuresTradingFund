@@ -15,6 +15,8 @@ import threading
 import time
 from pathlib import Path
 
+from futuresfund.safe_write import write_text
+
 LIMIT = 3  # in-place redesigns of one script
 _LOCK = threading.Lock()
 _MARK = re.compile(r"_redesign\d+$", re.IGNORECASE)
@@ -38,9 +40,7 @@ def _load() -> dict:
 def _write(data: dict) -> None:
     path = _ledger()
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    temp.replace(path)
+    write_text(path, json.dumps(data, indent=2), swap_only=True)
 
 
 def is_redesign(path: Path) -> bool:

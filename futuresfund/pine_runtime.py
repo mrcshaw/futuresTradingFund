@@ -2403,13 +2403,15 @@ def run_pine(source: str, bars, inputs: dict | None = None, *, root: str = "ES",
     return _run(source, bars, inputs, root, timeframe).trades
 
 
-def run_pine_live(source: str, bars, inputs: dict | None = None, *, root: str = "ES", timeframe: str = "2m", loss_cap: float | None = None) -> dict:
+def run_pine_live(source: str, bars, inputs: dict | None = None, *, root: str = "ES", timeframe: str = "2m", loss_cap: float | None = None, inner: dict | None = None) -> dict:
     """The script on a live chart: its closed trades, the trade still open after the newest bar, and its waiting orders.
 
     loss_cap closes a trade that is this many dollars a contract against its entry (Broker.cap_loss),
-    without changing the script's inputs or its orders.
+    without changing the script's inputs or its orders. inner is the 1-minute candles inside the bars that
+    have them, by bar epoch: those bars fill in the order the minutes traded (Broker._path), and a trade a
+    stop or limit entry opened inside a bar is marked "inside" with its entry_minute.
     """
-    broker = _run(source, bars, inputs, root, timeframe, loss_cap)
+    broker = _run(source, bars, inputs, root, timeframe, loss_cap, inner)
     return {
         "trades": broker.trades,
         "open": dict(broker.open_trade) if broker.open_trade else None,
@@ -2420,7 +2422,7 @@ def run_pine_live(source: str, bars, inputs: dict | None = None, *, root: str = 
     }
 
 
-def _run(source: str, bars, inputs: dict | None, root: str, timeframe: str, loss_cap: float | None = None):
+def _run(source: str, bars, inputs: dict | None, root: str, timeframe: str, loss_cap: float | None = None, inner: dict | None = None):
     program = compile_pine(source)
     rt = Runtime(bars, program.settings, inputs or {}, root, timeframe)
     rt.program = program
@@ -2428,6 +2430,9 @@ def _run(source: str, bars, inputs: dict | None, root: str, timeframe: str, loss
     broker = rt.broker
     if loss_cap:
         broker.cap_loss(loss_cap)
+    if inner is not None:
+        broker.live = True
+        broker.inner = inner
     if (inputs or {}).get("_risk_style"):
         broker.arm_risk(inputs or {})
     try:

@@ -1,8 +1,11 @@
 """Architecture and startup for the futures desk.
 
 The desk is a local FastAPI process. It studies Pine strategies, takes
-TradingView alerts, and sends orders through CrossTrade. Research does not
-start by itself. The user presses Start.
+TradingView alerts, and runs the active strategies on those candles. They trade
+on paper, or on the owner's account when the switch on the active page is on:
+a Windows program (``desktop/trader.py``) then presses the buttons in
+TradingView. Order alerts of the older kind still go through CrossTrade.
+Research does not start by itself. The user presses Start.
 
 Run ``pydoc futuresfund.architecture`` for this page.
 

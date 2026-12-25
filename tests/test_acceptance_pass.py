@@ -52,7 +52,7 @@ class PassTests(unittest.TestCase):
                          (43.0, True, 150, False, False))
         self.assertEqual((LIMITS["bracket"], LIMITS["stop_cap"], LIMITS["realised"]), (2.0, 1000.0, 1.7))
         self.assertTrue(all(LIMITS[name] for name in ("use_bracket", "use_stop_cap", "use_realised", "use_shape")))
-        self.assertEqual((objective.WINDOWS_MAX, objective.PER_WINDOW_MAX, objective.PER_DAY_MAX), (2, 2, 3))
+        self.assertEqual((objective.WINDOWS_MAX, objective.PER_WINDOW_MAX, objective.PER_DAY_MAX), (2, 3, 4))
         for days in (None, 90, 30, 7):
             self.assertEqual(misses(row(), days), {}, days)
 
@@ -119,6 +119,9 @@ class PassTests(unittest.TestCase):
         self.assertEqual(misses(row(profit_ratio=1.69)), {"realised": 1.69})
         self.assertEqual(misses(row(profit_ratio=1.7)), {})
         self.assertEqual(misses(row(profit_ratio=None)), {})   # a run with no losers has no ratio, and is not judged on it
+        on = {**LIMITS, "use_factor": True}
+        self.assertNotIn("factor", objective.acceptance_misses(row(profit_factor=None, profit_ratio=None, win_rate=100.0), limits=on))
+        self.assertIn("factor", objective.acceptance_misses(row(profit_factor=None, win_rate=60.0), limits=on))   # not reported is a miss
         self.assertEqual(misses(row(profit_ratio=1.2), limits={**LIMITS, "use_realised": False}), {})
         self.assertEqual(misses(row(profit_ratio=1.9), limits={**LIMITS, "realised": 2.0}), {"realised": 1.9})
 
@@ -128,13 +131,14 @@ class PassTests(unittest.TestCase):
         self.assertEqual(misses(row(shape={**CLEAN_SHAPE, "declared": True, "outside_window": 2})), {"windows": 2})
         # Entries outside the inferred halves are not a miss: a script without window inputs declares none.
         self.assertEqual(misses(row(shape={**CLEAN_SHAPE, "outside_window": 1})), {})
-        self.assertEqual(misses(row(shape={**CLEAN_SHAPE, "max_per_window": 3})), {"per_window": 3})
-        self.assertEqual(misses(row(shape={**CLEAN_SHAPE, "max_per_day": 4})), {"per_day": 4})
-        self.assertEqual(misses(row(shape={**CLEAN_SHAPE, "max_per_day": 3})), {})
+        self.assertEqual(misses(row(shape={**CLEAN_SHAPE, "max_per_window": 4})), {"per_window": 4})
+        self.assertEqual(misses(row(shape={**CLEAN_SHAPE, "max_per_window": 3})), {})
+        self.assertEqual(misses(row(shape={**CLEAN_SHAPE, "max_per_day": 5})), {"per_day": 5})
+        self.assertEqual(misses(row(shape={**CLEAN_SHAPE, "max_per_day": 4})), {})
         self.assertEqual(misses(row(shape={**CLEAN_SHAPE, "retries_after_win": 1})), {"retry": 1})
-        bad = {**CLEAN_SHAPE, "declared": True, "outside_window": 1, "max_per_window": 3, "max_per_day": 5, "retries_after_win": 2}
-        self.assertEqual(misses(row(shape=bad)), {"windows": 1, "per_window": 3, "per_day": 5, "retry": 2})
-        self.assertEqual(misses(row(shape=bad), days=30), {"windows": 1, "per_window": 3, "per_day": 5, "retry": 2})
+        bad = {**CLEAN_SHAPE, "declared": True, "outside_window": 1, "max_per_window": 4, "max_per_day": 5, "retries_after_win": 2}
+        self.assertEqual(misses(row(shape=bad)), {"windows": 1, "per_window": 4, "per_day": 5, "retry": 2})
+        self.assertEqual(misses(row(shape=bad), days=30), {"windows": 1, "per_window": 4, "per_day": 5, "retry": 2})
         self.assertEqual(misses(row(shape=bad), limits={**LIMITS, "use_shape": False}), {})
 
     def test_a_row_without_a_shape_misses_none_of_the_shape_rules(self):
@@ -190,14 +194,14 @@ class SentenceTests(unittest.TestCase):
         three = {**CLEAN_SHAPE, "windows": [[570, 630], [720, 780], [1080, 1440]], "declared": True}
         self.assertEqual(self.reason(row(shape=three)), "The library keeps at most 2 trading windows a day. This run declares 3, so it was not filed.")
         self.assertEqual(
-            self.reason(row(shape={**CLEAN_SHAPE, "max_per_window": 3})),
-            "The library keeps at most 2 entries in a window on one day (one, and a retry after a stop). This run took 3 in one window, so it was not filed.",
+            self.reason(row(shape={**CLEAN_SHAPE, "max_per_window": 4})),
+            "The library keeps at most 3 entries in a window on one day. This run took 4 in one window, so it was not filed.",
         )
-        self.assertEqual(self.reason(row(shape={**CLEAN_SHAPE, "max_per_day": 4})),
-                         "The library keeps at most 3 entries on one trading day. This run took 4, so it was not filed.")
+        self.assertEqual(self.reason(row(shape={**CLEAN_SHAPE, "max_per_day": 5})),
+                         "The library keeps at most 4 entries on one trading day. This run took 5, so it was not filed.")
         self.assertEqual(
             self.reason(row(shape={**CLEAN_SHAPE, "retries_after_win": 1})),
-            "The library keeps a strategy that does not enter a window again after its trade there won. This run did 1 time, so it was not filed.",
+            "The library keeps a strategy that does not take the same kind of trade again in a window after it won there. This run did 1 time, so it was not filed.",
         )
         self.assertEqual(
             self.reason(row(holes=2)),
@@ -214,7 +218,7 @@ class SentenceTests(unittest.TestCase):
         lines = objective.stage_miss_lines(row(profit_ratio=1.5, shape={**CLEAN_SHAPE, "retries_after_win": 2}, holes=1), 30, limits=LIMITS)
         self.assertEqual(lines, [
             "The library keeps an average win at least 1.7 times the average loss. This run's average win is 1.5 times its average loss, so it did not pass the 30-day test.",
-            "The library keeps a strategy that does not enter a window again after its trade there won. This run did 2 times, so it did not pass the 30-day test.",
+            "The library keeps a strategy that does not take the same kind of trade again in a window after it won there. This run did 2 times, so it did not pass the 30-day test.",
             "The NQ 5m bars of the window tested are missing 1 day session, and a run across a hole is not the whole story, so it did not pass the 30-day test.",
         ])
 
@@ -243,11 +247,11 @@ class SentenceTests(unittest.TestCase):
         for key, label in (("bracket", "target too small for the stop"), ("stop_cap", "stop over the ceiling"),
                            ("realised", "average win too small for the average loss"), ("windows", "entries outside the windows"),
                            ("per_window", "too many entries in a window"), ("per_day", "too many entries in a day"),
-                           ("retry", "a retry after a win"), ("holes", "a data hole in the window")):
+                           ("retry", "the same trade again after a win"), ("holes", "a data hole in the window")):
             self.assertEqual(objective.MISS_NAMES[key], label)
         with mock.patch("futuresfund.book.strategy_acceptance", lambda *a, **k: dict(LIMITS)):
             self.assertEqual(objective.acceptance_summary(row(shape={**CLEAN_SHAPE, "retries_after_win": 1}, holes=2)),
-                             "a retry after a win, a data hole in the window")
+                             "the same trade again after a win, a data hole in the window")
             self.assertEqual(objective.acceptance_summary(row()), "")
 
     def test_the_bars_carry_the_boxes_unchanged_on_every_window(self):
@@ -255,17 +259,17 @@ class SentenceTests(unittest.TestCase):
             bars = objective.stage_bars(days, LIMITS)
             self.assertEqual((bars["use_bracket"], bars["bracket"], bars["use_stop_cap"], bars["stop_cap"]), (True, 2.0, True, 1000.0))
             self.assertEqual((bars["use_realised"], bars["realised"], bars["use_shape"]), (True, 1.7, True))
-            self.assertEqual((bars["windows_max"], bars["per_window_max"], bars["per_day_max"]), (2, 2, 3))
+            self.assertEqual((bars["windows_max"], bars["per_window_max"], bars["per_day_max"]), (2, 3, 4))
         off = objective.stage_bars(None, {**LIMITS, "use_bracket": False, "bracket": 2.5, "stop_cap": 750, "realised": "1.9", "use_shape": False})
         self.assertEqual((off["use_bracket"], off["bracket"], off["stop_cap"], off["realised"], off["use_shape"]), (False, 2.5, 750.0, 1.9, False))
         # Limits without the keys read the code's fallbacks, so an older saved book still gives numbers.
         bare = objective.stage_bars(None, {"min_profit": 3000.0, "min_trades": 50})
         self.assertEqual((bare["bracket"], bare["stop_cap"], bare["realised"], bare["use_shape"]), (2.0, 1000.0, 1.7, False))
         view = book.acceptance_view({"strategy_acceptance": LIMITS})
-        self.assertEqual([bar["bracket"] for bar in view["acceptance_stages"]], [2.0, 2.0, 2.0, 2.0])
-        self.assertEqual([bar["min_trades"] for bar in view["acceptance_stages"]], [3, 13, 37, 150])
+        self.assertEqual([bar["bracket"] for bar in view["acceptance_stages"]], [2.0, 2.0, 2.0, 2.0, 2.0])
+        self.assertEqual([bar["min_trades"] for bar in view["acceptance_stages"]], [3, 13, 37, 75, 150])
         rules = view["acceptance_rules"]
-        self.assertEqual((rules["windows_max"], rules["per_window_max"], rules["per_day_max"]), (2, 2, 3))
+        self.assertEqual((rules["windows_max"], rules["per_window_max"], rules["per_day_max"]), (2, 3, 4))
 
     def test_the_shared_sentences_say_the_new_rules_when_their_boxes_are_on(self):
         with mock.patch("futuresfund.book.strategy_acceptance", lambda *a, **k: dict(LIMITS)):
@@ -273,7 +277,7 @@ class SentenceTests(unittest.TestCase):
             line = objective.acceptance_line()
         for part in ("a target at least 2 times the stop", "a stop at or under $1,000 on one full-size contract ($100 on a micro chart)",
                      "an average win at least 1.7 times the average loss",
-                     "at most 2 trading windows a day, 2 entries in a window, 3 a day and no retry after a win"):
+                     "at most 2 trading windows a day, 3 entries in a window, 4 a day, and never the same kind of trade again in a window after it won"):
             self.assertIn(part, text)
             self.assertIn(part, line)
         self.assertIn("at least 43 percent of the trades winning", text)
@@ -304,9 +308,9 @@ class BookTests(unittest.TestCase):
     def test_a_book_saved_before_the_change_reads_the_new_keys_from_the_defaults(self):
         limits = book.strategy_acceptance({"strategy_acceptance": {"min_profit": 6000.0, "profit_factor": 1.1, "min_trades": 50}})
         self.assertEqual((limits["bracket"], limits["stop_cap"], limits["realised"]), (2.0, 1000.0, 1.7))
-        for name in ("use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days"):
+        for name in ("use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days", "use_older"):
             self.assertIs(limits[name], bool(book.ACCEPTANCE_DEFAULTS[name]))
-        self.assertEqual(book.SHAPE_FLAGS, ("use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days"))
+        self.assertEqual(book.SHAPE_FLAGS, ("use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days", "use_older"))
         for name in book.SHAPE_FLAGS:
             self.assertIn(name, book.ACCEPTANCE_FLAGS)
 
@@ -315,7 +319,7 @@ class BookTests(unittest.TestCase):
 
         sent = {**NEEDED, "win_rate": 43, "use_win_rate": True, "use_drawdown": True, "use_trades": True, "use_profit": False,
                 "use_factor": False, "bracket": 2.5, "use_bracket": True, "stop_cap": 800, "use_stop_cap": True, "realised": 2.0,
-                "use_realised": True, "use_shape": True, "use_active_days": True}
+                "use_realised": True, "use_shape": True, "use_active_days": True, "use_older": True}
         saved = book.save_strategy_acceptance(sent)
         self.assertEqual((saved["bracket"], saved["stop_cap"], saved["realised"]), (2.5, 800.0, 2.0))
         self.assertEqual({name: saved[name] for name in book.SHAPE_FLAGS}, {name: True for name in book.SHAPE_FLAGS})
@@ -330,7 +334,7 @@ class BookTests(unittest.TestCase):
 
     def test_a_save_that_leaves_the_new_keys_out_keeps_the_saved_ones(self):
         book.save_strategy_acceptance({**NEEDED, "bracket": 2.5, "stop_cap": 800, "realised": 2.0, "use_bracket": True, "use_stop_cap": True,
-                                       "use_realised": True, "use_shape": True, "use_active_days": True, "use_drawdown": True,
+                                       "use_realised": True, "use_shape": True, "use_active_days": True, "use_older": True, "use_drawdown": True,
                                        "use_trades": True, "use_profit": True, "use_factor": True})
         # Only the three needed numbers: everything of the one-shot profile stays.
         saved = book.save_strategy_acceptance(dict(NEEDED))
@@ -552,7 +556,7 @@ class CarryTests(unittest.TestCase):
         filed = []
         with mock.patch("futuresfund.library.record_profitable", lambda entry: False), \
                 mock.patch("futuresfund.library.record_untested", lambda entry, **kwargs: filed.append(dict(entry)) or True), \
-                mock.patch("futuresfund.learn._stage_gate", mock.Mock(check=None)):
+                mock.patch("futuresfund.learn._stage_gate", mock.Mock(check=None, older=None)):
             self.assertTrue(_offer_library(Board(), {"title": "Overnight Drift"}, Path("overnight_drift.pine"), self._passing()))
             self.assertEqual(filed[0]["shape"], CLEAN_SHAPE)
             self.assertNotIn("holes", filed[0])

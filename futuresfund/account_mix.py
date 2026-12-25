@@ -35,6 +35,8 @@ import time
 from itertools import combinations
 from pathlib import Path
 
+from futuresfund.safe_write import write_text
+
 MIX_WINDOW_WEEKS = 4
 MIX_UP_IN_WINDOW = 2
 MIX_WORST_WEEK = -1000.0
@@ -90,9 +92,7 @@ def load_store(path: Path | None = None) -> dict:
 def _write_store(store: dict, path: Path | None = None) -> None:
     target = path or _store_path()
     target.parent.mkdir(parents=True, exist_ok=True)
-    temp = target.with_suffix(".tmp")
-    temp.write_text(json.dumps(store, indent=1, sort_keys=True), encoding="utf-8")
-    temp.replace(target)
+    write_text(target, json.dumps(store, indent=1, sort_keys=True), swap_only=True)
 
 
 def at_size(row: dict, limits: dict | None = None) -> tuple[dict, int]:

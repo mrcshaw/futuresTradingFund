@@ -1224,7 +1224,7 @@
       "y": 710,
       "lane": "prove",
       "summary": "Starts from the best 30-day pass and searches the last 64 sessions, up to 200 different results, and keeps searching after a pass. Needs about $738 profit and 13 trades at its solved size (with $3,000 and 50 trades).",
-      "detail": "Runs only after the 30-day stage passed, from its settings. Same search, STAGE_90_ATTEMPTS = 200 different results (at most 400 engine runs) on 64 sessions, and the best pass wins. A row passes on objective.stage_bars(90): profit above min_profit x 64/260, at least ceil(min_trades x 64/260) trades, and the risk on one trade, the drawdown and the profit factor inside their boxes, at its solved size. A pass does not end the stage: it keeps searching for the pass with the highest profit / drawdown and stops when its attempts are spent or STAGE_PATIENCE = 25 runs in a row, repeats included, found no better pass. The best pass is saved in proving/90_day/, the ledger marks 365 'testing' with its 300-attempt budget, and the year search starts from the merged settings of the three best passes. A failure goes to review and ends the chart as 'stopped at the 90-day stage'.",
+      "detail": "Runs only after the 30-day stage passed, from its settings. Same search, STAGE_90_ATTEMPTS = 200 different results (at most 400 engine runs) on 64 sessions, and the best pass wins. A row passes on objective.stage_bars(90): profit above min_profit x 64/260, at least ceil(min_trades x 64/260) trades, and the risk on one trade, the drawdown and the profit factor inside their boxes, at its solved size. A pass does not end the stage: it keeps searching for the pass with the highest profit / drawdown and stops when its attempts are spent or STAGE_PATIENCE = 25 runs in a row, repeats included, found no better pass. The best pass is saved in proving/90_day/ and the 180-day stage starts from its settings. A failure goes to review and ends the chart as 'stopped at the 90-day stage'.",
       "decisions": [
         "A row passes -> keep searching; 200 attempts or 25 without a better pass -> one-year search from the best pass",
         "Cut off -> no fail mark; Restart, a desk restart or an error -> resumes at this stage from the pass before it",
@@ -1284,12 +1284,81 @@
       "live": "stage90"
     },
     {
+      "id": "stage180",
+      "title": "180-day stage",
+      "kind": "stage",
+      "icon": "stage",
+      "badge": "180D",
+      "x": 1100,
+      "y": 710,
+      "lane": "prove",
+      "summary": "The six-month checkpoint (owner, 2026-12-21). Starts from the best 90-day pass and searches the last 130 sessions, up to 200 different results, and keeps searching after a pass, so the settings that held a quarter are adjusted on half a year before the year search.",
+      "detail": "Runs only after the 90-day stage passed, from its settings. Same search, STAGE_180_ATTEMPTS = 200 different results (at most 400 engine runs) on 130 sessions, and the best pass wins. A row passes on objective.stage_bars(180): profit above min_profit x 130/260, at least ceil(min_trades x 130/260) trades, and the risk on one trade, the drawdown and the profit factor inside their boxes, at its solved size. A pass does not end the stage: it keeps searching for the pass with the highest profit / drawdown and stops when its attempts are spent or STAGE_PATIENCE runs in a row found no better pass. The best pass is saved in proving/180_day/, the ledger marks 365 'testing' with its 300-attempt budget, and the year search starts from the merged settings of the four best passes. A failure goes to review and ends the chart as 'stopped at the 180-day stage'. A year search that was cut off before this stage existed resumes here, from its 90-day pass.",
+      "decisions": [
+        "A row passes -> keep searching; 200 attempts or 25 without a better pass -> one-year search from the best pass",
+        "Cut off -> no fail mark; Restart, a desk restart or an error -> resumes at this stage from the pass before it",
+        "200 different results, no pass -> stage failed -> review",
+        "Over the trade cap (a stage pace over 600 a year) -> trade cut"
+      ],
+      "agents": [
+        "Chart researcher",
+        "5 min chart developer",
+        "15 min chart developer",
+        "1 hour chart developer"
+      ],
+      "engines": [
+        "E1 ES 5m",
+        "E2 ES 15m",
+        "E3 GC 5m",
+        "E4 creation",
+        "E5 GC 15m",
+        "E6 NQ 5m",
+        "E7 NQ 15m",
+        "E8 YM 5m",
+        "E9 YM 15m",
+        "E10 MNQ 5m",
+        "E11 MNQ 15m",
+        "E12 MES 5m",
+        "E13 MES 15m",
+        "E14 M2K 5m",
+        "E15 M2K 15m",
+        "E16 ES 1h",
+        "E17 GC 1h",
+        "E18 NQ 1h",
+        "E19 YM 1h",
+        "E20 MNQ 1h",
+        "E21 MES 1h",
+        "E22 M2K 1h"
+      ],
+      "files": [
+        "futuresfund/researchNotes/proving/stages.json",
+        "futuresfund/researchNotes/proving/180_day/<script>_<root>_<tf>.pine"
+      ],
+      "code": [
+        "futuresfund/learn.py:4066-4135",
+        "futuresfund/objective.py:119-131",
+        "futuresfund/proving.py:111-146",
+        "futuresfund/proving.py:62-73"
+      ],
+      "knobs": [
+        "stage_180_on",
+        "stage_180_attempts",
+        "stage_patience",
+        "stage_trades_per_week"
+      ],
+      "issues": [
+        "A pass found with the session widened to 18:00-16:00 is saved with a script that does not reproduce it: session_window is applied only inside the executor, and the saved Pine ignores it (learn.py:4748-4752; proving.py:62-73).",
+        "The best 180-day pass starts the year, but the year search then moves away from it starting with the exit sweep, so the 180-day proof is not protected (learn.py:4196-4293, 2030-2040)."
+      ],
+      "live": "stage180"
+    },
+    {
       "id": "year",
       "title": "One-year search",
       "kind": "stage",
       "icon": "stage",
       "badge": "1Y",
-      "x": 1100,
+      "x": 1440,
       "y": 710,
       "lane": "prove",
       "summary": "Searches the last 260 sessions from the stage-proven settings, up to 300 different results (ATTEMPT_LIMIT). Every accepted run is offered for filing. It does not stop at 10 accepted runs.",
@@ -1376,7 +1445,7 @@
       "kind": "gate",
       "icon": "gate",
       "badge": "",
-      "x": 1440,
+      "x": 1780,
       "y": 710,
       "lane": "prove",
       "summary": "Meant to re-run an accepted year run on the last 7, 30 and 90 days before filing. It was dead code; its setting (off by default) turns it on.",
@@ -1440,7 +1509,7 @@
       "kind": "library",
       "icon": "library",
       "badge": "",
-      "x": 1780,
+      "x": 2120,
       "y": 710,
       "lane": "prove",
       "summary": "Every accepted year row from a chart developer is filed on the 'Not tested on the full dataset' list, one row per name, contract and chart, ordered by profit / drawdown. The row says what to trade: the signal chart and the micros.",
@@ -1514,7 +1583,7 @@
       "kind": "locked",
       "icon": "lock",
       "badge": "5Y",
-      "x": 2120,
+      "x": 2460,
       "y": 710,
       "lane": "prove",
       "summary": "The five-year shelf, ordered by profit / drawdown. No research path can reach it today.",
@@ -2213,7 +2282,7 @@
     },
     {
       "from": "stage90",
-      "to": "year",
+      "to": "stage180",
       "label": "pass",
       "kind": "main"
     },
@@ -2450,6 +2519,30 @@
       "to": "park",
       "label": "owner answered park",
       "kind": "fail"
+    },
+    {
+      "from": "stage180",
+      "to": "review",
+      "label": "200 tries, no pass",
+      "kind": "fail"
+    },
+    {
+      "from": "stage180",
+      "to": "tradecut",
+      "label": "over 600 a year",
+      "kind": "loop"
+    },
+    {
+      "from": "goal",
+      "to": "stage180",
+      "label": "",
+      "kind": "rule"
+    },
+    {
+      "from": "stage180",
+      "to": "year",
+      "label": "pass",
+      "kind": "main"
     }
   ]
 }

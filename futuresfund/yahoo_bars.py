@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import urllib.request
 from pathlib import Path
 
@@ -66,6 +67,10 @@ def fetch(root: str, symbol: str | None = None, timeout: float = 60.0) -> tuple[
                 continue
             bars[int(stamp) - int(stamp) % WIDTH] = tuple(round(value, 4) for value in row)
         if bars:
+            # The newest one is still being built on Yahoo's side, whose prices run ten minutes late, and Yahoo ends
+            # the list with the last price as a bar of its own. The next pull has it whole.
+            del bars[max(bars)]
+        if bars:
             return name, bars
     return "", {}
 
@@ -87,6 +92,8 @@ def stored(root: str, base: Path | None = None) -> dict[int, tuple]:
     except (OSError, ValueError):
         return {}
     bars = {int(epoch): tuple(float(v) for v in row[:5]) for epoch, row in (raw.get("bars") or {}).items()}
+    # One price and no volume is a last price that was kept as a bar before 2026-12-24. The next pull replaces it.
+    bars = {epoch: row for epoch, row in bars.items() if row[4] or min(row[:4]) != max(row[:4])}
     with _LOCK:
         _CACHE[key] = ((info.st_mtime_ns, info.st_size), bars)
     return bars
@@ -128,10 +135,28 @@ def refresh_all(roots=None, base: Path | None = None) -> list[dict]:
     return out
 
 
+SOON_SECONDS = 300
+_ASKED: dict[str, float] = {}
+
+
+def fill_soon(root: str) -> bool:
+    """Pull one instrument's bars now, on a thread of its own and at most every SOON_SECONDS.
+
+    A running strategy found a hole in its chart (live_trading._hole), and the next pull of every instrument can be
+    six hours away. True when a pull was started."""
+    name = str(root or "").upper()
+    with _LOCK:
+        asked = _ASKED.get(name)
+        if asked is not None and time.monotonic() - asked < SOON_SECONDS:
+            return False
+        _ASKED[name] = time.monotonic()
+    threading.Thread(target=update, args=(name,), daemon=True, name="yahoo-bars-soon").start()
+    return True
+
+
 def supervise(board=None) -> threading.Thread:
     """Pull the bars for every instrument shortly after the desk starts and every REFRESH_SECONDS after that, so a
     hole in the alert feed is covered while Yahoo still has those days. Posts the counts when something was added."""
-    import time
 
     def loop() -> None:
         time.sleep(FIRST_PULL_SECONDS)

@@ -35,6 +35,7 @@ from statistics import median
 
 from futuresfund.account_mix import MIX_MAX_SIZE, _epoch_of, _member, _mixes, filed_rows, market_of, root_of, row_key
 from futuresfund.micro_account import MICRO_OF, SHARE
+from futuresfund.safe_write import write_text
 
 STEADY_MIN_WEEKS = 26
 STEADY_BUDGET = 2000.0
@@ -65,9 +66,7 @@ def load_store(path: Path | None = None) -> dict:
 def _write_store(store: dict, path: Path | None = None) -> None:
     target = path or _store_path()
     target.parent.mkdir(parents=True, exist_ok=True)
-    temp = target.with_suffix(".tmp")
-    temp.write_text(json.dumps(store, separators=(",", ":"), sort_keys=True), encoding="utf-8")
-    temp.replace(target)
+    write_text(target, json.dumps(store, separators=(",", ":"), sort_keys=True), swap_only=True)
 
 
 def kept_trade(trade: dict, root: str) -> dict | None:

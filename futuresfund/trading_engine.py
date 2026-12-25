@@ -4,7 +4,8 @@ The floor trader's engine and the quantitative trader's engine read the chart
 and run the active strategy's Pine script there, apart from the desk and from
 the research engines. The trader's thread in the desk sends the card's
 script, waits on that trader's engine only, and then books what the script
-did, on paper or live. An engine starts the first time its trader checks a
+did on paper, or publishes its plan for the account the owner trades it on
+(account_trader). An engine starts the first time its trader checks a
 script, and it stops when the desk that started it is gone.
 
 When the engines are not started, as in the tests, the script runs in the
@@ -59,6 +60,7 @@ def _engine_process(trader: str, inbound, outbound, stop) -> None:
                 int(job["since"]),
                 feed=str(job.get("feed") or "tradingview"),
                 instrument=str(job.get("instrument") or ""),
+                own_stop=bool(job.get("own_stop")),
             )
             outbound.put({"id": job["id"], "ok": True, "result": result})
         except (PineError, PineUnsupported) as exc:
@@ -168,7 +170,7 @@ class TradingEngines:
                 self._engines[trader] = engine
             return engine
 
-    def run(self, trader: str, source: str, root: str, frame: str, since: int, *, feed: str = "tradingview", instrument: str = "") -> dict:
+    def run(self, trader: str, source: str, root: str, frame: str, since: int, *, feed: str = "tradingview", instrument: str = "", own_stop: bool = False) -> dict:
         engine = self.engine(trader)
         message = engine.ask({
             "op": "run",
@@ -178,6 +180,7 @@ class TradingEngines:
             "since": int(since),
             "feed": feed,
             "instrument": instrument,
+            "own_stop": own_stop,
         }, _RUN_SECONDS)
         if message.get("ok"):
             engine.runs += 1
@@ -243,16 +246,16 @@ def engines_view() -> list[dict]:
     return engines.view()
 
 
-def run_for_trader(trader: str, source: str, root: str, frame: str, since: int, *, feed: str = "tradingview", instrument: str = "") -> dict:
+def run_for_trader(trader: str, source: str, root: str, frame: str, since: int, *, feed: str = "tradingview", instrument: str = "", own_stop: bool = False) -> dict:
     """The script's run for one trader, in that trader's engine process when the engines are on."""
     engines = active_engines()
     if engines is not None and trader in ENGINES:
-        return engines.run(trader, source, root, frame, since, feed=feed, instrument=instrument)
+        return engines.run(trader, source, root, frame, since, feed=feed, instrument=instrument, own_stop=own_stop)
     import futuresfund.live_trading as live
     from futuresfund.pine_lib import PineError
     from futuresfund.pine_runtime import PineUnsupported
 
     try:
-        return live.script_run(source, root, frame, since, feed=feed, instrument=instrument)
+        return live.script_run(source, root, frame, since, feed=feed, instrument=instrument, own_stop=own_stop)
     except (PineError, PineUnsupported) as exc:
         raise ScriptStopped(str(exc)) from exc

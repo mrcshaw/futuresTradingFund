@@ -31,6 +31,7 @@ import time
 from pathlib import Path
 
 from futuresfund.roster import ENGINE_COUNT, ENGINE_DESKS, ENGINE_TIMEFRAMES
+from futuresfund.safe_write import write_text
 
 _BOOL, _INT, _FLOAT = "bool", "int", "float"
 # One study for each chart engine: a script is studied on this many charts.
@@ -125,9 +126,16 @@ KNOBS: tuple[dict, ...] = (
     ),
     _knob(
         "stage_90_on", "Run the 90-day stage", "stage90", _BOOL, "learn", "STAGES_OFF",
-        "Off: the 90-day stage is skipped. The one-year search starts from the settings the stage before passed with, "
+        "Off: the 90-day stage is skipped. The 180-day stage starts from the settings the stage before passed with, "
         "and no ledger mark is written for it.",
         days=90,
+    ),
+    _knob(
+        "stage_180_on", "Run the 180-day stage", "stage180", _BOOL, "learn", "STAGES_OFF",
+        "The six-month checkpoint (owner, 2026-12-21): the settings that passed 90 days are adjusted on the last 130 "
+        "sessions before the year search. Off: it is skipped, the one-year search starts from the settings the stage "
+        "before passed with, and no ledger mark is written for it.",
+        days=180,
     ),
     _knob(
         "stage_7_attempts", "7-day stage attempts", "stage7", _INT, "learn", "STAGE_7_ATTEMPTS",
@@ -145,11 +153,17 @@ KNOBS: tuple[dict, ...] = (
     _knob(
         "stage_90_attempts", "90-day stage attempts", "stage90", _INT, "learn", "STAGE_90_ATTEMPTS",
         "Different results the 90-day stage gets on one chart, starting from the best 30-day pass. Its best pass "
+        "starts the 180-day stage. Its engine runs are capped at twice this number.",
+        low=1, high=1000, unit="results",
+    ),
+    _knob(
+        "stage_180_attempts", "180-day stage attempts", "stage180", _INT, "learn", "STAGE_180_ATTEMPTS",
+        "Different results the 180-day stage gets on one chart, starting from the best 90-day pass. Its best pass "
         "starts the one-year search. Its engine runs are capped at twice this number.",
         low=1, high=1000, unit="results",
     ),
     _knob(
-        "stage_patience", "Attempts without a better pass", "stage7,stage30,stage90", _INT, "learn", "STAGE_PATIENCE",
+        "stage_patience", "Attempts without a better pass", "stage7,stage30,stage90,stage180", _INT, "learn", "STAGE_PATIENCE",
         "After a stage passes, it stops when this many attempts in a row, repeats included, found no pass with a higher "
         "profit / drawdown. The best pass is the one with the highest profit / drawdown. "
         "It carries to the next stage and is saved on the proving ledger.",
@@ -199,7 +213,7 @@ KNOBS: tuple[dict, ...] = (
     ),
     _knob(
         "attempt_limit", "Year search attempts", "year", _INT, "learn", "ATTEMPT_LIMIT",
-        "The most different results the one-year search tries on one chart, after the 7, 30 and 90-day stages pass. "
+        "The most different results the one-year search tries on one chart, after the 7, 30, 90 and 180-day stages pass. "
         "The search does not stop at 10 successful runs; it keeps going until this limit or another stop. The loss "
         "stop belongs to the year search whatever this is set to. Engine 4's drafts have their own count.",
         low=10, high=1000, unit="results",
@@ -625,9 +639,7 @@ def save_queue(names) -> dict:
 
     path = Path(learn.NOTES) / "queue_first.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(path.name + ".tmp")
-    temp.write_text(json.dumps(clean, indent=1), encoding="utf-8")
-    os.replace(temp, path)
+    write_text(path, json.dumps(clean, indent=1), swap_only=True)
     learn._QUEUE_FIRST.clear()
     with _FILES_LOCK:
         _LEARNING_FILES.clear()
@@ -688,7 +700,7 @@ def _scripts_in(folder) -> int:
 
 
 def _empty_ledger() -> dict:
-    return {str(days): {"testing": 0, "passed": 0, "failed": 0, "stopped": 0} for days in (7, 30, 90, 365)}
+    return {str(days): {"testing": 0, "passed": 0, "failed": 0, "stopped": 0} for days in (7, 30, 90, 180, 365)}
 
 
 def live() -> dict:

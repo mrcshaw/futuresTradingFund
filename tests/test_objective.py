@@ -1265,5 +1265,30 @@ class LossCapTests(unittest.TestCase):
         self.assertEqual(acceptance_reason(wide), "The risk on one trade is $1,000, more than the $500 limit, so this strategy was not included.")
 
 
+class TooFewTradesTests(unittest.TestCase):
+    """A run that trades too rarely is marked down in the search (objective.weighed, 2026-12-25)."""
+
+    LIMITS = {"use_trades": True, "min_trades": 150}
+
+    def test_half_the_trades_counts_half(self):
+        from futuresfund import objective
+        from unittest import mock
+
+        with mock.patch.object(objective, "active_share", return_value=None):
+            for yearly, share in ((300, 1.0), (150, 1.0), (75, 0.5), (0, objective.TOO_FEW_FLOOR)):
+                with mock.patch.object(objective, "trades_per_year", return_value=yearly):
+                    self.assertAlmostEqual(objective.enough_trades({}, self.LIMITS), share)
+                    self.assertAlmostEqual(objective.weighed(1000, {}, self.LIMITS), 1000 * share)
+                    self.assertAlmostEqual(objective.weighed(-1000, {}, self.LIMITS), -1000 / share)
+            with mock.patch.object(objective, "trades_per_year", return_value=150), mock.patch.object(objective, "days_for", return_value=260):
+                box = {**self.LIMITS, "use_profit": True, "min_profit": 24000.0}
+                for profit, share in ((48000, 1.0), (24000, 1.0), (8000, 1 / 3)):
+                    self.assertAlmostEqual(objective.steer_score(3.0, {"net_profit": profit}, box), 3.0 * share)
+                self.assertEqual(objective.steer_score(-2.0, {"net_profit": -500}, box), -2.0)
+                self.assertEqual(objective.steer_score(3.0, {"net_profit": 8000}, {**box, "use_profit": False}), 3.0)
+            with mock.patch.object(objective, "trades_per_year", return_value=10):
+                self.assertEqual(objective.enough_trades({}, {"use_trades": False, "min_trades": 150}), 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -583,10 +583,15 @@ def _keep_target_above_stop(text: str, params: dict) -> dict:
     maxval under the stop, the stop comes down to three quarters of the take profit. The values a run was
     asked for are otherwise written as given: the search's own plans already hold the pair rule
     (research_rules.hold_reward), and a script run as written keeps its own pair. A template script's
-    target_mult is a multiple, so there is nothing to hold."""
-    from futuresfund.research_rules import _TARGET_MULT, reward_pair
+    target_mult is a multiple, so there is nothing to hold.
 
-    pair = reward_pair(params or {})
+    Only a take profit the script declares counts: the $1,000 risk_style.merge_risk fills in for the others pulled a
+    window script's $1,000 stop down to $750 in every search run, while the same script as written kept it (2026-12-25)."""
+    from futuresfund.research_rules import _TARGET_MULT, reward_pair
+    from futuresfund.risk_style import declared_inputs
+
+    declared = declared_inputs(text)
+    pair = reward_pair({name: value for name, value in (params or {}).items() if name in declared})
     if pair is None or pair[1] in _TARGET_MULT:
         return params
     stop_name, target_name = pair

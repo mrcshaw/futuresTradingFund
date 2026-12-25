@@ -33,6 +33,8 @@ _instrument_round.STAMP_DIR = _HOME
 # The Yahoo 5-minute fill lives in chartData/<root>/yahoo_5m.json on the desk; a test's synthetic series must not be
 # filled from it, so the store is read from the test home (empty) unless a test passes its own base folder.
 _yahoo_bars.BASE_DIR = _HOME   # a str; yahoo_bars.path wraps it in a Path
+# A test's chart is full of holes, and a running strategy asks Yahoo for the missing bars.
+_yahoo_bars.fill_soon = lambda root: False
 
 PRODUCTION_DEFAULTS = dict(_book.ACCEPTANCE_DEFAULTS)
 _book.ACCEPTANCE_DEFAULTS.update({
@@ -40,4 +42,5 @@ _book.ACCEPTANCE_DEFAULTS.update({
     "use_profit": True, "use_factor": True,
     "risk_cap": 500.0, "max_fall": 1000.0, "min_profit_micro": 300.0, "drawdown_times": 0.0,
     "use_bracket": False, "use_stop_cap": False, "use_realised": False, "use_shape": False, "use_active_days": False,
+    "use_older": False,
 })

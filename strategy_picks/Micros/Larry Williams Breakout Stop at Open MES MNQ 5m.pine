@@ -1,0 +1,80 @@
+//@version=5
+// LARRY WILLIAMS VOLATILITY BREAKOUT for MES1! or MNQ1!, 5-minute chart (owner, 2026-12-23).
+// The rule: buy at today's 09:30 open plus half of yesterday's day-session range, sell short at the open minus half, out at the close. First side hit only.
+// What the losing trades taught: the rule had no stop, and losers ran as far as the opposite level. The stop is now today's open: back there, the breakout failed.
+//   Tried and dropped: a tighter stop, a trailing stop, moving the stop to the entry, only trading past yesterday's high or low, out if behind after an hour.
+//   One contract, $1.88 a round trip and one tick of slippage a side. Net / largest fall / trades won, 18 December to 18 December:
+//   MES 2025-26  +3,690 / 2,464 / 50%     original rule, no stop +1,171 / 3,303 / 54%   worst trade -334 against -1,032
+//   MES 2024-25  +3,776 / 1,713 / 50%     original rule, no stop +3,981 / 2,943 / 55%   worst trade -353 against -557
+//   MES 2023-24  -91 / 1,048 / 46%     original rule, no stop -1,736 / 1,989 / 51%   worst trade -229 against -416
+//   MES 2022-23  +335 / 739 / 46%     original rule, no stop +763 / 1,453 / 52%   worst trade -159 against -452
+//   MES 2021-22  +3,986 / 1,012 / 57%     original rule, no stop +2,457 / 2,095 / 61%   worst trade -316 against -738
+//   MNQ 2025-26  +6,467 / 4,818 / 46%     original rule, no stop +8,353 / 6,164 / 55%   worst trade -689 against -1,812
+//   MNQ 2024-25  +9,247 / 2,412 / 50%     original rule, no stop +8,567 / 4,429 / 56%   worst trade -525 against -1,001
+//   MNQ 2023-24  +3,237 / 1,772 / 46%     original rule, no stop +2,092 / 2,239 / 51%   worst trade -505 against -1,329
+//   MNQ 2022-23  +2,712 / 1,204 / 49%     original rule, no stop +2,354 / 2,146 / 56%   worst trade -340 against -690
+//   MNQ 2021-22  +6,868 / 1,600 / 55%     original rule, no stop +7,424 / 3,427 / 63%   worst trade -569 against -1,056
+strategy("Larry Williams Breakout - stop at the open - MES MNQ", overlay=true, initial_capital=10000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=0.94, slippage=1, max_labels_count=500, max_lines_count=500)
+share     = input.float(0.5, "Breakout distance, as a share of yesterday's range", minval=0.1, maxval=2, step=0.1)
+open_stop = input.bool(true, "Stop at today's open (off = the original rule, no stop)")
+out_hhmm  = input.int(1555, "Out at (New York, HHMM)", minval=1000, maxval=1600)
+show_text = input.bool(true, "Show the reason for each trade")
+if timeframe.isdwm or timeframe.in_seconds() > 300
+    runtime.error("Use a chart of 5 minutes or less.")
+// New York clock
+int bar_min = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+int end_min = hour(time_close, "America/New_York") * 60 + minute(time_close, "America/New_York")
+int date_key = year(time, "America/New_York") * 10000 + month(time, "America/New_York") * 100 + dayofmonth(time, "America/New_York")
+bool in_day = bar_min >= 570 and bar_min < 960 and dayofweek(time, "America/New_York") != dayofweek.sunday
+// days the exchange closes early: out at 12:55
+var int[] half_days = array.from(20211125, 20211126, 20220117, 20220221, 20220530, 20220620, 20220704, 20220905, 20221124, 20221125, 20230116, 20230220, 20230529, 20230619, 20230703, 20230704, 20230904, 20231123, 20231124, 20240115, 20240219, 20240527, 20240619, 20240703, 20240704, 20240902, 20241128, 20241129, 20241224, 20250120, 20250217, 20250526, 20250619, 20250703, 20250704, 20250901, 20251127, 20251128, 20251224, 20260119, 20260216, 20260525, 20260619, 20260703, 20260907, 20261126, 20261127, 20261224, 20270118, 20270215, 20270531, 20270618, 20270705, 20270906, 20271125, 20271126)
+bool half_today = array.includes(half_days, date_key)
+int out_min = half_today ? 775 : int(out_hhmm / 100) * 60 + out_hhmm % 100
+bool closing_time = in_day and end_min >= out_min
+// yesterday's day-session range, and today's open
+var float day_open = na
+var float day_hi = na
+var float day_lo = na
+var float last_range = na
+var int day_key = 0
+var bool done = false
+var int trades_before = 0
+if in_day and date_key != day_key
+    last_range := day_hi - day_lo
+    day_key := date_key
+    day_open := open
+    day_hi := high
+    day_lo := low
+    done := false
+    trades_before := strategy.closedtrades
+else if in_day
+    day_hi := math.max(day_hi, high)
+    day_lo := math.min(day_lo, low)
+float buy_at = math.round_to_mintick(day_open + share * last_range)
+float sell_at = math.round_to_mintick(day_open - share * last_range)
+if strategy.position_size != 0 or strategy.closedtrades > trades_before
+    done := true
+bool waiting = in_day and not done and not closing_time and not na(last_range)
+if waiting
+    strategy.entry("Long", strategy.long, stop=buy_at, oca_name="breakout", oca_type=strategy.oca.cancel, comment="Breakout long")
+    strategy.entry("Short", strategy.short, stop=sell_at, oca_name="breakout", oca_type=strategy.oca.cancel, comment="Breakout short")
+else
+    strategy.cancel("Long")
+    strategy.cancel("Short")
+// the stop goes in with the order, so it works from the fill, and is kept in place while the trade is open
+if open_stop and in_day and (waiting or strategy.position_size != 0)
+    strategy.exit("XL", "Long", stop=day_open, comment_loss="Back at the open")
+    strategy.exit("XS", "Short", stop=day_open, comment_loss="Back at the open")
+if strategy.position_size != 0 and (closing_time or not in_day)
+    strategy.close_all(comment=half_today ? "Half day, out at 12:55" : "Out at the close")
+// the levels, and the reason for each trade away from the candles
+plot(in_day ? day_open : na, "Today's open (stop)", color=color.gray, style=plot.style_linebr)
+plot(in_day and not na(last_range) ? buy_at : na, "Buy level", color=color.teal, style=plot.style_linebr)
+plot(in_day and not na(last_range) ? sell_at : na, "Sell level", color=color.red, style=plot.style_linebr)
+bool entered = strategy.position_size != 0 and strategy.position_size[1] == 0
+if entered and show_text
+    bool is_long = strategy.position_size > 0
+    string why = (is_long ? "Long: " : "Short: ") + str.tostring(share * last_range, "#.##") + " points past the open, " + str.tostring(share * 100, "#") + "% of yesterday's range"
+    string risk = open_stop ? "\nStop at the open, risks $" + str.tostring(math.abs(strategy.position_avg_price - day_open) * syminfo.pointvalue * math.abs(strategy.position_size), "#") : "\nNo stop, out at the close"
+    float gap = 0.12 * last_range
+    label.new(bar_index, is_long ? low - gap : high + gap, why + risk, style=is_long ? label.style_label_up : label.style_label_down, color=is_long ? color.teal : color.red, textcolor=color.white, size=size.small)

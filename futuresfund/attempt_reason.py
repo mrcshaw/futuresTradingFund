@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 from futuresfund.pine_check import placeholder_problem, rewrite_problem
+from futuresfund.safe_write import write_text
 
 _BECAUSE = re.compile(r"^BECAUSE:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
 _SETTING = re.compile(r"^SETTING:\s*([A-Za-z_]\w*)\s*=\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)
@@ -632,7 +633,7 @@ def keep_version(path: Path, text: str) -> str:
     try:
         if not target.exists():
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text, encoding="utf-8")
+            write_text(target, text)
     except OSError:
         return ""
     return name
@@ -645,7 +646,7 @@ def undo_rewrite(path: Path, execute) -> str | None:
         return None
     previous = holder.pop("previous")
     try:
-        path.write_text(previous, encoding="utf-8")
+        write_text(path, previous)
     except OSError:
         return None
     holder["text"] = previous
@@ -671,7 +672,7 @@ def install_script(path: Path, source: str, execute) -> str | None:
     holder = getattr(execute, "source", None)
     try:
         keep_original(path)
-        path.write_text(revised, encoding="utf-8")
+        write_text(path, revised)
     except OSError:
         return None
     if isinstance(holder, dict):

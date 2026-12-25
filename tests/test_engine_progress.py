@@ -354,7 +354,7 @@ class EngineProgressTests(unittest.TestCase):
         self.assertIn("renderEngineResults", js)
         self.assertIn(".hood-result-table", css)
         self.assertIn("box-shadow", css)
-        self.assertIn("app.js?v=225", html)
+        self.assertIn("app.js?v=229", html)
         # Two engines per instrument (5m and 15m), grouped one row per instrument, and the creation engine.
         self.assertIn("Two engines per instrument", html)
         self.assertIn("engines 1 and 2 are ES", html)
@@ -366,7 +366,7 @@ class EngineProgressTests(unittest.TestCase):
         self.assertIn("function hoodGroup", js)
         self.assertIn(".hood-row", css)
         self.assertIn("repeat(auto-fit, minmax(min(100%, max(240px, (100% - 24px) / 3)), 1fr))", css)
-        self.assertIn("styles.css?v=101", html)
+        self.assertIn("styles.css?v=102", html)
         self.assertIn("hood-run", js)
         self.assertIn(".hood-run", css)
         self.assertIn("hood-alert", js)

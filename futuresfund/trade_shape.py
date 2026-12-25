@@ -1,8 +1,10 @@
 """The shape of a run's trades: entries a trading day and a window, and the retries after a win.
 
-The owner's one-shot rule (18 December 2026): a strategy trades in at most two windows a trading day,
-takes one entry in a window and one retry only after a stop, and at most three entries a day. The
-engine measures the shape while it still holds the trade list (backtrader_engine.execute_script) and
+The owner's one-shot rule (18 December 2026, widened on 23 December to fit the owner's NQV5 script): a
+strategy trades in at most two windows a trading day, with a limit on the entries in a window and in a day
+(objective.WINDOWS_MAX, PER_WINDOW_MAX, PER_DAY_MAX), and never takes the same kind of trade again in a
+window where it already won. A different kind of trade after a win, such as a trend ride after the opening
+trade, is a trade of its own and is allowed. The kind is read from the entry's name (setup_of). The engine measures the shape while it still holds the trade list (backtrader_engine.execute_script) and
 stores it on the row as "shape"; objective.acceptance_misses judges the row from that, so no reader
 needs the trades again.
 
@@ -146,6 +148,58 @@ def window_opened(stamp, days_back: int) -> str | None:
     return (day - timedelta(days=int(days_back))).isoformat()
 
 
+# Words of an entry's name that say its side, not its kind, and words that say it is another go at the last trade.
+_SIDE_WORDS = frozenset({"long", "short", "buy", "sell", "bull", "bear", "bullish", "bearish", "up", "down", "entry", "enter", "trade", "le", "se", "l", "s"})
+_AGAIN_WORDS = frozenset({"re", "reentry", "reenter", "retry", "again", "second", "third"})
+AGAIN = "again"
+# The several-setups template (setup_template) starts every entry's name with its setup: "Setup B: Band edge long".
+_SETUP = re.compile(r"\s*setup ([a-d])\b")
+
+
+def setup_of(signal) -> str:
+    """The kind of trade an entry's name says it is, without its side or number: "Open long" and "Open short" are
+    "open", the template's "W1" and "W1R" are "w". "" for a name that says only the side ("Long 2"), and AGAIN for a
+    re-entry ("Re-entry short"), which is another go at whatever came before it."""
+    text = str(signal or "").lower()
+    if re.fullmatch(r"\s*w\d+r?\s*", text):
+        return "w"
+    template = _SETUP.match(text)
+    if template:
+        return f"setup {template.group(1)}"
+    words = [word for word in re.findall(r"[a-z]+", text) if word not in _SIDE_WORDS]
+    if any(word in _AGAIN_WORDS for word in words):
+        return AGAIN
+    return " ".join(words)
+
+
+def setup_results(trades) -> dict:
+    """{"Setup A: Opening candle": [profit, trades, won]} for a script on the several-setups template, long and short
+    together. Empty for any other script."""
+    out: dict = {}
+    for trade in trades or []:
+        pnl = _number(trade.get("pnl")) if isinstance(trade, dict) else None
+        name = str(trade.get("entry_signal") or "") if pnl is not None else ""
+        if not _SETUP.match(name.lower()):
+            continue
+        cell = out.setdefault(re.sub(r"\s+(?:long|short)$", "", name), [0.0, 0, 0])
+        cell[0] = round(cell[0] + pnl, 2)
+        cell[1] += 1
+        cell[2] += 1 if pnl > 0 else 0
+    return dict(sorted(out.items()))
+
+
+def _repeats_a_win(setup: str, when: str, before: list) -> bool:
+    """Whether an entry is the same kind of trade again after a win. before holds the window's earlier entries in order
+    as (setup, pnl, exit time); one still open at this entry is no win yet. A re-entry repeats the last closed trade.
+    A name that does not say its kind matches every other, so a script cannot pass by leaving its entries unnamed."""
+    closed = [(kind, pnl) for kind, pnl, left in before if not left or when >= left]
+    if not closed:
+        return False
+    if setup == AGAIN:
+        return (closed[-1][1] or 0) > 0
+    return any((pnl or 0) > 0 and (kind == setup or not kind or not setup) for kind, pnl in closed)
+
+
 def shape_of(trades, params: dict | None = None, root: str | None = None, bar_seconds: float | None = None) -> dict:
     """The shape of a trade list, as the row stores it:
 
@@ -153,7 +207,7 @@ def shape_of(trades, params: dict | None = None, root: str | None = None, bar_se
     declared           True when they came from the script's window inputs
     max_per_day        the most entries on one trading day
     max_per_window     the most entries in one window instance (the window on the date it opened)
-    retries_after_win  entries in a window instance after its first trade closed with a profit
+    retries_after_win  entries that repeat a kind of trade that already closed with a profit in the window instance
     outside_window     entries inside no window
     days               trading days with at least one entry
 
@@ -175,13 +229,14 @@ def shape_of(trades, params: dict | None = None, root: str | None = None, bar_se
         minute, day = minute_of_day(when), trading_day(when)
         if minute is None or day is None:
             continue
-        entries.append((when, day, window_slot(minute, windows, width), _number(trade.get("pnl")), str(trade.get("exit_time") or "")))
+        entries.append((when, day, window_slot(minute, windows, width), _number(trade.get("pnl")), str(trade.get("exit_time") or ""),
+                        setup_of(trade.get("entry_signal"))))
     entries.sort(key=lambda entry: entry[0])
     per_day: Counter = Counter()
     per_window: Counter = Counter()
-    first: dict = {}
+    earlier: dict = {}
     retries = outside = 0
-    for when, day, slot, pnl, left in entries:
+    for when, day, slot, pnl, left, setup in entries:
         per_day[day] += 1
         if slot is None:
             outside += 1
@@ -190,13 +245,9 @@ def shape_of(trades, params: dict | None = None, root: str | None = None, bar_se
         # One window instance is one key: the window on the date it opened, whatever side of 09:30 the entry is.
         key = (window_opened(when, days_back), index)
         per_window[key] += 1
-        if key not in first:
-            first[key] = (pnl, left)
-            continue
-        won, closed = first[key]
-        # A retry after a win: this window instance's first trade made money and this entry came after it closed.
-        if won is not None and won > 0 and (not closed or when >= closed):
+        if _repeats_a_win(setup, when, earlier.setdefault(key, [])):
             retries += 1
+        earlier[key].append((setup, pnl, left))
     return {
         "windows": windows,
         "declared": declared,

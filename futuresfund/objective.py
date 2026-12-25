@@ -11,7 +11,7 @@ for its window, the risk on one trade, the drawdown, the profit factor, enough t
 more than 45 percent of its weeks losing money. The numbers are saved on the strategy library page.
 The one-shot rules (owner, 2026-12-18; shape_misses) hold a run to a target at least a bracket times its
 stop, a stop at or under a ceiling, an average win at least a realised ratio times the average loss, and
-the shape of its trades: at most two windows a day, two entries a window, three a day, no retry after a win.
+the shape of its trades: at most two windows a day, a few entries a window and a day, and no repeat of a trade that won.
 The proving stages use the same rules with the profit and the trade count pro-rated to their sessions
 (stage_bars): a 7-day test is 5 of the 260 sessions in a year.
 The search steers by one number, profit divided by drawdown (micro_account.ratio_of), and research_rank
@@ -49,12 +49,12 @@ PROFIT_DRAWDOWN_SHARE = 0.30  # past the profit target, the drawdown limit grows
 RATIO_FLOOR = 1 / PROFIT_DRAWDOWN_SHARE  # the same rule as profit over drawdown
 YEAR_DRAWDOWN_MULTIPLE = 3.0  # read by profit_covers_drawdown only; acceptance holds the drawdown to max_fall at the solved size
 
-# The one-shot shape (owner, 2026-12-18): at most two trading windows a day, two entries in a window (one and a
-# retry after a stop) and three entries a trading day. Constants, not boxes: the use_shape box turns them on and
-# off together. The engine measures a run's shape from its trades (trade_shape.shape_of) and stores it as row["shape"].
+# The one-shot shape (owner, 2026-12-18; widened 2026-12-23 so the owner's NQV5 script passes): the most trading
+# windows a day, entries in a window and entries a trading day. Constants, not boxes: the use_shape box turns them on
+# and off together. The engine measures a run's shape from its trades (trade_shape.shape_of) and stores it as row["shape"].
 WINDOWS_MAX = 2
-PER_WINDOW_MAX = 2
-PER_DAY_MAX = 3
+PER_WINDOW_MAX = 3
+PER_DAY_MAX = 4
 # The numbers the one-shot boxes fall back to when the saved limits do not carry them (book.ACCEPTANCE_DEFAULTS holds
 # the desk's): the target at least this many times the stop, the largest stop on one full-size contract (a tenth on a
 # micro chart), and the average win at least this many times the average loss.
@@ -141,9 +141,12 @@ def band(drawdown: float) -> int:
 
 RESEARCH_SESSIONS = 260      # one year: 52 weeks of five futures sessions. The file on disk is still the five-year download.
 WEEKS_PER_YEAR = 52
-# A script proves itself on the last 7, 30, and 90 days before the one-year search. Each stage is
+# A script proves itself on the last 7, 30, 90, and 180 days before the one-year search. Each stage is
 # (calendar days, futures sessions). A stage passes on the acceptance boxes pro-rated to its sessions.
-PROVING_STAGES = ((7, 5), (30, 21), (90, 64))
+# The six-month stage (owner, 2026-12-21: "none are making it past the 90 day check, add 6 month check for the
+# researchers to have a checkpoint to make adjustments") sits between the 90-day stage and the year, so the
+# settings that passed a quarter are adjusted on half a year before the year search.
+PROVING_STAGES = ((7, 5), (30, 21), (90, 64), (180, 130))
 STAGE_SESSIONS = {**{days: sessions for days, sessions in PROVING_STAGES}, 365: RESEARCH_SESSIONS}
 # An optional floor of trades a week on top of the library trade count. 0 is off, and then the
 # fewest trades come from the library count only, pro-rated to the window.
@@ -163,7 +166,7 @@ def stage_passed(row: dict | None, days: int, account_size: float = 50_000.0) ->
 def stage_sessions(days: int | None) -> float:
     """Futures sessions in a window of this many calendar days. None is the one-year search, 260 sessions.
 
-    The stages are 5, 21, and 64 sessions. Another day count is its trading days, five in every seven.
+    The stages are 5, 21, 64, and 130 sessions. Another day count is its trading days, five in every seven.
     """
     if days is None:
         return float(RESEARCH_SESSIONS)
@@ -382,7 +385,7 @@ def _shape_bar_words(bars: dict) -> list[str]:
     if bars.get("use_shape"):
         parts.append(
             f"at most {WINDOWS_MAX} trading windows a day, {PER_WINDOW_MAX} entries in a window, "
-            f"{PER_DAY_MAX} a day and no retry after a win"
+            f"{PER_DAY_MAX} a day, and never the same kind of trade again in a window after it won"
         )
     return parts
 
@@ -645,7 +648,7 @@ def goal_distance(row: dict | None, account_size: float, limits: dict | None = N
     seen = micro_account.view(row, micro_account.settings(limits))
     if seen.get("net_profit") is None:
         return None
-    return profit_score(seen, drawdown_times(limits))
+    return weighed(profit_score(seen, drawdown_times(limits)), row, limits)
 
 
 def drawdown_goal(profit: float, account_size: float) -> float:
@@ -945,7 +948,7 @@ def acceptance_line() -> str:
         + "The biggest losing trade may not be bigger than the biggest winning trade. "
         + pace
         + "Every dollar is in the chart's own dollars, as the TradingView Strategy Tester shows it. "
-        "The 7, 30 and 90-day tests need the year's profit pro-rated to their sessions. "
+        "The 7, 30, 90 and 180-day tests need the year's profit pro-rated to their sessions. "
         "The most profitable run is the best one."
     )
 
@@ -1544,7 +1547,7 @@ def shape_misses(row: dict | None, bars: dict) -> dict:
       windows     (shape box on) more than WINDOWS_MAX windows, or an entry outside the declared windows
       per_window  (shape box on) more than PER_WINDOW_MAX entries in one window on one trading day
       per_day     (shape box on) more than PER_DAY_MAX entries on one trading day
-      retry       (shape box on) a second entry in a window on a day after that window's first trade won
+      retry       (shape box on) the same kind of trade again in a window on a day after it won there
       active_days (trading days box on) entries on fewer than `active_days` percent of the window's sessions
       holes       day sessions missing from the bars of the window tested (always on)
 
@@ -1726,7 +1729,10 @@ def acceptance_misses(row: dict | None, *, days: int | None = None, limits: dict
             missed["trades"] = float(trades)
     if limits.get("use_factor"):
         factor = profit_factor_of(row)
-        if factor is None or factor <= float(limits["profit_factor"]):
+        # A run whose trades all won has no loss to divide by: the engine reports no factor, and it does not miss.
+        if factor is None and trades > 0 and (_number_or_none(row.get("win_rate")) or 0) >= 100:
+            pass
+        elif factor is None or factor <= float(limits["profit_factor"]):
             missed["factor"] = factor
     needed = needed_win_rate(profit, bar, limits) if bars["use_profit"] else (
         float(limits.get("win_rate") or 0.0) if limits.get("use_win_rate") else None)
@@ -1781,6 +1787,50 @@ def profit_score(seen: dict | None, times: float) -> float:
         return score
     factor = min(factor, 5.0)   # a run with almost no losing trades is not ranked on a runaway factor
     return score * factor if score > 0 else score / factor
+
+
+TOO_FEW_FLOOR = 0.05   # a run is never marked down past a twentieth, so two rare traders still compare
+
+
+def enough_trades(row: dict | None, limits: dict | None) -> float:
+    """How much of the trading the acceptance asks for a run does: 1.0 with enough trades on enough days, half with half.
+
+    The smaller of its trades over the trades box (scaled to the run's own days) and its trading days over the trading-days
+    box. A box that is off, and a figure the row does not hold, asks for nothing."""
+    limits = limits or {}
+    shares = [1.0]
+    least = _number_or_none(limits.get("min_trades")) if limits.get("use_trades") else None
+    yearly = trades_per_year(row)
+    if least and yearly is not None:
+        shares.append(yearly / least)
+    days, traded = _number_or_none(limits.get("active_days")) if limits.get("use_active_days") else None, active_share(row)
+    if days and traded is not None:
+        shares.append(traded / days)
+    return max(TOO_FEW_FLOOR, min(shares))
+
+
+def weighed(score: float, row: dict | None, limits: dict | None) -> float:
+    """A search score counted against a run that trades too rarely (owner, 2026-12-25: 50 of 77 drafts ended with too few
+    trades, because the search kept every change that filtered losing trades away). A gain shrinks by enough_trades and a
+    loss grows by it."""
+    share = enough_trades(row, limits)
+    return score * share if score > 0 else score / share
+
+
+def steer_score(ratio: float, row: dict | None, limits: dict | None) -> float:
+    """The profit / drawdown the search steers by, counted by how much of the acceptance's trading and profit the run reaches.
+
+    On the ratio alone a search left a version that made $14,000 for one that made $8,000 in 95 trades with a smaller
+    drawdown, a third of the profit box (2026-12-25). Past the profit box the ratio decides alone; under it, a run that makes
+    half the box counts half. A loss is only counted against its trades."""
+    score = weighed(ratio, row, limits)
+    if score <= 0 or not (limits or {}).get("use_profit"):
+        return score
+    profit, days = _number_or_none((row or {}).get("net_profit")), days_for(row)
+    bar = _profit_bar(row or {}, stage_bars(None, limits), limits or {})
+    if profit is None or not days or bar <= 0:
+        return score
+    return score * min(1.0, max(TOO_FEW_FLOOR, profit / days * RESEARCH_SESSIONS / bar))
 
 
 def _number_or_none(value):
@@ -2163,7 +2213,7 @@ def _shape_lines(missed: dict, best: dict, bars: dict) -> list[str]:
             lines.append(f"The library keeps at most {WINDOWS_MAX} trading windows a day. This run declares {len(windows)}, {ending}")
     if "per_window" in missed:
         lines.append(
-            f"The library keeps at most {PER_WINDOW_MAX} entries in a window on one day (one, and a retry after a stop). "
+            f"The library keeps at most {PER_WINDOW_MAX} entries in a window on one day. "
             f"This run took {int(missed['per_window'])} in one window, {ending}"
         )
     if "per_day" in missed:
@@ -2171,7 +2221,7 @@ def _shape_lines(missed: dict, best: dict, bars: dict) -> list[str]:
     if "retry" in missed:
         count = int(missed["retry"])
         lines.append(
-            f"The library keeps a strategy that does not enter a window again after its trade there won. "
+            f"The library keeps a strategy that does not take the same kind of trade again in a window after it won there. "
             f"This run did {count} time{'' if count == 1 else 's'}, {ending}"
         )
     if "holes" in missed:
@@ -2211,7 +2261,7 @@ MISS_NAMES = {
     "windows": "entries outside the windows",
     "per_window": "too many entries in a window",
     "per_day": "too many entries in a day",
-    "retry": "a retry after a win",
+    "retry": "the same trade again after a win",
     "holes": "a data hole in the window",
     "active_days": "trades on too few days",
 }
@@ -2484,9 +2534,9 @@ def research_rank(row: dict | None) -> tuple:
     tier 1: one micro already risks more than risk_cap on a trade, so no size fits the account.
     tier 2: traded and lost.
     tier 3: made money.
-    ratio is the number the search steers by, profit divided by drawdown (micro_account.ratio_of), read
-    from the row as it is judged today (micro_account.view). The size cancels out of it. A row that did
-    not trade has no ratio and carries NO_RATIO, so it ranks below every row that traded.
+    ratio is the number the search steers by: the profit, less the saved drawdown multiple (profit_score), read from the
+    row as it is judged today (micro_account.view) and marked down when it trades too rarely (weighed). A row that did
+    not trade carries NO_RATIO, so it ranks below every row that traded.
     trades only breaks a tie.
     The window is not known here. A caller that knows it puts "passes acceptance for its window" ahead
     of this key.
@@ -2504,9 +2554,10 @@ def research_rank(row: dict | None) -> tuple:
     chosen = micro_account.settings(limits)
     seen = micro_account.view(row, chosen)
     # The second key is the profit less drawdown_times drawdowns (owner, 2026-11-12 the profit; 2026-11-13
-    # coupled with a low drawdown, so widening the stop and the take profit to the most is not rewarded).
+    # coupled with a low drawdown, so widening the stop and the take profit to the most is not rewarded), counted
+    # against a run that trades too rarely to be filed (weighed, 2026-12-25).
     profit = float(seen.get("net_profit") or 0.0)
-    score = profit_score(seen, drawdown_times(limits))
+    score = weighed(profit_score(seen, drawdown_times(limits)), row, limits)
     if trades < MIN_TRADES:
         return (0, score, trades)
     risk = micro_account.one_risk(seen, chosen)

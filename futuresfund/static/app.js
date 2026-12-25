@@ -241,7 +241,7 @@ function renderChannels() {
   const hoveredName = agentTipButton?.dataset?.name || "";
   const groups = [{ team: "Floor", agents: [
     { name: "Headquarters", id: "headquarters", role: "Every desk, in one feed.", responsibilities: ["Every desk, in one feed", "Start, stop, and hold research from here"] },
-    { name: "Active strategy", id: "active", role: "The strategies the floor trader and the quantitative trader execute.", responsibilities: ["Strategies the floor trader and the quantitative trader execute", "Paper or live is chosen on this page"] },
+    { name: "Active strategy", id: "active", role: "The strategies the floor trader and the quantitative trader execute.", responsibilities: ["Strategies the floor trader and the quantitative trader execute", "One strategy can trade an account from this page; the rest trade on paper"] },
     { name: "Strategy library", id: "library", role: "Runs are ordered by profit / drawdown and filed after a profitable five-year test. One-year runs wait until then.", responsibilities: ["Acceptance numbers and the micro limits live here", "Each run says what to trade: the signal chart and the micros", "A run is filed after a profitable five-year test", "One-year runs wait until then"] },
     { name: "Indicator library", id: "indicators", role: "Indicators every desk can build and test strategies from.", responsibilities: ["Indicators every desk can build from", "Strategies are tested from these indicators"] },
     { name: "Proving stages", id: "proving", role: "Each script's 7, 30, 90 and 365 day backtests.", responsibilities: ["A script moves to the next stage only after it passes this one", "Passed scripts can be opened and copied"] },
@@ -1108,7 +1108,7 @@ function paintKey() {
     paper: (state.book.accounts || []).map((row) => `${row.account}:${row.pnl}:${row.equity}:${row.drawdown}`).join("|"),
     strategy: (state.book.strategy?.strategies || []).map((item) => `${item.id}:${item.active}`).join(","),
     intervals: state.book.interval_count,
-    mode: state.book.trading_mode,
+    trader: `${state.book.account_trader?.on}:${state.book.account_trader?.strategy_id}`,
     executing: (state.book.executing || []).map((slot) => `${slot.id}:${slot.trader}:${slot.feed}:${slot.last_bar}:${slot.note}:${slot.trades}:${slot.position?.pnl ?? ""}:${slot.position?.stop ?? ""}:${slot.engine?.runs ?? ""}:${slot.engine?.pid ?? ""}`).join("|"),
     cards: (state.book.active_strategies || []).map((row) => `${row.id}:${row.locked}:${row.title}:${(row.text || "").length}`).join(","),
     acceptance: `${acceptanceStamp(state.book.strategy_acceptance || {})}:${state.book.acceptance_rules?.trades_per_week_floor ?? ""}:${state.book.acceptance_rules?.weeks_down_max ?? ""}:${state.book.acceptance_rules?.goal_ratio ?? ""}:${(state.book.acceptance_stages || []).map((bar) => `${bar.profit ?? ""}/${bar.min_trades ?? ""}`).join(",")}`,
@@ -1810,8 +1810,8 @@ function renderAccountRules() {
 
 // The numbers and the boxes of the acceptance form, in the names book.strategy_acceptance saves them under.
 // The bracket, the stop cap, the realised ratio and the shape box are the one-shot 2-to-1 rules (owner, 2026-12-18).
-const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros", "bracket", "stop_cap", "realised", "active_days"];
-const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate", "use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days"];
+const ACCEPTANCE_NUMBERS = ["min_profit", "profit_factor", "win_rate", "min_trades", "risk_cap", "max_fall", "drawdown_times", "micro_commission", "max_micros", "bracket", "stop_cap", "realised", "active_days", "older_up"];
+const ACCEPTANCE_BOXES = ["use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate", "use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days", "use_older"];
 
 function acceptanceStamp(rules) {
   return [...ACCEPTANCE_NUMBERS, ...ACCEPTANCE_BOXES].map((name) => rules[name]).join("|");
@@ -1842,7 +1842,7 @@ function renderAcceptance() {
   renderAcceptancePace(form);
 }
 
-const ACCEPTANCE_STAGE_DAYS = [7, 30, 90, 365];
+const ACCEPTANCE_STAGE_DAYS = [7, 30, 90, 180, 365];
 
 function wholeDollars(value) {
   const number = Number(value);
@@ -1894,19 +1894,19 @@ function renderAcceptancePace(form) {
     if (!own || Number(own.days) !== bar.days) return bar;
     return { ...bar, use_profit: own.use_profit ?? bar.use_profit, profit: own.profit ?? bar.profit, min_trades: own.min_trades ?? bar.min_trades };
   });
-  const [stage7, stage30, stage90, year] = bars;
+  const [stage7, stage30, stage90, stage180, year] = bars;
   const minProfit = Math.max(0, Number(form.min_profit.value) || 0);
   const minTrades = Math.max(0, Math.trunc(Number(form.min_trades.value) || 0));
   const profitLine = form.querySelector('[data-pace="min_profit"]');
   if (profitLine) {
-    const steady = `${wholeDollars(minProfit)} a year is ${wholeDollars(minProfit / 12)} a month at the solved size · 7-day test ${wholeDollars(minProfit * stage7.share)} · 30-day ${wholeDollars(minProfit * stage30.share)} · 90-day ${wholeDollars(minProfit * stage90.share)}`;
+    const steady = `${wholeDollars(minProfit)} a year is ${wholeDollars(minProfit / 12)} a month at the solved size · 7-day test ${wholeDollars(minProfit * stage7.share)} · 30-day ${wholeDollars(minProfit * stage30.share)} · 90-day ${wholeDollars(minProfit * stage90.share)} · 180-day ${wholeDollars(minProfit * stage180.share)}`;
     profitLine.textContent = form.use_profit.checked ? steady : `Box off: every test needs a profit above $0. Checked, ${steady}`;
     profitLine.classList.toggle("is-off", !form.use_profit.checked);
   }
   const tradeLine = form.querySelector('[data-pace="min_trades"]');
   if (tradeLine) {
-    const steady = `${minTrades} a year is about ${oneDecimal(minTrades / weeks)} a week · 7-day test ${stage7.min_trades} · 30-day ${stage30.min_trades} · 90-day ${stage90.min_trades}`;
-    tradeLine.textContent = form.use_trades.checked ? steady : `Box off: the fewest trades are ${stage7.min_trades}, ${stage30.min_trades}, ${stage90.min_trades} and ${year.min_trades}.`;
+    const steady = `${minTrades} a year is about ${oneDecimal(minTrades / weeks)} a week · 7-day test ${stage7.min_trades} · 30-day ${stage30.min_trades} · 90-day ${stage90.min_trades} · 180-day ${stage180.min_trades}`;
+    tradeLine.textContent = form.use_trades.checked ? steady : `Box off: the fewest trades are ${stage7.min_trades}, ${stage30.min_trades}, ${stage90.min_trades}, ${stage180.min_trades} and ${year.min_trades}.`;
     tradeLine.classList.toggle("is-off", !form.use_trades.checked);
   }
   const body = document.querySelector("#acceptance-stages tbody");
@@ -1940,7 +1940,8 @@ function renderAcceptancePace(form) {
     ["Stop cap", same(form.use_stop_cap?.checked ? `no stop above ${Number.isFinite(Number(form.stop_cap?.value)) ? wholeDollars(form.stop_cap.value) : "—"} on one full-size contract, a tenth on a micro` : "Box off")],
     ["Realised ratio", same(form.use_realised?.checked ? `the average win at least ${Number.isFinite(Number(form.realised?.value)) ? Number(form.realised.value) : "—"} times the average loss` : "Box off")],
     ["Trading days", same(form.use_active_days?.checked ? `entries on at least ${Number.isFinite(Number(form.active_days?.value)) ? Number(form.active_days.value) : "—"}% of the trading days (40 is 2 of every 5)` : "Box off")],
-    ["Shape", same(form.use_shape?.checked ? "at most two windows, two entries in a window on one day, three a day, no second entry in a window after its first trade won, no data hole inside the window" : "Box off")],
+    ["Older years", same(form.use_older?.checked ? `made money in at least ${Number.isFinite(Number(form.older_up?.value)) ? Number(form.older_up.value) : "—"} of the 3 periods before the year, at the same settings` : "Box off")],
+    ["Shape", same(form.use_shape?.checked ? `${shapeRuleText()}, no data hole inside the window` : "Box off")],
   ];
   if (Number.isFinite(weeksDown) && weeksDown > 0) {
     rows.push(["Losing weeks", cells((bar) => (bar.days >= 365 ? `at most ${oneDecimal(weeksDown)}% of the weeks` : "not checked"))]);
@@ -2212,7 +2213,7 @@ function renderProving() {
       <td>${escapeHtml(row.root || "")}</td>
       <td>${escapeHtml(row.timeframe || "")}</td>
       <td>${escapeHtml(row.label || "")}${(row.status === "stopped" || row.status === "failed") && row.reason ? `<small>${escapeHtml(row.reason)}</small>` : ""}</td>
-      ${[7, 30, 90, 365].map((days) => provingCell(row, days)).join("")}
+      ${[7, 30, 90, 180, 365].map((days) => provingCell(row, days)).join("")}
       <td>${escapeHtml(row.updated || "")}</td>
     </tr>`).join("");
   if (empty) empty.textContent = rows.length ? "" : provingRows.length ? "No script matches." : "No script has started a stage yet. Rows appear as the charts start the 7-day stage.";
@@ -2692,7 +2693,13 @@ function recentCell(row) {
 // The shape caps of objective.py (WINDOWS_MAX, PER_WINDOW_MAX, PER_DAY_MAX), mirrored so the page can name the first
 // rule a row's shape misses from the figures the engine measured (row.shape).
 function shapeCaps() {
-  return { windows: 2, per_window: 2, per_day: 3 };
+  return { windows: 2, per_window: 3, per_day: 4 };
+}
+
+// The shape rule in words, from the caps above, so no sentence the page builds carries its own copy of the numbers.
+function shapeRuleText() {
+  const caps = shapeCaps();
+  return `at most ${caps.windows} windows, ${caps.per_window} entries in a window on one day, ${caps.per_day} a day, never the same kind of trade again in a window after it won`;
 }
 
 // The three periods of the full-data test, by column key, under the names full_data_test stores them on the row.
@@ -2729,7 +2736,7 @@ function shapeVerdict(row) {
   if (shape.declared && Number(shape.outside_window) > 0) return { passes: false, words: `${Number(shape.outside_window)} ${Number(shape.outside_window) === 1 ? "entry" : "entries"} outside the windows` };
   if (Number(shape.max_per_window) > caps.per_window) return { passes: false, words: `${Number(shape.max_per_window)} entries in one window, at most ${caps.per_window}` };
   if (Number(shape.max_per_day) > caps.per_day) return { passes: false, words: `${Number(shape.max_per_day)} entries in one day, at most ${caps.per_day}` };
-  if (Number(shape.retries_after_win) > 0) return { passes: false, words: `${Number(shape.retries_after_win)} ${Number(shape.retries_after_win) === 1 ? "retry" : "retries"} after a win` };
+  if (Number(shape.retries_after_win) > 0) return { passes: false, words: `${Number(shape.retries_after_win)} ${Number(shape.retries_after_win) === 1 ? "repeat" : "repeats"} of a trade that won` };
   if (Number(row.holes) > 0) return { passes: false, words: `${Number(row.holes)} ${Number(row.holes) === 1 ? "day session" : "day sessions"} missing inside the window` };
   return { passes: true, words: "Passes" };
 }
@@ -2851,19 +2858,19 @@ function paintCardHeading(card) {
 function renderActive() {
   const list = document.querySelector("#active-list");
   if (!list || state.channel !== "active") return;
-  renderTradingMode();
+  paintTrader();
+  if (!traderFresh()) loadTrader();
   const rows = state.book.active_strategies || [];
   const executing = state.book.executing || [];
   const running = new Map(executing.map((slot) => [slot.id, slot]));
-  const stamp = rows.map((row) => `${row.id}:${row.locked}:${row.account}:${row.instrument}:${row.timeframe}:${row.order_instrument}:${row.title}:${cardScript(row).length}:${running.get(row.id)?.trader || ""}:${running.get(row.id)?.feed || ""}`).join("|") + `|${executing.length}`;
+  const traded = state.book.account_trader?.on ? state.book.account_trader.strategy_id : "";
+  const stamp = rows.map((row) => `${row.id}:${row.id === traded}:${row.locked}:${row.instrument}:${row.timeframe}:${row.title}:${cardScript(row).length}:${running.get(row.id)?.trader || ""}:${running.get(row.id)?.feed || ""}`).join("|") + `|${executing.length}`;
   const editing = list.contains(document.activeElement) && document.activeElement.matches("textarea, input");
   if (list.dataset.stamp !== stamp && editing) {
     // Painting the list again would take the box away from the person typing in it.
     list.dataset.held = "1";
   } else if (list.dataset.stamp !== stamp) {
     list.dataset.stamp = stamp;
-    const named = state.book.account_rules?.account;
-    const accounts = [...new Set(["paper", named, ...(state.book.settings?.accounts || [])].filter(Boolean))];
     const full = executing.length >= 2;
     list.innerHTML = rows.map((row) => {
       const slot = running.get(row.id);
@@ -2886,17 +2893,9 @@ function renderActive() {
             ${ACTIVE_FRAMES.map((item) => `<option ${item === frame ? "selected" : ""}>${item}</option>`).join("")}
           </select>
         </label>
-        <label>Account
-          <select data-account ${fixed}>
-            ${accounts.map((account) => `<option ${account === row.account ? "selected" : ""}>${escapeHtml(account)}</option>`).join("")}
-          </select>
-        </label>
-        <label>Live contract
-          <input data-order type="text" placeholder="ES 12-26" value="${escapeHtml(row.order_instrument || "")}" ${slot ? "disabled" : ""} />
-        </label>
         <button type="button" data-submit ${row.locked || slot ? "disabled" : ""}>Submit</button>
         ${slot
-          ? `<button type="button" data-stop>Stop ${escapeHtml(slot.trader.toLowerCase())}</button>`
+          ? `<button type="button" data-stop ${row.id === traded ? `disabled title="It is trading your account. Turn that off first."` : ""}>Stop ${escapeHtml(slot.trader.toLowerCase())}</button>`
           : `<button type="button" data-start ${startable ? "" : "disabled"} title="${full ? "Two strategies are executing. Stop one first." : ""}">Start ${escapeHtml(nextTrader(executing).toLowerCase())}</button>`}
         <button type="button" data-remove ${slot ? "disabled" : ""}>Remove</button>
       </div>
@@ -2918,9 +2917,9 @@ function nextTrader(executing) {
 function executionLine(slot) {
   if (!slot) return "Not executing.";
   const held = slot.position;
-  const where = held ? (held.mode === "live" ? `live on ${escapeHtml(held.account)}` : "on paper") : "";
+  const where = held ? (held.mode === "live" ? `on ${escapeHtml(held.account)}` : "on paper") : "";
   const trade = held
-    ? `<strong>${held.side === "long" ? "Long" : "Short"} ${held.qty} ${escapeHtml(slot.contract)} from ${held.entry}</strong> ${where} since ${escapeHtml(held.entry_time || "")} ET. Last ${held.last ?? ""}, open P&L ${money(held.pnl ?? 0)}.`
+    ? `<strong>${held.side === "long" ? "Long" : "Short"} ${held.qty} ${escapeHtml(held.contract || slot.contract)} from ${held.entry}</strong> ${where} since ${escapeHtml(held.entry_time || "")} ET. ${held.last == null ? "No price now." : `Last ${held.last}, open P&L ${money(held.pnl ?? 0)}.`}`
       + `${held.stop != null ? ` Stop ${held.stop}.` : ""}${held.take_profit != null ? ` Target ${held.take_profit}.` : ""}`
     : "<strong>Flat</strong>, waiting for the script's next entry.";
   const record = `${slot.trades} closed trade${slot.trades === 1 ? "" : "s"}, ${slot.wins} won, realized ${money(slot.realized)}.`;
@@ -2935,19 +2934,6 @@ function executionLine(slot) {
     + `${engine}${slot.note ? `<br />${escapeHtml(slot.note)}` : ""}`;
 }
 
-function renderTradingMode() {
-  const mode = state.book.trading_mode || "paper";
-  document.querySelectorAll("#trading-mode [data-mode]").forEach((button) => {
-    button.classList.toggle("on", button.dataset.mode === mode);
-  });
-  const note = document.querySelector("#trading-mode-note");
-  if (note && !note.dataset.held) {
-    note.textContent = mode === "live"
-      ? "Live: the floor trader's next entry goes to CrossTrade. The quantitative trader still books the desk chart on paper. A trade already open on paper finishes on paper."
-      : "Paper: both traders book fills from the desk chart. Neither sends an order while paper is on.";
-  }
-}
-
 async function postExecution(path, body) {
   const note = document.querySelector("#active-note");
   if (note) note.textContent = "Asking the desk…";
@@ -2955,7 +2941,7 @@ async function postExecution(path, body) {
   try {
     response = await fetch(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Desk-Page": "1" },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (error) {
@@ -2992,7 +2978,7 @@ async function activeRequest(path, body, failed) {
   try {
     response = await fetch(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Desk-Page": "1" },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (error) {
@@ -3050,12 +3036,12 @@ function cardFromDom(card) {
   const text = /strategy\s*\(/.test(typed) || !/strategy\s*\(/.test(draft) ? typed : draft;
   return {
     id: card.dataset.id,
-    account: card.querySelector("[data-account]").value,
+    account: "paper",
     text,
     title: (text.match(/strategy\s*\(\s*(?:title\s*=\s*)?"([^"]+)"/) || [])[1] || "Strategy",
     instrument: card.querySelector("[data-contract]").value,
     timeframe: card.querySelector("[data-frame]").value,
-    order_instrument: card.querySelector("[data-order]").value.trim(),
+    order_instrument: "",
     locked: Boolean((state.book.active_strategies || []).find((row) => row.id === card.dataset.id)?.locked),
   };
 }
@@ -3825,7 +3811,8 @@ function acceptanceSaved(rules) {
   if (rules.use_stop_cap && rules.stop_cap != null) on.push(`no stop is above ${wholeDollars(rules.stop_cap)} on a full-size contract`);
   if (rules.use_realised && rules.realised != null) on.push(`its average win is at least ${rules.realised} times its average loss`);
   if (rules.use_active_days && rules.active_days != null) on.push(`it trades on at least ${rules.active_days}% of the trading days`);
-  if (rules.use_shape) on.push("it keeps the shape: at most two windows, two entries a window, three a day, no retry after a win");
+  if (rules.use_older && rules.older_up != null) on.push(`it made money in at least ${rules.older_up} of the 3 older periods research never tunes on`);
+  if (rules.use_shape) on.push(`it keeps the shape: ${shapeRuleText()}`);
   const size = rules.max_micros != null
     ? ` The dollars are at the solved size, at most ${rules.max_micros} micros${rules.micro_commission == null ? "" : ` at ${money(rules.micro_commission)} a side`}.`
     : "";
@@ -3980,7 +3967,7 @@ document.querySelector("#active-list").addEventListener("input", (event) => {
 });
 document.querySelector("#active-list").addEventListener("change", (event) => {
   const card = event.target.closest(".active-card");
-  if (card && event.target.matches("[data-account], [data-contract], [data-frame]")) {
+  if (card && event.target.matches("[data-contract], [data-frame]")) {
     paintCardHeading(card);
     queueCardSave(card, 0);
   }
@@ -4030,27 +4017,424 @@ document.querySelector("#active-list").addEventListener("click", async (event) =
   if (event.target.matches("[data-stop]")) {
     const slot = (state.book.executing || []).find((row) => row.id === card.dataset.id);
     const live = slot?.position?.mode === "live";
-    const open = slot?.position ? (live ? " The open trade is closed with a live flatten order first." : " The open paper trade is closed first.") : "";
+    const open = slot?.position ? (live ? " The trade open on your account is not closed by this." : " The open paper trade is closed first.") : "";
     if (!window.confirm(`Stop executing ${slot?.title || "this strategy"}?${open}`)) return;
     event.target.disabled = true;
     await postExecution(`/api/execution/${encodeURIComponent(card.dataset.id)}/stop`);
   }
 });
 
-document.querySelector("#trading-mode").addEventListener("click", async (event) => {
-  const button = event.target.closest("[data-mode]");
-  if (!button) return;
-  const mode = button.dataset.mode;
-  if (mode === (state.book.trading_mode || "paper")) return;
-  if (mode === "live" && !window.confirm("Turn on live trading? The next entry from an executing strategy is sent to CrossTrade on the card's account.")) return;
-  const payload = await postExecution("/api/trading-mode", { mode });
-  const note = document.querySelector("#trading-mode-note");
-  if (payload && note) {
-    note.textContent = payload.note;
-    note.dataset.held = "1";
-    setTimeout(() => delete note.dataset.held, 15000);
+// ===== Trade an account: one account, one strategy, one On/Off switch (owner, 2026-12-24) =====
+// It has its own request and its own two-second timer. The page's main refresh waits for four slow requests, and an
+// old On or Off must never stay on the screen as if it were current.
+const TRADER_EVERY = 2000;
+const TRADER_STALE = 12000;
+const traderState = { view: null, at: 0, failed: "", loading: false, busy: "", turn: 0, editing: false, noted: null, sort: { key: "exit_time", dir: "desc" } };
+
+function traderFresh() {
+  return Boolean(traderState.view) && Date.now() - traderState.at < TRADER_STALE;
+}
+
+function traderPrice(value) {
+  if (value == null || value === "" || !Number.isFinite(Number(value))) return "none";
+  return Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function traderSize(contract) {
+  return /^(MNQ|MES|MGC|MYM|M2K)/.test(contract) ? `${contract} (micro, a tenth of the full size)` : `${contract} (full size)`;
+}
+
+function traderStrategy(view, id) {
+  return (view.strategies || []).find((row) => row.id === id) || null;
+}
+
+function traderWhere(view) {
+  return view?.paper ? "TradingView" : "TradingView or NinjaTrader";
+}
+
+function traderHeld(trade) {
+  return `${trade.side === "long" ? "Long" : "Short"} ${trade.qty} ${trade.contract} from ${traderPrice(trade.price)}`;
+}
+
+function traderRisk(view, form) {
+  // The most one trade is planned to lose, from the script's own stop. The desk sends it as strategies[].stop_dollars.
+  const each = traderStrategy(view, form.strategy_id)?.stop_dollars?.[form.contract];
+  const count = Number(form.qty);
+  if (!each || !Number.isInteger(count) || count < 1) return "";
+  return `One trade can lose about ${money(each * count).replace(/\.00$/, "")} at the strategy's widest stop, before fees: ${count} ${form.contract}.`;
+}
+
+function traderOnWords(view) {
+  const strategy = traderStrategy(view, view.strategy_id);
+  const risk = traderRisk(view, view);
+  return [
+    view.paper ? "Turn on trading on TradingView's paper account?" : "Turn on trading with real money?",
+    "",
+    ...(view.paper ? [] : [`Account: ${view.account}`]),
+    `Signals: ${view.source === "desk" ? "the desk's own run" : "TradingView's alerts"}`,
+    `Strategy: ${strategy ? `${strategy.title}, ${strategy.timeframe}` : "the saved strategy"}`,
+    `Size: ${view.qty} ${traderSize(view.contract)}`,
+    view.daily_loss ? `Most to lose in a day: ${money(view.daily_loss)}` : "Most to lose in a day: no limit",
+    ...(risk ? [risk] : []),
+    "",
+    view.paper
+      ? "TradingView's play money is used, not yours. The program presses the buttons in your TradingView window."
+      : "Turn off any TradingView alert that sends this strategy's orders to a broker, or each trade goes in twice. The one that goes to this desk stays on.",
+  ].join("\n");
+}
+
+function traderTrialWords(view) {
+  const { contract, points, dollars } = view.trial;
+  return [
+    view.paper ? "Try one small trade on TradingView's paper account?" : "Try one small trade with real money?",
+    "",
+    ...(view.paper ? [] : [`Account: ${view.account}`]),
+    `The program buys 1 ${contract} at the market now, with a stop and a target ${points} points away, and closes it about 20 seconds later.`,
+    view.paper ? "It uses TradingView's play money." : `Its stop can lose about ${money(dollars).replace(/\.00$/, "")}, plus fees.`,
+  ].join("\n");
+}
+
+function traderOffWords(view) {
+  return [
+    "Turn off and leave the trade open?",
+    "",
+    `${traderHeld(view.trade)} stays open. ${view.trade.stop_working ? "Its stop and target stay in place, but the" : "This page cannot see its stop at the broker, so look at it in TradingView. The"} desk will not close it, not even at the end of the day.`,
+    "",
+    "To close it now, press Cancel, then press Close the trade and turn off.",
+  ].join("\n");
+}
+
+function traderCloseWords(view) {
+  if (!view.trade) return "Turn off, and close any trade the desk has just opened?";
+  return `Close the trade now${view.on ? " and turn off" : ""}?\n\n${traderHeld(view.trade)} is closed at the market price.`;
+}
+
+function traderTiles(view) {
+  const tile = (name, value, small = "", tone = "") => `<div class="trades-tile"><small>${escapeHtml(name)}</small><strong class="${tone}">${escapeHtml(value)}</strong>${small ? `<small>${escapeHtml(small)}</small>` : ""}</div>`;
+  const tone = (value) => (Number(value) > 0 ? "trader-up" : Number(value) < 0 ? "trader-down" : "");
+  const tiles = [];
+  const trade = view.trade;
+  if (trade) {
+    tiles.push(tile("Open trade", traderHeld(trade), [trade.signal, `since ${String(trade.time || "").slice(11, 16)} ET`].filter(Boolean).join(", ")));
+    tiles.push(tile("Open profit or loss", trade.pnl == null ? "no price" : signedMoney(trade.pnl), trade.last == null ? "" : `price now ${traderPrice(trade.last)}`, tone(trade.pnl)));
+    tiles.push(tile("Stop", traderPrice(trade.stop), trade.stop_working === true ? "working at the broker" : trade.stop_working === false ? "not seen at the broker yet" : "", trade.stop_working === false ? "trader-down" : ""));
+    tiles.push(tile("Target", traderPrice(trade.limit)));
+  } else if (view.on && view.price != null) {
+    tiles.push(tile("Price now", traderPrice(view.price)));
   }
+  const count = view.today?.trades || 0;
+  if (view.on || trade || count) {
+    tiles.push(tile("Today on this account", signedMoney(view.today?.pnl ?? 0), `${count} closed ${count === 1 ? "trade" : "trades"}`, tone(view.today?.pnl)));
+    if (view.loss_left != null) tiles.push(tile("Left to lose today", money(Math.max(0, view.loss_left)), view.loss_left <= 0 ? "limit reached, no new trades" : "", view.loss_left <= 0 ? "trader-down" : ""));
+  }
+  return tiles.join("");
+}
+
+function traderChecks(view) {
+  // One that holds nothing up, such as a closed NinjaTrader, is a remark and nothing to fix.
+  const kind = (check) => (check.ok ? "yes" : check.blocks ? "no" : "note");
+  return (view.checks || []).map((check) => `<li data-ok="${kind(check)}"><span class="alert-dot" aria-hidden="true"></span>${kind(check) === "no" ? "<strong>Fix:</strong> " : ""}${escapeHtml(check.text || check.key || "")}</li>`).join("");
+}
+
+function traderHistory(rows, sort) {
+  const shown = [...rows];
+  sortBy(shown, sort, (row, key) => row[key]);
+  return shown.map((row) => `<tr><td>${escapeHtml(String(row.exit_time || "").slice(5, 16))}</td><td>${row.side === "long" ? "Long" : "Short"} ${escapeHtml(row.qty)} ${escapeHtml(row.contract)}</td><td>${traderPrice(row.entry)}</td><td>${traderPrice(row.exit)}</td><td>${escapeHtml(row.why || "")}</td><td class="${pnlClass(row.pnl)}">${signedMoney(row.pnl)}</td></tr>`).join("");
+}
+
+function traderPractice(rows) {
+  return rows.map((row) => `<li>${escapeHtml(String(row.time || "").slice(5, 16))} ET: ${escapeHtml(row.text || `${row.side === "buy" ? "Buy" : "Sell"} for ${row.signal || "an entry"}. Wanted ${traderPrice(row.asked)}, the price was ${traderPrice(row.price)}.`)}</li>`).join("");
+}
+
+function traderChoices(rows, chosen, blank) {
+  const known = rows.some((row) => row.value === chosen);
+  return [`<option value="" ${known ? "" : "selected"}>${escapeHtml(blank)}</option>`, ...rows.map((row) => `<option value="${escapeHtml(row.value)}" ${row.value === chosen ? "selected" : ""}>${escapeHtml(row.text)}</option>`)].join("");
+}
+
+function traderTyped() {
+  const boxes = document.querySelector("#trader-form").elements;
+  const loss = boxes.daily_loss.value.trim();
+  return {
+    source: boxes.source.value,
+    paper: boxes.kind.value === "paper",
+    account: boxes.account.value.trim(),
+    strategy_id: boxes.strategy_id.value,
+    contract: boxes.contract.value,
+    qty: Number(boxes.qty.value),
+    daily_loss: loss === "" ? null : Number(loss),
+  };
+}
+
+function traderText(selector, text) {
+  // Written only when it changes, so a screen reader does not read the same line out every two seconds.
+  const line = document.querySelector(selector);
+  if (line.textContent !== text) line.textContent = text;
+  line.hidden = !text;
+}
+
+function traderHtml(selector, html) {
+  const box = document.querySelector(selector);
+  if (box.dataset.stamp === html) return;
+  box.dataset.stamp = html;
+  box.innerHTML = html;
+}
+
+function traderAbout() {
+  // What a note under the boxes can speak of.
+  const view = traderState.view;
+  return [view?.on, view?.turn, view?.missing, view?.problem, view?.program?.running, view?.trade?.time, view?.trades?.[0]?.exit_time].join("|");
+}
+
+function endTraderNote() {
+  // A note goes after a minute, or once what it speaks of has changed and there was time to read it.
+  const noted = traderState.noted;
+  if (!noted || traderState.busy || traderState.editing) return;
+  const age = Date.now() - noted.at;
+  if (age > 60000 || (age > 10000 && noted.about !== traderAbout())) traderNote("");
+}
+
+function traderNote(text, tone = "") {
+  traderState.noted = text ? { at: Date.now(), about: traderAbout() } : null;
+  const note = document.querySelector("#trader-note");
+  note.classList.toggle("saved", tone === "good");
+  note.classList.toggle("trader-down", tone === "bad");
+  traderText("#trader-note", text);
+}
+
+function paintTraderContracts(view, chosen) {
+  const strategy = traderStrategy(view, document.querySelector("#trader-form").elements.strategy_id.value);
+  const rows = (strategy?.contracts || []).map((contract) => ({ value: contract, text: traderSize(contract) }));
+  traderHtml("#trader-form [name=contract]", traderChoices(rows, chosen, strategy ? "Choose the contract" : "Choose a strategy first"));
+}
+
+function paintTraderKind() {
+  const boxes = document.querySelector("#trader-form").elements;
+  const own = boxes.kind.value !== "paper";
+  // The paper account trades the alerts that are written for one of the owner's accounts, so its name counts there too.
+  const alerts = boxes.source.value === "alerts";
+  document.querySelector("#trader-named").hidden = !own && !alerts;
+  traderText("#trader-named span", own ? "Its name" : "Account named in the alert");
+  boxes.account.required = own || alerts;
+}
+
+function traderScreen(view) {
+  // What TradingView is signed in to, when that is not the account in the boxes. Its name can be taken over.
+  const seen = view.on_screen;
+  if (!seen?.broker || view.on || view.trade) return { text: "", take: null };
+  const boxes = traderTyped();
+  const paper = seen.broker === "Paper Trading";
+  const same = paper ? boxes.paper : !boxes.paper && boxes.account.toLowerCase() === String(seen.name || "").toLowerCase();
+  if (same || (!paper && !seen.name)) return { text: "", take: null };
+  // TradingView cuts a long name and puts … behind it: that one has to be typed. The desk takes no name with the other signs.
+  const whole = paper || !/[…<>"\\]/.test(seen.name);
+  return { text: `TradingView is signed in to ${paper ? "its paper account" : `${seen.name} at ${seen.broker}`} now.`, take: whole ? { paper, account: paper ? "" : seen.name } : null };
+}
+
+function paintTraderScreen(view) {
+  const { text, take } = traderScreen(view);
+  traderText("#trader-screen span", text);
+  document.querySelector("#trader-screen").hidden = !text;
+  document.querySelector("#trader-take").hidden = !take || document.querySelector("#trader-fields").disabled;
+}
+
+function paintTraderForm(view) {
+  const boxes = document.querySelector("#trader-form").elements;
+  const fixed = view.on || view.closing;
+  document.querySelector("#trader-fields").disabled = Boolean(fixed || view.here === false || traderState.busy);
+  if (fixed) traderState.editing = false;
+  // The lists follow the strategy cards also while something in the boxes is not saved yet. What is chosen stays chosen.
+  const chosen = traderState.editing ? { strategy_id: boxes.strategy_id.value, contract: boxes.contract.value } : view;
+  traderHtml("#trader-form [name=strategy_id]", traderChoices((view.strategies || []).map((row) => ({ value: row.id, text: `${row.title}, ${row.timeframe}` })), chosen.strategy_id, "Choose a strategy"));
+  paintTraderContracts(view, chosen.contract);
+  if (!traderState.editing) {
+    traderHtml("#trader-accounts", (view.accounts || []).map((name) => `<option value="${escapeHtml(name)}"></option>`).join(""));
+    const saved = { source: view.source || "alerts", kind: view.paper ? "paper" : "own", account: view.named || "", qty: view.qty ?? 1, daily_loss: view.daily_loss ?? "" };
+    for (const [name, value] of Object.entries(saved)) if (boxes[name].value !== String(value)) boxes[name].value = String(value);
+    boxes.qty.max = String(view.max_qty || "");
+  }
+  paintTraderKind();
+  paintTraderScreen(view);
+  traderText("#trader-risk", traderRisk(view, traderState.editing ? traderTyped() : view));
+}
+
+function paintTrader() {
+  const box = document.querySelector("#account-trader");
+  if (!box || state.channel !== "active") return;
+  const view = traderState.view;
+  const fresh = traderFresh();
+  const here = view?.here !== false;
+  box.dataset.level = fresh ? view.status.level : traderState.failed ? "bad" : "unknown";
+  const heard = traderState.at ? ` It last answered at ${new Date(traderState.at).toLocaleTimeString("en-US")}.` : "";
+  const lost = traderState.failed === "404"
+    ? "The desk has to be restarted before this works."
+    : `This page cannot tell whether the account is being traded. Look in ${traderWhere(view)}.${heard}`;
+  traderText("#trader-title", fresh ? view.status.title : traderState.failed ? "The desk is not answering" : "Asking the desk…");
+  // The red box holds what the owner has to act on. The plain line holds everything else.
+  const urgent = fresh ? view.status.level === "bad" && view.status.detail : traderState.failed && lost;
+  traderText("#trader-alert", urgent || "");
+  traderText("#trader-detail", urgent || !fresh ? "" : [view.status.detail, !view.on && view.missing && view.strategy_id ? `Before you can turn it on: ${view.missing}` : ""].filter(Boolean).join(" "));
+  for (const [id, chosen] of [["#trader-off", fresh && !view.on], ["#trader-on", fresh && view.on]]) {
+    const button = document.querySelector(id);
+    button.classList.toggle("on", Boolean(chosen));
+    button.setAttribute("aria-pressed", String(Boolean(chosen)));
+  }
+  // Off and Close stay pressable while another request is waiting, and when the desk is slow: an On that got no answer
+  // can still land. On does not. While a trade is being closed, a plain Off would call that off.
+  document.querySelector("#trader-on").disabled = !fresh || !here || view.on || view.closing || Boolean(traderState.busy);
+  document.querySelector("#trader-off").disabled = !view || !here || (fresh && view.closing);
+  const again = document.querySelector("#trader-again");
+  again.hidden = !(fresh && here && view.on && view.problem);
+  again.disabled = Boolean(traderState.busy) || Boolean(view?.trade);
+  const trial = document.querySelector("#trader-trial");
+  trial.hidden = !(fresh && here && view.on && !view.problem && !view.trade && !view.closing && view.trial);
+  trial.disabled = Boolean(traderState.busy) || !view?.program?.running;
+  const close = document.querySelector("#trader-close");
+  close.hidden = !(view && here && (view.on || view.trade || view.closing));
+  close.disabled = Boolean(view?.closing) || traderState.busy === "close";
+  const label = view && !view.on ? "Close the trade" : "Close the trade and turn off";
+  if (close.textContent !== label) close.textContent = label;
+  if (!view) return;
+  const tiles = fresh ? traderTiles(view) : "";
+  traderHtml("#trader-tiles", tiles);
+  document.querySelector("#trader-tiles").hidden = !tiles;
+  paintTraderForm(view);
+  endTraderNote();
+  if (!here) traderNote("Open the desk on its own computer to change this.");
+  else if (traderState.editing && !document.querySelector("#trader-note").textContent) traderNote("Not saved yet.");
+  const checks = fresh && (view.on || view.program?.running) ? traderChecks(view) : "";
+  traderHtml("#trader-checks", checks);
+  document.querySelector("#trader-checks").hidden = !checks;
+  document.querySelector("#trader-history").hidden = !(view.trades || []).length;
+  traderHtml("#trader-trades tbody", traderHistory(view.trades || [], traderState.sort));
+  markSorted("#trader-trades", traderState.sort);
+  document.querySelector("#trader-practice").hidden = !(view.practice || []).length;
+  traderHtml("#trader-practice ul", traderPractice(view.practice || []));
+}
+
+async function loadTrader() {
+  if (traderState.loading || state.channel !== "active" || document.hidden) return;
+  traderState.loading = true;
+  const turn = traderState.turn;
+  try {
+    const response = await fetch("/api/account-trader", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error(String(response.status));
+    const view = await response.json();
+    // An answer that left before a press landed would show the switch the old way round.
+    if (turn === traderState.turn) Object.assign(traderState, { view, at: Date.now(), failed: "" });
+  } catch (error) {
+    traderState.failed = error.message || "no answer";
+  } finally {
+    traderState.loading = false;
+  }
+  paintTrader();
+}
+
+async function postTrader(kind, path, body, waiting) {
+  traderState.busy = kind;
+  traderState.turn += 1;
+  const mine = traderState.turn;
+  traderNote(waiting);
+  paintTrader();
+  let view = null;
+  let refused = "";
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Desk-Page": "1" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
+    });
+    const answer = await response.json().catch(() => ({}));
+    if (response.ok) view = answer;
+    else refused = typeof answer.detail === "string" ? answer.detail : "The desk refused that. Check the boxes.";
+  } catch (error) {
+    refused = kind === "close"
+      ? `The desk did not answer. Look at the account now, and close the trade in ${traderWhere(traderState.view)} if it is still open.`
+      : "The desk did not answer. Wait for the light above to show whether it is on or off.";
+  }
+  if (mine === traderState.turn) {
+    traderState.busy = "";
+    traderState.turn += 1;
+    if (view) Object.assign(traderState, { view, at: Date.now(), failed: "" });
+    traderNote(refused || (kind === "trial" ? "Asked for. Watch the TradingView window: it buys, then closes about 20 seconds later." : ""), refused ? "bad" : "");
+    paintTrader();
+  }
+  state.paint = "";
+  refresh();
+  return view;
+}
+
+async function saveTrader() {
+  if (!document.querySelector("#trader-form").reportValidity()) return false;
+  const saved = await postTrader("save", "/api/account-trader", traderTyped(), "Saving…");
+  if (!saved) return false;
+  traderState.editing = false;
+  paintTrader();
+  traderNote("Saved.", "good");
+  return true;
+}
+
+async function turnTraderOn() {
+  // What is on the screen is what gets traded: boxes that are not saved yet are saved first.
+  if (traderState.editing && !(await saveTrader())) return;
+  const view = traderState.view;
+  if (view.missing) return traderNote(view.missing, "bad");
+  if (!window.confirm(traderOnWords(view))) return traderNote("");
+  const { account, strategy_id, contract, qty, daily_loss, turn } = view;
+  await postTrader("on", "/api/account-trader/switch", { on: true, turn, account, strategy_id, contract, qty, daily_loss }, "Turning on…");
+}
+
+async function tryTrader() {
+  if (!window.confirm(traderTrialWords(traderState.view))) return;
+  await postTrader("trial", "/api/account-trader/trial", {}, "Asking for one small trade…");
+}
+
+function takeTraderScreen() {
+  const { take } = traderScreen(traderState.view);
+  if (!take) return;
+  const boxes = document.querySelector("#trader-form").elements;
+  boxes.kind.value = take.paper ? "paper" : "own";
+  if (!take.paper) boxes.account.value = take.account;
+  traderState.editing = true;
+  traderNote("Not saved yet.");
+  paintTraderForm(traderState.view);
+}
+
+async function turnTraderOff(close) {
+  const view = traderState.view || {};
+  const words = close ? traderCloseWords(view) : view.trade ? traderOffWords(view) : "";
+  if (words && !window.confirm(words)) return;
+  await postTrader(close ? "close" : "off", "/api/account-trader/switch", { on: false, close }, close ? "Closing the trade…" : "Turning off…");
+}
+
+document.querySelector("#trader-form")?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  saveTrader();
 });
+document.querySelector("#trader-form")?.addEventListener("input", (event) => {
+  if (!traderState.view) return;  // the desk has not answered yet, and its first answer fills the boxes
+  traderState.editing = true;
+  if (event.target.name === "strategy_id") paintTraderContracts(traderState.view, document.querySelector("#trader-form").elements.contract.value);
+  paintTraderKind();
+  paintTraderScreen(traderState.view);
+  traderNote("Not saved yet.");
+  traderText("#trader-risk", traderRisk(traderState.view, traderTyped()));
+});
+document.querySelector("#trader-on")?.addEventListener("click", turnTraderOn);
+document.querySelector("#trader-again")?.addEventListener("click", turnTraderOn);
+document.querySelector("#trader-trial")?.addEventListener("click", tryTrader);
+document.querySelector("#trader-take")?.addEventListener("click", takeTraderScreen);
+document.querySelector("#trader-off")?.addEventListener("click", () => turnTraderOff(false));
+document.querySelector("#trader-close")?.addEventListener("click", () => turnTraderOff(true));
+document.querySelector("#trader-trades thead")?.addEventListener("click", (event) => {
+  const key = event.target.closest("th[data-sort]")?.dataset.sort;
+  if (!key) return;
+  const { sort } = traderState;
+  traderState.sort = { key, dir: sort.key === key && sort.dir === "desc" ? "asc" : "desc" };
+  paintTrader();
+});
+document.addEventListener("visibilitychange", loadTrader);
+setInterval(() => { paintTrader(); loadTrader(); }, TRADER_EVERY);
 
 document.querySelector("#review").addEventListener("click", async () => {
   const response = await fetch("/api/review", { method: "POST" });

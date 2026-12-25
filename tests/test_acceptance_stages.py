@@ -45,7 +45,7 @@ class StageBarTests(unittest.TestCase):
         _limits(self)
 
     def test_a_test_is_its_sessions_out_of_260(self):
-        self.assertEqual(objective.STAGE_SESSIONS, {7: 5, 30: 21, 90: 64, 365: 260})
+        self.assertEqual(objective.STAGE_SESSIONS, {7: 5, 30: 21, 90: 64, 180: 130, 365: 260})
         self.assertEqual(objective.stage_share(None), 1.0)
         self.assertAlmostEqual(objective.stage_share(7), 5 / 260)
         self.assertAlmostEqual(objective.stage_share(90), 64 / 260)
@@ -205,7 +205,7 @@ class StageWordsTests(unittest.TestCase):
         line = objective.acceptance_line()
         # The line names the year's box on each kind of chart and says the tests are pro-rated (owner, 2026-11-12);
         # the week and each test's numbers are in stage_bars_text and the stage reasons.
-        self.assertIn("The 7, 30 and 90-day tests need the year's profit pro-rated to their sessions.", line)
+        self.assertIn("The 7, 30, 90 and 180-day tests need the year's profit pro-rated to their sessions.", line)
         self.assertNotIn("at least 3 times a week", line)
         self.assertNotIn("600 times a year", line)
         self.assertIn(
@@ -299,10 +299,10 @@ class LibraryPageTests(unittest.TestCase):
         from futuresfund import book
 
         view = book.acceptance_view({"strategy_acceptance": LIMITS})
-        self.assertEqual([bar["days"] for bar in view["acceptance_stages"]], [7, 30, 90, 365])
-        self.assertEqual([bar["min_trades"] for bar in view["acceptance_stages"]], [2, 5, 15, 60])
+        self.assertEqual([bar["days"] for bar in view["acceptance_stages"]], [7, 30, 90, 180, 365])
+        self.assertEqual([bar["min_trades"] for bar in view["acceptance_stages"]], [2, 5, 15, 30, 60])
         rules = view["acceptance_rules"]
-        self.assertEqual(rules["stage_sessions"], {"7": 5.0, "30": 21.0, "90": 64.0, "365": 260.0})
+        self.assertEqual(rules["stage_sessions"], {"7": 5.0, "30": 21.0, "90": 64.0, "180": 130.0, "365": 260.0})
         self.assertEqual((rules["weeks_per_year"], rules["research_sessions"]), (52, 260))
         self.assertEqual(rules["trades_per_week_floor"], 0.0)
         # The most-trades band is gone. The page reads the sizing limits, the weekly rule and the one-month aim.

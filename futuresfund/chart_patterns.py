@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from futuresfund.learn import NOTES
+from futuresfund.safe_write import write_text
 
 PATH = NOTES / "chart_patterns.json"
 NAMED_PATH = NOTES / "named_pattern.json"
@@ -80,7 +81,7 @@ def record(entry: dict, path=None) -> None:
         rows = [row for row in load(target) if str(row.get("id") or "") != ident]
         rows.append(dict(entry))
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps({"kind": "chart_patterns", "patterns": rows}, indent=1), encoding="utf-8")
+        write_text(target, json.dumps({"kind": "chart_patterns", "patterns": rows}, indent=1))
 
 
 def has_profitable(path=None) -> bool:
@@ -104,7 +105,7 @@ def save_named(text: str, path=None) -> str:
     target = path or NAMED_PATH
     cleaned = str(text or "").replace("\r\n", "\n").strip()
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps({"kind": "named_pattern", "text": cleaned}, indent=1), encoding="utf-8")
+    write_text(target, json.dumps({"kind": "named_pattern", "text": cleaned}, indent=1))
     return cleaned
 
 

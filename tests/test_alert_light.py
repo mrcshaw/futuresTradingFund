@@ -67,9 +67,11 @@ class AlertLightTests(unittest.TestCase):
                 mock.patch("futuresfund.tunnel.webhook_line", return_value="TradingView price alerts: https://new-address.trycloudflare.com/hooks/tradingview/SECRET"), \
                 mock.patch("futuresfund.tunnel.trades_hook_line", return_value="TradingView trade tracking (sends no orders): https://new-address.trycloudflare.com/hooks/trades/SECRET"), \
                 mock.patch.object(alert_watch, "last_alert", return_value=0.0):
-            client = TestClient(server.app)
+            client = TestClient(server.app, base_url="http://127.0.0.1:8788")
             local = client.get("/api/alert-status").json()
             public = client.get("/api/alert-status", headers={"cf-ray": "abc"}).json()
+            renamed = client.get("/api/alert-status", headers={"Host": "evil.example"}).json()
+        self.assertNotIn("SECRET", str(renamed))
         self.assertEqual(local["address"], "https://new-address.trycloudflare.com")
         self.assertTrue(local["price_alert_url"].endswith("/hooks/tradingview/SECRET"))
         self.assertEqual(public["address"], "https://new-address.trycloudflare.com")

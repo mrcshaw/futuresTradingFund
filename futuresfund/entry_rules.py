@@ -11,6 +11,8 @@ import re
 import threading
 from pathlib import Path
 
+from futuresfund.safe_write import write_text
+
 RULES = Path(__file__).resolve().parent / "entryRules"
 _BUILTIN = {
     "POC Confluence",
@@ -109,7 +111,7 @@ def save_rule(title: str, function_source: str, bars: list, values: dict | None 
     fn = _compile(body)
     _probe(fn, bars, values or {})
     RULES.mkdir(parents=True, exist_ok=True)
-    _path(title).write_text(body + "\n", encoding="utf-8")
+    write_text(_path(title), body + "\n")
 
 
 def _ready(source: str) -> bool:

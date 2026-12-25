@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from datetime import datetime
 
+from futuresfund.config import webhook_token
 from futuresfund.roster import ROSTER, TASKS
 
 
@@ -13,6 +14,13 @@ def _brief(text: str) -> str:
     if len(line) > 110:
         return line[:107].rstrip() + "..."
     return line
+
+
+def _without_token(text: str) -> str:
+    """The board is shown on the public address too. The secret at the end of the alert address stays off it: whoever has it
+    can send the desk a false candle."""
+    token = webhook_token()
+    return text.replace(token, "(shown on the desk's own computer)") if token else text
 
 
 def _now() -> str:
@@ -61,7 +69,7 @@ class Board:
             }
 
     def post(self, author: str, text: str, kind: str = "speech", channel: str | None = None) -> dict:
-        text = (text or "").strip()
+        text = _without_token((text or "").strip())
         if not text:
             return {}
         with self._lock:
@@ -122,7 +130,7 @@ class Board:
 
     def log(self, agent: str, message: str) -> None:
         """Record one line on that agent's own log and on that agent's channel."""
-        text = (message or "").strip()
+        text = _without_token((message or "").strip())
         if not agent or not text:
             return
         with self._lock:

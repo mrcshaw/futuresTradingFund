@@ -1,0 +1,127 @@
+//@version=5
+// GOLD TREND STEPS for MGC1!, 5-minute chart (owner, 2026-12-23). The NQ setups were tried on gold first and lost there; this is what held up instead.
+// Gold keeps going the way it has been going for the last week. Two looks a day, only on the side of the 5-day average, one trade at a time:
+//   1 Asian open   20:15  the first 15 minutes after 20:00 went with the trend: go with it
+//   2 Mid-morning  10:05  the first 5 minutes after 10:00 went with the trend: go with it
+// The usual day is 60% of the average full-day range (18:00-16:00) of the last 20 days. Stop 0.4 of it, no target, out at 15:55.
+// A stop moved to the entry, a trailing stop and a near target all made gold worse: few trades pay for the rest, so they are switches, off.
+//   One micro contract, $1.88 a round trip and one tick of slippage a side. Net / largest fall / trades won, 18 December to 18 December:
+//   2025-26  +10,288 / 3,966 / 40%  (240 trades)
+//   2024-25  +2,318 / 3,148 / 39%  (242 trades)
+//   2023-24  +1,868 / 1,625 / 37%  (248 trades)
+//   2022-23  +2,792 / 794 / 41%  (246 trades)
+//   2021-22  +1,639 / 840 / 40%  (231 trades)
+strategy("Gold Trend Steps - Asian open and mid-morning with the 5-day trend - MGC 5m", overlay=true, initial_capital=10000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=false, commission_type=strategy.commission.cash_per_contract, commission_value=0.94, slippage=1, max_labels_count=500, max_lines_count=500)
+contracts = input.int(1, "Contracts", minval=1)
+use_asia  = input.bool(true, "1 Asian open, 20:15", group="Setups")
+use_ten   = input.bool(true, "2 Mid-morning, 10:05", group="Setups")
+stop_x    = input.float(0.4, "Stop, as a share of the usual day", minval=0.05, step=0.05, group="Risk")
+target_on = input.bool(false, "Use a target", group="Risk")
+target_x  = input.float(0.8, "Target, as a share of the usual day", minval=0.05, step=0.1, group="Risk")
+even_on   = input.bool(false, "Move the stop to the entry", group="Risk")
+even_x    = input.float(0.4, "Move it once this far ahead (share of the usual day)", minval=0.05, step=0.05, group="Risk")
+show_text = input.bool(true, "Show the reason for each trade")
+if not timeframe.isintraday or timeframe.in_seconds() != 300
+    runtime.error("Use a 5-minute chart.")
+// New York clock. A trading day runs from 18:00 to 17:00, and mins counts from 18:00 to the close of this candle.
+int close_min = hour(time_close, "America/New_York") * 60 + minute(time_close, "America/New_York")
+int open_min = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+int mins = (close_min - 1080 + 1440) % 1440
+int shifted = time + 6 * 3600000
+int date_key = year(shifted, "America/New_York") * 10000 + month(shifted, "America/New_York") * 100 + dayofmonth(shifted, "America/New_York")
+int week_day = dayofweek(shifted, "America/New_York")
+bool new_day = na(date_key[1]) or date_key != date_key[1]
+bool in_day = open_min >= 570 and open_min < 960
+// days the exchange closes early: out at 12:55
+var int[] half_days = array.from(20211125, 20211126, 20220117, 20220221, 20220530, 20220620, 20220704, 20220905, 20221124, 20221125, 20230116, 20230220, 20230529, 20230619, 20230703, 20230704, 20230904, 20231123, 20231124, 20240115, 20240219, 20240527, 20240619, 20240703, 20240704, 20240902, 20241128, 20241129, 20241224, 20250120, 20250217, 20250526, 20250619, 20250703, 20250704, 20250901, 20251127, 20251128, 20251224, 20260119, 20260216, 20260525, 20260619, 20260703, 20260907, 20261126, 20261127, 20261224, 20270118, 20270215, 20270531, 20270618, 20270705, 20270906, 20271125, 20271126)
+bool half_today = array.includes(half_days, date_key)
+// what the last days looked like
+var float[] ranges = array.new_float()
+var float[] closes = array.new_float()
+var float full_hi = na
+var float full_lo = na
+var float day_close = na
+var int day_bars = 0
+var float asia_open = na
+var float ten_open = na
+var float unit = na
+var float trend_avg = na
+var float best = 0.0
+var bool at_even = false
+if new_day
+    // file yesterday, unless it was a holiday with almost no day session
+    if day_bars >= 31
+        array.push(ranges, full_hi - full_lo)
+        array.push(closes, day_close)
+        if array.size(ranges) > 20
+            array.shift(ranges)
+            array.shift(closes)
+    bool enough = array.size(ranges) == 20
+    unit := enough ? 0.6 * array.avg(ranges) : na
+    trend_avg := enough ? array.avg(array.slice(closes, 15, 20)) : na
+    day_bars := 0
+    full_hi := na
+    full_lo := na
+    asia_open := na
+    ten_open := na
+if mins > 0 and mins <= 1320
+    full_hi := na(full_hi) ? high : math.max(full_hi, high)
+    full_lo := na(full_lo) ? low : math.min(full_lo, low)
+if in_day
+    day_close := close
+    day_bars += 1
+if mins > 120 and mins <= 135 and na(asia_open)
+    asia_open := open
+if mins == 965
+    ten_open := open
+bool ready = not na(unit)
+bool flat = strategy.position_size == 0
+int day_end = half_today ? 1135 : 1315
+bool out_now = mins >= day_end
+int side = 0
+string why = ""
+if ready and mins == 135 and use_asia and not na(asia_open)
+    if (close - asia_open) * (close - trend_avg) > 0
+        side := close > asia_open ? 1 : -1
+        why := "Asian open"
+if ready and mins == 965 and use_ten and not na(ten_open)
+    if (close - ten_open) * (close - trend_avg) > 0
+        side := close > ten_open ? 1 : -1
+        why := "Mid-morning"
+// the stop goes to the entry once the trade is far enough ahead
+if strategy.position_size == 0
+    best := 0.0
+    at_even := false
+else
+    bool is_long_now = strategy.position_size > 0
+    best := math.max(best, is_long_now ? high - strategy.position_avg_price : strategy.position_avg_price - low)
+    if even_on and best >= even_x * unit
+        at_even := true
+float stop_pts = math.round_to_mintick(stop_x * unit)
+float target_pts = target_on ? math.round_to_mintick(target_x * unit) : na
+if side != 0 and flat and not out_now
+    if side > 0
+        strategy.entry("Long", strategy.long, qty=contracts, comment=why)
+        strategy.exit("XL", "Long", stop=close - stop_pts, limit=close + target_pts, comment_profit="Target", comment_loss="Stop")
+    else
+        strategy.entry("Short", strategy.short, qty=contracts, comment=why)
+        strategy.exit("XS", "Short", stop=close + stop_pts, limit=close - target_pts, comment_profit="Target", comment_loss="Stop")
+if not flat
+    float entry = strategy.position_avg_price
+    float hair = math.max(0.01 * unit, syminfo.mintick)
+    if strategy.position_size > 0
+        float sl = math.round_to_mintick(at_even ? entry + hair : entry - stop_pts)
+        strategy.exit("XL", "Long", stop=sl, limit=entry + target_pts, comment_profit="Target", comment_loss=at_even ? "Even" : "Stop")
+    else
+        float sl = math.round_to_mintick(at_even ? entry - hair : entry + stop_pts)
+        strategy.exit("XS", "Short", stop=sl, limit=entry - target_pts, comment_profit="Target", comment_loss=at_even ? "Even" : "Stop")
+    if out_now
+        strategy.close_all(comment=half_today ? "Half day, out" : "Out at the close")
+// the trend line, and the reason for each trade away from the candles
+plot(trend_avg, "5-day average", color=color.orange, style=plot.style_linebr)
+bool entered = strategy.position_size != 0 and strategy.position_size[1] == 0
+if entered and show_text
+    bool is_long = strategy.position_size > 0
+    float money = syminfo.pointvalue * math.abs(strategy.position_size)
+    string text_out = strategy.opentrades.entry_comment(strategy.opentrades - 1) + (is_long ? ", long with the 5-day trend" : ", short with the 5-day trend") + "\nRisks $" + str.tostring(stop_pts * money, "#") + ", out at 15:55"
+    label.new(bar_index, is_long ? low - 0.08 * unit : high + 0.08 * unit, text_out, style=is_long ? label.style_label_up : label.style_label_down, color=is_long ? color.teal : color.red, textcolor=color.white, size=size.small)

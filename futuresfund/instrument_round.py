@@ -6,7 +6,7 @@ that has one. Inside each group the instrument that waited longest since a study
 comes first: touch writes that stamp to researchNotes/instrument_round.json when a study or a draft starts, and
 the file is seeded from the proving ledger's `updated` times when it does not exist yet. Ties go alphabetical with
 gold (SEED) first, so gold is first on day one. The strategy writers take next_root (delta_core.next_target
-delegates here), engine 4's spare-chart path and a paused instrument's engines take order(), and
+delegates here), which keeps to the instruments a strategy can be filed on; engine 4's spare-chart path and a paused instrument's engines take order(), and
 GET /api/instruments shows the round on the library page.
 """
 
@@ -17,6 +17,8 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
+
+from futuresfund.safe_write import write_text
 
 SEED = ("GC",)
 # How long the library scan behind has_passing is kept, like delta_core.coverage.
@@ -71,9 +73,7 @@ def _read() -> dict | None:
 def _write(data: dict) -> None:
     file = path()
     file.parent.mkdir(parents=True, exist_ok=True)
-    temp = file.with_suffix(".tmp")
-    temp.write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
-    temp.replace(file)
+    write_text(file, json.dumps(data, indent=1, sort_keys=True), swap_only=True)
     _SEEN["path"] = str(file)
 
 
@@ -212,16 +212,17 @@ def _key(root: str, passing: dict, stamped: dict) -> tuple:
     return (1 if has_passing else 0, 0 if root in SEED and untouched else 1, str(entry.get("last_started") or ""), 0 if root in SEED else 1, root)
 
 
-def order(roots, timeframe: str | None = None) -> list[str]:
+def order(roots, timeframe: str | None = None, missing_first: bool = True) -> list[str]:
     """The instruments in the round's order. Reads the library and the stamps, writes nothing.
 
     With a timeframe, the roots nothing separates at the front (same group, same stamp) are rotated by the chart's
-    CHART_TURN, so two writers starting at the same moment take different instruments.
+    CHART_TURN, so two writers starting at the same moment take different instruments. missing_first=False leaves out
+    the first rule, that an instrument without a passing strategy goes ahead of one that has one.
     """
     listed = [str(root or "").strip().upper() for root in roots if str(root or "").strip()]
     if not listed:
         return []
-    passing = summary()
+    passing = summary() if missing_first else {}
     stamped = stamps()
     ordered = sorted(dict.fromkeys(listed), key=lambda root: _key(root, passing, stamped))
     turn = CHART_TURN.get(str(timeframe or ""), 0)
@@ -242,16 +243,20 @@ def order(roots, timeframe: str | None = None) -> list[str]:
 
 
 def next_root(timeframe: str | None = None, stamp: bool = True, by: str = "") -> str:
-    """The instrument a strategy writer starts a draft for: the first of the round over learn.research_instruments().
+    """The instrument a strategy writer starts a draft for: the one that waited longest among those a strategy can be
+    filed on (older_years.can_file: NQ, ES and gold on 2026-12-25; 56 of 77 drafts were for others and could never pass).
 
-    The pick is stamped as that draft's start (touch), so the next writer moves on. ES when nothing is in research.
+    An instrument that already has a passing strategy takes its turn like the rest here: with three of them, holding it
+    back would mean it never gets a new script. The pick is stamped as that draft's start (touch), so the next writer
+    moves on. When none can be filed, the round's own order decides; ES when nothing is in research.
     """
-    from futuresfund import learn
+    from futuresfund import learn, older_years
 
     roots = [str(root).upper() for root in learn.research_instruments()]
     if not roots:
         return "ES"
-    root = order(roots, timeframe)[0]
+    fileable = [root for root in roots if older_years.can_file(root, timeframe or "5m")]
+    root = order(fileable or roots, timeframe, missing_first=not fileable)[0]
     if stamp:
         touch(root, by or (f"writer {timeframe}" if timeframe else "writer"))
     return root

@@ -23,6 +23,8 @@ import threading
 import time
 from pathlib import Path
 
+from futuresfund.safe_write import write_text
+
 _STAND_INS = {"donchian", "ema_cross", "rsi_revert", "vwap_side", "bollinger", "macd", "poc_pullback", "supertrend"}
 # Library rows measured on an older engine are measured again when this changes.
 LIBRARY_ENGINE = "pinets-1"
@@ -251,9 +253,7 @@ def recheck_recent(slot: int = 3, cancel=None) -> dict:
         counts[verdict] += 1
         results[key] = {"checked_at": _filed_at(), "verdict": verdict, **windows}
         path = _recent_path()
-        temp = path.with_suffix(".tmp")
-        temp.write_text(json.dumps(results, indent=1), encoding="utf-8")
-        temp.replace(path)
+        write_text(path, json.dumps(results, indent=1), swap_only=True)
     return counts
 
 
@@ -528,6 +528,15 @@ def record_untested(entry: dict) -> bool:
     year) keeps the old row and is filed beside it: `reopened_from` names the old row's id and is part of
     the slot key (_shelf_key), so neither row takes the other's place.
     """
+    return _file_untested(entry, write=True)
+
+
+def would_file_untested(entry: dict) -> bool:
+    """Whether record_untested would file this run, without writing anything."""
+    return _file_untested(entry, write=False)
+
+
+def _file_untested(entry: dict, write: bool) -> bool:
     if not measured_on_one_year(entry):
         return False
     stored = _stamp_untested(entry)
@@ -553,6 +562,8 @@ def record_untested(entry: dict) -> bool:
             for row in rows
         ):
             return False
+        if not write:
+            return True
         # A better one takes the place of the versions of the same name on this contract and chart.
         shown = waiting_rows([row for row in rows if row.get("id") != stored.get("id")] + [stored])
         _archive_dropped([row for row in rows if row.get("id") != stored.get("id")], shown, _LOST_SLOT)
@@ -812,9 +823,9 @@ def _load_untested() -> list[dict] | None:
 
 def _write_untested(rows: list[dict]) -> None:
     _NOTES.mkdir(parents=True, exist_ok=True)
-    _untested_path().write_text(
+    write_text(
+        _untested_path(),
         json.dumps({"full_dataset": False, "window": "one year", "rows": rows}, indent=2, default=str),
-        encoding="utf-8",
     )
 
 
@@ -907,9 +918,9 @@ def _write_index(rows: list[dict], engine: str | None = None) -> None:
     from futuresfund.objective import stamp as objective_stamp
 
     stamp = engine if engine is not None else index_engine()
-    path.write_text(
+    write_text(
+        path,
         json.dumps({"engine": stamp, "objective": objective_stamp(), "rows": rows}, indent=2, default=str),
-        encoding="utf-8",
     )
     _CACHE["index_mtime"] = path.stat().st_mtime_ns
     _CACHE["index_path"] = str(path)
@@ -1153,7 +1164,7 @@ def add_strategy(title: str, contract: str, pine: str, timeframe: str = "") -> d
     filename = f"added_{slug}_{digest[:8]}.pine"
     _ADDED_DIR.mkdir(parents=True, exist_ok=True)
     path = _ADDED_DIR / filename
-    path.write_text(source if source.endswith("\n") else source + "\n", encoding="utf-8")
+    write_text(path, source if source.endswith("\n") else source + "\n")
     row = {
         "id": f"added_{slug}-{digest}",
         "title": name,
@@ -1247,7 +1258,7 @@ def _archive_deleted(shelf: list[dict], untested: list[dict], reason: str = "") 
     archived += [{"table": "shelf", "deleted_at": stamp, **why, "row": dict(row)} for row in shelf]
     archived += [{"table": "untested", "deleted_at": stamp, **why, "row": dict(row)} for row in untested]
     _NOTES.mkdir(parents=True, exist_ok=True)
-    _deleted_path().write_text(json.dumps({"rows": archived}, indent=2, default=str), encoding="utf-8")
+    write_text(_deleted_path(), json.dumps({"rows": archived}, indent=2, default=str))
 
 
 _LOST_SLOT = "A better run of the same name took its place on this contract and timeframe."
@@ -1294,8 +1305,9 @@ def restore_strategy(strategy_id: str, contract: str | None = None) -> bool:
                 return False
             ids = {(row.get("id"), row.get("contract")) for row in untested}
             _write_untested([row for row in current if (row.get("id"), row.get("contract")) not in ids] + untested)
-        _deleted_path().write_text(
-            json.dumps({"rows": [item for item in archived if item not in picked]}, indent=2, default=str), encoding="utf-8"
+        write_text(
+            _deleted_path(),
+            json.dumps({"rows": [item for item in archived if item not in picked]}, indent=2, default=str),
         )
         _CACHE.clear()
     return True

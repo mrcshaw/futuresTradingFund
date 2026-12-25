@@ -1,0 +1,88 @@
+# Real lines from NinjaTrader 8.1.9.3 logs, December 2026, with made-up account names, ids and connection names.
+# A line starting with ## names the scene that follows.
+## NinjaTrader starts and two connections come up
+2026-12-23 10:57:07:246|2|4|Session Break (Version 8.1.9.3)
+2026-12-23 10:57:23:221|1|4|Automated trading enabled (port 36973)
+2026-12-23 10:57:23:503|1|32|Order entry hot keys disabled
+2026-12-23 10:57:27:742|1|4|Auto connecting 'Firm A'...
+2026-12-23 10:57:27:744|1|2|Firm A: Primary connection=Connecting, Price feed=Connecting
+2026-12-23 10:57:28:593|1|2|Firm A: Primary connection=Connected, Price feed=Connected
+2026-12-23 10:57:29:541|1|2|Firm B: Primary connection=Connecting, Price feed=Connecting
+2026-12-23 10:57:30:355|1|2|Firm B: Primary connection=Connected, Price feed=Connected
+## a market order from TradingView fills: its only order line is Filled
+2026-12-14 03:04:17:352|1|32|Order='900000000001/DEMO0000000001' Name='' New state='Filled' Instrument='ES DEC26' Action='Sell' Limit price=0 Stop price=0 Quantity=1 Type='Market' Time in force=DAY Oco='' Filled=1 Fill price=7132.75 Error='No error' Native error=''
+2026-12-14 03:04:17:356|1|8|Execution='900000000001_1' Instrument='ES DEC26' Account='DEMO0000000001' Exchange=Default Price=7132.75 Quantity=1 Market position=Short Operation=Operation_Add Order='900000000001' Time='12/14/2026 03:04:18'
+2026-12-14 03:04:17:358|1|64|Instrument='ES DEC26' Account='DEMO0000000001' Average price=7132.75 Quantity=1 Market position=Short Operation=Operation_Add
+## a limit entry with a stop attached, then closed by hand
+2026-12-14 20:09:41:310|1|32|Order='900000000002/DEMO0000000001' Name='' New state='Working' Instrument='MES MAR27' Action='Sell' Limit price=7070.5 Stop price=0 Quantity=1 Type='Limit' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-14 20:09:41:335|1|32|Order='900000000003/DEMO0000000001' Name='' New state='Suspended' Instrument='MES MAR27' Action='Buy' Limit price=0 Stop price=7089.25 Quantity=1 Type='Stop Market' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-14 20:09:41:345|1|32|Order='900000000002/DEMO0000000001' Name='' New state='Filled' Instrument='MES MAR27' Action='Sell' Limit price=7070.5 Stop price=0 Quantity=1 Type='Limit' Time in force=DAY Oco='' Filled=1 Fill price=7070.5 Error='No error' Native error=''
+2026-12-14 20:09:41:346|1|8|Execution='900000000002_1' Instrument='MES MAR27' Account='DEMO0000000001' Exchange=Default Price=7070.5 Quantity=1 Market position=Short Operation=Operation_Add Order='900000000002' Time='12/14/2026 20:09:42'
+2026-12-14 20:09:41:352|1|64|Instrument='MES MAR27' Account='DEMO0000000001' Average price=7070.5 Quantity=1 Market position=Short Operation=Operation_Add
+2026-12-14 20:09:41:354|1|32|Order='900000000003/DEMO0000000001' Name='' New state='Accepted' Instrument='MES MAR27' Action='Buy' Limit price=0 Stop price=7089.25 Quantity=1 Type='Stop Market' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-14 20:09:41:360|1|32|Order='900000000003/DEMO0000000001' Name='' New state='Working' Instrument='MES MAR27' Action='Buy' Limit price=0 Stop price=7089.25 Quantity=1 Type='Stop Market' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-14 20:26:39:121|1|32|Order='900000000003/DEMO0000000001' Name='' New state='Cancelled' Instrument='MES MAR27' Action='Buy' Limit price=0 Stop price=7089.25 Quantity=1 Type='Stop Market' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-14 20:26:39:260|1|32|Order='900000000004/DEMO0000000001' Name='' New state='Filled' Instrument='MES MAR27' Action='Buy' Limit price=0 Stop price=0 Quantity=1 Type='Market' Time in force=GTC Oco='' Filled=1 Fill price=7067.25 Error='No error' Native error=''
+2026-12-14 20:26:39:268|1|8|Execution='900000000004_1' Instrument='MES MAR27' Account='DEMO0000000001' Exchange=Default Price=7067.25 Quantity=1 Market position=Long Operation=Operation_Add Order='900000000004' Time='12/14/2026 20:26:41'
+2026-12-14 20:26:39:270|1|64|Instrument='MES MAR27' Account='DEMO0000000001' Average price=0 Quantity=0 Market position=Flat Operation=Remove
+## a stop is moved
+2026-12-13 19:30:50:965|1|32|Order='900000000005/DEMO0000000001' Name='' New state='Working' Instrument='MES DEC26' Action='Sell' Limit price=0 Stop price=7104.25 Quantity=2 Type='Stop Market' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-13 19:31:00:930|1|32|Order='900000000005/DEMO0000000001' Name='' New state='Change submitted' Instrument='MES DEC26' Action='Sell' Limit price=0 Stop price=7105 Quantity=2 Type='Stop Market' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-13 19:31:00:931|1|32|Order='900000000005/DEMO0000000001' Name='' New state='Accepted' Instrument='MES DEC26' Action='Sell' Limit price=0 Stop price=7105 Quantity=2 Type='Stop Market' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-13 19:31:00:934|1|32|Order='900000000005/DEMO0000000001' Name='' New state='Working' Instrument='MES DEC26' Action='Sell' Limit price=0 Stop price=7105 Quantity=2 Type='Stop Market' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+## an order in pieces
+2026-12-15 03:48:30:174|1|32|Order='900000000006/DEMO0000000001' Name='' New state='Working' Instrument='ES MAR27' Action='Sell' Limit price=7097.25 Stop price=0 Quantity=4 Type='Limit' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-15 03:48:35:134|1|32|Order='900000000006/DEMO0000000001' Name='' New state='Partially filled' Instrument='ES MAR27' Action='Sell' Limit price=7097.25 Stop price=0 Quantity=4 Type='Limit' Time in force=DAY Oco='' Filled=2 Fill price=7097.25 Error='No error' Native error=''
+2026-12-15 03:48:35:137|1|8|Execution='900000000006_1' Instrument='ES MAR27' Account='DEMO0000000001' Exchange=Default Price=7097.25 Quantity=2 Market position=Short Operation=Operation_Add Order='900000000006' Time='12/15/2026 03:48:37'
+2026-12-15 03:48:35:138|1|64|Instrument='ES MAR27' Account='DEMO0000000001' Average price=7097.25 Quantity=2 Market position=Short Operation=Operation_Add
+2026-12-15 03:48:35:777|1|32|Order='900000000006/DEMO0000000001' Name='' New state='Partially filled' Instrument='ES MAR27' Action='Sell' Limit price=7097.25 Stop price=0 Quantity=4 Type='Limit' Time in force=DAY Oco='' Filled=3 Fill price=7097.25 Error='No error' Native error=''
+2026-12-15 03:48:35:781|1|8|Execution='900000000006_2' Instrument='ES MAR27' Account='DEMO0000000001' Exchange=Default Price=7097.25 Quantity=1 Market position=Short Operation=Operation_Add Order='900000000006' Time='12/15/2026 03:48:37'
+2026-12-15 03:48:35:797|1|64|Instrument='ES MAR27' Account='DEMO0000000001' Average price=7097.25 Quantity=3 Market position=Short Operation=Update
+2026-12-15 03:48:35:824|1|32|Order='900000000006/DEMO0000000001' Name='' New state='Filled' Instrument='ES MAR27' Action='Sell' Limit price=7097.25 Stop price=0 Quantity=4 Type='Limit' Time in force=DAY Oco='' Filled=4 Fill price=7097.25 Error='No error' Native error=''
+2026-12-15 03:48:35:826|1|8|Execution='900000000006_3' Instrument='ES MAR27' Account='DEMO0000000001' Exchange=Default Price=7097.25 Quantity=1 Market position=Short Operation=Operation_Add Order='900000000006' Time='12/15/2026 03:48:37'
+2026-12-15 03:48:35:828|1|64|Instrument='ES MAR27' Account='DEMO0000000001' Average price=7097.25 Quantity=4 Market position=Short Operation=Update
+## short two becomes long two in one order
+2026-12-14 20:25:29:494|1|32|Order='900000000007/DEMO0000000001' Name='' New state='Filled' Instrument='ES MAR27' Action='Buy' Limit price=0 Stop price=0 Quantity=4 Type='Market' Time in force=GTC Oco='' Filled=4 Fill price=7065.5 Error='No error' Native error=''
+2026-12-14 20:25:29:497|1|8|Execution='900000000007_1' Instrument='ES MAR27' Account='DEMO0000000001' Exchange=Default Price=7065.5 Quantity=4 Market position=Long Operation=Operation_Add Order='900000000007' Time='12/14/2026 20:25:31'
+2026-12-14 20:25:29:499|1|64|Instrument='ES MAR27' Account='DEMO0000000001' Average price=7065.5 Quantity=2 Market position=Long Operation=Update
+## the broker refuses an order from TradingView
+2026-12-03 13:49:22:563|1|32|Order='900000000008/DEMO0000000002' Name='' New state='Rejected' Instrument='NQ DEC26' Action='Sell' Limit price=0 Stop price=0 Quantity=1 Type='Market' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='Panic' Native error='Your account is currently set to liquidation only due to Auto-liq with no auto unlocking. Please contact the Trade Desk for additional details.'
+2026-12-03 13:49:22:564|0|32|DEMO0000000002, Your account is currently set to liquidation only due to Auto-liq with no auto unlocking. Please contact the Trade Desk for additional details. affected Order: Sell 1 Market
+## the broker refuses a copy
+2026-12-24 01:47:52:110|1|32|Order='900000000009/DEMO0000000003' Name=' Copied' New state='Submitted' Instrument='ES MAR27' Action='Buy' Limit price=7452.75 Stop price=0 Quantity=1 Type='Limit' Time in force=DAY Oco='00000000000000000000000000000001' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-24 01:47:52:132|1|32|Order='900000000009/DEMO0000000003' Name=' Copied' New state='Rejected' Instrument='ES MAR27' Action='Buy' Limit price=7452.75 Stop price=0 Quantity=1 Type='Limit' Time in force=DAY Oco='00000000000000000000000000000001' Filled=0 Fill price=0 Error='Order rejected' Native error='No maximum order quantity is currently in effect for this account, so opening orders are refused while closing orders are unaffected. Please submit a risk change request in the Account Settings, or contact support.'
+2026-12-24 01:47:52:135|0|32|DEMO0000000003, No maximum order quantity is currently in effect for this account, so opening orders are refused while closing orders are unaffected. Please submit a risk change request in the Account Settings, or contact support. affected Order: Buy 1 Limit @ 7452.75
+## an account is flattened inside NinjaTrader
+2026-12-09 12:43:29:443|1|64|Flatten account='DEMO0000000004'
+2026-12-09 12:43:29:521|1|32|Order='900000000010/DEMO0000000004' Name=' Copied' New state='Cancel submitted' Instrument='ES DEC26' Action='Buy' Limit price=7225 Stop price=0 Quantity=1 Type='Limit' Time in force=DAY Oco='00000000000000000000000000000002' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-09 12:43:29:531|1|32|Order='900000000010/DEMO0000000004' Name=' Copied' New state='Cancelled' Instrument='ES DEC26' Action='Buy' Limit price=7225 Stop price=0 Quantity=1 Type='Limit' Time in force=DAY Oco='00000000000000000000000000000002' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-09 12:43:29:532|1|32|Order='900000000011/DEMO0000000004' Name=' Copied' New state='Cancel submitted' Instrument='ES DEC26' Action='Buy' Limit price=7221 Stop price=0 Quantity=1 Type='Limit' Time in force=DAY Oco='00000000000000000000000000000003' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-09 12:43:29:536|1|32|Order='900000000011/DEMO0000000004' Name=' Copied' New state='Cancelled' Instrument='ES DEC26' Action='Buy' Limit price=7221 Stop price=0 Quantity=1 Type='Limit' Time in force=DAY Oco='00000000000000000000000000000003' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-09 12:43:29:539|1|32|Order='900000000012/DEMO0000000004' Name=' Copied' New state='Cancel submitted' Instrument='ES DEC26' Action='Buy' Limit price=7215 Stop price=0 Quantity=1 Type='Limit' Time in force=DAY Oco='00000000000000000000000000000004' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-09 12:43:29:544|1|32|Order='900000000012/DEMO0000000004' Name=' Copied' New state='Cancelled' Instrument='ES DEC26' Action='Buy' Limit price=7215 Stop price=0 Quantity=1 Type='Limit' Time in force=DAY Oco='00000000000000000000000000000004' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-09 12:43:29:620|1|32|Order='900000000013/DEMO0000000004' Name='Close' New state='Submitted' Instrument='ES DEC26' Action='Buy to cover' Limit price=0 Stop price=0 Quantity=3 Type='Market' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-09 12:43:29:620|1|32|Order='900000000013/DEMO0000000004' Name='Close' New state='Accepted' Instrument='ES DEC26' Action='Buy to cover' Limit price=0 Stop price=0 Quantity=3 Type='Market' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-09 12:43:29:621|1|32|Order='900000000013/DEMO0000000004' Name='Close' New state='Working' Instrument='ES DEC26' Action='Buy to cover' Limit price=0 Stop price=0 Quantity=3 Type='Market' Time in force=DAY Oco='' Filled=0 Fill price=0 Error='No error' Native error=''
+2026-12-09 12:43:29:629|1|32|Order='900000000013/DEMO0000000004' Name='Close' New state='Filled' Instrument='ES DEC26' Action='Buy to cover' Limit price=0 Stop price=0 Quantity=3 Type='Market' Time in force=DAY Oco='' Filled=3 Fill price=7250.25 Error='No error' Native error=''
+2026-12-09 12:43:29:631|1|8|Execution='900000000013_1' Instrument='ES DEC26' Account='DEMO0000000004' Exchange=Default Price=7250.25 Quantity=3 Market position=Long Operation=Operation_Add Order='900000000013' Time='12/09/2026 12:43:30'
+2026-12-09 12:43:29:636|1|64|Instrument='ES DEC26' Account='DEMO0000000004' Average price=0 Quantity=0 Market position=Flat Operation=Remove
+## orders NinjaTrader never saw accepted
+2026-12-23 02:14:29:207|2|32|The submission outcome for order '00000000000000000000000000000005' could not be confirmed by the server. The order may still be working - verify its status before resubmitting to avoid duplicate orders. (Access is denied)
+2026-12-23 02:14:29:211|2|32|The submission outcome for order '00000000000000000000000000000006' could not be confirmed by the server. The order may still be working - verify its status before resubmitting to avoid duplicate orders. (Access is denied)
+## the order feed drops for a moment
+2026-12-23 23:54:39:041|1|2|Firm A: Primary connection=Connection lost, Price feed=Connected
+2026-12-23 23:54:39:567|1|2|Firm A: Primary connection=Connection lost, Price feed=Connection lost
+2026-12-23 23:54:40:320|1|2|Firm A: Primary connection=Connection lost, Price feed=Connected
+2026-12-23 23:54:41:497|1|2|Firm A: Primary connection=Connected, Price feed=Connected
+## a connection is given up
+2026-12-08 16:14:13:739|1|2|Firm A: Primary connection=Connection lost, Price feed=Connected
+2026-12-08 16:14:14:533|1|2|Firm A: Primary connection=Connection lost, Price feed=Connection lost
+2026-12-08 16:17:52:733|0|2|Firm A: Unable to re-establish the connection. (Panic)
+2026-12-08 16:17:52:733|1|2|Firm A: Primary connection=Disconnecting, Price feed=Connection lost
+2026-12-08 16:17:52:751|1|2|Firm A: Primary connection=Disconnecting, Price feed=Disconnecting
+2026-12-08 16:17:52:751|1|2|Firm A: Primary connection=Disconnected, Price feed=Disconnected
+## lines about other things
+2026-12-05 02:34:59:297|2|2|Your connection is experiencing high latency: 10,136 ms. This may negatively impact trading and market data services.
+2026-12-07 18:00:33:986|1|2|Connection latency has been restored to acceptable levels.
+2026-12-03 10:59:37:307|3|2|Connection lost to the NinjaTrader Historical Data Server: hds-us-nt-014.ninjatrader.com
+2026-12-06 14:43:12:838|1|2|Time to auto close position='12:00:00 AM', Enabled=False

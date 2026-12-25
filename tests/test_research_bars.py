@@ -727,10 +727,10 @@ class WorkerKnobTests(unittest.TestCase):
 
 
 class ImportGraphTests(unittest.TestCase):
-    """No research module reads a bar older than RESEARCH_DAYS: full_series has exactly four callers, and only
+    """No research module reads a bar older than RESEARCH_DAYS: full_series has exactly five callers, and only
     research_bars reads the raw bar stores (the Databento files, the Yahoo fill, the exports and the alert minutes)."""
 
-    EXEMPT = {"live_trading", "tv_checks", "chart_view", "full_data_test"}
+    EXEMPT = {"live_trading", "tv_checks", "chart_view", "full_data_test", "older_years"}
 
     @staticmethod
     def _modules():

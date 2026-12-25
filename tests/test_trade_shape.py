@@ -115,7 +115,7 @@ class ShapeTests(unittest.TestCase):
             "declared": False,
             "max_per_day": 4,        # Tuesday: three day entries and the one after midnight
             "max_per_window": 3,     # Tuesday's day window
-            "retries_after_win": 1,  # Monday's second day entry; Tuesday's second came after a loss
+            "retries_after_win": 2,  # Monday's second day entry and Tuesday's third; Tuesday's second came after a loss
             "outside_window": 0,
             "days": 2,
         })
@@ -150,6 +150,25 @@ class ShapeTests(unittest.TestCase):
         self.assertEqual(trade_shape.shape_of(same_bar)["retries_after_win"], 1)
         # The same two trades the other way round in the list give the same answer: the entries are put in time order.
         self.assertEqual(trade_shape.shape_of(list(reversed(won_first)))["retries_after_win"], 1)
+
+    def test_a_different_kind_of_trade_may_follow_a_win_and_the_same_kind_may_not(self):
+        def two(first, second, pnl=300.0):
+            return trade_shape.shape_of([{**trade("2026-03-02 09:35", pnl, "2026-03-02 10:30"), "entry_signal": first},
+                                         {**trade("2026-03-02 10:35", -100.0, "2026-03-02 11:00"), "entry_signal": second}])["retries_after_win"]
+
+        self.assertEqual(two("Open long", "Ride long"), 0)              # a trend ride after the opening trade won
+        self.assertEqual(two("Open long", "Open short"), 1)             # the same kind, whatever its side
+        self.assertEqual(two("W1", "W1R"), 1)                           # the template's retry is the same trade
+        self.assertEqual(two("Open long", "Re-entry long"), 1)          # a re-entry is another go at the trade before it
+        self.assertEqual(two("Open long", "Re-entry long", -300.0), 0)
+        for unnamed in (("Long", "Short"), ("Long", "Long 2"), ("Open long", "Long"), ("", "Ride long")):
+            self.assertEqual(two(*unnamed), 1, unnamed)                 # a name that says only the side excuses nothing
+        # A win, then another kind that lost: a re-entry after the loss is allowed, the winning kind again is not.
+        news = [{**trade("2026-03-02 09:35", 300.0, "2026-03-02 09:50"), "entry_signal": "News long"},
+                {**trade("2026-03-02 10:00", -100.0, "2026-03-02 10:20"), "entry_signal": "Open long"}]
+        for name, repeats in (("Re-entry long", 0), ("News short", 1)):
+            again = {**trade("2026-03-02 10:30", 50.0, "2026-03-02 11:00"), "entry_signal": name}
+            self.assertEqual(trade_shape.shape_of(news + [again])["retries_after_win"], repeats, name)
 
     def test_the_evening_after_midnight_belongs_to_the_day_before(self):
         # Two evening entries in one night window, one before midnight and one after, are one day's two entries.

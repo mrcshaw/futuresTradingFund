@@ -311,7 +311,8 @@ def snapshot() -> dict:
         if live is not None:
             row["last_price"] = live
             row["pnl"] = _pnl(row)
-    from futuresfund.live_trading import executing_view, trading_mode
+    from futuresfund import account_trader
+    from futuresfund.live_trading import executing_view
     from futuresfund.strategy import lead_script
 
     return {
@@ -327,7 +328,7 @@ def snapshot() -> dict:
         "accounts": display_accounts(book, positions),
         "active_strategies": active_strategies(book),
         "executing": executing_view(book, positions),
-        "trading_mode": trading_mode(book),
+        "account_trader": account_trader.brief(book),
         "leaders": _leaders(),
         "running": list(book.get("running") or []),
         "trades": list(reversed((book.get("trades") or [])[-20:])),
@@ -386,8 +387,11 @@ def live_mark_note(book: dict, signal: dict, stats: dict) -> str:
             f"from {position.get('average_price')} on {position.get('account')}. "
             f"Last {position.get('last_price')}."
         )
-    if not named:
-        parts.append("No trade is open.")
+    from futuresfund import account_trader
+
+    its = account_trader.open_line(book)
+    if its or not named:
+        parts.append(its or "No trade is open.")
     pnl = stats.get("pnl", stats.get("active_pnl"))
     parts.append(f"P&L ${float(pnl or 0):,.2f}. Drawdown ${float(stats.get('drawdown') or 0):,.2f}.")
     return " ".join(parts)
@@ -665,18 +669,29 @@ def save_active_strategies(rows: list[dict]) -> list[dict]:
     return kept
 
 
-def strategy_exit(text: str, entry: float | None, contracts: int, high: float | None, low: float | None) -> dict | None:
-    """Stop and take profit from the strategy text, applied to the open trade."""
+def strategy_exit(text: str, entry: float | None, contracts: int, high: float | None, low: float | None,
+                  value: float | None = None) -> dict | None:
+    """Stop and take profit from the strategy text, applied to the open trade.
+
+    A script with a stop_dollars input is read by that name, with tp_dollars or target_mult for its target, and value
+    is its contract's dollars a point. Its other inputs also say "stop" in their labels (a night stop, a level's
+    distance), and the first of those is not the stop of a trade (owner's NQV5, 2026-12-23: read as $25)."""
     if entry is None or not contracts:
-        return None
-    labeled = _labeled_inputs(text or "")
-    take = _pick_level(labeled, ("take profit",))
-    stop = _pick_level(labeled, ("max stop",)) or _pick_level(labeled, ("stop",))
-    point = _pick_level(labeled, ("point value",)) or 50.0
-    if take is None and stop is None:
         return None
     stop_px = None
     target_px = None
+    named = _named_dollars(text or "")
+    if named and not value:
+        return None
+    labeled = [] if named else _labeled_inputs(text or "")
+    take = _pick_level(labeled, ("take profit",))
+    stop = _pick_level(labeled, ("max stop",)) or _pick_level(labeled, ("stop",))
+    point = _pick_level(labeled, ("point value",)) or 50.0
+    if named:
+        stop, take = named
+        point = float(value)
+    if take is None and stop is None:
+        return None
     if stop is not None and point:
         distance = float(stop) / float(point)
         stop_px = float(entry) - distance if contracts > 0 else float(entry) + distance
@@ -695,6 +710,30 @@ def strategy_exit(text: str, entry: float | None, contracts: int, high: float | 
         elif target_px is not None and low is not None and float(low) <= target_px:
             hit = "target"
     return {"stop": stop_px, "take_profit": target_px, "hit": hit}
+
+
+def _named_dollars(text: str) -> tuple[float, float | None] | None:
+    """(stop, target) in dollars from a script's stop_dollars with tp_dollars or target_mult. None without stop_dollars."""
+    import re
+
+    def default(name: str) -> float | None:
+        match = re.search(rf"(?m)^\s*{name}\s*=\s*input(?:\.\w+)?\(\s*(?:defval\s*=\s*)?([0-9.]+)", text)
+        return float(match.group(1)) if match else None
+
+    stop = default("stop_dollars")
+    if not stop:
+        return None
+    target, multiple = default("tp_dollars"), default("target_mult")
+    if target:
+        return stop, target
+    return stop, stop * multiple if multiple else None
+
+
+def _root_or_none(instrument) -> str | None:
+    try:
+        return root_of(str(instrument or ""))
+    except ValueError:
+        return None
 
 
 def _labeled_inputs(text: str) -> list[tuple[str, float]]:
@@ -726,7 +765,10 @@ def _arm_levels(book: dict) -> None:
             contracts = int(position.get("contracts") or 0)
         except (TypeError, ValueError):
             continue
-        levels = strategy_exit(text, position.get("average_price"), contracts, None, None)
+        root = _root_or_none(position.get("instrument"))
+        if _named_dollars(text) and root != _root_or_none(rows[0].get("instrument")):
+            continue  # the script's dollars are for its own contract
+        levels = strategy_exit(text, position.get("average_price"), contracts, None, None, POINT_VALUE.get(root))
         if not levels:
             continue
         position["stop"] = levels["stop"]
@@ -735,12 +777,12 @@ def _arm_levels(book: dict) -> None:
 
 ACCEPTANCE_GOALS = ("win_rate", "profit_factor", "min_profit", "min_trades")
 ACCEPTANCE_FLAGS = ("use_drawdown", "use_trades", "use_profit", "use_factor", "use_win_rate",
-                    "use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days")
+                    "use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days", "use_older")
 # The one-shot boxes (owner, 2026-12-18). A save that leaves one of these out keeps its saved state, the way the
 # win-rate box does, so an older page that sends only the five boxes above does not switch them off.
-SHAPE_FLAGS = ("use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days")
+SHAPE_FLAGS = ("use_bracket", "use_stop_cap", "use_realised", "use_shape", "use_active_days", "use_older")
 # Their numbers, each with the lowest and highest value a save may set.
-SHAPE_NUMBERS = {"bracket": (1.0, 100.0), "stop_cap": (1.0, 100_000.0), "realised": (0.0, 100.0), "active_days": (0.0, 100.0)}
+SHAPE_NUMBERS = {"bracket": (1.0, 100.0), "stop_cap": (1.0, 100_000.0), "realised": (0.0, 100.0), "active_days": (0.0, 100.0), "older_up": (1.0, 3.0)}
 _GOAL_FLAG = {
     "win_rate": "use_win_rate",
     "profit_factor": "use_factor",
@@ -785,10 +827,14 @@ ACCEPTANCE_DEFAULTS = {
     "use_stop_cap": True,
     "realised": 1.7,           # the average win at least this many times the average loss
     "use_realised": True,
-    "use_shape": True,         # at most two windows, two entries a window, three a day, no retry after a win
+    "use_shape": True,         # the shape of the trades (objective.WINDOWS_MAX, PER_WINDOW_MAX, PER_DAY_MAX), no repeat of a trade that won
     # Trades on at least this percent of the trading days (owner, 2026-12-18: "at least 2 out of 5 days a week").
     "active_days": 40.0,
     "use_active_days": True,
+    # Made money, at the same settings, in at least this many of the three periods before research's year (older_years;
+    # owner, 2026-12-24).
+    "older_up": 2.0,
+    "use_older": True,
     "micro_commission": 1.0,   # dollars a side for one micro
     "risk_cap": 5000.0,        # the most one trade may be set to lose, at the solved size
     "max_fall": 25000.0,       # the deepest drawdown a result may have, at the solved size
@@ -918,11 +964,11 @@ def acceptance_goal(limits: dict | None = None) -> str:
     return ""
 
 
-ACCEPTANCE_STAGE_DAYS = (7, 30, 90, 365)
+ACCEPTANCE_STAGE_DAYS = (7, 30, 90, 180, 365)
 
 
 def acceptance_view(book: dict | None = None) -> dict:
-    """What each test needs, for the strategy library page: objective.stage_bars on 7, 30, 90, and 365 days,
+    """What each test needs, for the strategy library page: objective.stage_bars on 7, 30, 90, 180, and 365 days,
     and the numbers the page uses to recompute them while the owner types (the same formula).
 
     The rules carry the four sizing numbers, the profit / drawdown a one-month pass needs (goal_ratio),
@@ -1013,7 +1059,7 @@ def save_strategy_acceptance(row: dict) -> dict:
         if isinstance(row.get(key), bool) or number != number or number < lowest or number > highest:
             raise ValueError(
                 "The bracket is from 1 to 100 times the stop. The stop ceiling is from $1 to $100,000. "
-                "The realised ratio is from 0 to 100."
+                "The realised ratio is from 0 to 100. The older periods are from 1 to 3."
             )
         sent[key] = number
     saved = {
@@ -1188,8 +1234,9 @@ def firm_record(view: dict | None = None) -> str:
                 f"Open position: {row.get('account')} {row.get('instrument')} "
                 f"{row.get('contracts')} from {row.get('average_price')}, last {row.get('last_price')}, P&L {row.get('pnl')}."
             )
-    else:
-        lines.append("No position is open.")
+    its = (view.get("account_trader") or {}).get("open") or ""
+    if its or not positions:
+        lines.append(its or "No position is open.")
     closed = view.get("trades") or []
     if closed:
         last = closed[0]
@@ -1286,8 +1333,9 @@ def open_trade_brief(view: dict) -> str:
     """Stop and take profit for the open live trade. Missing prices are not invented."""
     positions = view.get("positions") or []
     paper = view.get("paper") or {}
+    its = (view.get("account_trader") or {}).get("open") or ""
     if not positions:
-        return "No trade is open."
+        return its or "No trade is open."
     lines = []
     for row in positions:
         side = "long" if float(row.get("contracts") or 0) > 0 else "short"

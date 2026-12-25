@@ -24,6 +24,7 @@ where TradingView would take whichever level the path reaches first.
 
 from __future__ import annotations
 
+import copy
 import math
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -274,6 +275,11 @@ class Broker:
         self._risk: dict | None = None
         self._risk_peak = 0.0
         self._cap = 0.0
+        # Live trading only (run_pine_live with inner): the 1-minute candles inside a bar, by the bar's epoch,
+        # and on each trade a stop or limit entry opened inside a bar "inside", which such trade of the bar it is
+        # (1 is the first), with the minutes it filled in.
+        self.inner: dict[int, list] = {}
+        self.live = False
 
     # Orders the script sends while it runs on a bar.
 
@@ -482,7 +488,7 @@ class Broker:
         for order in self._waiting.values():
             waiting.append({
                 "kind": "entry", "id": order["id"], "side": order["side"], "qty": order["qty"],
-                "stop": order["stop"], "limit": order["limit"],
+                "stop": order["stop"], "limit": order["limit"], "comment": order.get("comment"),
                 "exit": self._exits.get(order["id"]) or self._exits.get("*"),
             })
         return {"exit": levels, "queued": queued, "waiting": waiting}
@@ -527,6 +533,24 @@ class Broker:
         return round_away(entry, price, self.tick)
 
     # The bar cycle.
+
+    def inside(self, bar, minutes: list) -> "Broker":
+        """A copy of this broker after the part of the next bar that has traded so far. This one is left as it was.
+
+        bar is the forming bar and minutes its finished 1-minute candles, oldest first. A stop or limit entry, a
+        stop, or a target those minutes reached is filled in the copy as the finished bar will fill it, so a live
+        caller can act inside the bar and agree with the engine when the bar closes.
+        """
+        twin = copy.copy(self)
+        twin.bars = [*self.bars, bar]
+        twin.inner = {**self.inner, int(bar.epoch): minutes}
+        twin.trades = list(self.trades)
+        twin._open = dict(self._open) if self._open else None
+        twin._exits = {key: dict(order) for key, order in self._exits.items()}
+        twin._waiting = {key: dict(order) for key, order in self._waiting.items()}
+        twin._queued = list(self._queued)
+        twin.start_bar(len(twin.bars) - 1)
+        return twin
 
     def start_bar(self, i: int) -> None:
         """Before the script runs on bar i: orders from the last bar fill at the open, then exits fill inside the bar.
@@ -609,7 +633,7 @@ class Broker:
         for k, price in enumerate(path):
             reached = []
             for order in live:
-                fill = self._reach(order, price, k == 0)
+                fill = self._reach(order, price, k % 4 == 0)
                 if fill is not None:
                     reached.append((abs(fill - path[k - 1]) if k else 0.0, len(reached), order, fill))
             for _, _, order, fill in sorted(reached):
@@ -618,8 +642,13 @@ class Broker:
                 if self._entry_is_shut(i, at_close=False) or self.position * side > 0:
                     continue
                 if self.position != 0:
+                    if self.live:
+                        self._stamp_minute("exit_minute", bar, k)
                     self._close(i, fill, order["comment"] or order["id"], order["id"])
                 self._open_trade(i, side, fill, order["id"], order["qty"], comment=order["comment"], checks_from=i, path_from=k)
+                if self.live:
+                    self._open["inside"] = 1 + sum(1 for trade in self.trades[-9:] if trade.get("inside") and trade["entry_ms"] == self._open["entry_ms"])
+                    self._stamp_minute("entry_minute", bar, k)
                 return
 
     def _reach(self, order: dict, price: float, at_open: bool) -> float | None:
@@ -693,7 +722,20 @@ class Broker:
         return datetime.fromtimestamp(int(epoch), timezone.utc).astimezone(ET)
 
     def _path(self, bar) -> list[float]:
-        return bar_path(bar)
+        """The prices the bar went through: its 1-minute candles in order when they are known, else its own four points.
+
+        Every candle gives four points, so a point whose place divides by four is an open.
+        """
+        minutes = self.inner.get(int(bar.epoch)) if self.inner else None
+        if not minutes:
+            return bar_path(bar)
+        return [price for candle in minutes for price in bar_path(candle)]
+
+    def _stamp_minute(self, name: str, bar, k: int) -> None:
+        """Write on the open trade the minute, in epoch seconds, that holds point k of the bar's path."""
+        minutes = self.inner.get(int(bar.epoch))
+        if minutes and self._open is not None:
+            self._open[name] = int(minutes[min(k // 4, len(minutes) - 1)].epoch)
 
     def _apply_risk(self) -> None:
         """Tighten the open trade to the dollar stop and target. A tighter exit already on the trade stays."""
@@ -753,7 +795,7 @@ class Broker:
         for k, price in enumerate(self._path(bar)):
             if k < start:
                 continue
-            at_open = k == 0
+            at_open = k % 4 == 0
             fill = self._trigger(order, side, price, at_open) if order else None
             exit_id = order["id"] if fill is not None else None
             if self._cap:
@@ -764,6 +806,8 @@ class Broker:
                     exit_id = "Risk"
             if fill is not None:
                 level, signal = fill
+                if self.live:
+                    self._stamp_minute("exit_minute", bar, k)
                 self._close(i, level, signal, exit_id)
                 return
             self._excursion(price)

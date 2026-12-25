@@ -31,27 +31,15 @@ CORE_SCRIPT = (
 from pathlib import Path
 
 # What the strategy developers write since 2026-12-15 (creation_focus): an opening-range strategy.
-TEMPLATE_FILL = '''or_minutes = input.int(15, "Opening range (minutes)", minval=5, maxval=60)
-or_last_hr = input.int(11, "Last entry hour", minval=9, maxval=15)
-or_last_mn = input.int(0, "Last entry minute", minval=0, maxval=59)
-int ny_t = hour(time, "America/New_York") * 100 + minute(time, "America/New_York")
-int or_end = 930 + or_minutes
-bool new_day = ta.change(time("D")) != 0
-var float or_high = na
-var float or_low = na
-var bool traded = false
-if new_day
-    or_high := na
-    or_low := na
-    traded := false
-if ny_t >= 930 and ny_t < or_end
-    or_high := na(or_high) ? high : math.max(or_high, high)
-    or_low := na(or_low) ? low : math.min(or_low, low)
-bool window = ny_t >= or_end and ny_t < or_last_hr * 100 + or_last_mn
-long_signal = window and not traded and not na(or_high) and close > or_high
-short_signal = window and not traded and not na(or_low) and close < or_low
-if long_signal or short_signal
-    traded := true'''
+TEMPLATE_FILL = '''big = input.float(2.0, "A: candle size", minval=1.0, maxval=6.0)
+a_name = "Opening candle"
+a_long = w1_first and high - low > big * usual_candle and close > open
+a_short = w1_first and high - low > big * usual_candle and close < open
+b_name = "Band edge"
+b_long = in_window and ranging and close[1] < bb_low[1] and close >= bb_low
+b_short = in_window and ranging and close[1] > bb_top[1] and close <= bb_top
+b_stop_long = win_low
+b_stop_short = win_high'''
 
 from futuresfund.strategy_team import (
     baseline_ready,
@@ -737,7 +725,7 @@ class CreationPipelineTests(unittest.TestCase):
             self.assertEqual(strategy_team._read_queue(root / "queue.json"), ["created_screen_test.pine"])
             # The studies are on the full-size roots; the next one without a passing core here is GC.
             self.assertEqual(target, ("GC", "5m"))
-            self.assertIn("a one-shot 2-to-1 window strategy for GC on the 5-minute chart", prompts[0])
+            self.assertIn("a strategy of several setups for GC on the 5-minute chart", prompts[0])
             self.assertIn("YOUR PART", prompts[0])
 
     def test_a_micro_draft_is_saved_with_the_micro_opening_stop(self):
@@ -771,29 +759,22 @@ class CreationPipelineTests(unittest.TestCase):
                 saved = drafts[0].read_text(encoding="utf-8") if drafts else ""
         self.assertEqual(outcome, "queued")
         self.assertNotIn("ta.atr", saved)
-        # The window skeleton's bracket on a micro chart: a $50 stop in each window under the $100 ceiling (2026-12-18).
+        # The template's stops on a micro chart: a $50 stop in each window under the $100 ceiling (2026-12-18).
         self.assertRegex(saved, _re.compile(r"(?m)^stop_dollars\s*=\s*input\.int\(50\b[^\n]*maxval=100\b"))
         self.assertRegex(saved, _re.compile(r"(?m)^w2_stop_dollars\s*=\s*input\.int\(50\b[^\n]*maxval=100\b"))
         self.assertNotIn("tp_dollars", saved)
         prepared = strategy_team.prepare_backtest(saved, "MES")
         self.assertRegex(prepared, _re.compile(r"(?m)^stop_dollars\s*=\s*input\.int\(50\b[^\n]*maxval=100\b"))
 
-    def test_a_fill_that_places_its_own_orders_or_breaks_the_window_block_is_sent_back(self):
+    def test_a_fill_that_places_its_own_orders_or_breaks_the_template_is_sent_back(self):
         from unittest import mock
 
         from futuresfund import strategy_team
         from futuresfund.board import Board
 
         desk = {"timeframe": "2m", "label": "2-minute", "strategy_developer": "2min strategy developer"}
-        orders = (
-            "Title: Screen Test\n```pine\nlen = input.int(20, \"Len\", minval=5, maxval=200)\n"
-            "long_signal = close > ta.ema(close, len)\nshort_signal = close < ta.ema(close, len)\n"
-            "if long_signal\n    strategy.entry(\"L\", strategy.long)\n```"
-        )
-        signals = (
-            "Title: Screen Test\n```pine\nlen = input.int(20, \"Len\", minval=5, maxval=200)\n"
-            "long_signal = close > ta.ema(close, len)\nshort_signal = close < ta.ema(close, len)\n```"
-        )
+        signals = "Title: Screen Test\n```pine\n" + TEMPLATE_FILL + "\n```"
+        orders = signals.replace("\n```", "\nif a_long\n    strategy.entry(\"L\", strategy.long)\n```")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             with mock.patch.object(strategy_team, "DRAFTS", root / "drafts"), \
@@ -807,25 +788,25 @@ class CreationPipelineTests(unittest.TestCase):
                 lessons = strategy_team.creation_lessons(1)
                 self.assertEqual(outcome, "sent_back")
                 self.assertIn("places or closes orders", str(lessons[-1].get("verdict") or ""))
-                # The template writes the window block itself; the gate speaks only when a built script lost it. Here the
-                # build comes back as the plain signals shape (the confluence checklists' template), a script that compiles
-                # and really has none of the window names, so creation_focus.has_core itself decides.
-                from futuresfund import creation_template
+                # The template writes the windows and the orders itself; the gate speaks only when a built script lost them.
+                # Here the build comes back as the plain signals shape, which compiles and has none of them, so
+                # creation_focus.has_core itself decides.
+                from futuresfund import creation_template, setup_template
 
-                real_build = creation_template.build
+                real_build = setup_template.build
 
                 def lost_window_block(reply, root_name, chart):
                     built = real_build(reply, root_name, chart)
-                    built["source"] = creation_template.template(built["title"], built["built_from"], built["fill"], root=root_name)
+                    built["source"] = creation_template.template("T", "lib", "long_signal = close > open\nshort_signal = close < open", root=root_name)
                     return built
 
                 with mock.patch.object(strategy_team, "_ask", lambda *args, **kwargs: signals), \
-                        mock.patch.object(creation_template, "build", lost_window_block):
+                        mock.patch.object(setup_template, "build", lost_window_block):
                     outcome = strategy_team.handoff(Board(), [], "Created EMA Band", desk, target="ES")
                     lessons = strategy_team.creation_lessons(1)
             self.assertEqual(outcome, "sent_back")
             self.assertFalse((root / "drafts").exists() and list((root / "drafts").glob("*.pine")))
-            self.assertIn("window block is missing", str(lessons[-1].get("verdict") or ""))
+            self.assertIn("windows or orders are missing", str(lessons[-1].get("verdict") or ""))
             self.assertNotIn("places or closes orders", str(lessons[-1].get("verdict") or ""))
 
     def test_a_developer_writes_from_scratch_from_the_creation_lessons(self):
@@ -906,7 +887,7 @@ class CreationPipelineTests(unittest.TestCase):
             strategy_team.run_chart_creation(board, threading.Event(), desk)
         self.assertEqual(written, [])
         posts = [m["text"] for m in board.snapshot()["messages"] if m["author"] == "5 min strategy developer"]
-        self.assertTrue(any("drafts are waiting for engine 4" in text for text in posts), posts)
+        self.assertTrue(any("drafts are not tested yet" in text for text in posts), posts)
 
     def test_the_script_check_runs_on_the_creation_engine(self):
         from unittest import mock

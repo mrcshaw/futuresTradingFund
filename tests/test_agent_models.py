@@ -147,8 +147,19 @@ class AgentModelTests(unittest.TestCase):
         self.assertTrue(captured["think"])
         self.assertEqual(captured["model"], model_name("Systems Administrator"))
 
-    def test_a_strategy_developer_is_told_the_rules_in_the_charts_own_dollars(self):
+    def test_a_strategy_developer_reads_only_the_prompt_it_is_given(self):
+        # Since 2026-12-25 what a script must reach is in the prompt itself (setup_template.goal_text, read from the library
+        # page's boxes); the desk's other notes and closing times are left out of the system prompt.
         messages = client_for("15 min strategy developer")._messages("Write the next script", fresh=True)
+        system = messages[0]["content"]
+        self.assertIn("Qwen4 35B-A3B", system)
+        self.assertIn("mixture-of-experts", system)
+        self.assertIn("Do not invent a profit", system)
+        self.assertNotIn("16:45", system)
+        self.assertNotIn("Strategy notes already learned", system)
+
+    def test_a_chart_developer_is_told_the_rules_in_the_charts_own_dollars(self):
+        messages = client_for("15 min chart developer")._messages("Write the next script", fresh=True)
         system = messages[0]["content"]
         self.assertIn("Qwen4 35B-A3B", system)
         self.assertIn("mixture-of-experts", system)
